@@ -10,6 +10,8 @@ handles other people's money, so correctness beats speed everywhere.
 - `apps/web` — Next.js + shadcn/ui frontend. Display only.
 - `packages/core` — pure domain logic (money, commissions, ledger rules).
 - `packages/db` — Drizzle schema, client and migrations.
+- `packages/logger` — shared pino logger with secret redaction.
+- `tooling/preview` — per-PR preview environments (Railway + Neon); see `docs/previews.md`.
 
 ## Rules
 
@@ -49,6 +51,7 @@ handles other people's money, so correctness beats speed everywhere.
 - `pnpm ci:check` — Biome lint and format check, then typecheck every package.
 - `pnpm test` / `pnpm build`
 - `pnpm db:generate` / `pnpm db:migrate` / `pnpm db:studio`
+- `pnpm db:migrate:deploy` — runtime migrator used by CI, previews and Railway pre-deploy.
 
 <!-- BEGIN:turborepo-agent-rules -->
 

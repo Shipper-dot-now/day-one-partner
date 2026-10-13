@@ -1,0 +1,161 @@
+name: Preview
+
+# One isolated backend per PR, removed when the PR closes:
+#   Neon branch preview/pr-<n>   copy-on-write fork of the staging database
+#   Railway environment pr-<n>   api + worker cloned from staging, at the PR's commit
+# The frontend preview comes from Vercel's Git integration.
+#
+# Inert until configured (docs/previews.md). Repository variables:
+# NEON_PROJECT_ID, RAILWAY_PROJECT_ID, RAILWAY_API_SERVICE_ID,
+# RAILWAY_WORKER_SERVICE_ID. Secrets: NEON_API_KEY, RAILWAY_API_TOKEN.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    # Frontend- and docs-only PRs need no backend. Filters see the PR's whole
+    # file list, so deploy and teardown always make the same decision.
+    paths-ignore:
+      - "**/*.md"
+      - apps/web/**
+
+# A newer push supersedes an in-flight deploy; a teardown never cancels and
+# queues behind whatever is running for the same PR.
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: ${{ github.event.action != 'closed' }}
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  PR_NUMBER: ${{ github.event.pull_request.number }}
+
+jobs:
+  deploy:
+    name: Deploy preview
+    # The last condition is security, not tidiness: it stops code from a fork
+    # running with this repository's deploy secrets. Never drop it.
+    if: >-
+      github.event.action != 'closed' &&
+      vars.RAILWAY_PROJECT_ID != '' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Created from staging on the first push, reused on later pushes so the
+      # preview's data survives across commits.
+      - name: Create or reuse the Neon branch
+        id: neon
+        uses: neondatabase/create-branch-action@v6
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          api_key: ${{ secrets.NEON_API_KEY }}
+          branch_name: preview/pr-${{ github.event.pull_request.number }}
+          parent_branch: staging
+
+      - name: Mask the branch password
+        env:
+          PASSWORD: ${{ steps.neon.outputs.password }}
+        run: echo "::add-mask::$PASSWORD"
+
+      # The migration gate: a migration that breaks against staging-shaped
+      # data fails here, before anything deploys.
+      - name: Migrate the branch
+        run: pnpm db:migrate:deploy
+        env:
+          DATABASE_URL: ${{ steps.neon.outputs.db_url }}
+
+      - name: Deploy api and worker to Railway
+        id: railway
+        run: node tooling/preview/src/cli.ts deploy
+        env:
+          RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
+          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
+          RAILWAY_API_SERVICE_ID: ${{ vars.RAILWAY_API_SERVICE_ID }}
+          RAILWAY_WORKER_SERVICE_ID: ${{ vars.RAILWAY_WORKER_SERVICE_ID }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
+          POOLED_DATABASE_URL: ${{ steps.neon.outputs.db_url_pooled }}
+          DIRECT_DATABASE_URL: ${{ steps.neon.outputs.db_url }}
+
+      - name: Comment the preview URL
+        env:
+          GH_TOKEN: ${{ github.token }}
+          API_URL: ${{ steps.railway.outputs.api_url }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --edit-last --create-if-none --body "$(cat <<EOF
+          **Preview ready** for \`${SHA:0:7}\`
+
+          | | |
+          |---|---|
+          | API | $API_URL ([OpenAPI spec]($API_URL/openapi.json)) |
+          | Database | Neon branch \`preview/pr-$PR_NUMBER\` (forked from staging) |
+          | Railway | environment \`pr-$PR_NUMBER\` |
+
+          _Rebuilt on every push. Removed when this PR closes._
+          EOF
+          )"
+
+  teardown:
+    name: Tear down preview
+    if: >-
+      github.event.action == 'closed' &&
+      vars.RAILWAY_PROJECT_ID != '' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Teardown runs the default branch's tooling, not the closed PR's code.
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Delete the Railway environment and Neon branch
+        run: node tooling/preview/src/cli.ts teardown
+        env:
+          RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
+          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+
+      - name: Comment the teardown
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --edit-last --create-if-none \
+            --body "**Preview removed** (Railway environment and Neon branch deleted). Reopen the PR to rebuild it."

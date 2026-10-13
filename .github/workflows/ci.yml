@@ -99,4 +99,4 @@ jobs:
       # Proves the full migration history applies cleanly to an empty database,
       # the same path a fresh environment or self-hoster takes.
       - name: Migrations apply to a fresh database
-        run: pnpm db:migrate
+        run: pnpm db:migrate:deploy

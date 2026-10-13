@@ -44,4 +44,5 @@ In shared environments, secrets come from Phase rather than `.env.local`:
 
 Add UI components from `apps/web`: `pnpm dlx shadcn@latest add <component>`.
 
-See [AGENTS.md](AGENTS.md) for architecture rules.
+See [AGENTS.md](AGENTS.md) for architecture rules and
+[docs/previews.md](docs/previews.md) for per-PR preview environments.
