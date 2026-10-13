@@ -7,10 +7,10 @@
     "node": ">=24.11.0"
   },
   "scripts": {
-    "dev": "turbo run dev",
-    "dev:api": "turbo run dev --filter=@dop/api",
-    "dev:worker": "turbo run dev --filter=@dop/worker",
-    "dev:web": "turbo run dev --filter=@dop/web",
+    "dev": "turbo run dev --env-mode=loose",
+    "dev:api": "turbo run dev --filter=@dop/api --env-mode=loose",
+    "dev:worker": "turbo run dev --filter=@dop/worker --env-mode=loose",
+    "dev:web": "turbo run dev --filter=@dop/web --env-mode=loose",
     "build": "turbo run build",
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
