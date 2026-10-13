@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+# A newer push to the same branch or PR supersedes the run in flight.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint, format and typecheck
+        run: pnpm ci:check
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+  migrations:
+    name: Migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Keep the image's major version in step with the Neon project's.
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: dop
+          POSTGRES_PASSWORD: dop
+          POSTGRES_DB: dop
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dop"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://dop:dop@localhost:5432/dop
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # A schema edit without its generated migration would deploy code that
+      # expects columns the database doesn't have.
+      - name: Schema changes have a committed migration
+        run: |
+          pnpm db:generate
+          if [ -n "$(git status --porcelain packages/db/migrations)" ]; then
+            echo "::error::The schema changed without a migration. Run 'pnpm db:generate' and commit packages/db/migrations."
+            git status --porcelain packages/db/migrations
+            exit 1
+          fi
+
+      # Proves the full migration history applies cleanly to an empty database,
+      # the same path a fresh environment or self-hoster takes.
+      - name: Migrations apply to a fresh database
+        run: pnpm db:migrate

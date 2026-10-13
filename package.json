@@ -1,0 +1,30 @@
+{
+  "name": "day-one-partner",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.3.4",
+  "engines": {
+    "node": ">=24.11.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "dev:api": "turbo run dev --filter=@dop/api",
+    "dev:worker": "turbo run dev --filter=@dop/worker",
+    "dev:web": "turbo run dev --filter=@dop/web",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "check": "biome check .",
+    "check:fix": "biome check --write .",
+    "db:generate": "pnpm --filter @dop/db db:generate",
+    "db:migrate": "pnpm --filter @dop/db db:migrate",
+    "db:studio": "pnpm --filter @dop/db db:studio",
+    "ci:check": "biome ci . && turbo run typecheck"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.0",
+    "@types/node": "^24.0.0",
+    "turbo": "^2.11.0",
+    "typescript": "^7.0.2"
+  }
+}
