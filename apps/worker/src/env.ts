@@ -8,6 +8,8 @@ const envSchema = z.object({
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
     .default("info"),
   DATABASE_URL: z.url(),
+  /** Unpooled endpoint: pg-boss holds long-lived connections. */
+  DATABASE_URL_DIRECT: z.url().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

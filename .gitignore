@@ -21,6 +21,9 @@ dist/
 .DS_Store
 .vercel
 coverage/
+test-results/
+playwright-report/
+blob-report/
 .logs/
 .claude/*
 !.claude/skills/

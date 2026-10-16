@@ -11,7 +11,12 @@ handles other people's money, so correctness beats speed everywhere.
 - `packages/core` — pure domain logic (money, commissions, ledger rules).
 - `packages/db` — Drizzle schema, client and migrations.
 - `packages/logger` — shared pino logger with secret redaction.
+- `packages/stripe` — Stripe App OAuth, encrypted token storage, API client.
+- `packages/queue` — job definitions and transactional enqueueing (pg-boss).
+- `packages/api-client` — typed API client generated from the API's OpenAPI document.
 - `tooling/preview` — per-PR preview environments (Railway + Neon); see `docs/previews.md`.
+- `tooling/api-codegen` — runs openapi-typescript (it needs TypeScript 5's compiler API).
+- `tooling/e2e` — Playwright suite against the real API, web app and Postgres.
 
 ## Rules
 
@@ -22,8 +27,19 @@ handles other people's money, so correctness beats speed everywhere.
   code. Never use floats for money.
 - Ledger entries are append-only. Corrections are new reversing entries.
 - Every provider event is stored raw and processed idempotently, keyed by the
-  provider's event ID.
+  provider's event ID. Enqueue jobs inside the transaction that writes their
+  data (`transactionDb(tx)`), never after it.
+- Workspaces are Better Auth organizations; guard workspace routes with
+  `requireWorkspace(db, roles)`. Regenerate auth tables with
+  `pnpm --filter @dop/api auth:generate` after changing the auth config.
 - Every tenant-owned table carries `workspace_id`.
+- The dashboard calls the API only through `@dop/api-client` (wrap calls in
+  `dataOrThrow` inside TanStack Query hooks). After changing a route, run
+  `pnpm api:generate` and commit the result; CI fails if it drifts. Name
+  shared response schemas with `.openapi("Name")`.
+- Dashboard forms use `useAppForm` (`apps/web/components/form`) with a Zod
+  schema under `validators.onDynamic`; server calls go through a mutation via
+  `submitWith`.
 - Validate untrusted input with Zod at the boundary. Each app parses its env in
   `src/env.ts` at boot.
 - Relative imports in backend code keep their `.ts` extension: Node runs the
@@ -49,7 +65,11 @@ handles other people's money, so correctness beats speed everywhere.
 
 - `pnpm dev` — api (3001), worker and web (3000) in watch mode; `pnpm dev:api`, `dev:worker`, `dev:web` run one.
 - `pnpm ci:check` — Biome lint and format check, then typecheck every package.
-- `pnpm test` / `pnpm build`
+- `pnpm test` — unit and integration tests; DB tests need local Postgres
+  (`TEST_DATABASE_URL`, each package gets its own database).
+- `pnpm test:e2e` — Playwright end-to-end tests; starts the API (3201) and web (3200) against its own database.
+- `pnpm api:generate` — regenerate `packages/api-client` from the API's routes.
+- `pnpm build`
 - `pnpm db:generate` / `pnpm db:migrate` / `pnpm db:studio`
 - `pnpm db:migrate:deploy` — runtime migrator used by CI, previews and Railway pre-deploy.
 

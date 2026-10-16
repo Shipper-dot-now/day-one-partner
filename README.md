@@ -5,7 +5,8 @@ Affiliate programs for Stripe-first SaaS — free until you're making money.
 ## Stack
 
 TypeScript 7 on Node 24 · pnpm + Turborepo · Hono API · pg-boss worker ·
-Drizzle + Postgres 18 · Next.js + shadcn/ui · Zod · Biome · Vitest
+Drizzle + Postgres 18 · Next.js + shadcn/ui · TanStack Query and Form ·
+Zod · Biome · Vitest · Playwright
 
 ## Getting started
 
@@ -15,6 +16,7 @@ Requirements: Node 24 (`nvm use`), pnpm 12, Postgres 18.
 # Postgres via Homebrew (or any Postgres 18 you already run)
 brew install postgresql@18 && brew services start postgresql@18
 createdb day_one_partner
+createdb day_one_partner_test
 
 cp .env.example .env.local
 pnpm install
@@ -36,13 +38,21 @@ In shared environments, secrets come from Phase rather than `.env.local`:
 | `pnpm dev:api`     | Only the API (also `dev:worker`, `dev:web`)         |
 | `pnpm ci:check`    | Biome lint + format check, typecheck every package  |
 | `pnpm check:fix`   | Apply Biome fixes and formatting                    |
-| `pnpm test`        | Unit tests                                          |
+| `pnpm test`        | Unit and integration tests                          |
+| `pnpm test:e2e`    | End-to-end tests in a real browser (Playwright)     |
+| `pnpm api:generate`| Regenerate the typed API client after route changes |
 | `pnpm build`       | Production build                                    |
 | `pnpm db:generate` | Generate a migration from schema changes            |
 | `pnpm db:migrate`  | Apply migrations to `DATABASE_URL`                  |
 | `pnpm db:studio`   | Browse the database                                 |
 
+Before the first `pnpm test:e2e`, install its browser:
+`pnpm --filter @dop/e2e exec playwright install chromium`.
+
 Add UI components from `apps/web`: `pnpm dlx shadcn@latest add <component>`.
 
-See [AGENTS.md](AGENTS.md) for architecture rules and
+See [AGENTS.md](AGENTS.md) for architecture rules,
+[docs/stripe-app.md](docs/stripe-app.md) for connecting Stripe,
+[docs/google-sign-in.md](docs/google-sign-in.md) for Google sign-in,
+[docs/tracking.md](docs/tracking.md) for the companies' tracking setup, and
 [docs/previews.md](docs/previews.md) for per-PR preview environments.

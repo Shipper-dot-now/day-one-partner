@@ -1,0 +1,13 @@
+{
+  "name": "@dop/api-codegen",
+  "private": true,
+  "description": "Generates packages/api-client/src/schema.ts from the API's OpenAPI document. openapi-typescript uses the TypeScript compiler API, which TypeScript 7 no longer ships, so it runs here with its own TypeScript 5.",
+  "type": "module",
+  "scripts": {
+    "generate": "openapi-typescript ../../packages/api-client/openapi.json -o ../../packages/api-client/src/schema.ts"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,92 @@
+"use client";
+
+import { type ComponentProps, useId } from "react";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { useFieldContext } from "./context";
+
+type FieldChrome = { label: string; description?: string; className?: string };
+
+/** Errors appear once the form has run its validators on this field. */
+function useFieldState<T>() {
+  const field = useFieldContext<T>();
+  const invalid = !field.state.meta.isValid;
+  return { field, invalid, errors: field.state.meta.errors };
+}
+
+type TextFieldProps = FieldChrome &
+  Omit<
+    ComponentProps<typeof Input>,
+    "id" | "name" | "value" | "onChange" | "onBlur" | "className"
+  >;
+
+export function TextField({
+  label,
+  description,
+  className,
+  ...inputProps
+}: TextFieldProps) {
+  const id = useId();
+  const { field, invalid, errors } = useFieldState<string>();
+  return (
+    <Field data-invalid={invalid} className={className}>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <Input
+        {...inputProps}
+        id={id}
+        name={field.name}
+        value={field.state.value}
+        onChange={(event) => field.handleChange(event.target.value)}
+        onBlur={field.handleBlur}
+        aria-invalid={invalid}
+      />
+      {description && <FieldDescription>{description}</FieldDescription>}
+      {invalid && <FieldError errors={errors} />}
+    </Field>
+  );
+}
+
+type SelectFieldProps<T extends string> = FieldChrome & {
+  options: ReadonlyArray<{ value: T; label: string }>;
+};
+
+/** A native select: accessible and mobile-friendly for short option lists. */
+export function SelectField<T extends string>({
+  label,
+  description,
+  className,
+  options,
+}: SelectFieldProps<T>) {
+  const id = useId();
+  const { field, invalid, errors } = useFieldState<T>();
+  return (
+    <Field data-invalid={invalid} className={className}>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <select
+        id={id}
+        name={field.name}
+        value={field.state.value}
+        onChange={(event) => {
+          const option = options.find((o) => o.value === event.target.value);
+          if (option) field.handleChange(option.value);
+        }}
+        onBlur={field.handleBlur}
+        aria-invalid={invalid}
+        className="h-8 rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive"
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      {description && <FieldDescription>{description}</FieldDescription>}
+      {invalid && <FieldError errors={errors} />}
+    </Field>
+  );
+}

@@ -1,0 +1,142 @@
+import { randomBytes } from "node:crypto";
+import { createDb } from "@dop/db";
+import { createLogger } from "@dop/logger";
+import { createBoss, declareQueues } from "@dop/queue";
+import {
+  createConnectionStore,
+  createStripeAppOAuth,
+  createStripeClient,
+  createTokenCipher,
+} from "@dop/stripe";
+import { inject } from "vitest";
+import { z } from "zod";
+import { createApp } from "../app.ts";
+import { createAuth, type GoogleClient } from "../auth/auth.ts";
+import type { AppDeps } from "../context.ts";
+import { createStateSigner } from "../lib/signed-state.ts";
+import type { Email } from "../mailer.ts";
+
+export const WEB_URL = "http://localhost:3000";
+export const WEBHOOK_SECRET = "whsec_test_secret";
+const SECRET = "test-secret-that-is-at-least-32-characters-long";
+
+/** Stands in for Stripe's OAuth token endpoint; tests choose each answer. */
+export type TokenEndpoint = (body: URLSearchParams) => {
+  status: number;
+  body: unknown;
+};
+
+/**
+ * The real app over the package's test database: real Better Auth, pg-boss,
+ * token encryption and signature checks. Only Stripe's network endpoints and
+ * email delivery are replaced.
+ */
+export async function createTestApp(
+  options: { tokenEndpoint?: TokenEndpoint; google?: GoogleClient } = {},
+) {
+  const url = inject("databaseUrl");
+  const database = createDb(url, { maxConnections: 5 });
+  const boss = createBoss(url, "producer");
+  await boss.start();
+  await declareQueues(boss);
+
+  const sentEmails: Email[] = [];
+  const tokenEndpoint: TokenEndpoint =
+    options.tokenEndpoint ??
+    (() => ({ status: 500, body: { error: "unconfigured" } }));
+  const oauth = createStripeAppOAuth({
+    secretKey: "sk_test_harness",
+    installUrl:
+      "https://marketplace.stripe.com/oauth/v2/authorize?client_id=ca_test",
+    fetchFn: (_url, init) => {
+      const { status, body } = tokenEndpoint(
+        new URLSearchParams(String(init?.body)),
+      );
+      return Promise.resolve(Response.json(body, { status }));
+    },
+  });
+  const cipher = createTokenCipher(randomBytes(32).toString("base64"));
+
+  const deps: AppDeps = {
+    logger: createLogger("api", "silent"),
+    db: database.db,
+    checkDatabase: database.ping,
+    boss,
+    auth: createAuth({
+      db: database.db,
+      secret: SECRET,
+      webUrl: WEB_URL,
+      google: options.google,
+      mailer: { send: (email) => Promise.resolve(void sentEmails.push(email)) },
+    }),
+    stateSigner: createStateSigner(SECRET),
+    urls: { web: WEB_URL },
+    stripe: {
+      client: createStripeClient("sk_test_harness"),
+      livemode: false,
+      webhookSecret: WEBHOOK_SECRET,
+      oauth,
+      connections: createConnectionStore({ db: database.db, cipher, oauth }),
+    },
+  };
+
+  return {
+    app: createApp(deps),
+    deps,
+    cipher,
+    sentEmails,
+    databaseUrl: url,
+    close: async () => {
+      await boss.stop({ graceful: false, close: true });
+      await database.close();
+    },
+  };
+}
+
+export type TestApp = Awaited<ReturnType<typeof createTestApp>>;
+
+/** Signs up a user through Better Auth and returns their session cookie. */
+export async function signUp(
+  app: TestApp["app"],
+  email: string,
+): Promise<string> {
+  const response = await app.request("/api/auth/sign-up/email", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: WEB_URL },
+    body: JSON.stringify({
+      name: "Test User",
+      email,
+      password: "correct horse battery",
+    }),
+  });
+  if (!response.ok) throw new Error(`sign-up failed: ${await response.text()}`);
+  return sessionCookie(response);
+}
+
+/** Creates a workspace as the signed-in user, who becomes its owner. */
+export async function createWorkspace(
+  app: TestApp["app"],
+  cookie: string,
+  slug: string,
+) {
+  const response = await app.request("/api/auth/organization/create", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Origin: WEB_URL,
+      Cookie: cookie,
+    },
+    body: JSON.stringify({ name: slug, slug }),
+  });
+  if (!response.ok)
+    throw new Error(`workspace creation failed: ${await response.text()}`);
+  return z.object({ id: z.string() }).parse(await response.json()).id;
+}
+
+/** Turns a response's Set-Cookie headers into a Cookie request header. */
+export function sessionCookie(response: Response): string {
+  return response.headers
+    .getSetCookie()
+    .map((cookie) => cookie.split(";")[0])
+    .join("; ");
+}

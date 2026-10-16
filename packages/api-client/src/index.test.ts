@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import { ApiError, createApiClient, dataOrThrow } from "./index.ts";
+
+function clientReturning(response: Response) {
+  return createApiClient({
+    baseUrl: "http://api.test",
+    fetch: () => Promise.resolve(response),
+  });
+}
+
+const path = "/v1/workspaces/{workspaceId}/stripe" as const;
+const params = { path: { workspaceId: "ws_1" } };
+
+describe("dataOrThrow", () => {
+  it("resolves to the body of a successful response", async () => {
+    const client = clientReturning(Response.json({ connection: null }));
+    await expect(dataOrThrow(client.GET(path, { params }))).resolves.toEqual({
+      connection: null,
+    });
+  });
+
+  it("rejects with the API's error message and status", async () => {
+    const client = clientReturning(
+      Response.json({ error: "Forbidden" }, { status: 403 }),
+    );
+    const failure = dataOrThrow(client.GET(path, { params }));
+    await expect(failure).rejects.toBeInstanceOf(ApiError);
+    await expect(failure).rejects.toMatchObject({
+      status: 403,
+      message: "Forbidden",
+    });
+  });
+
+  it("falls back to the status when the body isn't an API error", async () => {
+    const client = clientReturning(
+      new Response("<html>Bad gateway</html>", { status: 502 }),
+    );
+    await expect(
+      dataOrThrow(client.GET(path, { params })),
+    ).rejects.toMatchObject({
+      status: 502,
+      message: "Request failed with status 502",
+    });
+  });
+});

@@ -1,32 +1,47 @@
-import type { Logger } from "@dop/logger";
 import { OpenAPIHono } from "@hono/zod-openapi";
+import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
-import { type RequestIdVariables, requestId } from "hono/request-id";
+import { requestId } from "hono/request-id";
+import { session } from "./auth/middleware.ts";
+import type { AppDeps, AppEnv } from "./context.ts";
 import { requestLogger } from "./middleware/request-logger.ts";
+import { authProviderRoutes } from "./routes/auth-providers.ts";
 import { healthRoutes } from "./routes/health.ts";
-
-type AppDeps = {
-  checkDatabase: () => Promise<void>;
-  logger: Logger;
-};
+import { stripeConnectRoutes } from "./routes/stripe-connect.ts";
+import { stripeWebhookRoutes } from "./routes/stripe-webhook.ts";
+import { trackingRoutes } from "./routes/tracking.ts";
 
 /**
  * Builds the HTTP app from its dependencies without binding a port, so tests
- * drive it through `app.request()` with stubs instead of real infrastructure.
+ * drive it through `app.request()` against a real database.
  */
-export function createApp({ checkDatabase, logger }: AppDeps) {
-  const app = new OpenAPIHono<{ Variables: RequestIdVariables }>();
+export function createApp(deps: AppDeps) {
+  const { auth, logger, urls } = deps;
+  const app = new OpenAPIHono<AppEnv>();
 
   // Reuses an incoming X-Request-Id or mints one, and echoes it back so a
   // caller can quote it when reporting a problem.
   app.use(requestId());
   app.use(requestLogger(logger));
 
-  app.route("/", healthRoutes({ checkDatabase, logger }));
+  // Only the dashboard may call authenticated routes from a browser.
+  const dashboard = cors({ origin: urls.web, credentials: true });
+  app.use("/api/auth/*", dashboard);
+  app.use("/v1/workspaces/*", dashboard);
+
+  app.all("/api/auth/*", (c) => auth.handler(c.req.raw));
+  app.use("/v1/workspaces/*", session(auth));
+  app.use("/v1/stripe/*", session(auth));
+
+  app.route("/", healthRoutes(deps));
+  app.route("/", authProviderRoutes(deps));
+  app.route("/", stripeConnectRoutes(deps));
+  app.route("/", stripeWebhookRoutes(deps));
+  app.route("/", trackingRoutes());
 
   app.doc31("/openapi.json", {
     openapi: "3.1.0",
-    info: { title: "Day One Partner API", version: "0.0.0" },
+    info: { title: "Day One Partner API", version: "0.1.0" },
   });
 
   app.notFound((c) => c.json({ error: "not_found" }, 404));

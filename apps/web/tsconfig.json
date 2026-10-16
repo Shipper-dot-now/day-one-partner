@@ -5,6 +5,8 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
+    // UI libraries type optional props loosely; the backend keeps this on.
+    "exactOptionalPropertyTypes": false,
     "plugins": [{ "name": "next" }],
     "paths": {
       "@/*": ["./*"]

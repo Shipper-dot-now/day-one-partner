@@ -1,11 +1,16 @@
 {
   "$schema": "https://turborepo.com/schema.json",
   "ui": "stream",
-  "globalPassThroughEnv": ["DATABASE_URL", "LOG_LEVEL", "PORT"],
+  "globalPassThroughEnv": [
+    "DATABASE_URL",
+    "LOG_LEVEL",
+    "PORT",
+    "TEST_DATABASE_URL"
+  ],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "env": ["NEXT_PUBLIC_*"],
+      "env": ["NEXT_PUBLIC_*", "API_INTERNAL_URL"],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"]
     },
     "typecheck": {
