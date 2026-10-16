@@ -1,0 +1,123 @@
+import { createDb, providerEvents, stripeConnections } from "@dop/db";
+import { resetDatabase, seedWorkspace } from "@dop/db/testing";
+import { createLogger } from "@dop/logger";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
+import type { EventHandler } from "./handlers.ts";
+import { processStripeEvent } from "./process.ts";
+
+const url = inject("databaseUrl");
+const { db, close } = createDb(url, { maxConnections: 3 });
+const logger = createLogger("worker", "silent");
+const NOW = new Date("2026-10-13T12:00:00Z");
+
+const run = (eventId: string, handlers?: Record<string, EventHandler>) =>
+  processStripeEvent(
+    { db, logger, now: () => NOW, ...(handlers ? { handlers } : {}) },
+    eventId,
+  );
+
+beforeEach(() => resetDatabase(url));
+afterAll(() => close());
+
+async function connect(workspaceId: string, stripeAccountId = "acct_1") {
+  await db.insert(stripeConnections).values({
+    workspaceId,
+    stripeAccountId,
+    livemode: false,
+    accessTokenCiphertext: "v1.x.x.x",
+    accessTokenExpiresAt: NOW,
+    refreshTokenCiphertext: "v1.x.x.x",
+  });
+}
+
+async function storeEvent(type: string, account: string | null = "acct_1") {
+  const [row] = await db
+    .insert(providerEvents)
+    .values({
+      provider: "stripe",
+      providerEventId: `evt_${crypto.randomUUID()}`,
+      providerAccountId: account,
+      livemode: false,
+      type,
+      payload: { type },
+    })
+    .returning();
+  if (!row) throw new Error("no event row");
+  return row;
+}
+
+const eventRow = async (id: string) =>
+  (await db.select().from(providerEvents).where(eq(providerEvents.id, id)))[0];
+
+describe("processStripeEvent", () => {
+  it("revokes the connection when the account uninstalls the app", async () => {
+    const { workspaceId } = await seedWorkspace(db);
+    await connect(workspaceId);
+    const event = await storeEvent("apps.install.deleted");
+
+    expect(await run(event.id)).toBe("processed");
+
+    const [connection] = await db.select().from(stripeConnections);
+    expect(connection).toMatchObject({ status: "revoked", revokedAt: NOW });
+    expect(await eventRow(event.id)).toMatchObject({
+      processedAt: NOW,
+      workspaceId,
+    });
+  });
+
+  it("also handles the legacy deauthorization event", async () => {
+    const { workspaceId } = await seedWorkspace(db);
+    await connect(workspaceId);
+    await run((await storeEvent("account.application.deauthorized")).id);
+
+    const [connection] = await db.select().from(stripeConnections);
+    expect(connection?.status).toBe("revoked");
+  });
+
+  it("stores and completes event types it has no handler for", async () => {
+    const { workspaceId } = await seedWorkspace(db);
+    await connect(workspaceId);
+    const event = await storeEvent("invoice.paid");
+
+    expect(await run(event.id)).toBe("processed");
+    expect(await eventRow(event.id)).toMatchObject({
+      processedAt: NOW,
+      workspaceId,
+    });
+  });
+
+  it("leaves events from unknown or platform accounts without a workspace", async () => {
+    const event = await storeEvent("invoice.paid", null);
+
+    expect(await run(event.id)).toBe("processed");
+    expect(await eventRow(event.id)).toMatchObject({ workspaceId: null });
+  });
+
+  it("does nothing the second time", async () => {
+    const event = await storeEvent("invoice.paid");
+    await run(event.id);
+
+    expect(await run(event.id)).toBe("already_processed");
+  });
+
+  it("reports a missing event instead of failing the job forever", async () => {
+    expect(await run(crypto.randomUUID())).toBe("missing");
+  });
+
+  it("rolls back a failed handler and records why, for the retry", async () => {
+    const event = await storeEvent("invoice.paid");
+    const failing = {
+      "invoice.paid": () => Promise.reject(new Error("downstream unavailable")),
+    };
+
+    await expect(run(event.id, failing)).rejects.toThrow(
+      "downstream unavailable",
+    );
+
+    expect(await eventRow(event.id)).toMatchObject({
+      processedAt: null,
+      lastError: "downstream unavailable",
+    });
+  });
+});

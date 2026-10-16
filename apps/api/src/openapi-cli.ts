@@ -1,0 +1,63 @@
+// Writes this API's OpenAPI document to the path given as the first
+// argument, for generating the typed client in packages/api-client.
+//
+// It builds the real app, so the spec comes from exactly the routes that run,
+// but connects to nothing: Postgres and pg-boss only open connections on
+// first use, and no request here reaches them.
+import { writeFileSync } from "node:fs";
+import { createDb } from "@dop/db";
+import { createLogger } from "@dop/logger";
+import { createBoss } from "@dop/queue";
+import {
+  createConnectionStore,
+  createStripeAppOAuth,
+  createStripeClient,
+  createTokenCipher,
+} from "@dop/stripe";
+import { createApp } from "./app.ts";
+import { createAuth } from "./auth/auth.ts";
+import { createStateSigner } from "./lib/signed-state.ts";
+
+const output = process.argv[2];
+if (!output) {
+  process.stderr.write("usage: node src/openapi-cli.ts <output.json>\n");
+  process.exit(2);
+}
+
+const UNUSED_URL = "postgres://localhost/openapi-generation-only";
+const UNUSED_SECRET = "openapi-generation-only-secret-not-used-at-runtime";
+const database = createDb(UNUSED_URL);
+const oauth = createStripeAppOAuth({
+  secretKey: "sk_test_openapi_generation_only",
+  installUrl: "https://marketplace.stripe.com/oauth/v2/authorize",
+});
+
+const app = createApp({
+  logger: createLogger("api", "silent"),
+  db: database.db,
+  checkDatabase: database.ping,
+  boss: createBoss(UNUSED_URL, "producer"),
+  auth: createAuth({
+    db: database.db,
+    secret: UNUSED_SECRET,
+    webUrl: "http://localhost:3000",
+    mailer: { send: () => Promise.resolve() },
+  }),
+  stateSigner: createStateSigner(UNUSED_SECRET),
+  urls: { web: "http://localhost:3000" },
+  stripe: {
+    client: createStripeClient("sk_test_openapi_generation_only"),
+    livemode: false,
+    webhookSecret: "whsec_openapi_generation_only",
+    oauth,
+    connections: createConnectionStore({
+      db: database.db,
+      cipher: createTokenCipher(Buffer.alloc(32).toString("base64")),
+      oauth,
+    }),
+  },
+});
+
+const spec: unknown = await (await app.request("/openapi.json")).json();
+writeFileSync(output, `${JSON.stringify(spec, null, 2)}\n`);
+process.stdout.write(`wrote ${output}\n`);

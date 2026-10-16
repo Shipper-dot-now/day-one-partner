@@ -19,6 +19,24 @@ jobs:
     name: Lint, typecheck, test, build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Integration tests run against real Postgres; each package creates and
+    # migrates its own database from this one.
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: dop
+          POSTGRES_PASSWORD: dop
+          POSTGRES_DB: dop_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dop"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://dop:dop@localhost:5432/dop_test
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -36,6 +54,17 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      # The dashboard is typed from the committed client; a route change
+      # without regenerating it would let the two drift apart unnoticed.
+      - name: API client matches the API
+        run: |
+          pnpm api:generate
+          if [ -n "$(git status --porcelain packages/api-client)" ]; then
+            echo "::error::The API changed without regenerating its client. Run 'pnpm api:generate' and commit packages/api-client."
+            git status --porcelain packages/api-client
+            exit 1
+          fi
 
       - name: Lint, format and typecheck
         run: pnpm ci:check
@@ -100,3 +129,62 @@ jobs:
       # the same path a fresh environment or self-hoster takes.
       - name: Migrations apply to a fresh database
         run: pnpm db:migrate:deploy
+
+  e2e:
+    name: End-to-end
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: dop
+          POSTGRES_PASSWORD: dop
+          POSTGRES_DB: dop_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dop"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://dop:dop@localhost:5432/dop_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Rewrites are fixed at build time, so the dashboard is built to proxy
+      # to the API port in tooling/e2e/playwright.config.ts.
+      - name: Build the dashboard
+        run: pnpm turbo run build --filter=@dop/web
+        env:
+          API_INTERNAL_URL: http://localhost:3201
+
+      - name: Install Chromium
+        run: pnpm --filter @dop/e2e exec playwright install --with-deps chromium
+
+      - name: Run end-to-end tests
+        run: pnpm test:e2e
+
+      - name: Upload the Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: tooling/e2e/playwright-report/
+          retention-days: 14

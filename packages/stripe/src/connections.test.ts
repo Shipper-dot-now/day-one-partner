@@ -1,0 +1,172 @@
+import { randomBytes } from "node:crypto";
+import { createDb, stripeConnections } from "@dop/db";
+import { resetDatabase, seedWorkspace } from "@dop/db/testing";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
+import {
+  createConnectionStore,
+  StripeAccountInUseError,
+  StripeConnectionInactiveError,
+} from "./connections.ts";
+import type { StripeAppOAuth, StripeAppToken } from "./oauth.ts";
+import { createTokenCipher } from "./token-cipher.ts";
+
+const url = inject("databaseUrl");
+const { db, close } = createDb(url, { maxConnections: 4 });
+const cipher = createTokenCipher(randomBytes(32).toString("base64"));
+let now = new Date("2026-10-13T12:00:00Z");
+
+const token = (overrides: Partial<StripeAppToken> = {}): StripeAppToken => ({
+  stripeAccountId: "acct_1",
+  livemode: false,
+  accessToken: "access_1",
+  refreshToken: "refresh_1",
+  accessTokenExpiresAt: new Date(now.getTime() + 60 * 60 * 1000),
+  ...overrides,
+});
+
+/** Counts refreshes; each one rotates the refresh token, like Stripe does. */
+function fakeOAuth(delayMs = 0) {
+  const refreshedWith: string[] = [];
+  const oauth: StripeAppOAuth = {
+    authorizeUrl: () => "unused",
+    exchangeCode: () => Promise.reject(new Error("unused")),
+    async refresh(refreshToken) {
+      refreshedWith.push(refreshToken);
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      const n = refreshedWith.length + 1;
+      return token({
+        accessToken: `access_${n}`,
+        refreshToken: `refresh_${n}`,
+      });
+    },
+  };
+  return { oauth, refreshedWith };
+}
+
+const store = (oauth = fakeOAuth().oauth) =>
+  createConnectionStore({ db, cipher, oauth, now: () => now });
+
+beforeEach(async () => {
+  now = new Date("2026-10-13T12:00:00Z");
+  await resetDatabase(url);
+});
+afterAll(() => close());
+
+describe("save", () => {
+  it("stores tokens encrypted", async () => {
+    const { workspaceId, userId } = await seedWorkspace(db);
+
+    const connection = await store().save({
+      workspaceId,
+      userId,
+      token: token(),
+    });
+
+    expect(connection).toMatchObject({
+      stripeAccountId: "acct_1",
+      status: "active",
+    });
+    expect(connection.accessTokenCiphertext).not.toContain("access_1");
+    expect(cipher.decrypt(connection.refreshTokenCiphertext)).toBe("refresh_1");
+  });
+
+  it("replaces and reactivates the workspace's earlier install", async () => {
+    const { workspaceId, userId } = await seedWorkspace(db);
+    await store().save({ workspaceId, userId, token: token() });
+    await store().revoke("acct_1", false);
+
+    const again = await store().save({
+      workspaceId,
+      userId,
+      token: token({ stripeAccountId: "acct_2", refreshToken: "refresh_new" }),
+    });
+
+    const rows = await db.select().from(stripeConnections);
+    expect(rows).toHaveLength(1);
+    expect(again).toMatchObject({
+      stripeAccountId: "acct_2",
+      status: "active",
+      revokedAt: null,
+    });
+  });
+
+  it("refuses a Stripe account already connected to another workspace", async () => {
+    const first = await seedWorkspace(db);
+    const second = await seedWorkspace(db);
+    await store().save({ ...first, token: token() });
+
+    await expect(
+      store().save({ ...second, token: token() }),
+    ).rejects.toBeInstanceOf(StripeAccountInUseError);
+  });
+});
+
+describe("accessToken", () => {
+  it("returns the stored token while it is fresh", async () => {
+    const { workspaceId, userId } = await seedWorkspace(db);
+    const { oauth, refreshedWith } = fakeOAuth();
+    const connection = await store(oauth).save({
+      workspaceId,
+      userId,
+      token: token(),
+    });
+
+    expect(await store(oauth).accessToken(connection.id)).toBe("access_1");
+    expect(refreshedWith).toEqual([]);
+  });
+
+  it("refreshes near expiry and keeps the rotated refresh token", async () => {
+    const { workspaceId, userId } = await seedWorkspace(db);
+    const { oauth, refreshedWith } = fakeOAuth();
+    const connection = await store(oauth).save({
+      workspaceId,
+      userId,
+      token: token(),
+    });
+    now = new Date(now.getTime() + 58 * 60 * 1000);
+
+    expect(await store(oauth).accessToken(connection.id)).toBe("access_2");
+
+    const [row] = await db
+      .select()
+      .from(stripeConnections)
+      .where(eq(stripeConnections.id, connection.id));
+    expect(refreshedWith).toEqual(["refresh_1"]);
+    expect(cipher.decrypt(row?.refreshTokenCiphertext ?? "")).toBe("refresh_2");
+  });
+
+  it("refreshes exactly once when callers race for an expired token", async () => {
+    const { workspaceId, userId } = await seedWorkspace(db);
+    const { oauth, refreshedWith } = fakeOAuth(50);
+    const connection = await store(oauth).save({
+      workspaceId,
+      userId,
+      token: token(),
+    });
+    now = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+
+    const tokens = await Promise.all([
+      store(oauth).accessToken(connection.id),
+      store(oauth).accessToken(connection.id),
+      store(oauth).accessToken(connection.id),
+    ]);
+
+    expect(refreshedWith).toEqual(["refresh_1"]);
+    expect(new Set(tokens)).toEqual(new Set(["access_2"]));
+  });
+
+  it("refuses a revoked connection", async () => {
+    const { workspaceId, userId } = await seedWorkspace(db);
+    const connection = await store().save({
+      workspaceId,
+      userId,
+      token: token(),
+    });
+
+    expect(await store().revoke("acct_1", false)).toBe(true);
+    await expect(store().accessToken(connection.id)).rejects.toBeInstanceOf(
+      StripeConnectionInactiveError,
+    );
+  });
+});

@@ -1,6 +1,6 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import * as schema from "./schema/index.ts";
+import { schema } from "./schema/index.ts";
 
 type CreateDbOptions = {
   /** Pool size. Keep it small on serverless Postgres; each replica gets its own pool. */
@@ -21,3 +21,9 @@ export function createDb(url: string, options: CreateDbOptions = {}) {
 }
 
 export type Database = ReturnType<typeof createDb>["db"];
+
+/** The handle a `db.transaction(async (tx) => ...)` callback receives. */
+export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+/** Anything queries can run on: the pool, or an open transaction. */
+export type Executor = Database | Transaction;

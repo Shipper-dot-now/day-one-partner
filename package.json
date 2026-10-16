@@ -13,6 +13,7 @@
     "dev:web": "turbo run dev --filter=@dop/web --env-mode=loose",
     "build": "turbo run build",
     "test": "turbo run test",
+    "test:e2e": "pnpm --filter @dop/e2e test:e2e",
     "typecheck": "turbo run typecheck",
     "check": "biome check .",
     "check:fix": "biome check --write .",
@@ -20,6 +21,7 @@
     "db:migrate": "pnpm --filter @dop/db db:migrate",
     "db:migrate:deploy": "pnpm --filter @dop/db db:migrate:deploy",
     "db:studio": "pnpm --filter @dop/db db:studio",
+    "api:generate": "pnpm --filter @dop/api openapi:generate && pnpm --filter @dop/api-codegen generate && biome format --write packages/api-client",
     "ci:check": "biome ci . && turbo run typecheck"
   },
   "devDependencies": {
