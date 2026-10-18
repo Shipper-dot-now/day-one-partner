@@ -19,6 +19,7 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { authClient } from "@/lib/auth-client";
+import { ThemeMenu } from "./theme-menu";
 
 const initials = (name: string) =>
   name
@@ -64,14 +65,17 @@ export function UserMenu() {
               </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem render={<Link href="/settings/account" />}>
-              <UserRoundIcon />
-              Account settings
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => void signOut()}>
-              <LogOutIcon />
-              Sign out
-            </DropdownMenuItem>
+            <DropdownMenuGroup>
+              <DropdownMenuItem render={<Link href="/settings/account" />}>
+                <UserRoundIcon />
+                Account settings
+              </DropdownMenuItem>
+              <ThemeMenu />
+              <DropdownMenuItem onClick={() => void signOut()}>
+                <LogOutIcon />
+                Sign out
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>
