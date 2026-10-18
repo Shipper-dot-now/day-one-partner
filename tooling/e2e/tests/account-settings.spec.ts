@@ -28,16 +28,6 @@ test("account settings works before workspace creation and validates changes", a
   await page.reload();
   await expect(page.getByLabel("Your name")).toHaveValue("Ada Lovelace");
 
-  await page.getByLabel("New email address").fill("invalid");
-  await page.getByRole("button", { name: "Change email" }).click();
-  await expect(page.getByText("Enter a valid email address.")).toBeVisible();
-  await page.getByLabel("New email address").fill(uniqueEmail("new-address"));
-  await page.getByRole("button", { name: "Change email" }).click();
-  await expect(
-    page.getByRole("status").filter({ hasText: "Check your new inbox" }),
-  ).toBeVisible();
-  await expect(page.getByText(`Current email: ${email}`)).toBeVisible();
-
   const other = await browser.newContext();
   const otherPage = await other.newPage();
   await otherPage.goto("http://localhost:3200/sign-in");
@@ -97,6 +87,37 @@ test("account settings works before workspace creation and validates changes", a
   });
 });
 
+test("email is disabled and direct email-change requests are rejected", async ({
+  page,
+}) => {
+  const email = uniqueEmail("fixed-email");
+  await signUp(page, { name: "Ada", email });
+  await expect(page).toHaveURL(/\/onboarding$/);
+  await page.goto("/settings/account");
+  await expect(
+    page.getByLabel("Email address", { exact: true }),
+  ).toBeDisabled();
+  await expect(page.getByLabel("Email address", { exact: true })).toHaveValue(
+    email,
+  );
+  await expect(page.getByRole("button", { name: "Change email" })).toHaveCount(
+    0,
+  );
+  const emailChange = await page.request.post("/api/auth/change-email", {
+    headers: { Origin: new URL(page.url()).origin },
+    data: { newEmail: uniqueEmail("new-address") },
+  });
+  expect(emailChange.status()).toBe(400);
+  expect(await emailChange.json()).toMatchObject({
+    code: "CHANGE_EMAIL_DISABLED",
+  });
+
+  await page.reload();
+  await expect(page.getByLabel("Email address", { exact: true })).toHaveValue(
+    email,
+  );
+});
+
 test("user menu opens account settings and signed-out visitors must sign in", async ({
   page,
 }) => {
@@ -139,7 +160,7 @@ test("Google-only users can request a password instead of changing a missing one
   await expect(page).toHaveURL("/forgot-password");
 });
 
-test("invalid email verification links explain how to retry", async ({
+test("invalid email verification links show an error and keep email disabled", async ({
   page,
 }) => {
   await signUp(page, { name: "Ada", email: uniqueEmail("email-error") });
@@ -148,7 +169,10 @@ test("invalid email verification links explain how to retry", async ({
   await expect(
     page.getByRole("alert").filter({ hasText: "This email verification link" }),
   ).toHaveText(/This email verification link is invalid or has expired/);
+  await expect(page.getByRole("button", { name: "Change email" })).toHaveCount(
+    0,
+  );
   await expect(
-    page.getByRole("button", { name: "Change email" }),
-  ).toBeVisible();
+    page.getByLabel("Email address", { exact: true }),
+  ).toBeDisabled();
 });

@@ -78,67 +78,33 @@ it("updates only the signed-in name and validates its length", async () => {
 });
 
 it.each([false, true])(
-  "verifies the new address before changing email (verified=%s)",
+  "rejects email changes without sending verification (verified=%s)",
   async (verified) => {
     const cookie = await signUp(t.app, "ada@example.test");
     await t.deps.db
       .update(authTables.user)
       .set({ emailVerified: verified })
       .where(eq(authTables.user.email, "ada@example.test"));
+    const before = t.sentEmails.length;
     const response = await post(
       "change-email",
-      {
-        newEmail: "new@example.test",
-        callbackURL: `${WEB_URL}/settings/account`,
-      },
+      { newEmail: "new@example.test" },
       cookie,
     );
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      code: "CHANGE_EMAIL_DISABLED",
+    });
+    expect(t.sentEmails).toHaveLength(before);
     expect(await session(cookie)).toMatchObject({
-      user: { email: "ada@example.test" },
+      user: { email: "ada@example.test", emailVerified: verified },
     });
-    const email = t.sentEmails.find(
-      (message) => message.to === "new@example.test",
-    );
-    const link = email?.text.match(/https?:\/\/\S+/)?.[0];
-    if (!link) throw new Error("Change-email verification link missing");
-    const url = new URL(link);
-    const verify = await t.app.request(`${url.pathname}${url.search}`, {
-      headers: { Cookie: cookie },
+    const user = await t.deps.db.query.user.findFirst({
+      where: (table) => eq(table.email, "ada@example.test"),
     });
-    expect(verify.status).toBe(302);
-    expect(verify.headers.get("location")).toBe(`${WEB_URL}/settings/account`);
-    expect(await session(cookie)).toMatchObject({
-      user: { email: "new@example.test", emailVerified: true },
-    });
+    expect(user?.emailVerified).toBe(verified);
   },
 );
-
-it("rejects invalid emails and leaves duplicate email accounts unchanged", async () => {
-  const cookie = await signUp(t.app, "ada@example.test");
-  await signUp(t.app, "taken@example.test");
-  expect(
-    (await post("change-email", { newEmail: "invalid" }, cookie)).status,
-  ).toBe(400);
-  const before = t.sentEmails.length;
-  expect(
-    (await post("change-email", { newEmail: "taken@example.test" }, cookie))
-      .status,
-  ).toBe(200);
-  expect(t.sentEmails).toHaveLength(before);
-  expect(await session(cookie)).toMatchObject({
-    user: { email: "ada@example.test" },
-  });
-  expect(
-    (
-      await post(
-        "change-email",
-        { newEmail: "new@example.test", callbackURL: "https://evil.example" },
-        cookie,
-      )
-    ).status,
-  ).toBe(403);
-});
 
 it("checks the current password and revokes all other sessions", async () => {
   const email = "ada@example.test";

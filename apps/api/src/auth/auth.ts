@@ -62,7 +62,7 @@ export function createAuth({ db, secret, webUrl, mailer, google }: AuthDeps) {
       ? { google: { ...google, prompt: "select_account" } }
       : {},
     account: { encryptOAuthTokens: true },
-    user: { changeEmail: { enabled: true } },
+    user: { changeEmail: { enabled: false } },
     hooks: { before: validateProfileUpdate },
     // Better Auth skips its origin and callback-URL checks when
     // NODE_ENV=test; keep them on so tests exercise what production runs.

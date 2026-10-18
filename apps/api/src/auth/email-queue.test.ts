@@ -76,17 +76,17 @@ it("persists verification, reset and invitation messages before responding", asy
   expect(reset?.data.expiresAt).toBe(record?.expiresAt.toISOString());
 });
 
-it("queues email-change verification to the requested address", async () => {
+it("does not queue verification for disabled email changes", async () => {
   const cookie = await signUp(t.app, "current@example.test");
   const response = await post(
     "change-email",
     { newEmail: "changed@example.test" },
     cookie,
   );
-  expect(response.status).toBe(200);
+  expect(response.status).toBe(400);
   const queued = await t.deps.boss.findJobs<Email>(jobs.email.name);
-  const changed = queued.find((job) => job.data.to === "changed@example.test");
-  expect(changed?.data.template.kind).toBe("verification");
+  expect(queued).toHaveLength(1);
+  expect(queued[0]?.data.to).toBe("current@example.test");
 });
 
 it("returns failure when durable email enqueue fails", async () => {

@@ -31,10 +31,10 @@ function AccountSettings() {
       </div>
       <PageHeader
         title="Account settings"
-        description="Manage your name, sign-in email and password."
+        description="Update your name and password, and view your sign-in email."
       />
       {params.has("error") && (
-        <FormError error="This email verification link is invalid or has expired. Your email has not changed. Submit your new address below to request another link." />
+        <FormError error="This email verification link is invalid or has expired." />
       )}
       <ProfileForm name={session.user.name} />
       <EmailForm email={session.user.email} />

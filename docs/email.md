@@ -1,9 +1,9 @@
 # Transactional email
 
-The API queues account verification, email-change verification, password resets
-and workspace invitations in Postgres. The worker renders a shared template and
-sends it through Encharge. Both processes must use the same database, and the
-worker must be running for delivery.
+The API queues account verification, password resets and workspace invitations
+in Postgres. Sign-in email addresses cannot be changed. The worker renders a
+shared template and sends it through Encharge. Both processes must use the same
+database, and the worker must be running for delivery.
 
 ## Configuration
 
