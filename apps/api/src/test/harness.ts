@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { createDb } from "@dop/db";
+import { type RenderedEmail, renderEmail } from "@dop/email";
 import { createLogger } from "@dop/logger";
 import { createBoss, declareQueues } from "@dop/queue";
 import {
@@ -14,7 +15,7 @@ import { createApp } from "../app.ts";
 import { createAuth, type GoogleClient } from "../auth/auth.ts";
 import type { AppDeps } from "../context.ts";
 import { createStateSigner } from "../lib/signed-state.ts";
-import type { Email } from "../mailer.ts";
+import { createMailer } from "../mailer.ts";
 
 export const WEB_URL = "http://localhost:3000";
 export const WEBHOOK_SECRET = "whsec_test_secret";
@@ -32,7 +33,11 @@ export type TokenEndpoint = (body: URLSearchParams) => {
  * email delivery are replaced.
  */
 export async function createTestApp(
-  options: { tokenEndpoint?: TokenEndpoint; google?: GoogleClient } = {},
+  options: {
+    tokenEndpoint?: TokenEndpoint;
+    google?: GoogleClient;
+    queueEmails?: boolean;
+  } = {},
 ) {
   const url = inject("databaseUrl");
   const database = createDb(url, { maxConnections: 5 });
@@ -40,7 +45,7 @@ export async function createTestApp(
   await boss.start();
   await declareQueues(boss);
 
-  const sentEmails: Email[] = [];
+  const sentEmails: RenderedEmail[] = [];
   const tokenEndpoint: TokenEndpoint =
     options.tokenEndpoint ??
     (() => ({ status: 500, body: { error: "unconfigured" } }));
@@ -67,7 +72,12 @@ export async function createTestApp(
       secret: SECRET,
       webUrl: WEB_URL,
       google: options.google,
-      mailer: { send: (email) => Promise.resolve(void sentEmails.push(email)) },
+      mailer: options.queueEmails
+        ? createMailer(boss)
+        : {
+            send: (email) =>
+              Promise.resolve(void sentEmails.push(renderEmail(email))),
+          },
     }),
     stateSigner: createStateSigner(SECRET),
     urls: { web: WEB_URL },

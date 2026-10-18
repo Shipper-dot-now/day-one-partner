@@ -1,0 +1,74 @@
+# Transactional email
+
+The API queues account verification, email-change verification, password resets
+and workspace invitations in Postgres. The worker renders a shared template and
+sends it through Encharge. Both processes must use the same database, and the
+worker must be running for delivery.
+
+## Configuration
+
+Set these on the worker only. The API does not need provider credentials.
+
+| Variable | Value |
+| --- | --- |
+| `EMAIL_TRANSPORT` | `encharge` (default), or `preview` for local development and tests |
+| `ENCHARGE_API_KEY` | Encharge's transactional email API key from the account settings, not its Ingest write key |
+| `EMAIL_FROM_ADDRESS` | A sender address verified in the Encharge account |
+| `EMAIL_FROM_NAME` | Sender name; defaults to `Day One Partner` |
+
+Encharge mode requires the API key and sender address at startup. Production
+rejects preview mode. Configure the sender domain in Encharge before enabling
+delivery. There are no account flows or hosted templates to provision; the
+application sends its rendered HTML directly to the
+[transactional email endpoint](https://docs.encharge.io/transactional-email-api/reference).
+The API key goes in `X-Encharge-Token`, never a URL.
+
+For local development, copy `EMAIL_TRANSPORT=preview` from `.env.example` into
+`.env.local` and run both the API and worker. Previews appear under the repository's
+gitignored `.logs/emails/` directory. The worker logs the HTML file path, which
+you can open in a browser. It also writes a text copy. The directory uses mode
+`0700` and files use `0600`. These files contain usable account links; delete
+them when finished. Preview mode never calls Encharge.
+
+## Templates and new messages
+
+`packages/email` owns the typed `Email` contract, runtime schema, shared layout
+and template copy. Templates use the dashboard's warm paper and ledger green,
+with inline styles and a text alternative for previews/tests. Encharge accepts
+only one content format per request, so provider delivery uses HTML with a
+visible fallback link. User names, workspace names and URLs are HTML escaped.
+
+To add a message, add a named variant to `emailSchema` in `message.ts`, implement
+its copy in `templates.ts`, and add a rendering test. Call `enqueueEmail` from
+`@dop/queue`. When the caller also writes application data, enqueue inside that
+transaction with `{ db: transactionDb(tx) }`. Keep provider I/O in the worker.
+Marketing messages need a separate contract and consent policy; the current
+transport disables unsubscribe checks only for required account messages.
+
+## Delivery and failures
+
+Better Auth callbacks await durable enqueue. Better Auth owns its account and
+invitation writes, so those writes and the email job are separate transactions.
+The required-email plugin propagates enqueue failures that Better Auth normally
+catches in its task runner. An enqueue error fails the request with HTTP 503,
+but the account, reset record or invitation
+may already exist. Users can request verification/reset again or resend an
+invitation. A successful API response means queued, not delivered.
+
+Each job gets at most 12 retries, with exponential backoff starting at 30 seconds
+and capped at five minutes. Requests time out after ten seconds. Provider HTTP
+errors and network failures are retried; inspect failed jobs and fix credentials
+or sender settings when failures persist. Logs include job ID, template, attempt
+and safe HTTP status, never recipient, links, HTML, API keys or provider bodies.
+
+Account verification and reset links last one hour; invitations last 48 hours.
+Jobs carry the actual token or invitation expiry. The worker skips links with
+30 seconds or less remaining, and pending-job retention ends at link expiry.
+Completed jobs are eligible for cleanup after one hour. Queue data and local
+previews contain bearer links, so restrict database and filesystem access.
+
+Delivery is at least once. Encharge's documented endpoint offers no idempotency
+key: a timeout after acceptance or a worker crash before job completion can
+produce a duplicate email. Reset tokens remain single use, and Better Auth
+enforces verification/invitation validity. Provider acceptance does not prove
+inbox delivery; use Encharge's delivery reporting to investigate bounces.

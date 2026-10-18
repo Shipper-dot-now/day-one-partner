@@ -7,6 +7,7 @@ import {
   HandCoinsIcon,
   HouseIcon,
   type LucideIcon,
+  SettingsIcon,
   UsersIcon,
   UsersRoundIcon,
 } from "lucide-react";
@@ -34,6 +35,7 @@ const setup: NavItem[] = [
   { title: "Stripe", path: "/settings/stripe", icon: CreditCardIcon },
   { title: "Tracking", path: "/tracking", icon: CodeIcon },
   { title: "Team", path: "/team", icon: UsersIcon },
+  { title: "Settings", path: "/settings", icon: SettingsIcon },
 ];
 
 // The next phase, shown so the roadmap is visible from day one.

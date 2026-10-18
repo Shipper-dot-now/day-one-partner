@@ -14,7 +14,11 @@ beforeAll(async () => {
   boss = createBoss(url, "worker");
   await boss.start();
   await declareQueues(boss);
-  await registerJobs(boss, { db, logger: createLogger("worker", "silent") });
+  await registerJobs(boss, {
+    db,
+    logger: createLogger("worker", "silent"),
+    emailTransport: { send: () => Promise.resolve() },
+  });
 });
 beforeEach(() => resetDatabase(url));
 afterAll(async () => {

@@ -49,11 +49,7 @@ const app = createApp({
             clientSecret: env.GOOGLE_CLIENT_SECRET,
           }
         : undefined,
-    mailer: createMailer({
-      resendApiKey: env.RESEND_API_KEY,
-      from: env.EMAIL_FROM,
-      logger,
-    }),
+    mailer: createMailer(boss),
   }),
   stateSigner: createStateSigner(env.BETTER_AUTH_SECRET),
   urls: { web: env.WEB_URL },
