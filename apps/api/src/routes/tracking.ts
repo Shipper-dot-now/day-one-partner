@@ -4,6 +4,7 @@ import { cors } from "hono/cors";
 import { z } from "zod";
 import type { AppDeps, AppEnv } from "../context.ts";
 import { recordClick } from "../tracking/record-click.ts";
+import { originHost, recordSighting } from "../tracking/record-sighting.ts";
 
 const TRACKER_SOURCE = readFileSync(
   new URL("../tracking/tracker.js", import.meta.url),
@@ -18,8 +19,32 @@ const ClickRequest = z.object({
   current: z.uuid().nullish(),
 });
 
+const SeenRequest = z.object({ key: z.string().min(1).max(100) });
+
 /** Bodies over this are refused before parsing. */
 const MAX_BODY_BYTES = 8 * 1024;
+
+type ParsedBody<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: "too_large" | "invalid_json" | "invalid_request" };
+
+/** The script sends JSON as text/plain, which skips the CORS preflight. */
+function parseBody<T extends z.ZodType>(
+  raw: string,
+  schema: T,
+): ParsedBody<z.infer<T>> {
+  if (raw.length > MAX_BODY_BYTES) return { ok: false, error: "too_large" };
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return { ok: false, error: "invalid_json" };
+  }
+  const parsed = schema.safeParse(body);
+  return parsed.success
+    ? { ok: true, data: parsed.data }
+    : { ok: false, error: "invalid_request" };
+}
 
 /** The client's address as the first proxy saw it. */
 function clientIp(header: string | undefined): string | null {
@@ -43,18 +68,13 @@ export function trackingRoutes({ db, hashIp }: AppDeps) {
     )
     .use("/v1/track/*", cors({ origin: "*" }))
     .post("/v1/track/click", async (c) => {
-      // The script sends JSON as text/plain, which skips the CORS preflight.
-      const raw = await c.req.text();
-      if (raw.length > MAX_BODY_BYTES)
-        return c.json({ error: "too_large" }, 413);
-      let body: unknown;
-      try {
-        body = JSON.parse(raw);
-      } catch {
-        return c.json({ error: "invalid_json" }, 400);
+      const parsed = parseBody(await c.req.text(), ClickRequest);
+      if (!parsed.ok) {
+        return c.json(
+          { error: parsed.error },
+          parsed.error === "too_large" ? 413 : 400,
+        );
       }
-      const parsed = ClickRequest.safeParse(body);
-      if (!parsed.success) return c.json({ error: "invalid_request" }, 400);
 
       const result = await recordClick(db, {
         hashIp,
@@ -73,5 +93,25 @@ export function trackingRoutes({ db, hashIp }: AppDeps) {
         clickId: result?.clickId ?? null,
         expiresAt: result?.expiresAt.toISOString() ?? null,
       });
+    })
+    .post("/v1/track/seen", async (c) => {
+      const parsed = parseBody(await c.req.text(), SeenRequest);
+      if (!parsed.ok) {
+        return c.json(
+          { error: parsed.error },
+          parsed.error === "too_large" ? 413 : 400,
+        );
+      }
+
+      // The browser sets Origin to the page the script runs on.
+      const host = originHost(c.req.header("origin"));
+      if (host) {
+        await recordSighting(db, {
+          workspaceKey: parsed.data.key,
+          host,
+          now: new Date(),
+        });
+      }
+      return c.body(null, 204);
     });
 }

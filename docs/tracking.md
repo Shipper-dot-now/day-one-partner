@@ -56,3 +56,14 @@ or checkouts through another affiliate don't move them.
 
 The script also emits a `dayonepartner:ready` event on `window` with
 `event.detail.referral`.
+
+## 3. Check your setup
+
+The dashboard's overview has a **Check my setup** card. It confirms that:
+
+- the script is running on your program's website (the script reports in at
+  most twice a day per visitor, so open your site once after adding it);
+- Stripe is connected and its events are reaching us;
+- referral clicks are being recorded.
+
+Each failed check links to the page where you fix it.

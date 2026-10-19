@@ -102,5 +102,29 @@ export const referrals = pgTable(
   ],
 );
 
+/**
+ * A site the tracking script has loaded on, so "Check my setup" can tell a
+ * company whether the script is really on the website its links point to.
+ * One row per host, refreshed at most every few minutes.
+ */
+export const scriptSightings = pgTable(
+  "script_sightings",
+  {
+    id: uuid().primaryKey().default(sql`uuidv7()`),
+    workspaceId: text()
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    host: text().notNull(),
+    firstSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("script_sightings_workspace_host_key").on(
+      table.workspaceId,
+      table.host,
+    ),
+  ],
+);
+
 export type Click = typeof clicks.$inferSelect;
 export type Referral = typeof referrals.$inferSelect;

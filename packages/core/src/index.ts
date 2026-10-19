@@ -17,6 +17,19 @@ export {
   referralLink,
   suggestReferralCode,
 } from "./referral-code.ts";
+export {
+  CHECK_STATUSES,
+  type CheckStatus,
+  runSetupChecks,
+  SETUP_CHECK_IDS,
+  SETUP_FIXES,
+  type SetupCheck,
+  type SetupCheckId,
+  type SetupFacts,
+  type SetupFix,
+  siteHost,
+  timeAgo,
+} from "./setup-check.ts";
 export { slugify } from "./slug.ts";
 export {
   clickToKeep,

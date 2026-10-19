@@ -18,4 +18,5 @@ export {
   clicks,
   type Referral,
   referrals,
+  scriptSightings,
 } from "./schema/tracking.ts";
