@@ -68,7 +68,7 @@ async function connection(eventsCursor: string | null) {
 }
 
 /** Stripe returns descending pages, nearest the requested cursor first. */
-function page({ query }: FakeRequest): FakeResponse {
+function page({ query }: FakeRequest, available = events): FakeResponse {
   const before = query.get("ending_before");
   if (before === "evt_expired") {
     return {
@@ -80,7 +80,7 @@ function page({ query }: FakeRequest): FakeResponse {
   }
   const after = query.get("starting_after");
   const since = Number(query.get("created[gte]") ?? 0);
-  const eligible = events.filter((event) => event.created >= since);
+  const eligible = available.filter((event) => event.created >= since);
   const newer = eligible.filter((event) => !before || event.id > before);
   const older = newer.filter((event) => !after || event.id < after);
   const selected = before ? older.slice(0, 100) : older.slice(-100);
@@ -169,39 +169,54 @@ it.each([null, "evt_expired"])(
 
 it("leaves the cursor and queue untouched if fallback discovery fails", async () => {
   const row = await connection("evt_expired");
+  const available = events.slice(0, 207);
   await expect(
     sync(row.id, (request) =>
       request.query.has("starting_after")
         ? { status: 500, body: { error: { type: "api_error" } } }
-        : page(request),
+        : page(request, available),
     ),
   ).rejects.toThrow();
   expect(await stored()).toHaveLength(0);
   expect(await boss.findJobs(jobs.stripeEvent.name)).toHaveLength(0);
   expect(await cursor(row.id)).toBe("evt_expired");
-  expect(await sync(row.id)).toEqual({ status: "synced", events: 1_000 });
-  expect(await cursor(row.id)).toBe("evt_1000");
+  expect(await sync(row.id, (request) => page(request, available))).toEqual({
+    status: "synced",
+    events: 207,
+  });
+  expect(await cursor(row.id)).toBe("evt_0207");
+  expect((await stored()).map((event) => event.id)).toEqual(
+    available.map((event) => event.id),
+  );
+  expect(await boss.findJobs(jobs.stripeEvent.name)).toHaveLength(
+    available.length,
+  );
 }, 30_000);
 
 it("resumes after the last committed event when enqueue fails mid-run", async () => {
   const row = await connection(null);
+  const available = events.slice(0, 207);
+  const respond = (request: FakeRequest) => page(request, available);
   const realSend = boss.send.bind(boss);
   const send = vi.spyOn(boss, "send");
   send.mockImplementationOnce(realSend);
   send.mockRejectedValueOnce(new Error("queue unavailable"));
   try {
-    await expect(sync(row.id)).rejects.toThrow("queue unavailable");
+    await expect(sync(row.id, respond)).rejects.toThrow("queue unavailable");
   } finally {
     send.mockRestore();
   }
   expect((await stored()).map((event) => event.id)).toEqual(["evt_0001"]);
   expect(await cursor(row.id)).toBe("evt_0001");
-  expect(await sync(row.id)).toEqual({ status: "synced", events: 1_000 });
-  expect(await sync(row.id)).toEqual({ status: "synced", events: 506 });
+  expect(await sync(row.id, respond)).toEqual({
+    status: "synced",
+    events: 206,
+  });
+  expect(await cursor(row.id)).toBe("evt_0207");
   expect((await stored()).map((event) => event.id)).toEqual(
-    events.map((event) => event.id),
+    available.map((event) => event.id),
   );
   expect(await boss.findJobs(jobs.stripeEvent.name)).toHaveLength(
-    events.length,
+    available.length,
   );
 }, 30_000);
