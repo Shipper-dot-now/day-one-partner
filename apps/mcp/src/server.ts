@@ -33,7 +33,13 @@ export function createSetupServer(
 ) {
   const server = new McpServer({ name: "day-one-partner", version: "0.1.0" });
   const guide = () =>
-    readFile(new URL("../../../docs/ai-setup.md", import.meta.url), "utf8");
+    readFile(
+      new URL(
+        "../../../skills/day-one-partner-setup/SKILL.md",
+        import.meta.url,
+      ),
+      "utf8",
+    );
   server.registerResource(
     "setup_guide",
     guideUri,

@@ -1,8 +1,20 @@
-# Integrate Day One Partner with an AI coding tool
+---
+name: day-one-partner-setup
+description: Integrate Day One Partner referral tracking and Stripe attribution into a company's existing website or application. Use when adding the tracking script, passing referrals to Stripe, or verifying a Day One Partner setup.
+---
 
-Give this document to the coding tool working in your application's repository.
-It describes the current tracking and Stripe attribution contracts. Follow the
-application's own architecture, installed dependencies, and test commands.
+# Set up Day One Partner
+
+Integrate referral tracking in the company's application repository. Follow the
+application's architecture, installed dependencies, and test commands. This
+skill contains the tracking and Stripe contracts needed for the integration;
+it does not require access to the Day One Partner source repository.
+
+If the Day One Partner MCP server is available, use `get_setup_status` and
+`list_programs` to read the configured workspace's public tracker settings,
+Stripe connection, and programs. These tools require a configured session.
+Otherwise collect the same values from the dashboard. MCP availability is
+optional and its status response does not verify the deployed application.
 
 ## Collect the integration inputs
 
@@ -229,15 +241,3 @@ Report changed files, checks run, observed Stripe fields, and any manual step
 still required. Separate observed attribution from checks that could not run.
 Current event handlers implement attribution; they do not yet calculate
 commissions or pay affiliates. Do not use a commission balance as setup proof.
-
-## Source contracts
-
-Maintainers should recheck this guide when changing:
-
-- `apps/api/src/tracking/tracker.js` and `apps/api/src/routes/tracking.ts`.
-- `apps/api/src/tracking/record-click.ts` and `packages/core/src/tracking.ts`.
-- `apps/worker/src/attribution/handlers.ts` and `attribute-sale.ts`.
-- `apps/api/src/stripe/connect-with-key.ts` and the Stripe event handlers.
-
-See [tracking details](tracking.md) and [Stripe connection setup](stripe-app.md)
-for the platform-side configuration.

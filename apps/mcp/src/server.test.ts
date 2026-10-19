@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -38,7 +39,18 @@ describe("setup MCP", () => {
     );
     const result = await client.callTool({ name: "get_setup_guide" });
     expect(result.isError).not.toBe(true);
-    expect(JSON.stringify(result.content)).toContain("Stripe");
+    expect(result.content).toEqual([
+      {
+        type: "text",
+        text: await readFile(
+          new URL(
+            "../../../skills/day-one-partner-setup/SKILL.md",
+            import.meta.url,
+          ),
+          "utf8",
+        ),
+      },
+    ]);
   });
 
   it("limits requests to configured workspace and keeps session out of results", async () => {

@@ -1,6 +1,6 @@
 # Day One Partner MCP server
 
-This local stdio server gives AI coding tools the integration guide and read-only setup information for one workspace. It uses the existing API and its workspace permissions.
+This local stdio server gives AI coding tools the integration skill and read-only setup information for one workspace. It uses the existing API and its workspace permissions.
 
 From the repository root, install dependencies with `pnpm install`. Configure an MCP client to run `node` with the absolute path to `apps/mcp/src/index.ts`. Node 24.11 or newer is required. For example:
 
@@ -21,6 +21,8 @@ From the repository root, install dependencies with `pnpm install`. Configure an
 ```
 
 Use your actual dashboard origin. The dashboard proxies API requests. For local development, the API origin is `http://localhost:3001` and the web origin is `http://localhost:3000`.
+
+The instructions come from [the installable setup skill](../../skills/day-one-partner-setup/SKILL.md), which can also be copied into a client application without running this server.
 
 The `setup_guide` resource at `day-one-partner://setup/guide` and `get_setup_guide` tool work without a session. To enable `list_programs` and `get_setup_status`, supply `DOP_SESSION_COOKIE` through your MCP client's protected environment configuration. Its value is the Cookie header for an existing signed-in Better Auth session. Treat it as a password: keep it out of source control, prompts and logs. Expired sessions must be replaced by signing in again. The server does not support API keys or a separate login flow.
 
