@@ -29,21 +29,43 @@ export class StripeConnectionInactiveError extends Error {
 
 export type StripeConnectionStore = ReturnType<typeof createConnectionStore>;
 
+export type RevocationReason = NonNullable<
+  StripeConnection["revocationReason"]
+>;
+
 /**
- * Marks an install revoked, e.g. after the user uninstalls the app. Needs
- * only the database, so the worker can act on uninstall events without
- * holding Stripe credentials. Returns whether an active install changed.
+ * Ends a connection and deletes its credentials: the company disconnected,
+ * uninstalled the app, or Stripe stopped accepting the key. Needs only the
+ * database, so the worker can act on uninstall events without holding
+ * Stripe credentials. Returns whether an active connection ended.
  */
 export async function revokeConnection(
   db: Executor,
-  input: { stripeAccountId: string; livemode: boolean; at: Date },
+  input: {
+    by: { stripeAccountId: string } | { workspaceId: string };
+    livemode: boolean;
+    reason: RevocationReason;
+    at: Date;
+  },
 ): Promise<boolean> {
+  const owner =
+    "workspaceId" in input.by
+      ? eq(stripeConnections.workspaceId, input.by.workspaceId)
+      : eq(stripeConnections.stripeAccountId, input.by.stripeAccountId);
   const revoked = await db
     .update(stripeConnections)
-    .set({ status: "revoked", revokedAt: input.at })
+    .set({
+      status: "revoked",
+      revocationReason: input.reason,
+      revokedAt: input.at,
+      accessTokenCiphertext: null,
+      accessTokenExpiresAt: null,
+      refreshTokenCiphertext: null,
+      apiKeyCiphertext: null,
+    })
     .where(
       and(
-        eq(stripeConnections.stripeAccountId, input.stripeAccountId),
+        owner,
         eq(stripeConnections.livemode, input.livemode),
         eq(stripeConnections.status, "active"),
       ),
@@ -72,54 +94,81 @@ export function createConnectionStore(deps: {
   const store: StoreDeps = { now: () => new Date(), ...deps };
   return {
     save: (input: SaveInput) => saveConnection(store, input),
+    saveKey: (input: SaveKeyInput) => saveKeyConnection(store, input),
     findForWorkspace: (workspaceId: string, livemode: boolean) =>
       findConnection(store.db, { workspaceId }, livemode),
     findByAccount: (stripeAccountId: string, livemode: boolean) =>
       findConnection(store.db, { stripeAccountId }, livemode),
-    revoke: (stripeAccountId: string, livemode: boolean) =>
+    /** The company chose to disconnect the workspace's Stripe account. */
+    disconnect: (workspaceId: string, livemode: boolean) =>
       revokeConnection(store.db, {
-        stripeAccountId,
+        by: { workspaceId },
         livemode,
+        reason: "disconnected",
         at: store.now(),
       }),
-    accessToken: (connectionId: string) =>
-      issueAccessToken(store, connectionId),
+    /** A key that can call Stripe for this connection, whichever method. */
+    credential: (connectionId: string) => issueCredential(store, connectionId),
   };
 }
 
 type SaveInput = { workspaceId: string; userId: string; token: StripeAppToken };
 
+type SaveKeyInput = {
+  workspaceId: string;
+  userId: string;
+  stripeAccountId: string;
+  livemode: boolean;
+  apiKey: string;
+  /** The newest event when connecting; fetching starts after it. */
+  eventsCursor: string | null;
+};
+
+type ConnectionValues = Omit<
+  typeof stripeConnections.$inferInsert,
+  "id" | "workspaceId" | "livemode"
+>;
+
+/** The credentials each method stores; the other method's are cleared. */
+const noCredentials = {
+  revocationReason: null,
+  accessTokenCiphertext: null,
+  accessTokenExpiresAt: null,
+  refreshTokenCiphertext: null,
+  apiKeyCiphertext: null,
+  eventsCursor: null,
+  eventsSyncedAt: null,
+};
+
 /**
- * Records an install for the workspace, replacing any earlier one in the
- * same mode. One Stripe account belongs to at most one workspace.
+ * Records a connection for the workspace, replacing any earlier one in the
+ * same mode (an app install replaces a key and vice versa). One Stripe
+ * account belongs to at most one workspace.
  */
-async function saveConnection(
-  { db, cipher, now }: StoreDeps,
-  { workspaceId, userId, token }: SaveInput,
+async function upsertConnection(
+  db: Database,
+  input: {
+    workspaceId: string;
+    livemode: boolean;
+    values: ConnectionValues & { stripeAccountId: string };
+  },
 ): Promise<StripeConnection> {
+  const { workspaceId, livemode, values } = input;
   const [elsewhere] = await db
     .select({ id: stripeConnections.id })
     .from(stripeConnections)
     .where(
       and(
-        eq(stripeConnections.stripeAccountId, token.stripeAccountId),
-        eq(stripeConnections.livemode, token.livemode),
+        eq(stripeConnections.stripeAccountId, values.stripeAccountId),
+        eq(stripeConnections.livemode, livemode),
         ne(stripeConnections.workspaceId, workspaceId),
       ),
     );
-  if (elsewhere) throw new StripeAccountInUseError(token.stripeAccountId);
+  if (elsewhere) throw new StripeAccountInUseError(values.stripeAccountId);
 
-  const values = {
-    stripeAccountId: token.stripeAccountId,
-    status: "active" as const,
-    connectedByUserId: userId,
-    connectedAt: now(),
-    revokedAt: null,
-    ...tokenColumns(cipher, token),
-  };
   const [connection] = await db
     .insert(stripeConnections)
-    .values({ workspaceId, livemode: token.livemode, ...values })
+    .values({ workspaceId, livemode, ...values })
     .onConflictDoUpdate({
       target: [stripeConnections.workspaceId, stripeConnections.livemode],
       set: values,
@@ -128,6 +177,47 @@ async function saveConnection(
   if (!connection)
     throw new Error("Saving the Stripe connection returned no row");
   return connection;
+}
+
+function saveConnection(
+  { db, cipher, now }: StoreDeps,
+  { workspaceId, userId, token }: SaveInput,
+): Promise<StripeConnection> {
+  return upsertConnection(db, {
+    workspaceId,
+    livemode: token.livemode,
+    values: {
+      ...noCredentials,
+      ...tokenColumns(cipher, token),
+      method: "app",
+      stripeAccountId: token.stripeAccountId,
+      status: "active",
+      connectedByUserId: userId,
+      connectedAt: now(),
+      revokedAt: null,
+    },
+  });
+}
+
+function saveKeyConnection(
+  { db, cipher, now }: StoreDeps,
+  input: SaveKeyInput,
+): Promise<StripeConnection> {
+  return upsertConnection(db, {
+    workspaceId: input.workspaceId,
+    livemode: input.livemode,
+    values: {
+      ...noCredentials,
+      method: "restricted_key",
+      apiKeyCiphertext: cipher.encrypt(input.apiKey),
+      eventsCursor: input.eventsCursor,
+      stripeAccountId: input.stripeAccountId,
+      status: "active",
+      connectedByUserId: input.userId,
+      connectedAt: now(),
+      revokedAt: null,
+    },
+  });
 }
 
 async function findConnection(
@@ -147,11 +237,12 @@ async function findConnection(
 }
 
 /**
- * Returns a usable access token. Refreshing rotates the refresh token, so the
- * row stays locked for the whole refresh: two concurrent refreshes would
- * otherwise leave one of them holding a dead refresh token.
+ * Returns a key that can call Stripe for the connection: the stored
+ * restricted key, or an app access token. Refreshing a token rotates the
+ * refresh token, so the row stays locked for the whole refresh: two
+ * concurrent refreshes would otherwise leave one holding a dead token.
  */
-function issueAccessToken(
+function issueCredential(
   { db, cipher, oauth, now }: StoreDeps,
   connectionId: string,
 ): Promise<string> {
@@ -164,16 +255,28 @@ function issueAccessToken(
     if (connection?.status !== "active") {
       throw new StripeConnectionInactiveError(connectionId);
     }
-
-    const remainingMs =
-      connection.accessTokenExpiresAt.getTime() - now().getTime();
-    if (remainingMs > REFRESH_MARGIN_MS) {
-      return cipher.decrypt(connection.accessTokenCiphertext);
+    if (connection.apiKeyCiphertext) {
+      return cipher.decrypt(connection.apiKeyCiphertext);
+    }
+    const {
+      accessTokenCiphertext,
+      accessTokenExpiresAt,
+      refreshTokenCiphertext,
+    } = connection;
+    if (
+      !accessTokenCiphertext ||
+      !accessTokenExpiresAt ||
+      !refreshTokenCiphertext
+    ) {
+      throw new Error(`Stripe connection ${connectionId} has no credentials`);
     }
 
-    const token = await oauth.refresh(
-      cipher.decrypt(connection.refreshTokenCiphertext),
-    );
+    const remainingMs = accessTokenExpiresAt.getTime() - now().getTime();
+    if (remainingMs > REFRESH_MARGIN_MS) {
+      return cipher.decrypt(accessTokenCiphertext);
+    }
+
+    const token = await oauth.refresh(cipher.decrypt(refreshTokenCiphertext));
     await tx
       .update(stripeConnections)
       .set(tokenColumns(cipher, token))

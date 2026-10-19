@@ -1,6 +1,7 @@
 import { createDb } from "@dop/db";
 import { createLogger, exitOnFatalErrors } from "@dop/logger";
 import { createBoss, declareQueues } from "@dop/queue";
+import { createTokenCipher } from "@dop/stripe";
 import { loadEnv } from "./env.ts";
 import { registerJobs } from "./jobs.ts";
 
@@ -17,7 +18,12 @@ boss.on("error", (error) => logger.error({ err: error }, "pg-boss error"));
 
 await boss.start();
 await declareQueues(boss);
-await registerJobs(boss, { db: database.db, logger });
+await registerJobs(boss, {
+  db: database.db,
+  logger,
+  boss,
+  cipher: createTokenCipher(env.TOKEN_ENCRYPTION_KEY),
+});
 logger.info("worker started");
 
 // Railway sends SIGTERM on deploy: stop fetching new jobs and give running

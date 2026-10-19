@@ -1,6 +1,6 @@
 "use client";
 
-import { dataOrThrow } from "@dop/api-client";
+import { dataOrThrow, type Schemas } from "@dop/api-client";
 import { useMutation } from "@tanstack/react-query";
 import {
   CheckCircle2Icon,
@@ -20,26 +20,40 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { api, type StripeConnection } from "@/lib/api";
+import { api } from "@/lib/api";
+import { DisconnectStripe } from "./disconnect-stripe";
 import { useCanManage, useStripeConnection } from "./queries";
+import { StripeKeyForm } from "./stripe-key-form";
+
+type StripeConnection = Schemas["StripeConnection"];
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
+const methodLabels: Record<StripeConnection["method"], string> = {
+  app: "Stripe App",
+  restricted_key: "Restricted key",
+};
+
 function ConnectionDetails({ connection }: { connection: StripeConnection }) {
+  const details = [
+    { label: "Account", value: connection.stripeAccountId, mono: true },
+    { label: "Mode", value: connection.livemode ? "Live" : "Test" },
+    { label: "Connected with", value: methodLabels[connection.method] },
+    {
+      label: "Since",
+      value: dateFormat.format(new Date(connection.connectedAt)),
+    },
+  ];
   return (
-    <dl className="grid gap-3 text-sm sm:grid-cols-3">
-      <div>
-        <dt className="text-muted-foreground">Account</dt>
-        <dd className="font-mono">{connection.stripeAccountId}</dd>
-      </div>
-      <div>
-        <dt className="text-muted-foreground">Mode</dt>
-        <dd>{connection.livemode ? "Live" : "Test"}</dd>
-      </div>
-      <div>
-        <dt className="text-muted-foreground">Connected</dt>
-        <dd>{dateFormat.format(new Date(connection.connectedAt))}</dd>
-      </div>
+    <dl className="grid gap-3 text-sm sm:grid-cols-4">
+      {details.map((detail) => (
+        <div key={detail.label}>
+          <dt className="text-muted-foreground">{detail.label}</dt>
+          <dd className={detail.mono ? "font-mono" : undefined}>
+            {detail.value}
+          </dd>
+        </div>
+      ))}
     </dl>
   );
 }
@@ -58,17 +72,39 @@ function StatusBadge({ connection }: { connection: StripeConnection | null }) {
   return <Badge variant="secondary">Not connected</Badge>;
 }
 
-function connectLabel(
-  pending: boolean,
-  connection: StripeConnection | null | undefined,
-) {
-  if (pending) return "Opening Stripe…";
-  return connection ? "Reconnect Stripe" : "Connect Stripe";
+const revocations: Record<
+  NonNullable<StripeConnection["revocationReason"]>,
+  { title: string; detail: string }
+> = {
+  disconnected: {
+    title: "Stripe was disconnected",
+    detail: "New sales aren't being tracked. Connect again to resume.",
+  },
+  uninstalled: {
+    title: "The app was removed from Stripe",
+    detail: "New sales aren't being tracked. Connect again to resume.",
+  },
+  key_rejected: {
+    title: "Stripe stopped accepting the key",
+    detail:
+      "It was probably deleted or rolled in Stripe. Paste a new key to resume tracking.",
+  },
+};
+
+function Revoked({ connection }: { connection: StripeConnection }) {
+  const { title, detail } =
+    revocations[connection.revocationReason ?? "disconnected"];
+  return (
+    <Alert variant="destructive">
+      <TriangleAlertIcon />
+      <AlertTitle>{title}</AlertTitle>
+      <AlertDescription>{detail}</AlertDescription>
+    </Alert>
+  );
 }
 
-export function StripeConnectionCard({ workspaceId }: { workspaceId: string }) {
-  const { data: connection, isPending } = useStripeConnection(workspaceId);
-  const canManage = useCanManage(workspaceId);
+/** The one-click option: install our Stripe App. */
+function AppOption({ workspaceId }: { workspaceId: string }) {
   const connect = useMutation({
     mutationFn: () =>
       dataOrThrow(
@@ -80,8 +116,48 @@ export function StripeConnectionCard({ workspaceId }: { workspaceId: string }) {
     onError: () =>
       toast.error("Couldn't start the Stripe connection. Try again."),
   });
+  return (
+    <section className="space-y-2">
+      <h3 className="font-medium text-sm">Install the Stripe App</h3>
+      <p className="text-muted-foreground text-sm">
+        One click: approve read-only access in Stripe and you&apos;re done.
+      </p>
+      <Button onClick={() => connect.mutate()} disabled={connect.isPending}>
+        {connect.isPending ? "Opening Stripe…" : "Install the app"}
+      </Button>
+    </section>
+  );
+}
 
-  if (isPending) return <Skeleton className="h-52 w-full" />;
+function ConnectOptions({
+  workspaceId,
+  setup,
+}: {
+  workspaceId: string;
+  setup: Schemas["StripeKeySetup"];
+}) {
+  return (
+    <div className="grid gap-6 border-t pt-6 lg:grid-cols-[1fr_auto_1.4fr]">
+      <AppOption workspaceId={workspaceId} />
+      <div className="flex items-center gap-3 text-muted-foreground text-xs lg:flex-col">
+        <span className="h-px flex-1 bg-border lg:h-auto lg:w-px" />
+        or
+        <span className="h-px flex-1 bg-border lg:h-auto lg:w-px" />
+      </div>
+      <section className="space-y-2">
+        <h3 className="font-medium text-sm">Paste a restricted key</h3>
+        <StripeKeyForm workspaceId={workspaceId} setup={setup} />
+      </section>
+    </div>
+  );
+}
+
+export function StripeConnectionCard({ workspaceId }: { workspaceId: string }) {
+  const { data, isPending } = useStripeConnection(workspaceId);
+  const canManage = useCanManage(workspaceId);
+
+  if (isPending || !data) return <Skeleton className="h-52 w-full" />;
+  const { connection, keySetup } = data;
   const active = connection?.status === "active";
 
   return (
@@ -97,23 +173,21 @@ export function StripeConnectionCard({ workspaceId }: { workspaceId: string }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <StatusBadge connection={connection ?? null} />
+        <StatusBadge connection={connection} />
         {connection && <ConnectionDetails connection={connection} />}
         {connection?.status === "revoked" && (
-          <Alert variant="destructive">
-            <TriangleAlertIcon />
-            <AlertTitle>The app was removed from Stripe</AlertTitle>
-            <AlertDescription>
-              Sales aren&apos;t being tracked. Reconnect to resume.
-            </AlertDescription>
-          </Alert>
+          <Revoked connection={connection} />
+        )}
+        {canManage && !active && (
+          <ConnectOptions workspaceId={workspaceId} setup={keySetup} />
         )}
       </CardContent>
-      {canManage && !active && (
+      {canManage && connection && active && (
         <CardFooter>
-          <Button onClick={() => connect.mutate()} disabled={connect.isPending}>
-            {connectLabel(connect.isPending, connection)}
-          </Button>
+          <DisconnectStripe
+            workspaceId={workspaceId}
+            method={connection.method}
+          />
         </CardFooter>
       )}
       {!canManage && !active && (

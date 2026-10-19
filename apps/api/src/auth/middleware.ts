@@ -1,7 +1,12 @@
 import { type Database, member } from "@dop/db";
 import { and, eq } from "drizzle-orm";
 import { createMiddleware } from "hono/factory";
-import type { AppEnv, WorkspaceEnv, WorkspaceRole } from "../context.ts";
+import type {
+  AppEnv,
+  SignedInEnv,
+  WorkspaceEnv,
+  WorkspaceRole,
+} from "../context.ts";
 import type { Auth } from "./auth.ts";
 
 /** Attaches the caller's Better Auth session (or null) to every request. */
@@ -10,6 +15,14 @@ export const session = (auth: Auth) =>
     c.set("session", await auth.api.getSession({ headers: c.req.raw.headers }));
     await next();
   });
+
+/** Rejects anonymous callers; for routes that aren't tied to a workspace. */
+export const requireUser = createMiddleware<SignedInEnv>(async (c, next) => {
+  const current = c.get("session");
+  if (!current) return c.json({ error: "unauthenticated" }, 401);
+  c.set("session", current);
+  await next();
+});
 
 /** Roles held by a user in a workspace; empty if they are not a member. */
 export async function workspaceRoles(

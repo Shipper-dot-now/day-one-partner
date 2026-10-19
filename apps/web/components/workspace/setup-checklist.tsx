@@ -44,7 +44,7 @@ function StepRow({ step, number }: { step: Step; number: number }) {
 
 /** The three things a company does before launching its program. */
 export function SetupChecklist({ workspaceId }: { workspaceId: string }) {
-  const { data: connection } = useStripeConnection(workspaceId);
+  const connection = useStripeConnection(workspaceId).data?.connection;
   const { data: workspace } = useWorkspace(workspaceId);
   const base = `/workspaces/${workspaceId}`;
   const teamInvited =

@@ -1,0 +1,106 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  index,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { affiliates, programs, referralCodes } from "./affiliates.ts";
+import { organization } from "./auth.ts";
+import { providerEvents } from "./events.ts";
+
+/**
+ * A visit through an affiliate's link, recorded by the tracking script. Its
+ * id is what the visitor's browser remembers and hands to Stripe, so a sale
+ * can be traced to the exact click. IPs are stored only as a keyed hash:
+ * enough to spot repeats and self-referrals, not to identify anyone.
+ */
+export const clicks = pgTable(
+  "clicks",
+  {
+    id: uuid().primaryKey().default(sql`uuidv7()`),
+    workspaceId: text()
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    programId: uuid()
+      .notNull()
+      .references(() => programs.id, { onDelete: "cascade" }),
+    affiliateId: uuid()
+      .notNull()
+      .references(() => affiliates.id, { onDelete: "cascade" }),
+    referralCodeId: uuid()
+      .notNull()
+      .references(() => referralCodes.id, { onDelete: "cascade" }),
+    landingUrl: text(),
+    referrer: text(),
+    ipHash: text(),
+    userAgent: text(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("clicks_workspace_created_idx").on(
+      table.workspaceId,
+      table.createdAt,
+    ),
+    index("clicks_affiliate_ip_created_idx").on(
+      table.affiliateId,
+      table.ipHash,
+      table.createdAt,
+    ),
+  ],
+);
+
+/**
+ * Who referred a paying customer: the link between a Stripe customer (or,
+ * for a guest checkout, a single payment) and the affiliate credited for
+ * it. Written once, at the first conversion, and never changed, so later
+ * clicks can't steal a customer and commissions stay with one affiliate.
+ */
+export const referrals = pgTable(
+  "referrals",
+  {
+    id: uuid().primaryKey().default(sql`uuidv7()`),
+    workspaceId: text()
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    programId: uuid()
+      .notNull()
+      .references(() => programs.id, { onDelete: "cascade" }),
+    affiliateId: uuid()
+      .notNull()
+      .references(() => affiliates.id, { onDelete: "cascade" }),
+    /** Null when the sale came through a bare code, not a recorded click. */
+    clickId: uuid().references(() => clicks.id, { onDelete: "set null" }),
+    livemode: boolean().notNull(),
+    stripeCustomerId: text(),
+    stripePaymentIntentId: text(),
+    source: text({
+      enum: ["checkout", "customer_metadata", "subscription_metadata"],
+    }).notNull(),
+    /** The Stripe event that created the referral, for auditing. */
+    providerEventId: uuid().references(() => providerEvents.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("referrals_customer_key")
+      .on(table.workspaceId, table.livemode, table.stripeCustomerId)
+      .where(sql`${table.stripeCustomerId} is not null`),
+    uniqueIndex("referrals_payment_intent_key")
+      .on(table.workspaceId, table.livemode, table.stripePaymentIntentId)
+      .where(sql`${table.stripePaymentIntentId} is not null`),
+    index("referrals_affiliate_idx").on(table.affiliateId),
+    check(
+      "referrals_subject_check",
+      sql`${table.stripeCustomerId} is not null or ${table.stripePaymentIntentId} is not null`,
+    ),
+  ],
+);
+
+export type Click = typeof clicks.$inferSelect;
+export type Referral = typeof referrals.$inferSelect;
