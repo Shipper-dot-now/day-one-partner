@@ -15,6 +15,12 @@ export const emailSchema = z.object({
   template: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("verification"), name: z.string(), actionUrl }),
     z.object({
+      kind: z.literal("affiliate-approved"),
+      name: z.string(),
+      programName: z.string(),
+      actionUrl,
+    }),
+    z.object({
       kind: z.literal("password-reset"),
       name: z.string(),
       actionUrl,

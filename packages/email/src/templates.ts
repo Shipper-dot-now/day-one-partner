@@ -10,6 +10,14 @@ export type EmailCopy = {
 
 export function emailCopy(template: Email["template"]): EmailCopy {
   switch (template.kind) {
+    case "affiliate-approved":
+      return {
+        subject: `You're approved for ${template.programName.replace(/[\r\n]/g, " ")}`,
+        title: "Your application is approved",
+        introduction: `Hi ${template.name}, you can now share your referral link for ${template.programName}.`,
+        action: "View your referral link",
+        note: "Sign in to your affiliate portal to find your link and program details.",
+      };
     case "verification":
       return {
         subject: "Verify your email for Day One Partner",

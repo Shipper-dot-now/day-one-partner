@@ -13,6 +13,10 @@ import {
   referralCodes,
 } from "@dop/db";
 import { and, eq } from "drizzle-orm";
+import {
+  type ApprovalEmailDeps,
+  queueApprovalEmail,
+} from "./approval-email.ts";
 
 /**
  * Enrolls a user in a program, or returns their existing membership if
@@ -28,6 +32,7 @@ export function applyToProgram(
     note: string | null;
     now: Date;
   },
+  notifications: ApprovalEmailDeps,
 ): Promise<Affiliate> {
   const { program, user, note, now } = input;
   const approved = program.approval === "auto";
@@ -53,6 +58,12 @@ export function applyToProgram(
       affiliateId: created.id,
       base: suggestReferralCode(user.name),
     });
+    if (approved)
+      await queueApprovalEmail(tx, notifications, {
+        affiliateId: created.id,
+        workspaceId: program.workspaceId,
+        now,
+      });
     return created;
   });
 }
@@ -111,6 +122,7 @@ export function decideOnAffiliate(
     decidedByUserId: string;
     now: Date;
   },
+  notifications: ApprovalEmailDeps,
 ): Promise<DecisionResult> {
   return db.transaction(async (tx) => {
     const where = and(
@@ -136,6 +148,12 @@ export function decideOnAffiliate(
       })
       .where(where)
       .returning();
+    if (affiliate && status === "approved")
+      await queueApprovalEmail(tx, notifications, {
+        affiliateId: affiliate.id,
+        workspaceId: input.workspaceId,
+        now: input.now,
+      });
     return affiliate
       ? { ok: true, affiliate }
       : { ok: false, reason: "not_found" };

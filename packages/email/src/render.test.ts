@@ -76,3 +76,21 @@ describe("template boundary", () => {
     expect(emailSchema.safeParse(input).success).toBe(false);
   });
 });
+
+it("renders approval without suggesting its portal link expires", () => {
+  const email = renderEmail({
+    ...base,
+    template: {
+      kind: "affiliate-approved",
+      name: "<Ada & Bob>",
+      programName: "Acme\r\nPartners <script>",
+      actionUrl: "https://app.example.test/portal",
+    },
+  });
+  expect(email.subject).not.toMatch(/[\r\n]/);
+  expect(email.html).toContain("&lt;Ada &amp; Bob&gt;");
+  expect(email.html).toContain("Partners &lt;script&gt;");
+  expect(email.html).not.toContain("This link expires");
+  expect(email.text).not.toContain("This link expires");
+  expect(email.text).toContain("https://app.example.test/portal");
+});

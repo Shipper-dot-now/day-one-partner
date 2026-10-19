@@ -1,9 +1,10 @@
 # Transactional email
 
-The API queues account verification, password resets and workspace invitations
-in Postgres. Sign-in email addresses cannot be changed. The worker renders a
-shared template and sends it through Encharge. Both processes must use the same
-database, and the worker must be running for delivery.
+The API queues account verification, password resets, workspace invitations and
+affiliate approval notifications in Postgres. Sign-in email addresses cannot be
+changed. The worker renders a shared template and sends it through Encharge.
+Both processes must use the same database, and the worker must be running for
+delivery.
 
 ## Configuration
 
@@ -43,7 +44,20 @@ its copy in `templates.ts`, and add a rendering test. Call `enqueueEmail` from
 `@dop/queue`. When the caller also writes application data, enqueue inside that
 transaction with `{ db: transactionDb(tx) }`. Keep provider I/O in the worker.
 Marketing messages need a separate contract and consent policy; the current
-transport disables unsubscribe checks only for required account messages.
+transport disables unsubscribe checks for these transactional messages.
+
+## Affiliate approvals
+
+New auto-approved applications and manual approvals queue a notification for the
+affiliate. The message links to `/portal`, where they can find their referral
+link. Repeated applications or approval requests do not create another message.
+Approving a previously rejected or suspended affiliate sends a new notification.
+Pending applications, rejections and suspensions do not send email.
+
+Approval changes, referral-code creation and notification enqueue share the same
+database transaction. If enqueue fails, the request fails and its changes roll
+back; retrying can complete the approval. Notification jobs have a seven-day
+delivery deadline. The portal link itself does not expire.
 
 ## Delivery and failures
 
@@ -64,6 +78,7 @@ and safe HTTP status, never recipient, links, HTML, API keys or provider bodies.
 Account verification and reset links last one hour; invitations last 48 hours.
 Jobs carry the actual token or invitation expiry. The worker skips links with
 30 seconds or less remaining, and pending-job retention ends at link expiry.
+Approval jobs use the same cutoff against their delivery deadline.
 Completed jobs are eligible for cleanup after one hour. Queue data and local
 previews contain bearer links, so restrict database and filesystem access.
 
