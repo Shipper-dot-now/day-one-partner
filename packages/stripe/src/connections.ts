@@ -62,6 +62,8 @@ export async function revokeConnection(
       accessTokenExpiresAt: null,
       refreshTokenCiphertext: null,
       apiKeyCiphertext: null,
+      eventsRecoveryCursor: null,
+      eventsRecoveryReady: false,
     })
     .where(
       and(
@@ -138,6 +140,8 @@ const noCredentials = {
   apiKeyCiphertext: null,
   eventsCursor: null,
   eventsSyncedAt: null,
+  eventsRecoveryCursor: null,
+  eventsRecoveryReady: false,
 };
 
 /**

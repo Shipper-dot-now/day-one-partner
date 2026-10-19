@@ -53,6 +53,43 @@ beforeEach(async () => {
 });
 afterAll(() => close());
 
+it.each(["key", "app", "disconnect"])(
+  "clears restricted-key recovery progress on %s replacement",
+  async (method) => {
+    const workspace = await seedWorkspace(db);
+    const input = {
+      ...workspace,
+      stripeAccountId: "acct_1",
+      livemode: false,
+      apiKey: "rk_test_original",
+      eventsCursor: null,
+    };
+    const connection = await store().saveKey(input);
+    await db
+      .update(stripeConnections)
+      .set({
+        eventsRecoveryCursor: "evt_old_account",
+        eventsRecoveryReady: true,
+      })
+      .where(eq(stripeConnections.id, connection.id));
+    if (method === "key") {
+      await store().saveKey({ ...input, stripeAccountId: "acct_2" });
+    }
+    if (method === "app") {
+      await store().save({ ...workspace, token: token() });
+    }
+    if (method === "disconnect") {
+      await store().disconnect(workspace.workspaceId, false);
+    }
+    const saved = await store().findForWorkspace(workspace.workspaceId, false);
+    expect(saved).toMatchObject({
+      id: connection.id,
+      eventsRecoveryCursor: null,
+      eventsRecoveryReady: false,
+    });
+  },
+);
+
 describe("save", () => {
   it("stores tokens encrypted", async () => {
     const { workspaceId, userId } = await seedWorkspace(db);
