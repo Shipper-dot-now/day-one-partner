@@ -37,7 +37,10 @@ function AccountSettings() {
         <FormError error="This email verification link is invalid or has expired." />
       )}
       <ProfileForm name={session.user.name} />
-      <EmailForm email={session.user.email} />
+      <EmailForm
+        email={session.user.email}
+        emailVerified={session.user.emailVerified}
+      />
       <PasswordForm userId={session.user.id} />
     </div>
   );
