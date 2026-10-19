@@ -8,6 +8,7 @@ import {
   TriangleAlertIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { QueryReadError } from "@/components/query-read-error";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -153,9 +154,20 @@ function ConnectOptions({
 }
 
 export function StripeConnectionCard({ workspaceId }: { workspaceId: string }) {
-  const { data, isPending } = useStripeConnection(workspaceId);
+  const { data, isPending, isError, refetch } =
+    useStripeConnection(workspaceId);
   const canManage = useCanManage(workspaceId);
 
+  if (isError && !data) {
+    return (
+      <QueryReadError
+        subject="the Stripe connection"
+        retry={() => {
+          void refetch();
+        }}
+      />
+    );
+  }
   if (isPending || !data) return <Skeleton className="h-52 w-full" />;
   const { connection, keySetup } = data;
   const active = connection?.status === "active";

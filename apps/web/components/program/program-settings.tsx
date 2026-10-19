@@ -1,5 +1,6 @@
 "use client";
 
+import { QueryReadError } from "@/components/query-read-error";
 import {
   Card,
   CardDescription,
@@ -14,8 +15,23 @@ import { usePrograms } from "./queries";
 
 /** Owners and admins edit the program; members see what it offers. */
 export function ProgramSettings({ workspaceId }: { workspaceId: string }) {
-  const { data: programs, isPending } = usePrograms(workspaceId);
+  const {
+    data: programs,
+    isPending,
+    isError,
+    refetch,
+  } = usePrograms(workspaceId);
   const canManage = useCanManage(workspaceId);
+  if (isError && !programs) {
+    return (
+      <QueryReadError
+        subject="the program"
+        retry={() => {
+          void refetch();
+        }}
+      />
+    );
+  }
   if (isPending || !programs) return <Skeleton className="h-96 w-full" />;
 
   const [program] = programs;
