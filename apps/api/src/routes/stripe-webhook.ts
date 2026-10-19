@@ -1,6 +1,4 @@
-import { providerEvents } from "@dop/db";
-import { jobs, transactionDb } from "@dop/queue";
-import type { Stripe } from "@dop/stripe";
+import { recordStripeEvent, type Stripe } from "@dop/stripe";
 import { Hono } from "hono";
 import type { AppDeps, AppEnv } from "../context.ts";
 
@@ -35,29 +33,13 @@ export function stripeWebhookRoutes({ db, boss, logger, stripe }: AppDeps) {
       return c.json({ error: "invalid_signature" }, 400);
     }
 
-    const stored = await db.transaction(async (tx) => {
-      const [row] = await tx
-        .insert(providerEvents)
-        .values({
-          provider: "stripe",
-          providerEventId: event.id,
-          providerAccountId: event.account ?? null,
-          livemode: event.livemode,
-          type: event.type,
-          payload: event,
-        })
-        .onConflictDoNothing()
-        .returning({ id: providerEvents.id });
-      if (row) {
-        await boss.send(
-          jobs.stripeEvent.name,
-          { eventId: row.id },
-          { db: transactionDb(tx) },
-        );
-      }
-      return row;
-    });
-
+    const stored = await db.transaction((tx) =>
+      recordStripeEvent(tx, {
+        boss,
+        event,
+        stripeAccountId: event.account ?? null,
+      }),
+    );
     logger.info(
       {
         requestId: c.get("requestId"),

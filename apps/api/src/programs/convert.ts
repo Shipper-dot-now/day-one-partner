@@ -1,0 +1,55 @@
+import { type CommissionRule, money } from "@dop/core";
+import type { Program } from "@dop/db";
+import type { z } from "@hono/zod-openapi";
+import { commissionRuleOf } from "./commission-columns.ts";
+import type { CommissionRuleJson, ProgramJson } from "./json.ts";
+
+type RuleJson = z.infer<typeof CommissionRuleJson>;
+
+export function ruleFromJson({ reward, duration }: RuleJson): CommissionRule {
+  return {
+    reward:
+      reward.type === "flat"
+        ? {
+            type: "flat",
+            amount: money(BigInt(reward.amount.amount), reward.amount.currency),
+          }
+        : reward,
+    duration,
+  };
+}
+
+export function ruleToJson({ reward, duration }: CommissionRule): RuleJson {
+  return {
+    reward:
+      reward.type === "flat"
+        ? {
+            type: "flat",
+            amount: {
+              amount: reward.amount.amount.toString(),
+              currency: reward.amount.currency,
+            },
+          }
+        : reward,
+    duration,
+  };
+}
+
+export function programToJson(
+  program: Program,
+  webUrl: string,
+): z.infer<typeof ProgramJson> {
+  return {
+    id: program.id,
+    name: program.name,
+    slug: program.slug,
+    websiteUrl: program.websiteUrl,
+    approval: program.approval,
+    attribution: program.attribution,
+    cookieDays: program.cookieDays,
+    holdDays: program.holdDays,
+    commission: ruleToJson(commissionRuleOf(program)),
+    signupUrl: new URL(`/join/${program.slug}`, webUrl).toString(),
+    createdAt: program.createdAt.toISOString(),
+  };
+}

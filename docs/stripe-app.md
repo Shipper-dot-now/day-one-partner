@@ -1,7 +1,32 @@
-# Stripe App setup
+# Connecting Stripe
 
-Companies connect Stripe by installing **our Stripe App** with OAuth, not
-Stripe Connect. Connect only allows one platform per Stripe account, so a
+Companies connect Stripe in one of two ways, and can switch between them:
+
+- **Our Stripe App** (one click, recommended). Events arrive by webhook.
+- **A read-only restricted key** they create and paste in. The worker
+  fetches their events every minute. This works without our app being
+  published, and the key can only read.
+
+Both store their credentials encrypted and feed the same event pipeline.
+
+## Restricted keys
+
+The dashboard's "Create the key in Stripe" button opens Stripe's key form
+with our name and permissions filled in (Stripe doesn't document those URL
+parameters, so the page also lists the permissions to check). When a key is
+pasted, the API refuses full secret keys (`sk_`) and keys from the other
+mode, then tries one read per permission and names any that are missing.
+The permission list lives in `packages/stripe/src/key-permissions.ts`.
+
+The worker's `stripe-key-sync-due` schedule queues a fetch per connection
+each minute; each fetch records new events oldest first and saves its place
+after every one. If the company deletes or rolls the key, Stripe rejects it
+and the connection is marked disconnected. The worker needs
+`TOKEN_ENCRYPTION_KEY` (the API's value) to read stored keys.
+
+## The Stripe App
+
+We use **our Stripe App** with OAuth, not Stripe Connect. Connect only allows one platform per Stripe account, so a
 company already using another Stripe tool couldn't connect us; Stripe Apps
 install on any account. Stripe marks OAuth as the recommended method for
 apps like this.
@@ -28,11 +53,19 @@ apps like this.
 
 ### 1. Create the app
 
+Apps are created with the Stripe CLI; the Dashboard can't create one.
+
 ```bash
-stripe apps create day-one-partner
+stripe login
+stripe plugin install apps
+stripe plugin install generate
+stripe generate app day-one-partner
 ```
 
-Set the manifest (`stripe-app.json`) to OAuth with the permissions we use:
+The generator adds a sample Dashboard view we don't use: remove the
+`ui_extension` block from the manifest. Stripe's app tooling supports pnpm 10
+(not 11+), so run it outside this repo. Set the manifest (`stripe-app.json`)
+to OAuth with the permissions we use:
 
 ```json
 {

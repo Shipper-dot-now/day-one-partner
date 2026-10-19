@@ -1,0 +1,129 @@
+import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
+import { requireWorkspace } from "../auth/middleware.ts";
+import type { AppDeps, AppEnv } from "../context.ts";
+import { errorResponse, workspaceErrors } from "../lib/openapi.ts";
+import { programToJson, ruleFromJson } from "../programs/convert.ts";
+import {
+  NewProgramJson,
+  ProgramChangesJson,
+  ProgramJson,
+} from "../programs/json.ts";
+import {
+  createProgram,
+  listPrograms,
+  updateProgram,
+} from "../programs/store.ts";
+
+const WorkspaceParams = z.object({ workspaceId: z.string().min(1) });
+const ProgramParams = WorkspaceParams.extend({ programId: z.uuid() });
+const json = <T extends z.ZodType>(schema: T) => ({
+  "application/json": { schema },
+});
+
+const writeErrors = {
+  ...workspaceErrors,
+  409: errorResponse("That sign-up address is taken"),
+  422: errorResponse("The commission rule can't be used"),
+};
+
+export function programRoutes(deps: AppDeps) {
+  const { db, urls } = deps;
+  const managers = requireWorkspace(db, ["owner", "admin"]);
+
+  const list = createRoute({
+    method: "get",
+    path: "/v1/workspaces/{workspaceId}/programs",
+    summary: "The workspace's affiliate programs",
+    middleware: [requireWorkspace(db, ["owner", "admin", "member"])] as const,
+    request: { params: WorkspaceParams },
+    responses: {
+      200: {
+        description: "Oldest first",
+        content: json(z.object({ programs: z.array(ProgramJson) })),
+      },
+      ...workspaceErrors,
+    },
+  });
+
+  const create = createRoute({
+    method: "post",
+    path: "/v1/workspaces/{workspaceId}/programs",
+    summary: "Start an affiliate program",
+    middleware: [managers] as const,
+    request: {
+      params: WorkspaceParams,
+      body: { content: json(NewProgramJson), required: true },
+    },
+    responses: {
+      201: { description: "Created", content: json(ProgramJson) },
+      ...writeErrors,
+    },
+  });
+
+  const update = createRoute({
+    method: "patch",
+    path: "/v1/workspaces/{workspaceId}/programs/{programId}",
+    summary: "Change a program's settings",
+    middleware: [managers] as const,
+    request: {
+      params: ProgramParams,
+      body: { content: json(ProgramChangesJson), required: true },
+    },
+    responses: {
+      200: { description: "Updated", content: json(ProgramJson) },
+      ...writeErrors,
+    },
+  });
+
+  return new OpenAPIHono<AppEnv>()
+    .openapi(list, async (c) => {
+      const programs = await listPrograms(db, c.get("workspace").id);
+      return c.json(
+        { programs: programs.map((p) => programToJson(p, urls.web)) },
+        200,
+      );
+    })
+    .openapi(create, async (c) => {
+      const { commission, ...settings } = c.req.valid("json");
+      const result = await createProgram(db, {
+        workspaceId: c.get("workspace").id,
+        settings: { ...settings, commission: ruleFromJson(commission) },
+      });
+      if (!result.ok) {
+        if (result.reason === "invalid_commission") {
+          return c.json(
+            { error: result.reason, problems: result.problems },
+            422,
+          );
+        }
+        if (result.reason === "slug_taken") {
+          return c.json({ error: result.reason }, 409);
+        }
+        return c.json({ error: "program_not_found" }, 404);
+      }
+      return c.json(programToJson(result.program, urls.web), 201);
+    })
+    .openapi(update, async (c) => {
+      const { commission, ...changes } = c.req.valid("json");
+      const result = await updateProgram(db, {
+        workspaceId: c.get("workspace").id,
+        programId: c.req.valid("param").programId,
+        changes: commission
+          ? { ...changes, commission: ruleFromJson(commission) }
+          : changes,
+      });
+      if (!result.ok) {
+        if (result.reason === "invalid_commission") {
+          return c.json(
+            { error: result.reason, problems: result.problems },
+            422,
+          );
+        }
+        if (result.reason === "slug_taken") {
+          return c.json({ error: result.reason }, 409);
+        }
+        return c.json({ error: "program_not_found" }, 404);
+      }
+      return c.json(programToJson(result.program, urls.web), 200);
+    });
+}

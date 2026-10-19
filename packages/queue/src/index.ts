@@ -9,6 +9,16 @@ export const jobs = {
     name: "stripe-event",
     payload: z.object({ eventId: z.uuid() }),
   },
+  /** Every minute: queue a fetch for each restricted-key connection. */
+  stripeKeySyncDue: {
+    name: "stripe-key-sync-due",
+    payload: z.object({}),
+  },
+  /** Fetch one restricted-key connection's new events from Stripe. */
+  stripeKeySync: {
+    name: "stripe-key-sync",
+    payload: z.object({ connectionId: z.uuid() }),
+  },
 } as const;
 
 export type StripeEventJob = z.infer<typeof jobs.stripeEvent.payload>;
@@ -38,6 +48,17 @@ export async function declareQueues(boss: PgBoss): Promise<void> {
     retryLimit: 150,
     retryBackoff: true,
     retryDelayMax: 600,
+  });
+  // A missed run is caught up by the next one a minute later, so neither
+  // queue retries, and `exclusive` keeps one queued-or-running job (per
+  // connection, keyed by its id) so fetches never overlap.
+  await boss.createQueue(jobs.stripeKeySyncDue.name, {
+    policy: "exclusive",
+    retryLimit: 0,
+  });
+  await boss.createQueue(jobs.stripeKeySync.name, {
+    policy: "exclusive",
+    retryLimit: 0,
   });
 }
 

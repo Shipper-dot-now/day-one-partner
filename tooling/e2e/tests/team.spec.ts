@@ -51,7 +51,7 @@ test("an invited teammate joins as a member with read-only access", async ({
     invitee.getByText("Ask an owner or admin to connect Stripe."),
   ).toBeVisible();
   await expect(
-    invitee.getByRole("button", { name: "Connect Stripe" }),
+    invitee.getByRole("button", { name: "Install the app" }),
   ).toHaveCount(0);
   await context.close();
 });

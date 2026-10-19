@@ -12,7 +12,7 @@ export default function StripeSettingsPage() {
     <>
       <PageHeader
         title="Stripe"
-        description="Connect the Stripe account your customers pay through. It installs the Day One Partner app on your account."
+        description="Connect the Stripe account your customers pay through, with our Stripe App or a read-only key."
       />
       <Suspense>
         <ConnectResult />

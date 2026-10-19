@@ -60,8 +60,8 @@ export function TrackingInstructions({ workspaceId }: { workspaceId: string }) {
         <CardDescription>
           Paste this into the <code>&lt;head&gt;</code> of your marketing site
           and your app. Visitors who arrive through an affiliate link (
-          <code>?ref=</code> or <code>?via=</code>) are remembered for 60 days,
-          across your subdomains.
+          <code>?ref=</code> or <code>?via=</code>) are remembered for as long
+          as your program&apos;s cookie setting, across your subdomains.
         </CardDescription>
         <CodeBlock code={snippet} />
       </Step>

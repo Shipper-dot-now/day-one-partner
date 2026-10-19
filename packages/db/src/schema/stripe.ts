@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   index,
   pgTable,
   text,
@@ -11,10 +12,12 @@ import {
 import { organization, user } from "./auth.ts";
 
 /**
- * A workspace's Stripe account, connected through our Stripe App's OAuth
- * flow. Tokens are encrypted by the application before they reach this
- * table. One Stripe account belongs to at most one workspace per mode, so
- * every incoming event maps to exactly one tenant.
+ * A workspace's Stripe account, connected either through our Stripe App's
+ * OAuth flow (events arrive by webhook) or with a read-only restricted key
+ * the company pasted in (the worker fetches events). Credentials are
+ * encrypted by the application before they reach this table. One Stripe
+ * account belongs to at most one workspace per mode, so every event maps to
+ * exactly one tenant.
  */
 export const stripeConnections = pgTable(
   "stripe_connections",
@@ -25,12 +28,25 @@ export const stripeConnections = pgTable(
       .references(() => organization.id, { onDelete: "cascade" }),
     stripeAccountId: text().notNull(),
     livemode: boolean().notNull(),
+    method: text({ enum: ["app", "restricted_key"] })
+      .notNull()
+      .default("app"),
     status: text({ enum: ["active", "revoked"] })
       .notNull()
       .default("active"),
-    accessTokenCiphertext: text().notNull(),
-    accessTokenExpiresAt: timestamp({ withTimezone: true }).notNull(),
-    refreshTokenCiphertext: text().notNull(),
+    /** Why a revoked connection ended; null while active. */
+    revocationReason: text({
+      enum: ["disconnected", "uninstalled", "key_rejected"],
+    }),
+    // Stripe App installs.
+    accessTokenCiphertext: text(),
+    accessTokenExpiresAt: timestamp({ withTimezone: true }),
+    refreshTokenCiphertext: text(),
+    // Restricted-key connections.
+    apiKeyCiphertext: text(),
+    /** The newest Stripe event fetched so far; the next fetch starts after it. */
+    eventsCursor: text(),
+    eventsSyncedAt: timestamp({ withTimezone: true }),
     connectedByUserId: text().references(() => user.id, {
       onDelete: "set null",
     }),
@@ -51,6 +67,29 @@ export const stripeConnections = pgTable(
       table.livemode,
     ),
     index("stripe_connections_workspace_idx").on(table.workspaceId),
+    // An active connection carries its method's credentials and only those;
+    // a revoked one carries none, so ending a connection always deletes them.
+    check(
+      "stripe_connections_credentials_check",
+      sql`(${table.status} = 'revoked'
+            and ${table.revocationReason} is not null
+            and ${table.accessTokenCiphertext} is null
+            and ${table.refreshTokenCiphertext} is null
+            and ${table.apiKeyCiphertext} is null)
+        or (${table.status} = 'active'
+            and ${table.revocationReason} is null
+            and ${table.method} = 'app'
+            and ${table.accessTokenCiphertext} is not null
+            and ${table.accessTokenExpiresAt} is not null
+            and ${table.refreshTokenCiphertext} is not null
+            and ${table.apiKeyCiphertext} is null)
+        or (${table.status} = 'active'
+            and ${table.revocationReason} is null
+            and ${table.method} = 'restricted_key'
+            and ${table.apiKeyCiphertext} is not null
+            and ${table.accessTokenCiphertext} is null
+            and ${table.refreshTokenCiphertext} is null)`,
+    ),
   ],
 );
 

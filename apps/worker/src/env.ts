@@ -10,6 +10,8 @@ const envSchema = z.object({
   DATABASE_URL: z.url(),
   /** Unpooled endpoint: pg-boss holds long-lived connections. */
   DATABASE_URL_DIRECT: z.url().optional(),
+  /** Decrypts restricted keys to fetch their accounts' events; same as the API's. */
+  TOKEN_ENCRYPTION_KEY: z.string().min(1),
 });
 
 export type Env = z.infer<typeof envSchema>;

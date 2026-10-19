@@ -8,6 +8,34 @@
       "when": 1791921663150,
       "tag": "0000_auth_stripe_events",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1792371366753,
+      "tag": "0001_affiliate_programs",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1792373803215,
+      "tag": "0002_restricted_key_connections",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1792378787424,
+      "tag": "0003_clicks_and_referrals",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1792389768600,
+      "tag": "0004_stripe_disconnect",
+      "breakpoints": true
     }
   ]
 }

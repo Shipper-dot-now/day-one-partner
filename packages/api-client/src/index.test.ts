@@ -31,6 +31,18 @@ describe("dataOrThrow", () => {
     });
   });
 
+  it("keeps the problems the API listed", async () => {
+    const client = clientReturning(
+      Response.json(
+        { error: "missing_permissions", problems: ["Disputes"] },
+        { status: 422 },
+      ),
+    );
+    await expect(
+      dataOrThrow(client.GET(path, { params })),
+    ).rejects.toMatchObject({ status: 422, problems: ["Disputes"] });
+  });
+
   it("falls back to the status when the body isn't an API error", async () => {
     const client = clientReturning(
       new Response("<html>Bad gateway</html>", { status: 502 }),

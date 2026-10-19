@@ -18,4 +18,21 @@ export function createStripeClient(secretKey: string): Stripe {
 export const isLiveKey = (secretKey: string) =>
   /^(sk|rk)_live_/.test(secretKey);
 
+/** How a failed Stripe call failed, for callers that react differently. */
+export function stripeErrorKind(
+  error: unknown,
+): "authentication" | "permission" | "resource_missing" | "other" {
+  if (error instanceof Stripe.errors.StripeAuthenticationError) {
+    return "authentication";
+  }
+  if (error instanceof Stripe.errors.StripePermissionError) return "permission";
+  if (
+    error instanceof Stripe.errors.StripeInvalidRequestError &&
+    error.code === "resource_missing"
+  ) {
+    return "resource_missing";
+  }
+  return "other";
+}
+
 export type { Stripe };

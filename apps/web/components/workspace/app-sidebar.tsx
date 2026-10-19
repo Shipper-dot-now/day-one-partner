@@ -7,6 +7,7 @@ import {
   HandCoinsIcon,
   HouseIcon,
   type LucideIcon,
+  SlidersHorizontalIcon,
   UsersIcon,
   UsersRoundIcon,
 } from "lucide-react";
@@ -36,15 +37,35 @@ const setup: NavItem[] = [
   { title: "Team", path: "/team", icon: UsersIcon },
 ];
 
-// The next phase, shown so the roadmap is visible from day one.
+const program: NavItem[] = [
+  { title: "Affiliates", path: "/affiliates", icon: UsersRoundIcon },
+  { title: "Settings", path: "/program", icon: SlidersHorizontalIcon },
+];
+
+// Still to come, shown so the roadmap is visible from day one.
 const upcoming: NavItem[] = [
-  { title: "Affiliates", path: "", icon: UsersRoundIcon },
   { title: "Commissions", path: "", icon: HandCoinsIcon },
   { title: "Payouts", path: "", icon: BanknoteIcon },
 ];
 
-export function AppSidebar({ workspaceId }: { workspaceId: string }) {
+function NavLinks({ items, base }: { items: NavItem[]; base: string }) {
   const pathname = usePathname();
+  return items.map((item) => (
+    <SidebarMenuItem key={item.title}>
+      <SidebarMenuButton
+        tooltip={item.title}
+        isActive={pathname === `${base}${item.path}`}
+        className="data-active:shadow-xs data-active:ring-1 data-active:ring-foreground/8 data-active:[&_svg]:text-primary"
+        render={<Link href={`${base}${item.path}`} />}
+      >
+        <item.icon />
+        <span>{item.title}</span>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  ));
+}
+
+export function AppSidebar({ workspaceId }: { workspaceId: string }) {
   const base = `/workspaces/${workspaceId}`;
 
   return (
@@ -56,24 +77,13 @@ export function AppSidebar({ workspaceId }: { workspaceId: string }) {
         <SidebarGroup>
           <SidebarGroupLabel>Set up</SidebarGroupLabel>
           <SidebarMenu>
-            {setup.map((item) => (
-              <SidebarMenuItem key={item.title}>
-                <SidebarMenuButton
-                  tooltip={item.title}
-                  isActive={pathname === `${base}${item.path}`}
-                  className="data-active:shadow-xs data-active:ring-1 data-active:ring-foreground/8 data-active:[&_svg]:text-primary"
-                  render={<Link href={`${base}${item.path}`} />}
-                >
-                  <item.icon />
-                  <span>{item.title}</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ))}
+            <NavLinks items={setup} base={base} />
           </SidebarMenu>
         </SidebarGroup>
         <SidebarGroup>
           <SidebarGroupLabel>Program</SidebarGroupLabel>
           <SidebarMenu>
+            <NavLinks items={program} base={base} />
             {upcoming.map((item) => (
               <SidebarMenuItem key={item.title}>
                 <SidebarMenuButton

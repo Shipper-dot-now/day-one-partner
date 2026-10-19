@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.10",
+    "@dop/core": "workspace:*",
     "@dop/db": "workspace:*",
     "@dop/logger": "workspace:*",
     "@dop/queue": "workspace:*",

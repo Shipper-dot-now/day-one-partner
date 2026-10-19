@@ -3,17 +3,14 @@ import { requireWorkspace } from "../auth/middleware.ts";
 import type { AppDeps, AppEnv } from "../context.ts";
 import { workspaceErrors } from "../lib/openapi.ts";
 import { completeStripeConnection } from "../stripe/complete-connection.ts";
+import {
+  ConnectionJson,
+  connectionToJson,
+  KeySetupJson,
+  keySetup,
+} from "../stripe/connection-json.ts";
 
 const WorkspaceParams = z.object({ workspaceId: z.string().min(1) });
-
-const Connection = z
-  .object({
-    stripeAccountId: z.string(),
-    livemode: z.boolean(),
-    status: z.enum(["active", "revoked"]),
-    connectedAt: z.iso.datetime(),
-  })
-  .openapi("StripeConnection");
 
 /** How long a user has to finish installing the app on Stripe. */
 const STATE_TTL_SECONDS = 15 * 60;
@@ -32,9 +29,12 @@ export function stripeConnectRoutes(deps: AppDeps) {
         description: "The connection, or null if Stripe isn't connected",
         content: {
           "application/json": {
-            // A union, not .nullable(): that would mark the shared
-            // StripeConnection schema itself as nullable.
-            schema: z.object({ connection: z.union([Connection, z.null()]) }),
+            schema: z.object({
+              // A union, not .nullable(): that would mark the shared
+              // StripeConnection schema itself as nullable.
+              connection: z.union([ConnectionJson, z.null()]),
+              keySetup: KeySetupJson,
+            }),
           },
         },
       },
@@ -81,14 +81,8 @@ export function stripeConnectRoutes(deps: AppDeps) {
       );
       return c.json(
         {
-          connection: connection
-            ? {
-                stripeAccountId: connection.stripeAccountId,
-                livemode: connection.livemode,
-                status: connection.status,
-                connectedAt: connection.connectedAt.toISOString(),
-              }
-            : null,
+          connection: connection ? connectionToJson(connection) : null,
+          keySetup: keySetup(stripe.livemode),
         },
         200,
       );

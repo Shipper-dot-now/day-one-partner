@@ -1,8 +1,8 @@
-import { member, stripeConnections, user } from "@dop/db";
+import { stripeConnections } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
-import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
+  addMember,
   createTestApp,
   createWorkspace,
   signUp,
@@ -95,17 +95,10 @@ describe("access", () => {
 describe("roles", () => {
   it("lets members see the connection but only owners and admins change it", async () => {
     const { workspaceId } = await owner();
-    const cookie = await signUp(t.app, "member@example.test");
-    const [memberUser] = await t.deps.db
-      .select({ id: user.id })
-      .from(user)
-      .where(eq(user.email, "member@example.test"));
-    await t.deps.db.insert(member).values({
-      id: crypto.randomUUID(),
-      organizationId: workspaceId,
-      userId: memberUser?.id ?? "",
+    const cookie = await addMember(t, {
+      workspaceId,
+      email: "member@example.test",
       role: "member",
-      createdAt: new Date(),
     });
 
     const view = await t.app.request(`/v1/workspaces/${workspaceId}/stripe`, {

@@ -127,6 +127,9 @@ importers:
       '@better-auth/drizzle-adapter':
         specifier: ^1.7.10
         version: 1.7.10(@better-auth/core@1.7.10(@better-auth/utils@0.5.0)(@better-fetch/fetch@1.3.2)(@opentelemetry/api@1.9.1)(better-call@1.4.2(zod@4.6.7))(jose@6.2.12)(kysely@0.29.6)(nanostores@1.5.5))(@better-auth/utils@0.5.0)(drizzle-orm@0.45.4(@opentelemetry/api@1.9.1)(kysely@0.29.6)(pg@8.23.1)(postgres@3.4.9))
+      '@dop/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@dop/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -182,6 +185,9 @@ importers:
       '@dop/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
+      '@dop/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@tanstack/react-form':
         specifier: ^1.33.5
         version: 1.33.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -249,6 +255,9 @@ importers:
 
   apps/worker:
     dependencies:
+      '@dop/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@dop/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -333,6 +342,9 @@ importers:
       '@dop/db':
         specifier: workspace:*
         version: link:../db
+      '@dop/queue':
+        specifier: workspace:*
+        version: link:../queue
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@opentelemetry/api@1.9.1)(kysely@0.29.6)(pg@8.23.1)(postgres@3.4.9)

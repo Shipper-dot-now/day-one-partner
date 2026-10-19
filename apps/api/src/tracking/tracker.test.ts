@@ -17,6 +17,7 @@ type Tracker = {
 class FakeElement {
   readonly attributes = new Map<string, string>();
   href: string;
+  src = "";
   constructor(href = "") {
     this.href = href;
   }
@@ -35,6 +36,8 @@ type BrowserOptions = {
   stripeElements?: number;
   dataKey?: string;
   loading?: boolean;
+  /** Answers the click request; absent means the page can't reach us. */
+  fetch?: (url: string, init: RequestInit) => Promise<Response>;
 };
 
 /**
@@ -58,6 +61,7 @@ function browser(url: string, options: BrowserOptions = {}) {
     () => new FakeElement(),
   );
   const scriptTag = new FakeElement();
+  scriptTag.src = "https://dash.example/t.js";
   if (dataKey) scriptTag.setAttribute("data-key", dataKey);
   const domListeners: (() => void)[] = [];
   const events: CustomEvent[] = [];
@@ -98,7 +102,12 @@ function browser(url: string, options: BrowserOptions = {}) {
     dispatchEvent: (event: CustomEvent) => void events.push(event),
   };
 
-  new Function("window", "document", SOURCE)(window, document);
+  // fetch is passed in so the script can never reach the real network.
+  new Function("window", "document", "fetch", SOURCE)(
+    window,
+    document,
+    options.fetch,
+  );
   return {
     tracker: window.DayOnePartner as Tracker,
     jar,
@@ -109,6 +118,8 @@ function browser(url: string, options: BrowserOptions = {}) {
     finishLoading: () => {
       for (const listener of domListeners) listener();
     },
+    /** Lets the script's pending click request and start-up finish. */
+    settle: () => new Promise((resolve) => setTimeout(resolve, 0)),
   };
 }
 
@@ -173,29 +184,32 @@ describe("capturing the referral", () => {
 });
 
 describe("Stripe no-code checkouts", () => {
-  it("adds the referral to Payment Links and leaves other links alone", () => {
+  it("adds the referral to Payment Links and leaves other links alone", async () => {
     const page = browser("https://example.com/?ref=jane", {
       links: ["https://buy.stripe.com/test_abc", "https://example.com/docs"],
     });
+    await page.settle();
     expect(page.anchors.map((a) => a.href)).toEqual([
       "https://buy.stripe.com/test_abc?client_reference_id=jane",
       "https://example.com/docs",
     ]);
   });
 
-  it("never overwrites a client_reference_id the site set", () => {
+  it("never overwrites a client_reference_id the site set", async () => {
     const page = browser("https://example.com/?ref=jane", {
       links: ["https://buy.stripe.com/abc?client_reference_id=user_9"],
     });
+    await page.settle();
     expect(page.anchors[0]?.href).toBe(
       "https://buy.stripe.com/abc?client_reference_id=user_9",
     );
   });
 
-  it("sets client-reference-id on Pricing Tables and Buy Buttons", () => {
+  it("sets client-reference-id on Pricing Tables and Buy Buttons", async () => {
     const page = browser("https://example.com/?ref=jane", {
       stripeElements: 2,
     });
+    await page.settle();
     expect(
       page.elements.map((e) => e.getAttribute("client-reference-id")),
     ).toEqual(["jane", "jane"]);
@@ -212,7 +226,7 @@ describe("Stripe no-code checkouts", () => {
 });
 
 describe("ready signal", () => {
-  it("waits for the page to load, then decorates, calls back and emits an event", () => {
+  it("waits for the page to load, then decorates, calls back and emits an event", async () => {
     const page = browser("https://example.com/?ref=jane", {
       loading: true,
       links: ["https://buy.stripe.com/abc"],
@@ -222,6 +236,7 @@ describe("ready signal", () => {
     expect(seen).toEqual([]);
 
     page.finishLoading();
+    await page.settle();
 
     expect(seen).toEqual(["jane"]);
     expect(page.anchors[0]?.href).toContain("client_reference_id=jane");
@@ -230,12 +245,94 @@ describe("ready signal", () => {
     ]);
   });
 
-  it("calls back immediately once ready", () => {
+  it("calls back immediately once ready", async () => {
     const page = browser("https://example.com/?ref=jane");
+    await page.settle();
     let seen: string | null = null;
     page.tracker.ready((referral) => {
       seen = referral;
     });
     expect(seen).toBe("jane");
+  });
+});
+
+describe("recording the click", () => {
+  const CLICK = "0192f3b4-5c6d-7e8f-9a0b-1c2d3e4f5a6b";
+  const answering = (body: object) => {
+    const requests: { url: string; body: unknown }[] = [];
+    const fetch = (url: string, init: RequestInit) => {
+      requests.push({ url, body: JSON.parse(String(init.body)) });
+      return Promise.resolve(Response.json(body));
+    };
+    return { fetch, requests };
+  };
+
+  it("records the click with us and remembers the click id we choose", async () => {
+    const expiresAt = "2026-12-01T00:00:00.000Z";
+    const api = answering({ clickId: CLICK, expiresAt });
+    const page = browser("https://example.com/pricing?via=jane", {
+      dataKey: "ws_123",
+      fetch: api.fetch,
+      links: ["https://buy.stripe.com/abc"],
+    });
+    await page.settle();
+
+    expect(api.requests).toEqual([
+      {
+        url: "https://dash.example/v1/track/click",
+        body: {
+          key: "ws_123",
+          code: "jane",
+          url: "https://example.com/pricing?via=jane",
+          referrer: null,
+          current: null,
+        },
+      },
+    ]);
+    expect(page.tracker.referral()).toBe(CLICK);
+    expect(JSON.parse(page.storage.get("dop_ref") ?? "{}")).toEqual({
+      value: CLICK,
+      expiresAt: Date.parse(expiresAt),
+    });
+    expect(page.anchors[0]?.href).toContain(`client_reference_id=${CLICK}`);
+  });
+
+  it("tells us which click the browser already remembers", () => {
+    const first = browser("https://example.com/?via=jane", {
+      dataKey: "ws_123",
+    });
+    const api = answering({
+      clickId: CLICK,
+      expiresAt: "2026-12-01T00:00:00Z",
+    });
+    browser("https://example.com/?via=sam", {
+      dataKey: "ws_123",
+      fetch: api.fetch,
+      jar: first.jar,
+      storage: first.storage,
+    });
+    expect(api.requests[0]?.body).toMatchObject({
+      code: "sam",
+      current: "jane",
+    });
+  });
+
+  it("remembers nothing for a code we don't recognise", async () => {
+    const api = answering({ clickId: null, expiresAt: null });
+    const page = browser("https://example.com/?via=nobody", {
+      dataKey: "ws_123",
+      fetch: api.fetch,
+    });
+    await page.settle();
+    expect(page.tracker.referral()).toBeNull();
+  });
+
+  it("falls back to the code when we can't be reached", async () => {
+    const page = browser("https://example.com/?via=jane", {
+      dataKey: "ws_123",
+      fetch: () => Promise.reject(new TypeError("offline")),
+    });
+    await page.settle();
+    expect(page.tracker.referral()).toBe("jane");
   });
 });

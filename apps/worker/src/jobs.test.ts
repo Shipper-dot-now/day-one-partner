@@ -1,7 +1,9 @@
+import { randomBytes } from "node:crypto";
 import { createDb, providerEvents } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { createLogger } from "@dop/logger";
 import { createBoss, declareQueues, jobs, type PgBoss } from "@dop/queue";
+import { createTokenCipher } from "@dop/stripe";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, inject, it } from "vitest";
 import { registerJobs } from "./jobs.ts";
@@ -14,7 +16,12 @@ beforeAll(async () => {
   boss = createBoss(url, "worker");
   await boss.start();
   await declareQueues(boss);
-  await registerJobs(boss, { db, logger: createLogger("worker", "silent") });
+  await registerJobs(boss, {
+    db,
+    boss,
+    logger: createLogger("worker", "silent"),
+    cipher: createTokenCipher(randomBytes(32).toString("base64")),
+  });
 });
 beforeEach(() => resetDatabase(url));
 afterAll(async () => {
