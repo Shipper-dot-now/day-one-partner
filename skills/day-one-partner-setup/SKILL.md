@@ -1,0 +1,243 @@
+---
+name: day-one-partner-setup
+description: Integrate Day One Partner referral tracking and Stripe attribution into a company's existing website or application. Use when adding the tracking script, passing referrals to Stripe, or verifying a Day One Partner setup.
+---
+
+# Set up Day One Partner
+
+Integrate referral tracking in the company's application repository. Follow the
+application's architecture, installed dependencies, and test commands. This
+skill contains the tracking and Stripe contracts needed for the integration;
+it does not require access to the Day One Partner source repository.
+
+If the Day One Partner MCP server is available, use `get_setup_status` and
+`list_programs` to read the configured workspace's public tracker settings,
+Stripe connection, and programs. These tools require a configured session.
+Otherwise collect the same values from the dashboard. MCP availability is
+optional and its status response does not verify the deployed application.
+
+## Collect the integration inputs
+
+Use the workspace's Tracking page to copy the script URL and workspace ID.
+The `data-key` value is the public workspace ID, not a Stripe key or secret.
+Record these inputs before editing:
+
+- Day One Partner public origin, including the scheme, without a trailing slash.
+- Workspace ID and an approved affiliate's referral code for testing.
+- Marketing and application origins, including any separate domains.
+- Checkout flow: Payment Links, Pricing Tables, Buy Buttons, Checkout Sessions,
+  or customers/subscriptions created directly with the Stripe SDK.
+- Whether `client_reference_id` already carries an application identifier.
+- Stripe account and mode used by the application's existing checkout.
+
+An owner or admin must connect that Stripe account to the workspace through
+Day One Partner's Stripe page, using the Stripe App or the read-only restricted
+key flow. Connect before generating test events: restricted-key synchronization
+starts from the newest event at connection time and fetches subsequent events
+on a one-minute schedule. Keep test and live accounts/modes consistent.
+
+Never request Stripe secrets in chat, put secrets in browser code, or commit
+credentials. The application keeps using its existing server-side Stripe key.
+The restricted key belongs in the Day One Partner connection form.
+
+If these inputs are unavailable, inspect what the application already configures,
+complete independent changes, and report the specific missing values. Do not
+invent account IDs, domains, credentials, affiliate codes, or API routes.
+
+## Inspect before changing code
+
+Locate the shared marketing/app layouts, checkout button, checkout request
+schema, and server handler that creates Stripe objects. Check the installed
+framework and Stripe SDK types before choosing framework APIs. Trace existing
+metadata, `client_reference_id`, authentication, pricing, and idempotency logic
+so the integration preserves them.
+
+Choose the matching flow below. Add no package dependency for tracking; the
+browser script is hosted by Day One Partner. Do not build commission, payout,
+or webhook forwarding logic in the company app for this integration.
+
+## Load the tracker
+
+Add this classic external script once per document on both the marketing site
+and the application. Replace both placeholders with the copied values:
+
+```html
+<script
+  src="https://YOUR_DAY_ONE_PARTNER_ORIGIN/t.js"
+  data-key="YOUR_WORKSPACE_ID"
+  defer
+></script>
+```
+
+Use the framework's supported script-loading mechanism if it supplies one.
+Preserve `data-key` on the actual external script element; the tracker reads
+`document.currentScript`. Do not inline, bundle, or convert it to a module.
+Allow the Day One Partner origin in the site's CSP `script-src` and
+`connect-src` policies if those policies restrict it.
+
+The script recognizes `?ref=CODE` and `?via=CODE`. It records the click, then
+stores a click UUID in the first-party `dop_ref` cookie with localStorage as a
+fallback. The program controls cookie duration and first/last-click behavior.
+If the click request fails or times out, it remembers the affiliate code for
+60 days. An unrecognized or unapproved code does not create a new referral.
+
+Cookies can span subdomains such as `example.com` and `app.example.com`.
+Unrelated domains cannot share this cookie. If marketing and checkout use
+unrelated domains, explicitly preserve the original referral query parameter
+on the app entry link, load the tracker there, and test that journey. Cookie
+consent and storage restrictions must follow the application's existing policy.
+The script sends the landing URL and referrer; avoid referral landing URLs
+that contain credentials or other sensitive query parameters.
+
+## Wait for the referral before checkout
+
+`referral()` can be stale while the initial click request is still running.
+Use `ready(callback)` when checkout begins. The callback receives a click UUID,
+an affiliate code during a network fallback, or `null`.
+
+This JavaScript helper waits for a script that has not loaded yet, gives up
+without blocking checkout when tracking is unavailable, and removes its listener:
+
+```js
+function readDayOnePartnerReferral(timeoutMs = 4000) {
+  return new Promise((resolve) => {
+    const finish = (referral) => {
+      clearTimeout(timer);
+      window.removeEventListener("dayonepartner:ready", onReady);
+      resolve(referral);
+    };
+    const onReady = (event) => finish(event.detail.referral);
+    const timer = setTimeout(() => finish(null), timeoutMs);
+    window.addEventListener("dayonepartner:ready", onReady, { once: true });
+    window.DayOnePartner?.ready(finish);
+  });
+}
+```
+
+Call it from the existing checkout action and include its result as an optional
+`referral` field in the existing request. Keep the existing request URL, headers,
+authentication, CSRF protection, and all other fields. Run this helper only in
+the browser. In TypeScript, declare the window contract in the application's
+existing global declaration file:
+
+```ts
+interface Window {
+  DayOnePartner?: {
+    referral(): string | null;
+    ready(callback: (referral: string | null) => void): void;
+    decorate(): void;
+    workspaceKey: string | null;
+  };
+}
+```
+
+For the event-based helper, type `event` using the application's custom DOM
+event declaration, or use the callback-based API with its framework's script
+load callback. Do not suppress type errors with `any` or non-null assertions.
+
+## Payment Links, Pricing Tables, and Buy Buttons
+
+The tracker adds `client_reference_id` to `https://buy.stripe.com/` links and
+`client-reference-id` to `stripe-pricing-table` and `stripe-buy-button` elements.
+It leaves an existing reference value intact. No checkout API change is needed
+when that field is available.
+
+For elements rendered after initial page load, call
+`window.DayOnePartner?.ready(() => window.DayOnePartner?.decorate())` after they
+mount. SPA navigation that introduces a new referral query parameter does not
+re-run the initial click capture; make referral entry a full document navigation.
+Custom-domain payment links are outside the script's automatic link matcher.
+
+If those elements already use the reference field, or links use a custom
+payment domain, report the conflict and choose a supported server-side flow
+below. Never silently overwrite the existing reference or claim automatic
+attribution worked without checking the Stripe object.
+
+## Checkout Sessions created on the server
+
+Extend the existing request validator with an optional nullable referral string
+matching `/^[A-Za-z0-9_-]{1,64}$/`; UUID click IDs also match this expression.
+Reject malformed provided values at the request boundary. Treat the referral as
+untrusted attribution input, never as authorization or a price/customer ID.
+
+When `client_reference_id` is unused, merge the referral into the existing
+Checkout Session parameters. `existingParams` below means the application's
+existing, server-validated Stripe Checkout parameters:
+
+```js
+const params = {
+  ...existingParams,
+  ...(referral ? { client_reference_id: referral } : {}),
+  metadata: {
+    ...existingParams.metadata,
+    ...(referral ? { dop_referral: referral } : {}),
+  },
+};
+const session = await stripe.checkout.sessions.create(params, existingOptions);
+```
+
+Preserve the application's existing request options, including its idempotency
+key. Omit `client_reference_id` when there is no referral; an empty string is
+invalid. Keep other metadata keys and existing success/cancel URLs intact.
+
+If an existing `client_reference_id` serves another purpose, keep it. Day One
+Partner reads a non-null `client_reference_id` before session metadata, so
+putting `dop_referral` only in session metadata will not fix that conflict.
+Attach `metadata.dop_referral` to the server-owned Stripe customer before
+Checkout instead, as described below. If the flow creates no customer,
+change the flow deliberately or report the unresolved reference conflict.
+
+## Direct customers or subscriptions
+
+For a newly created customer or subscription, merge `dop_referral` into its
+existing metadata when a referral exists. Customer created/updated events and
+subscription created events support attribution. A later subscription metadata
+update alone is not an attribution trigger.
+
+When updating an existing customer, derive its ID from the authenticated
+application account. Preserve existing metadata and avoid replacing a referral
+already recorded by the application. For example, with a server-owned customer
+object already loaded:
+
+```js
+if (referral && !customer.metadata.dop_referral) {
+  await stripe.customers.update(customer.id, {
+    metadata: { ...customer.metadata, dop_referral: referral },
+  });
+}
+```
+
+Use the application's existing concurrency/idempotency approach when multiple
+requests can attach a first referral. Once Day One Partner has attributed a
+customer, later referrals do not move that customer to another affiliate.
+
+## Verify the complete journey
+
+Run the application checks appropriate to the files changed. Add focused checks
+for request validation and Stripe parameter merging when server code changes.
+Then exercise these cases in Stripe test mode:
+
+1. Open a real browser with fresh site storage and visit the marketing site
+   with an approved affiliate's `?ref=CODE`. Headless and bot user agents are
+   filtered; automated tests must use an ordinary browser user agent.
+2. Confirm `/t.js` loads and `POST /v1/track/click` returns a non-null `clickId`
+   and `expiresAt`. Check `DayOnePartner.referral()` after `ready` resolves.
+3. Follow the actual signup and checkout route, including subdomain/domain
+   transitions. Confirm the same referral reaches the application's request
+   and the correct Stripe object's reference or metadata field.
+4. Complete a test checkout after Stripe is connected. Allow webhook delivery
+   and worker processing, or at least a restricted-key polling interval.
+   Confirm the attributed customer through available workspace reporting; if
+   reporting is unavailable, an authorized operator must verify the referral
+   record. A successful redirect alone does not prove attribution.
+5. Repeat without a referral, with tracking blocked, and with malformed input.
+   Ordinary checkout must still work when tracking is unavailable. Invalid
+   provided input must follow the application's validation behavior.
+6. Verify existing metadata and application references survive, dynamic Stripe
+   elements are decorated, and repeated checkout requests keep existing
+   idempotency behavior. Test first-click/last-click rules in clean browsers.
+
+Report changed files, checks run, observed Stripe fields, and any manual step
+still required. Separate observed attribution from checks that could not run.
+Current event handlers implement attribution; they do not yet calculate
+commissions or pay affiliates. Do not use a commission balance as setup proof.

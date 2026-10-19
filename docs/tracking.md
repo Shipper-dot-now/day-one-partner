@@ -3,6 +3,9 @@
 Modelled on how Rewardful, Tolt, FirstPromoter and Dub integrate: one script
 on the site, and the referral handed to Stripe at checkout.
 
+For instructions to give an AI coding tool, use the
+[installable setup skill](../skills/day-one-partner-setup/SKILL.md).
+
 ## 1. Add the script to every page
 
 On the marketing site and the app, in `<head>`:
