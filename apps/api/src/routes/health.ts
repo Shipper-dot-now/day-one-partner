@@ -1,5 +1,6 @@
 import type { Logger } from "@dop/logger";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
+import { createReadinessProbe } from "../lib/readiness-probe.ts";
 
 const HealthStatus = z.object({
   status: z.enum(["ok", "unavailable"]),
@@ -37,11 +38,12 @@ type HealthDeps = {
 };
 
 export function healthRoutes({ checkDatabase, logger }: HealthDeps) {
+  const checkReady = createReadinessProbe(checkDatabase);
   return new OpenAPIHono()
     .openapi(liveness, (c) => c.json({ status: "ok" } as const, 200))
     .openapi(readiness, async (c) => {
       try {
-        await checkDatabase();
+        await checkReady();
         return c.json({ status: "ok" } as const, 200);
       } catch (error) {
         logger.error({ err: error }, "readiness check failed: database");
