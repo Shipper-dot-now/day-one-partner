@@ -9,6 +9,7 @@ export const queryKeys = {
   workspaces: ["workspaces"] as const,
   workspace: (id: string) => ["workspace", id] as const,
   stripe: (id: string) => ["stripe", id] as const,
+  setupCheck: (id: string) => ["setup-check", id] as const,
 };
 
 export function useWorkspaces() {
@@ -38,6 +39,20 @@ export function useStripeConnection(workspaceId: string) {
     queryFn: ({ signal }) =>
       dataOrThrow(
         api.GET("/v1/workspaces/{workspaceId}/stripe", {
+          params: { path: { workspaceId } },
+          signal,
+        }),
+      ),
+  });
+}
+
+/** "Check my setup": whether tracking and Stripe actually work. */
+export function useSetupCheck(workspaceId: string) {
+  return useQuery({
+    queryKey: queryKeys.setupCheck(workspaceId),
+    queryFn: ({ signal }) =>
+      dataOrThrow(
+        api.GET("/v1/workspaces/{workspaceId}/setup-check", {
           params: { path: { workspaceId } },
           signal,
         }),

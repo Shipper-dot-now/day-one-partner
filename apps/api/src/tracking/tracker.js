@@ -13,6 +13,8 @@
 // - by the company passing window.DayOnePartner.referral() as
 //   client_reference_id (or metadata.dop_referral) when creating a Checkout
 //   Session, customer or subscription.
+// It also tells us, twice a day at most, that it's live on the site, which
+// powers the dashboard's "Check my setup".
 //
 // Kept dependency-free and small; tracker.test.ts runs this exact file. It's
 // a block, not a wrapper function: its consts (functions included) stay
@@ -26,6 +28,8 @@
   // Also satisfies Stripe's client_reference_id rules (≤200 chars, [\w-]).
   const VALID_CODE = /^[A-Za-z0-9_-]{1,64}$/;
   const PAYMENT_LINK = /^https:\/\/buy\.stripe\.com\//;
+  const SEEN_KEY = "dop_seen";
+  const SEEN_EVERY_MS = 12 * 60 * 60 * 1000;
 
   /** The affiliate code in the page's ?ref= or ?via=, if any. */
   const readParam = () => {
@@ -156,6 +160,28 @@
     }
   };
 
+  /**
+   * Tells us the script is live on this site, so "Check my setup" can
+   * confirm it. At most once every SEEN_EVERY_MS per browser; best effort.
+   */
+  const reportSeen = () => {
+    if (!workspaceKey || !apiOrigin || typeof fetch !== "function") return;
+    try {
+      const last = Number(window.localStorage.getItem(SEEN_KEY));
+      if (last > Date.now() - SEEN_EVERY_MS) return;
+      window.localStorage.setItem(SEEN_KEY, String(Date.now()));
+    } catch {
+      // Without storage we can't throttle, so say nothing.
+      return;
+    }
+    fetch(`${apiOrigin}/v1/track/seen`, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify({ key: workspaceKey }),
+      keepalive: true,
+    }).catch(() => {});
+  };
+
   const waiting = [];
   let isReady = false;
 
@@ -191,5 +217,6 @@
         detail: { referral: referral() },
       }),
     );
+    reportSeen();
   });
 }
