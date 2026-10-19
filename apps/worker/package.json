@@ -9,8 +9,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@dop/email": "workspace:*",
+    "@dop/core": "workspace:*",
     "@dop/db": "workspace:*",
+    "@dop/email": "workspace:*",
     "@dop/logger": "workspace:*",
     "@dop/queue": "workspace:*",
     "@dop/stripe": "workspace:*",

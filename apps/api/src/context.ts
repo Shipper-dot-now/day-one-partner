@@ -18,12 +18,16 @@ export type AppDeps = {
   auth: Auth;
   boss: PgBoss;
   stateSigner: StateSigner;
+  /** Keyed hash for visitors' IPs; see lib/ip-hash.ts. */
+  hashIp: (ip: string) => string;
   urls: { web: string };
   stripe: {
     client: Stripe;
     /** Whether STRIPE_SECRET_KEY is a live key; connections must match. */
     livemode: boolean;
     webhookSecret: string;
+    /** A client for a company's restricted key; tests swap in a fake. */
+    clientFor: (apiKey: string) => Stripe;
     oauth: StripeAppOAuth;
     connections: StripeConnectionStore;
   };
@@ -33,6 +37,11 @@ export type WorkspaceRole = "owner" | "admin" | "member";
 
 export type AppEnv = {
   Variables: RequestIdVariables & { session: AuthSession | null };
+};
+
+/** Context for routes any signed-in user may call, affiliates included. */
+export type SignedInEnv = {
+  Variables: AppEnv["Variables"] & { session: AuthSession };
 };
 
 /** Context for routes under /v1/workspaces/:workspaceId. */

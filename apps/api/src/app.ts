@@ -5,9 +5,14 @@ import { requestId } from "hono/request-id";
 import { session } from "./auth/middleware.ts";
 import type { AppDeps, AppEnv } from "./context.ts";
 import { requestLogger } from "./middleware/request-logger.ts";
+import { affiliateRoutes } from "./routes/affiliates.ts";
 import { authProviderRoutes } from "./routes/auth-providers.ts";
 import { healthRoutes } from "./routes/health.ts";
+import { joinRoutes } from "./routes/join.ts";
+import { programRoutes } from "./routes/programs.ts";
 import { stripeConnectRoutes } from "./routes/stripe-connect.ts";
+import { stripeDisconnectRoutes } from "./routes/stripe-disconnect.ts";
+import { stripeKeyRoutes } from "./routes/stripe-key.ts";
 import { stripeWebhookRoutes } from "./routes/stripe-webhook.ts";
 import { trackingRoutes } from "./routes/tracking.ts";
 
@@ -32,12 +37,19 @@ export function createApp(deps: AppDeps) {
   app.all("/api/auth/*", (c) => auth.handler(c.req.raw));
   app.use("/v1/workspaces/*", session(auth));
   app.use("/v1/stripe/*", session(auth));
+  app.use("/v1/programs/*", session(auth));
+  app.use("/v1/me/*", session(auth));
 
   app.route("/", healthRoutes(deps));
   app.route("/", authProviderRoutes(deps));
   app.route("/", stripeConnectRoutes(deps));
+  app.route("/", stripeKeyRoutes(deps));
+  app.route("/", stripeDisconnectRoutes(deps));
+  app.route("/", programRoutes(deps));
+  app.route("/", affiliateRoutes(deps));
+  app.route("/", joinRoutes(deps));
   app.route("/", stripeWebhookRoutes(deps));
-  app.route("/", trackingRoutes());
+  app.route("/", trackingRoutes(deps));
 
   app.doc31("/openapi.json", {
     openapi: "3.1.0",

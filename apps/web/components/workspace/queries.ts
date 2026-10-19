@@ -33,18 +33,17 @@ export function useWorkspace(workspaceId: string) {
   });
 }
 
+/** The workspace's Stripe connection, and how to create a restricted key. */
 export function useStripeConnection(workspaceId: string) {
   return useQuery({
     queryKey: queryKeys.stripe(workspaceId),
-    queryFn: async ({ signal }) => {
-      const { connection } = await dataOrThrow(
+    queryFn: ({ signal }) =>
+      dataOrThrow(
         api.GET("/v1/workspaces/{workspaceId}/stripe", {
           params: { path: { workspaceId } },
           signal,
         }),
-      );
-      return connection;
-    },
+      ),
   });
 }
 

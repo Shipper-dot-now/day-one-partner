@@ -12,6 +12,7 @@ import { serve } from "@hono/node-server";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth/auth.ts";
 import { loadEnv } from "./env.ts";
+import { createIpHasher } from "./lib/ip-hash.ts";
 import { createStateSigner } from "./lib/signed-state.ts";
 import { createMailer } from "./mailer.ts";
 
@@ -52,11 +53,13 @@ const app = createApp({
     mailer: createMailer(boss),
   }),
   stateSigner: createStateSigner(env.BETTER_AUTH_SECRET),
+  hashIp: createIpHasher(env.BETTER_AUTH_SECRET),
   urls: { web: env.WEB_URL },
   stripe: {
     client: createStripeClient(env.STRIPE_SECRET_KEY),
     livemode: isLiveKey(env.STRIPE_SECRET_KEY),
     webhookSecret: env.STRIPE_WEBHOOK_SECRET,
+    clientFor: createStripeClient,
     oauth,
     connections: createConnectionStore({
       db: database.db,

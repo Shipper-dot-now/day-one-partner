@@ -68,13 +68,15 @@ describe("save", () => {
       status: "active",
     });
     expect(connection.accessTokenCiphertext).not.toContain("access_1");
-    expect(cipher.decrypt(connection.refreshTokenCiphertext)).toBe("refresh_1");
+    expect(cipher.decrypt(connection.refreshTokenCiphertext ?? "")).toBe(
+      "refresh_1",
+    );
   });
 
   it("replaces and reactivates the workspace's earlier install", async () => {
     const { workspaceId, userId } = await seedWorkspace(db);
     await store().save({ workspaceId, userId, token: token() });
-    await store().revoke("acct_1", false);
+    await store().disconnect(workspaceId, false);
 
     const again = await store().save({
       workspaceId,
@@ -87,6 +89,7 @@ describe("save", () => {
     expect(again).toMatchObject({
       stripeAccountId: "acct_2",
       status: "active",
+      revocationReason: null,
       revokedAt: null,
     });
   });
@@ -112,7 +115,7 @@ describe("accessToken", () => {
       token: token(),
     });
 
-    expect(await store(oauth).accessToken(connection.id)).toBe("access_1");
+    expect(await store(oauth).credential(connection.id)).toBe("access_1");
     expect(refreshedWith).toEqual([]);
   });
 
@@ -126,7 +129,7 @@ describe("accessToken", () => {
     });
     now = new Date(now.getTime() + 58 * 60 * 1000);
 
-    expect(await store(oauth).accessToken(connection.id)).toBe("access_2");
+    expect(await store(oauth).credential(connection.id)).toBe("access_2");
 
     const [row] = await db
       .select()
@@ -147,9 +150,9 @@ describe("accessToken", () => {
     now = new Date(now.getTime() + 2 * 60 * 60 * 1000);
 
     const tokens = await Promise.all([
-      store(oauth).accessToken(connection.id),
-      store(oauth).accessToken(connection.id),
-      store(oauth).accessToken(connection.id),
+      store(oauth).credential(connection.id),
+      store(oauth).credential(connection.id),
+      store(oauth).credential(connection.id),
     ]);
 
     expect(refreshedWith).toEqual(["refresh_1"]);
@@ -164,9 +167,25 @@ describe("accessToken", () => {
       token: token(),
     });
 
-    expect(await store().revoke("acct_1", false)).toBe(true);
-    await expect(store().accessToken(connection.id)).rejects.toBeInstanceOf(
+    expect(await store().disconnect(workspaceId, false)).toBe(true);
+    await expect(store().credential(connection.id)).rejects.toBeInstanceOf(
       StripeConnectionInactiveError,
     );
+  });
+
+  it("deletes the credentials when a connection ends", async () => {
+    const { workspaceId, userId } = await seedWorkspace(db);
+    await store().save({ workspaceId, userId, token: token() });
+    await store().disconnect(workspaceId, false);
+
+    const [row] = await db.select().from(stripeConnections);
+    expect(row).toMatchObject({
+      status: "revoked",
+      revocationReason: "disconnected",
+      accessTokenCiphertext: null,
+      refreshTokenCiphertext: null,
+      apiKeyCiphertext: null,
+    });
+    expect(await store().disconnect(workspaceId, false)).toBe(false);
   });
 });

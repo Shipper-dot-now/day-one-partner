@@ -15,7 +15,7 @@ test("connecting sends the owner to Stripe with signed state", async ({
 
   await page.goto(`/workspaces/${workspaceId}/settings/stripe`);
   await expect(page.getByText("Not connected")).toBeVisible();
-  await page.getByRole("button", { name: "Connect Stripe" }).click();
+  await page.getByRole("button", { name: "Install the app" }).click();
 
   await expect(page).toHaveURL(/^https:\/\/marketplace\.stripe\.com\//);
   const target = new URL(page.url());
@@ -42,4 +42,23 @@ test("a forged Stripe callback is rejected", async ({ page }) => {
   ).toBeVisible();
   await page.goto(`/workspaces/${workspaceId}/settings/stripe`);
   await expect(page.getByText("Not connected")).toBeVisible();
+});
+
+test("a pasted key that isn't a restricted key is explained, not sent", async ({
+  page,
+}) => {
+  const workspaceId = await signUpWithWorkspace(page, {
+    email: uniqueEmail("key"),
+    company: "Key Co",
+  });
+  await page.goto(`/workspaces/${workspaceId}/settings/stripe`);
+  await expect(
+    page.getByRole("button", { name: /Create the key in Stripe/ }),
+  ).toHaveAttribute("href", /apikeys\/create\?name=Day\+One\+Partner/);
+
+  await page.getByLabel("Restricted key").fill("sk_test_full_secret_key");
+  await page.getByRole("button", { name: "Connect with key" }).click();
+  await expect(
+    page.getByText("Paste the key that starts with rk_."),
+  ).toBeVisible();
 });

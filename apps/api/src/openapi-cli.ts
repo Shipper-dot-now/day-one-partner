@@ -16,6 +16,7 @@ import {
 } from "@dop/stripe";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth/auth.ts";
+import { createIpHasher } from "./lib/ip-hash.ts";
 import { createStateSigner } from "./lib/signed-state.ts";
 
 const output = process.argv[2];
@@ -44,11 +45,13 @@ const app = createApp({
     mailer: { send: () => Promise.resolve() },
   }),
   stateSigner: createStateSigner(UNUSED_SECRET),
+  hashIp: createIpHasher(UNUSED_SECRET),
   urls: { web: "http://localhost:3000" },
   stripe: {
     client: createStripeClient("sk_test_openapi_generation_only"),
     livemode: false,
     webhookSecret: "whsec_openapi_generation_only",
+    clientFor: createStripeClient,
     oauth,
     connections: createConnectionStore({
       db: database.db,

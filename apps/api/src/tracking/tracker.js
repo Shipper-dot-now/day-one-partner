@@ -1,45 +1,50 @@
 // Day One Partner tracking script, served verbatim from GET /t.js. Companies
 // add it to every page of their marketing site and app:
-//   <script src="https://<api>/t.js" data-key="<workspace id>" defer></script>
+//   <script src="https://<dashboard>/t.js" data-key="<workspace id>" defer></script>
 //
 // When a visitor lands from an affiliate link (?ref=jane or ?via=jane) it
-// remembers the code for 60 days in a first-party cookie on the site's
-// registrable domain (so app.example.com sees what example.com stored), with
-// localStorage as a fallback. The referral then reaches Stripe one of two ways:
+// records the click with us and remembers the click id we return, for as long
+// as the program says, in a first-party cookie on the site's registrable
+// domain (so app.example.com sees what example.com stored), with localStorage
+// as a fallback. If we can't be reached it remembers the code itself, which
+// still credits the affiliate. The referral then reaches Stripe one of two ways:
 // - automatically, on Stripe Payment Links, Pricing Tables and Buy Buttons
 //   (as client_reference_id), the way Rewardful, Tolt and Dub do it;
 // - by the company passing window.DayOnePartner.referral() as
 //   client_reference_id (or metadata.dop_referral) when creating a Checkout
-//   Session or subscription.
+//   Session, customer or subscription.
 //
-// Kept dependency-free and small; tracker.test.ts runs this exact file.
-(() => {
+// Kept dependency-free and small; tracker.test.ts runs this exact file. It's
+// a block, not a wrapper function: its consts (functions included) stay
+// private to the script, which browsers load as a classic script.
+{
   const STORAGE_KEY = "dop_ref";
   const PARAMS = ["ref", "via"];
-  const LIFETIME_MS = 60 * 24 * 60 * 60 * 1000;
+  // Used only when the click can't be recorded; the program decides otherwise.
+  const FALLBACK_LIFETIME_MS = 60 * 24 * 60 * 60 * 1000;
+  const CLICK_TIMEOUT_MS = 3000;
   // Also satisfies Stripe's client_reference_id rules (≤200 chars, [\w-]).
   const VALID_CODE = /^[A-Za-z0-9_-]{1,64}$/;
   const PAYMENT_LINK = /^https:\/\/buy\.stripe\.com\//;
 
-  const workspaceKey = document.currentScript?.getAttribute("data-key") ?? null;
-
-  function readParam() {
+  /** The affiliate code in the page's ?ref= or ?via=, if any. */
+  const readParam = () => {
     const query = new URLSearchParams(window.location.search);
     for (const name of PARAMS) {
       const value = query.get(name);
       if (value && VALID_CODE.test(value)) return value;
     }
     return null;
-  }
+  };
 
-  function readCookie() {
+  const readCookie = () => {
     const match = document.cookie.match(/(?:^|; )dop_ref=([^;]*)/);
     return match ? decodeURIComponent(match[1]) : null;
-  }
+  };
 
-  function writeCookie(value) {
+  const writeCookie = (value, expiresAt) => {
     const attributes = [
-      `expires=${new Date(Date.now() + LIFETIME_MS).toUTCString()}`,
+      `expires=${new Date(expiresAt).toUTCString()}`,
       "path=/",
       "SameSite=Lax",
       window.location.protocol === "https:" ? "Secure" : "",
@@ -57,21 +62,10 @@
     }
     // biome-ignore lint/suspicious/noDocumentCookie: see above.
     document.cookie = [cookie, ...attributes].join("; ");
-  }
+  };
 
-  function remember(value) {
-    writeCookie(value);
-    try {
-      window.localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({ value, expiresAt: Date.now() + LIFETIME_MS }),
-      );
-    } catch {
-      // Storage can be disabled; the cookie still carries the code.
-    }
-  }
-
-  function referral() {
+  /** The remembered click id (or code), or null. */
+  const referral = () => {
     const fromCookie = readCookie();
     if (fromCookie) return fromCookie;
     try {
@@ -83,61 +77,119 @@
       // Corrupt or unavailable storage counts as no referral.
     }
     return null;
-  }
+  };
+
+  const remember = (value, expiresAt) => {
+    writeCookie(value, expiresAt);
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ value, expiresAt }),
+      );
+    } catch {
+      // Storage can be disabled; the cookie still carries the referral.
+    }
+  };
+
+  const script = document.currentScript;
+  const workspaceKey = script?.getAttribute("data-key") ?? null;
+  // Clicks go to wherever this script was loaded from.
+  const apiOrigin = script?.src ? new URL(script.src).origin : null;
+
+  /**
+   * Records the click with us and remembers the click id we choose (the
+   * program's first- or last-click rule decides). An unknown code remembers
+   * nothing; no network, or no answer in time, falls back to the code.
+   */
+  const recordClick = async (code) => {
+    const fallback = () => remember(code, Date.now() + FALLBACK_LIFETIME_MS);
+    if (!workspaceKey || !apiOrigin || typeof fetch !== "function") {
+      fallback();
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), CLICK_TIMEOUT_MS);
+    try {
+      const response = await fetch(`${apiOrigin}/v1/track/click`, {
+        method: "POST",
+        // text/plain avoids a CORS preflight round trip.
+        headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({
+          key: workspaceKey,
+          code,
+          url: window.location.href,
+          referrer: document.referrer || null,
+          current: referral(),
+        }),
+        signal: controller.signal,
+      });
+      const { clickId, expiresAt } = await response.json();
+      if (clickId) remember(clickId, Date.parse(expiresAt));
+    } catch {
+      fallback();
+    } finally {
+      clearTimeout(timer);
+    }
+  };
 
   /**
    * Adds the referral to Stripe's no-code checkouts on the page. Never
    * overwrites a client_reference_id the site set itself. Call again after
    * rendering new Stripe elements in a single-page app.
    */
-  function decorate() {
-    const code = referral();
-    if (!code) return;
+  const decorate = () => {
+    const value = referral();
+    if (!value) return;
     for (const link of document.querySelectorAll("a[href]")) {
       if (!PAYMENT_LINK.test(link.href)) continue;
       const url = new URL(link.href);
       if (url.searchParams.has("client_reference_id")) continue;
-      url.searchParams.set("client_reference_id", code);
+      url.searchParams.set("client_reference_id", value);
       link.href = url.toString();
     }
     for (const element of document.querySelectorAll(
       "stripe-pricing-table, stripe-buy-button",
     )) {
       if (!element.getAttribute("client-reference-id")) {
-        element.setAttribute("client-reference-id", code);
+        element.setAttribute("client-reference-id", value);
       }
     }
-  }
+  };
 
-  const callbacks = [];
+  const waiting = [];
   let isReady = false;
 
   /** Runs `callback(referral)` once the referral is known. */
-  function ready(callback) {
+  const ready = (callback) => {
     if (isReady) callback(referral());
-    else callbacks.push(callback);
-  }
+    else waiting.push(callback);
+  };
 
-  // Last click wins: a newer affiliate link replaces an older code.
-  const code = readParam();
-  if (code) remember(code);
+  const pageLoaded =
+    document.readyState === "loading"
+      ? new Promise((resolve) =>
+          document.addEventListener("DOMContentLoaded", resolve, {
+            once: true,
+          }),
+        )
+      : Promise.resolve();
 
   window.DayOnePartner = { referral, decorate, ready, workspaceKey };
 
-  function start() {
+  const landingCode = readParam();
+  const clickRecorded = landingCode
+    ? recordClick(landingCode)
+    : Promise.resolve();
+
+  // Decorate once both the page and the click are ready.
+  void Promise.all([pageLoaded, clickRecorded]).then(() => {
     decorate();
     isReady = true;
-    for (const callback of callbacks.splice(0)) callback(referral());
+    for (const callback of waiting.splice(0)) callback(referral());
     window.dispatchEvent(
       new CustomEvent("dayonepartner:ready", {
         detail: { referral: referral() },
       }),
     );
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", start, { once: true });
-  } else {
-    start();
-  }
-})();
+  });
+}

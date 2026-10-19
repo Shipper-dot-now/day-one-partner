@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { createDb } from "@dop/db";
+import { createDb, member, user } from "@dop/db";
 import { type RenderedEmail, renderEmail } from "@dop/email";
 import { createLogger } from "@dop/logger";
 import { createBoss, declareQueues } from "@dop/queue";
@@ -8,12 +8,15 @@ import {
   createStripeAppOAuth,
   createStripeClient,
   createTokenCipher,
+  type Stripe,
 } from "@dop/stripe";
+import { eq } from "drizzle-orm";
 import { inject } from "vitest";
 import { z } from "zod";
 import { createApp } from "../app.ts";
 import { createAuth, type GoogleClient } from "../auth/auth.ts";
 import type { AppDeps } from "../context.ts";
+import { createIpHasher } from "../lib/ip-hash.ts";
 import { createStateSigner } from "../lib/signed-state.ts";
 import { createMailer } from "../mailer.ts";
 
@@ -37,6 +40,8 @@ export async function createTestApp(
     tokenEndpoint?: TokenEndpoint;
     google?: GoogleClient;
     queueEmails?: boolean;
+    /** Answers calls made with companies' restricted keys. */
+    stripeClient?: (apiKey: string) => Stripe;
   } = {},
 ) {
   const url = inject("databaseUrl");
@@ -80,11 +85,13 @@ export async function createTestApp(
           },
     }),
     stateSigner: createStateSigner(SECRET),
+    hashIp: createIpHasher(SECRET),
     urls: { web: WEB_URL },
     stripe: {
       client: createStripeClient("sk_test_harness"),
       livemode: false,
       webhookSecret: WEBHOOK_SECRET,
+      clientFor: options.stripeClient ?? createStripeClient,
       oauth,
       connections: createConnectionStore({ db: database.db, cipher, oauth }),
     },
@@ -109,18 +116,40 @@ export type TestApp = Awaited<ReturnType<typeof createTestApp>>;
 export async function signUp(
   app: TestApp["app"],
   email: string,
+  name = "Test User",
 ): Promise<string> {
   const response = await app.request("/api/auth/sign-up/email", {
     method: "POST",
     headers: { "Content-Type": "application/json", Origin: WEB_URL },
     body: JSON.stringify({
-      name: "Test User",
+      name,
       email,
       password: "correct horse battery",
     }),
   });
   if (!response.ok) throw new Error(`sign-up failed: ${await response.text()}`);
   return sessionCookie(response);
+}
+
+/** Signs up a user and adds them to a workspace with the given role. */
+export async function addMember(
+  t: TestApp,
+  input: { workspaceId: string; email: string; role: "admin" | "member" },
+): Promise<string> {
+  const cookie = await signUp(t.app, input.email);
+  const [added] = await t.deps.db
+    .select({ id: user.id })
+    .from(user)
+    .where(eq(user.email, input.email));
+  if (!added) throw new Error(`no user for ${input.email}`);
+  await t.deps.db.insert(member).values({
+    id: crypto.randomUUID(),
+    organizationId: input.workspaceId,
+    userId: added.id,
+    role: input.role,
+    createdAt: new Date(),
+  });
+  return cookie;
 }
 
 /** Creates a workspace as the signed-in user, who becomes its owner. */

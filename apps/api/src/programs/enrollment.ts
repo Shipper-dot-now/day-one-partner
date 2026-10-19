@@ -1,0 +1,143 @@
+import { randomBytes } from "node:crypto";
+import {
+  type AffiliateDecision,
+  decideAffiliate,
+  suggestReferralCode,
+} from "@dop/core";
+import {
+  type Affiliate,
+  affiliates,
+  type Database,
+  type Executor,
+  type Program,
+  referralCodes,
+} from "@dop/db";
+import { and, eq } from "drizzle-orm";
+
+/**
+ * Enrolls a user in a program, or returns their existing membership if
+ * they already applied. Programs on auto-approval approve at once. The
+ * affiliate's referral code is reserved now so their link never changes,
+ * but it only earns once they're approved.
+ */
+export function applyToProgram(
+  db: Database,
+  input: {
+    program: Program;
+    user: { id: string; name: string };
+    note: string | null;
+    now: Date;
+  },
+): Promise<Affiliate> {
+  const { program, user, note, now } = input;
+  const approved = program.approval === "auto";
+  return db.transaction(async (tx) => {
+    const [created] = await tx
+      .insert(affiliates)
+      .values({
+        workspaceId: program.workspaceId,
+        programId: program.id,
+        userId: user.id,
+        applicationNote: note,
+        status: approved ? "approved" : "pending",
+        decidedAt: approved ? now : null,
+      })
+      .onConflictDoNothing({
+        target: [affiliates.programId, affiliates.userId],
+      })
+      .returning();
+    if (!created) return existingMembership(tx, program.id, user.id);
+
+    await reserveCode(tx, {
+      workspaceId: program.workspaceId,
+      affiliateId: created.id,
+      base: suggestReferralCode(user.name),
+    });
+    return created;
+  });
+}
+
+async function existingMembership(
+  tx: Executor,
+  programId: string,
+  userId: string,
+): Promise<Affiliate> {
+  const [existing] = await tx
+    .select()
+    .from(affiliates)
+    .where(
+      and(eq(affiliates.programId, programId), eq(affiliates.userId, userId)),
+    );
+  if (!existing) throw new Error("Membership vanished during application");
+  return existing;
+}
+
+/** Tries "ada", "ada-2" … "ada-9", then random suffixes, until one is free. */
+async function reserveCode(
+  tx: Executor,
+  input: { workspaceId: string; affiliateId: string; base: string },
+): Promise<string> {
+  const base = input.base.slice(0, 24);
+  const numbered = [2, 3, 4, 5, 6, 7, 8, 9].map((n) => `${base}-${n}`);
+  const random = [1, 2, 3].map(
+    () => `${base}-${randomBytes(3).toString("hex")}`,
+  );
+  for (const code of [base, ...numbered, ...random]) {
+    const [taken] = await tx
+      .insert(referralCodes)
+      .values({
+        workspaceId: input.workspaceId,
+        affiliateId: input.affiliateId,
+        code,
+      })
+      .onConflictDoNothing()
+      .returning({ code: referralCodes.code });
+    if (taken) return taken.code;
+  }
+  throw new Error("Couldn't find a free referral code");
+}
+
+export type DecisionResult =
+  | { ok: true; affiliate: Affiliate }
+  | { ok: false; reason: "not_found" | "not_applicable" };
+
+/** Applies a company's decision on an affiliate, if it fits their status. */
+export function decideOnAffiliate(
+  db: Database,
+  input: {
+    workspaceId: string;
+    affiliateId: string;
+    decision: AffiliateDecision;
+    decidedByUserId: string;
+    now: Date;
+  },
+): Promise<DecisionResult> {
+  return db.transaction(async (tx) => {
+    const where = and(
+      eq(affiliates.id, input.affiliateId),
+      eq(affiliates.workspaceId, input.workspaceId),
+    );
+    const [current] = await tx
+      .select()
+      .from(affiliates)
+      .where(where)
+      .for("update");
+    if (!current) return { ok: false, reason: "not_found" };
+
+    const status = decideAffiliate(current.status, input.decision);
+    if (!status) return { ok: false, reason: "not_applicable" };
+
+    const [affiliate] = await tx
+      .update(affiliates)
+      .set({
+        status,
+        decidedAt: input.now,
+        decidedByUserId: input.decidedByUserId,
+      })
+      .where(where)
+      .returning();
+    return affiliate
+      ? { ok: true, affiliate }
+      : { ok: false, reason: "not_found" };
+  });
+}

@@ -1,7 +1,16 @@
 import { expect, it } from "vitest";
 import { loadEnv } from "./env.ts";
 
-const base = { DATABASE_URL: "postgres://localhost/worker" };
+const base = {
+  DATABASE_URL: "postgres://localhost/worker",
+  TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
+};
+
+it("requires the encryption key when email preview mode is enabled", () => {
+  expect(() =>
+    loadEnv({ DATABASE_URL: base.DATABASE_URL, EMAIL_TRANSPORT: "preview" }),
+  ).toThrow("TOKEN_ENCRYPTION_KEY");
+});
 
 it("requires Encharge credentials and sender before a production worker starts", () => {
   expect(() => loadEnv({ ...base, NODE_ENV: "production" })).toThrow(

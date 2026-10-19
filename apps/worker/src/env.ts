@@ -16,6 +16,8 @@ const envSchema = z
     DATABASE_URL: z.url(),
     /** Unpooled endpoint: pg-boss holds long-lived connections. */
     DATABASE_URL_DIRECT: z.url().optional(),
+    /** Decrypts restricted keys to fetch their accounts' events; same as the API's. */
+    TOKEN_ENCRYPTION_KEY: z.string().min(1),
     EMAIL_TRANSPORT: z.enum(["encharge", "preview"]).default("encharge"),
     ENCHARGE_API_KEY: optionalValue,
     EMAIL_FROM_ADDRESS: z.preprocess(

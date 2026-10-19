@@ -43,15 +43,22 @@ export async function processStripeEvent(
       if (event.processedAt) return "already_processed";
 
       const at = now();
-      await handlers[event.type]?.({ db: tx, event, now: at });
+      const owner = event.providerAccountId
+        ? await connectionFor(tx, event.providerAccountId, event.livemode)
+        : null;
+      await handlers[event.type]?.({
+        db: tx,
+        event,
+        // A disconnected account's events are kept, but credit nothing.
+        workspaceId: owner?.status === "active" ? owner.workspaceId : null,
+        now: at,
+      });
       await tx
         .update(providerEvents)
         .set({
           processedAt: at,
           lastError: null,
-          workspaceId: event.providerAccountId
-            ? await workspaceFor(tx, event.providerAccountId, event.livemode)
-            : null,
+          workspaceId: owner?.workspaceId ?? null,
         })
         .where(eq(providerEvents.id, eventId));
       return "processed";
@@ -69,14 +76,17 @@ export async function processStripeEvent(
   }
 }
 
-/** The workspace an account is (or was) connected to, if any. */
-async function workspaceFor(
+/** The connection an account belongs (or belonged) to, if any. */
+async function connectionFor(
   db: Executor,
   stripeAccountId: string,
   livemode: boolean,
-): Promise<string | null> {
+) {
   const [connection] = await db
-    .select({ workspaceId: stripeConnections.workspaceId })
+    .select({
+      workspaceId: stripeConnections.workspaceId,
+      status: stripeConnections.status,
+    })
     .from(stripeConnections)
     .where(
       and(
@@ -84,5 +94,5 @@ async function workspaceFor(
         eq(stripeConnections.livemode, livemode),
       ),
     );
-  return connection?.workspaceId ?? null;
+  return connection ?? null;
 }

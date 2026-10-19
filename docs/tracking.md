@@ -12,7 +12,14 @@ On the marketing site and the app, in `<head>`:
 ```
 
 When a visitor arrives through an affiliate link (`?ref=jane` or `?via=jane`),
-the script remembers the referral for 60 days, across subdomains.
+the script records the click with us and remembers the click's id for as long
+as the program's cookie setting says (60 days by default), across subdomains.
+Bots and repeat visits within the hour aren't counted as new clicks. If our
+server can't be reached, the script remembers the affiliate's code instead,
+which still credits them.
+
+"The referral" below is that click id (or code). On first-click programs a
+later affiliate link doesn't replace a referral that's still live.
 
 ## 2. Pass the referral to Stripe
 
@@ -41,8 +48,11 @@ await stripe.checkout.sessions.create({
 });
 ```
 
-For subscriptions created without Checkout, use
-`metadata: { dop_referral: referral }` on the subscription.
+For customers or subscriptions created without Checkout, set
+`metadata: { dop_referral: referral }` on the customer or the subscription.
+
+The first sale credits the customer to that affiliate for good: later links
+or checkouts through another affiliate don't move them.
 
 The script also emits a `dayonepartner:ready` event on `window` with
 `event.detail.referral`.
