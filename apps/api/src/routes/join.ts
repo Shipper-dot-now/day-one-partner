@@ -95,12 +95,16 @@ export function joinRoutes(deps: AppDeps) {
       const found = await findPublicProgram(db, c.req.valid("param").slug);
       if (!found) return c.json({ error: "program_not_found" }, 404);
       const { user } = c.get("session");
-      const affiliate = await applyToProgram(db, {
-        program: found.program,
-        user: { id: user.id, name: user.name },
-        note: c.req.valid("json").note || null,
-        now: new Date(),
-      });
+      const affiliate = await applyToProgram(
+        db,
+        {
+          program: found.program,
+          user: { id: user.id, name: user.name },
+          note: c.req.valid("json").note || null,
+          now: new Date(),
+        },
+        { boss: deps.boss, webUrl: deps.urls.web },
+      );
       const [membership] = await listMemberships(db, {
         userId: user.id,
         affiliateId: affiliate.id,
