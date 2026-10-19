@@ -12,14 +12,20 @@ export function createDatabaseProbe(url: string): () => Promise<void> {
           socket = address.path
             ? connect(address.path)
             : connect(address.port[0] ?? 5432, address.host[0] ?? "localhost");
+          Object.assign(socket, {
+            host: address.host[0] ?? "localhost",
+            port: address.port[0] ?? 5432,
+          });
           socket.once("error", reject);
+          socket.once("close", () =>
+            reject(new Error("Database probe connection closed")),
+          );
           socket.once("connect", () => {
             if (socket) resolve(socket);
           });
         }),
       max: 1,
       connect_timeout: 1,
-      connection: { statement_timeout: 1000 },
     };
     const client = postgres(url, options);
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -35,7 +41,13 @@ export function createDatabaseProbe(url: string): () => Promise<void> {
     } finally {
       clearTimeout(timer);
       // Cancel requests even if TCP connected but PostgreSQL never responded.
-      socket?.destroy(new Error("Database probe stopped"));
+      if (socket && !socket.closed) {
+        const closed = new Promise<void>((resolve) =>
+          socket?.once("close", resolve),
+        );
+        socket.destroy();
+        await closed;
+      }
       await client.end({ timeout: 0 });
     }
   };
