@@ -7,6 +7,7 @@ import {
   HandCoinsIcon,
   HouseIcon,
   type LucideIcon,
+  SettingsIcon,
   SlidersHorizontalIcon,
   UsersIcon,
   UsersRoundIcon,
@@ -35,6 +36,7 @@ const setup: NavItem[] = [
   { title: "Stripe", path: "/settings/stripe", icon: CreditCardIcon },
   { title: "Tracking", path: "/tracking", icon: CodeIcon },
   { title: "Team", path: "/team", icon: UsersIcon },
+  { title: "Settings", path: "/settings", icon: SettingsIcon },
 ];
 
 const program: NavItem[] = [

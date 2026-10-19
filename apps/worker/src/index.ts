@@ -2,6 +2,7 @@ import { createDb } from "@dop/db";
 import { createLogger, exitOnFatalErrors } from "@dop/logger";
 import { createBoss, declareQueues } from "@dop/queue";
 import { createTokenCipher } from "@dop/stripe";
+import { createEmailTransport } from "./email.ts";
 import { loadEnv } from "./env.ts";
 import { registerJobs } from "./jobs.ts";
 
@@ -21,6 +22,7 @@ await declareQueues(boss);
 await registerJobs(boss, {
   db: database.db,
   logger,
+  emailTransport: createEmailTransport(env, logger),
   boss,
   cipher: createTokenCipher(env.TOKEN_ENCRYPTION_KEY),
 });

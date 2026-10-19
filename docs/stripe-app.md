@@ -121,7 +121,6 @@ Copy its signing secret into `STRIPE_WEBHOOK_SECRET`.
 | `STRIPE_SECRET_KEY` | The app developer account's key. Test in staging, live in production |
 | `STRIPE_WEBHOOK_SECRET` | From step 2 |
 | `STRIPE_APP_INSTALL_URL` | From step 1 |
-| `RESEND_API_KEY`, `EMAIL_FROM` | Optional; without them emails are logged |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional; enable Google sign-in (see `docs/google-sign-in.md`) |
 
 ## Domains

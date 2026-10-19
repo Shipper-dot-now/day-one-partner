@@ -54,5 +54,6 @@ Add UI components from `apps/web`: `pnpm dlx shadcn@latest add <component>`.
 See [AGENTS.md](AGENTS.md) for architecture rules,
 [docs/stripe-app.md](docs/stripe-app.md) for connecting Stripe,
 [docs/google-sign-in.md](docs/google-sign-in.md) for Google sign-in,
+[docs/email.md](docs/email.md) for Encharge and local email previews,
 [docs/tracking.md](docs/tracking.md) for the companies' tracking setup, and
 [docs/previews.md](docs/previews.md) for per-PR preview environments.

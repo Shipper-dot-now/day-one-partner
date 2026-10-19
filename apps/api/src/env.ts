@@ -43,10 +43,6 @@ const envSchema = z
      */
     GOOGLE_CLIENT_ID: optionalValue,
     GOOGLE_CLIENT_SECRET: optionalValue,
-
-    /** Without it, emails are logged instead of sent. */
-    RESEND_API_KEY: z.string().min(1).optional(),
-    EMAIL_FROM: z.string().default("Day One Partner <onboarding@resend.dev>"),
   })
   .refine(
     (env) =>

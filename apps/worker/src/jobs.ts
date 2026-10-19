@@ -1,6 +1,8 @@
 import type { Database } from "@dop/db";
+import type { EmailTransport } from "@dop/email";
 import type { Logger } from "@dop/logger";
 import { jobs, type PgBoss } from "@dop/queue";
+import { registerEmailJob } from "./email.ts";
 import { processStripeEvent } from "./stripe-events/process.ts";
 import {
   dueKeyConnections,
@@ -8,13 +10,18 @@ import {
   syncKeyConnection,
 } from "./stripe-sync/sync-events.ts";
 
-export type JobDeps = SyncDeps & { db: Database; logger: Logger };
+export type JobDeps = SyncDeps & {
+  db: Database;
+  logger: Logger;
+  emailTransport: EmailTransport;
+};
 
 /** How often restricted-key connections are checked for new events. */
 export const KEY_SYNC_CRON = "* * * * *";
 
 /** Subscribes this process to every queue it handles and starts schedules. */
 export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
+  await registerEmailJob(boss, deps);
   await boss.work(
     jobs.stripeEvent.name,
     { localConcurrency: 5 },

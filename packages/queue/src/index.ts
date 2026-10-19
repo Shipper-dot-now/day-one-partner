@@ -1,9 +1,11 @@
+import { type Email, emailSchema } from "@dop/email";
 import { type SQL, sql } from "drizzle-orm";
 import { type Db, PgBoss } from "pg-boss";
 import { z } from "zod";
 
 /** Every background job type, with the payload it carries. */
 export const jobs = {
+  email: { name: "email", payload: emailSchema },
   /** Act on one stored provider event (see the provider_events table). */
   stripeEvent: {
     name: "stripe-event",
@@ -42,6 +44,15 @@ export function createBoss(
 
 /** Declares every queue with its retry policy. Idempotent; call on startup. */
 export async function declareQueues(boss: PgBoss): Promise<void> {
+  await boss.createQueue(jobs.email.name, {
+    retryLimit: 12,
+    retryDelay: 30,
+    retryBackoff: true,
+    retryDelayMax: 300,
+    expireInSeconds: 60,
+    retentionSeconds: 48 * 60 * 60,
+    deleteAfterSeconds: 3600,
+  });
   await boss.createQueue(jobs.stripeEvent.name, {
     // Stripe events must not be dropped: back off up to ~10 minutes between
     // tries, for roughly a day, before the job fails for a human to inspect.
@@ -63,6 +74,42 @@ export async function declareQueues(boss: PgBoss): Promise<void> {
 }
 
 type SqlExecutor = { execute: (query: SQL) => PromiseLike<Iterable<unknown>> };
+
+export class EmailEnqueueError extends Error {
+  constructor(
+    message:
+      | "Invalid email job payload"
+      | "Cannot enqueue expired email"
+      | "Email enqueue failed",
+  ) {
+    super(message);
+    this.name = "EmailEnqueueError";
+  }
+}
+
+/** Pass transactionDb(tx) when the caller also writes application data. */
+export async function enqueueEmail(
+  boss: PgBoss,
+  input: Email,
+  options: { db?: Db } = {},
+): Promise<void> {
+  const parsed = emailSchema.safeParse(input);
+  if (!parsed.success) throw new EmailEnqueueError("Invalid email job payload");
+  const retentionSeconds = Math.floor(
+    (Date.parse(parsed.data.expiresAt) - Date.now()) / 1000,
+  );
+  if (retentionSeconds < 1)
+    throw new EmailEnqueueError("Cannot enqueue expired email");
+  try {
+    const id = await boss.send(jobs.email.name, parsed.data, {
+      ...options,
+      retentionSeconds,
+    });
+    if (!id) throw new Error("Missing job id");
+  } catch {
+    throw new EmailEnqueueError("Email enqueue failed");
+  }
+}
 
 /**
  * Lets pg-boss write through an open Drizzle transaction, so a job is

@@ -8,6 +8,8 @@
   --font-heading: var(--font-sans);
   --font-sans: var(--font-sans);
   --color-sun: var(--sun);
+  --color-auth-panel: var(--auth-panel);
+  --color-auth-panel-foreground: var(--auth-panel-foreground);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -52,6 +54,8 @@
   /* Day One Partner: a ledger on warm paper. Green-black ink, a deep
      "ledger" green for actions, and a warm sun used only in the brand mark.
      Hanken Grotesk throughout; titles are semibold with tight tracking. */
+  --auth-panel: oklch(0.27 0.045 163);
+  --auth-panel-foreground: oklch(0.985 0.01 120);
   --background: oklch(0.982 0.006 85);
   --foreground: oklch(0.24 0.02 165);
   --card: oklch(0.997 0.002 85);
@@ -88,6 +92,8 @@
 }
 
 .dark {
+  --auth-panel: var(--card);
+  --auth-panel-foreground: var(--card-foreground);
   --background: oklch(0.18 0.012 165);
   --foreground: oklch(0.94 0.01 85);
   --card: oklch(0.215 0.014 165);

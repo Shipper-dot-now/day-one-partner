@@ -27,29 +27,29 @@ function SampleStatement() {
   return (
     <div
       aria-hidden
-      className="rounded-lg bg-primary-foreground/[0.06] p-5 ring-1 ring-primary-foreground/15"
+      className="rounded-lg bg-auth-panel-foreground/[0.06] p-5 ring-1 ring-auth-panel-foreground/15"
     >
-      <div className="flex items-baseline justify-between text-primary-foreground/60 text-xs uppercase tracking-wider">
+      <div className="flex items-baseline justify-between text-auth-panel-foreground/70 text-xs uppercase tracking-wider">
         <span>Partner statement · October</span>
         <span>20% recurring</span>
       </div>
-      <ul className="mt-4 divide-y divide-primary-foreground/10 text-sm tabular-nums">
+      <ul className="mt-4 divide-y divide-auth-panel-foreground/10 text-sm tabular-nums">
         {statement.map((row) => (
           <li key={row.label} className="flex items-baseline gap-3 py-2.5">
             <span className="flex-1">
               {row.label}
-              <span className="text-primary-foreground/50">
+              <span className="text-auth-panel-foreground/70">
                 {" "}
                 · {row.detail}
               </span>
             </span>
-            <span className="text-primary-foreground/50">{row.sale}</span>
+            <span className="text-auth-panel-foreground/70">{row.sale}</span>
             <span className="w-20 text-right">{row.earned}</span>
           </li>
         ))}
       </ul>
-      <div className="mt-2 flex items-baseline justify-between border-primary-foreground/25 border-t pt-3">
-        <span className="text-primary-foreground/70 text-sm">
+      <div className="mt-2 flex items-baseline justify-between border-auth-panel-foreground/25 border-t pt-3">
+        <span className="text-auth-panel-foreground/70 text-sm">
           Owed to partners
         </span>
         <span className="font-semibold text-3xl tabular-nums tracking-tight">
@@ -69,13 +69,13 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           <div className="w-full max-w-sm">{children}</div>
         </div>
       </div>
-      <div className="hidden flex-col justify-end gap-10 bg-[oklch(0.27_0.045_163)] p-12 text-primary-foreground lg:flex dark:bg-card">
+      <div className="hidden flex-col justify-end gap-10 bg-auth-panel p-12 text-auth-panel-foreground lg:flex">
         <p className="max-w-md font-semibold text-5xl leading-[1.05] tracking-tighter">
           Every referral, <span className="text-sun">accounted for.</span>
         </p>
         <div className="max-w-md space-y-5">
           <SampleStatement />
-          <p className="text-primary-foreground/70 text-sm">
+          <p className="text-auth-panel-foreground/70 text-sm">
             Sales and refunds come straight from Stripe, so commissions are
             right without spreadsheets. Free until your partners bring in $5k a
             month.
