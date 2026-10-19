@@ -1,6 +1,7 @@
 import { emailSchema } from "@dop/email";
 import { jobs, type PgBoss } from "@dop/queue";
 import type { JobWithMetadata } from "pg-boss";
+import { z } from "zod";
 import type { EmailCommand } from "./commands.ts";
 
 type Queue = Pick<PgBoss, "findJobs" | "retry">;
@@ -44,6 +45,14 @@ export async function runEmailCommand(
     throw new Error("Email job delivery deadline has passed or is too close");
   }
   // pg-boss atomically retries failed jobs only. Payload and retention stay intact.
-  await boss.retry(jobs.email.name, job.id);
+  // pg-boss 12.37.1 returns this field at runtime; its declaration is empty.
+  const result = z
+    .object({ affected: z.number().int() })
+    .safeParse(await boss.retry(jobs.email.name, job.id));
+  if (!result.success || result.data.affected !== 1) {
+    throw new Error(
+      "Email retry was not applied; inspect the current job state",
+    );
+  }
   return [metadata(job)];
 }

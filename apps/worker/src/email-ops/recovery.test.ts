@@ -165,9 +165,32 @@ it("refuses retry after queue retention even when payload deadline is later", as
 
 it("concurrent retry requests grant only one extra attempt", async () => {
   const id = await failed(message());
-  await Promise.allSettled([
+  const results = await Promise.allSettled([
     runEmailCommand(boss, { kind: "retry", jobId: id }),
     runEmailCommand(boss, { kind: "retry", jobId: id }),
   ]);
+  expect(
+    results.filter((result) => result.status === "fulfilled"),
+  ).toHaveLength(1);
+  expect(results.filter((result) => result.status === "rejected")).toHaveLength(
+    1,
+  );
   expect((await job(id)).retryLimit).toBe(1);
+});
+
+it("reports failure when cleanup removes the job before retry", async () => {
+  const id = await failed(message());
+  const retry = vi
+    .spyOn(boss, "retry")
+    .mockImplementationOnce(async (name, target) => {
+      await boss.deleteJob(name, id);
+      return boss.retry(name, target);
+    });
+  try {
+    await expect(
+      runEmailCommand(boss, { kind: "retry", jobId: id }),
+    ).rejects.toThrow("Email retry was not applied");
+  } finally {
+    retry.mockRestore();
+  }
 });
