@@ -43,6 +43,13 @@
       "when": 1792416226081,
       "tag": "0005_script_sightings",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1792440433744,
+      "tag": "0006_stripe_event_recovery",
+      "breakpoints": true
     }
   ]
 }

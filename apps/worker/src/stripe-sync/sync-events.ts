@@ -14,6 +14,11 @@ import {
   type TokenCipher,
 } from "@dop/stripe";
 import { and, eq } from "drizzle-orm";
+import {
+  connectionScope,
+  type EventStream,
+  recoverEvents,
+} from "./recovery.ts";
 
 /** Enough to clear a backlog over a few runs without one run hogging a worker. */
 const MAX_EVENTS_PER_RUN = 1_000;
@@ -31,34 +36,55 @@ export type SyncDeps = {
 export type SyncOutcome =
   | { status: "skipped" }
   | { status: "revoked" }
+  | { status: "recovering"; events: 0 }
   | { status: "synced"; events: number };
 
 /**
  * Events after the cursor, oldest first. Without a usable cursor (a new
  * connection whose account had no events yet, or one idle past Stripe's
- * 30-day event retention) it falls back to everything since the last sync.
+ * 30-day event retention) it discovers retained events since connection.
  */
-async function* eventsAfter(
+async function eventsAfter(
+  db: Database,
   stripe: Stripe,
   connection: StripeConnection,
-): AsyncGenerator<Stripe.Event> {
-  if (connection.eventsCursor) {
+): Promise<EventStream | null> {
+  if (connection.eventsCursor && !connection.eventsRecoveryCursor) {
     try {
       // With ending_before, stripe-node pages forward in time, oldest first.
-      yield* stripe.events.list({
+      const stream = stripe.events.list({
         ending_before: connection.eventsCursor,
         limit: 100,
       });
-      return;
+      await stream;
+      return { events: stream };
     } catch (error) {
       if (stripeErrorKind(error) !== "resource_missing") throw error;
     }
   }
-  const since = connection.eventsSyncedAt ?? connection.connectedAt;
-  const newestFirst = await stripe.events
-    .list({ created: { gte: Math.floor(since.getTime() / 1000) }, limit: 100 })
-    .autoPagingToArray({ limit: MAX_EVENTS_PER_RUN });
-  yield* newestFirst.reverse();
+  return recoverEvents({ db, stripe, connection });
+}
+
+/** An old key's rejection must not disconnect a replacement saved meanwhile. */
+function revokeRejectedKey(
+  db: Database,
+  connection: StripeConnection,
+  at: Date,
+) {
+  return db.transaction(async (tx) => {
+    const [current] = await tx
+      .select({ id: stripeConnections.id })
+      .from(stripeConnections)
+      .where(connectionScope(connection))
+      .for("update");
+    if (!current) return false;
+    return revokeConnection(tx, {
+      by: { workspaceId: connection.workspaceId },
+      livemode: connection.livemode,
+      reason: "key_rejected",
+      at,
+    });
+  });
 }
 
 /**
@@ -83,32 +109,39 @@ export async function syncKeyConnection(
   const stripe = (deps.client ?? createStripeClient)(
     cipher.decrypt(connection.apiKeyCiphertext),
   );
-  const thisConnection = eq(stripeConnections.id, connectionId);
+  const thisConnection = connectionScope(connection);
   let recorded = 0;
   try {
-    for await (const event of eventsAfter(stripe, connection)) {
+    const stream = await eventsAfter(db, stripe, connection);
+    if (!stream) return { status: "recovering", events: 0 };
+    for await (const event of stream.events) {
       await db.transaction(async (tx) => {
         await recordStripeEvent(tx, {
           boss,
           event,
           stripeAccountId: connection.stripeAccountId,
         });
-        await tx
+        const updated = await tx
           .update(stripeConnections)
-          .set({ eventsCursor: event.id, eventsSyncedAt: now() })
-          .where(thisConnection);
+          .set({
+            eventsCursor: event.id,
+            eventsSyncedAt: now(),
+            eventsRecoveryCursor: null,
+            eventsRecoveryReady: false,
+          })
+          .where(thisConnection)
+          .returning({ id: stripeConnections.id });
+        if (!updated.length)
+          throw new Error("Stripe connection changed during sync");
       });
       recorded += 1;
       if (recorded >= MAX_EVENTS_PER_RUN) break;
     }
   } catch (error) {
     if (stripeErrorKind(error) !== "authentication") throw error;
-    await revokeConnection(db, {
-      by: { workspaceId: connection.workspaceId },
-      livemode: connection.livemode,
-      reason: "key_rejected",
-      at: now(),
-    });
+    if (!(await revokeRejectedKey(db, connection, now()))) {
+      return { status: "skipped" };
+    }
     deps.logger.warn(
       { connectionId },
       "stripe key rejected; connection revoked",

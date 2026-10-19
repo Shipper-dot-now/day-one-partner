@@ -47,6 +47,10 @@ export const stripeConnections = pgTable(
     /** The newest Stripe event fetched so far; the next fetch starts after it. */
     eventsCursor: text(),
     eventsSyncedAt: timestamp({ withTimezone: true }),
+    /** Oldest event inspected during bounded backward recovery discovery. */
+    eventsRecoveryCursor: text(),
+    /** Discovery reached the oldest eligible event; ingestion starts there. */
+    eventsRecoveryReady: boolean().notNull().default(false),
     connectedByUserId: text().references(() => user.id, {
       onDelete: "set null",
     }),
