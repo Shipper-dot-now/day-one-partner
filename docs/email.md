@@ -72,3 +72,34 @@ key: a timeout after acceptance or a worker crash before job completion can
 produce a duplicate email. Reset tokens remain single use, and Better Auth
 enforces verification/invitation validity. Provider acceptance does not prove
 inbox delivery; use Encharge's delivery reporting to investigate bounces.
+
+## Inspect and retry failed delivery
+
+Use the operator command after fixing the cause of delivery failure:
+
+```sh
+pnpm --filter @dop/worker email:jobs list
+pnpm --filter @dop/worker email:jobs retry <job-id>
+```
+
+The command reads `.env.local` and connects using `DATABASE_URL_DIRECT` when
+set, otherwise `DATABASE_URL`. It needs database access only; it does not start
+the worker or require Encharge credentials. Run the worker separately to deliver
+the retried message.
+
+`list` shows failed email jobs only. Output contains job ID, template, state,
+attempt count and delivery deadline. Malformed payloads show an invalid template
+and no deadline. Recipients, names, links, message bodies and provider failure
+output are omitted.
+
+`retry` accepts one job ID and grants one additional attempt only when the job
+is failed, its payload is valid, and both its delivery deadline and queue
+retention have more than 30 seconds left. It preserves the existing payload,
+link expiry and retention. The result records that retry was requested; the
+worker may already have picked it up by the time the command finishes. Repeating
+the command while the job is queued, running or complete does not add attempts.
+
+Expired messages must use the original verification, reset or invitation flow
+to obtain a fresh link. Jobs already removed by queue cleanup cannot be
+retried. Retry can produce a duplicate if the provider accepted the original
+message before its delivery attempt failed; delivery remains at least once.
