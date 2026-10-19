@@ -1,6 +1,7 @@
 export type { Database, Executor, Transaction } from "./client.ts";
 export { createDb } from "./client.ts";
 export { isUniqueViolation } from "./errors.ts";
+export { createDatabaseProbe } from "./probe.ts";
 export {
   type Affiliate,
   affiliates,
