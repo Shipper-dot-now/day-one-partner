@@ -36,7 +36,7 @@ export type SyncOutcome =
 /**
  * Events after the cursor, oldest first. Without a usable cursor (a new
  * connection whose account had no events yet, or one idle past Stripe's
- * 30-day event retention) it falls back to everything since the last sync.
+ * 30-day event retention) it discovers retained events since connection.
  */
 async function* eventsAfter(
   stripe: Stripe,
@@ -54,11 +54,22 @@ async function* eventsAfter(
       if (stripeErrorKind(error) !== "resource_missing") throw error;
     }
   }
-  const since = connection.eventsSyncedAt ?? connection.connectedAt;
-  const newestFirst = await stripe.events
-    .list({ created: { gte: Math.floor(since.getTime() / 1000) }, limit: 100 })
-    .autoPagingToArray({ limit: MAX_EVENTS_PER_RUN });
-  yield* newestFirst.reverse();
+  // eventsSyncedAt is the time of the fetch, not the events' creation time:
+  // a partial recovery can still have older events waiting after that fetch.
+  const since = connection.connectedAt;
+  // Recovery scans all eligible retained pages once to find the oldest
+  // events. Keep only one run's worth in memory; truncating the newest page
+  // would advance past older events without ever recording them.
+  const oldest: Stripe.Event[] = [];
+  let next = 0;
+  for await (const event of stripe.events.list({
+    created: { gte: Math.floor(since.getTime() / 1000) },
+    limit: 100,
+  })) {
+    oldest[next] = event;
+    next = (next + 1) % MAX_EVENTS_PER_RUN;
+  }
+  yield* [...oldest.slice(next), ...oldest.slice(0, next)].reverse();
 }
 
 /**
