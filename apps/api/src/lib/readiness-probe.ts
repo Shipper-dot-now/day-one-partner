@@ -10,7 +10,8 @@ export function createReadinessProbe(checkDatabase: () => Promise<void>) {
         () => reject(new Error("Database readiness check timed out")),
         READINESS_TIMEOUT_MS,
       );
-      // Keep sharing a timed-out attempt until its database query settles.
+      // Keep sharing until cleanup settles; production uses a disposable database
+      // probe with a shorter deadline that destroys its socket before settling.
       // Starting another query on each health request could exhaust the pool.
       Promise.resolve()
         .then(checkDatabase)

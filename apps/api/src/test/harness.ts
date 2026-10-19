@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { createDb, member, user } from "@dop/db";
+import { createDatabaseProbe, createDb, member, user } from "@dop/db";
 import { type RenderedEmail, renderEmail } from "@dop/email";
 import { createLogger } from "@dop/logger";
 import { createBoss, declareQueues } from "@dop/queue";
@@ -70,7 +70,7 @@ export async function createTestApp(
   const deps: AppDeps = {
     logger: createLogger("api", "silent"),
     db: database.db,
-    checkDatabase: database.ping,
+    checkDatabase: createDatabaseProbe(url),
     boss,
     auth: createAuth({
       db: database.db,

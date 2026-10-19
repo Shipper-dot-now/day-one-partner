@@ -1,4 +1,4 @@
-import { createDb } from "@dop/db";
+import { createDatabaseProbe, createDb } from "@dop/db";
 import { createLogger, exitOnFatalErrors } from "@dop/logger";
 import { createBoss, declareQueues } from "@dop/queue";
 import {
@@ -37,7 +37,7 @@ const oauth = createStripeAppOAuth({
 const app = createApp({
   logger,
   db: database.db,
-  checkDatabase: database.ping,
+  checkDatabase: createDatabaseProbe(env.DATABASE_URL),
   boss,
   auth: createAuth({
     db: database.db,
