@@ -40,8 +40,22 @@
     {
       "idx": 5,
       "version": "7",
-      "when": 1792409746150,
-      "tag": "0005_commissions_ledger",
+      "when": 1792416226081,
+      "tag": "0005_script_sightings",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1792440433744,
+      "tag": "0006_stripe_event_recovery",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1792465458359,
+      "tag": "0007_commissions_ledger",
       "breakpoints": true
     }
   ]

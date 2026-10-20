@@ -41,7 +41,7 @@ const bump = (counts: Record<string, number>, kind: string) => {
 };
 
 /** Events our webhook or fetcher missed: stored and queued like any other. */
-export async function recoverEvents(scope: Scope, tally: Tally) {
+export async function recoverRecentEvents(scope: Scope, tally: Tally) {
   const types = Object.keys(stripeEventHandlers);
   for await (const event of scope.stripe.events.list({
     created: { gte: scope.eventsSince },

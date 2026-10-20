@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { toast } from "sonner";
 import { CodeBlock } from "@/components/code-block";
+import { QueryReadError } from "@/components/query-read-error";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -49,10 +50,12 @@ function AffiliateList({
   workspaceId: string;
   program: Schemas["Program"];
 }) {
-  const { data: affiliates, isPending } = useAffiliates(
-    workspaceId,
-    program.id,
-  );
+  const {
+    data: affiliates,
+    isPending,
+    isError,
+    refetch,
+  } = useAffiliates(workspaceId, program.id);
   const canManage = useCanManage(workspaceId);
   const queryClient = useQueryClient();
   const decide = useMutation({
@@ -73,6 +76,16 @@ function AffiliateList({
     onError: () => toast.error("Couldn't update the affiliate. Try again."),
   });
 
+  if (isError && !affiliates) {
+    return (
+      <QueryReadError
+        subject="affiliates"
+        retry={() => {
+          void refetch();
+        }}
+      />
+    );
+  }
   if (isPending || !affiliates) return <Skeleton className="h-48 w-full" />;
   const waiting = affiliates.filter((a) => a.status === "pending").length;
 
@@ -109,7 +122,22 @@ function AffiliateList({
 
 /** The workspace's affiliates, or a nudge to set up the program first. */
 export function AffiliatesPanel({ workspaceId }: { workspaceId: string }) {
-  const { data: programs, isPending } = usePrograms(workspaceId);
+  const {
+    data: programs,
+    isPending,
+    isError,
+    refetch,
+  } = usePrograms(workspaceId);
+  if (isError && !programs) {
+    return (
+      <QueryReadError
+        subject="the program"
+        retry={() => {
+          void refetch();
+        }}
+      />
+    );
+  }
   if (isPending || !programs) return <Skeleton className="h-64 w-full" />;
 
   const [program] = programs;

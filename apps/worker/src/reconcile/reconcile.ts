@@ -12,7 +12,7 @@ import {
   checkDisputes,
   checkInvoices,
   checkRefunds,
-  recoverEvents,
+  recoverRecentEvents,
   type Tally,
 } from "./checks.ts";
 
@@ -84,7 +84,7 @@ export async function reconcileConnection(
       since: nowSeconds - COMPARE_DAYS * DAY_SECONDS,
       eventsSince: nowSeconds - EVENT_DAYS * DAY_SECONDS,
     };
-    await recoverEvents(scope, tally);
+    await recoverRecentEvents(scope, tally);
     await checkInvoices(scope, tally);
     await checkRefunds(scope, tally);
     await checkDisputes(scope, tally);

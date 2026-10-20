@@ -42,7 +42,7 @@ function isThemeHotkey(event: KeyboardEvent) {
     !event.metaKey &&
     !event.ctrlKey &&
     !event.altKey &&
-    event.key.toLowerCase() === "d" &&
+    (event.key === "d" || event.key === "D") &&
     !isTypingTarget(event.target)
   );
 }

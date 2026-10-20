@@ -4,7 +4,7 @@ import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { useStripeConnection, useWorkspace } from "./queries";
+import { useSetupCheck, useStripeConnection, useWorkspace } from "./queries";
 
 type Step = { title: string; description: string; href: string; done: boolean };
 
@@ -46,6 +46,9 @@ function StepRow({ step, number }: { step: Step; number: number }) {
 export function SetupChecklist({ workspaceId }: { workspaceId: string }) {
   const connection = useStripeConnection(workspaceId).data?.connection;
   const { data: workspace } = useWorkspace(workspaceId);
+  const tracking = useSetupCheck(workspaceId).data?.checks.find(
+    (check) => check.id === "tracking_script",
+  );
   const base = `/workspaces/${workspaceId}`;
   const teamInvited =
     (workspace?.members.length ?? 0) > 1 ||
@@ -63,7 +66,7 @@ export function SetupChecklist({ workspaceId }: { workspaceId: string }) {
       description:
         "One line in your site's <head> remembers who referred each visitor.",
       href: `${base}/tracking`,
-      done: false,
+      done: tracking !== undefined && tracking.status !== "fail",
     },
     {
       title: "Invite your team",

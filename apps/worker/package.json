@@ -6,11 +6,13 @@
     "dev": "node --env-file-if-exists=../../.env.local --watch src/index.ts | pino-pretty --colorize --translateTime SYS:HH:MM:ss --ignore pid,hostname --singleLine",
     "start": "node src/index.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "email:jobs": "node --env-file-if-exists=../../.env.local src/email-ops/cli.ts"
   },
   "dependencies": {
     "@dop/core": "workspace:*",
     "@dop/db": "workspace:*",
+    "@dop/email": "workspace:*",
     "@dop/logger": "workspace:*",
     "@dop/queue": "workspace:*",
     "@dop/stripe": "workspace:*",

@@ -16,21 +16,21 @@ export type FakeResponse = { status: number; body: unknown };
  * without the network.
  */
 export function fakeStripe(
-  respond: (request: FakeRequest) => FakeResponse,
+  respond: (request: FakeRequest) => FakeResponse | Promise<FakeResponse>,
 ): (apiKey: string) => Stripe {
   return (apiKey) =>
     new Stripe(apiKey, {
       apiVersion: STRIPE_API_VERSION,
       maxNetworkRetries: 0,
-      httpClient: Stripe.createFetchHttpClient((input, init) => {
+      httpClient: Stripe.createFetchHttpClient(async (input, init) => {
         const url = new URL(String(input));
-        const { status, body } = respond({
+        const { status, body } = await respond({
           method: init?.method ?? "GET",
           path: url.pathname,
           query: url.searchParams,
           apiKey,
         });
-        return Promise.resolve(Response.json(body, { status }));
+        return Response.json(body, { status });
       }),
     });
 }

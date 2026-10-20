@@ -1,7 +1,7 @@
 "use client";
 
 import { dataOrThrow } from "@dop/api-client";
-import { useQuery } from "@tanstack/react-query";
+import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { authClient, unwrap } from "@/lib/auth-client";
 
@@ -9,12 +9,14 @@ export const queryKeys = {
   workspaces: ["workspaces"] as const,
   workspace: (id: string) => ["workspace", id] as const,
   stripe: (id: string) => ["stripe", id] as const,
+  setupCheck: (id: string) => ["setup-check", id] as const,
 };
 
 export function useWorkspaces() {
   return useQuery({
     queryKey: queryKeys.workspaces,
-    queryFn: () => unwrap(authClient.organization.list()),
+    queryFn: ({ signal }) =>
+      unwrap(authClient.organization.list({ fetchOptions: { signal } })),
   });
 }
 
@@ -22,9 +24,10 @@ export function useWorkspaces() {
 export function useWorkspace(workspaceId: string) {
   return useQuery({
     queryKey: queryKeys.workspace(workspaceId),
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       unwrap(
         authClient.organization.getFullOrganization({
+          fetchOptions: { signal },
           query: { organizationId: workspaceId },
         }),
       ),
@@ -45,6 +48,20 @@ export function useStripeConnection(workspaceId: string) {
   });
 }
 
+/** "Check my setup": whether tracking and Stripe actually work. */
+export function useSetupCheck(workspaceId: string) {
+  return useQuery({
+    queryKey: queryKeys.setupCheck(workspaceId),
+    queryFn: ({ signal }) =>
+      dataOrThrow(
+        api.GET("/v1/workspaces/{workspaceId}/setup-check", {
+          params: { path: { workspaceId } },
+          signal,
+        }),
+      ),
+  });
+}
+
 /** Whether the signed-in user may change workspace settings. */
 export function useCanManage(workspaceId: string): boolean {
   const { data: session } = authClient.useSession();
@@ -53,4 +70,15 @@ export function useCanManage(workspaceId: string): boolean {
     (member) => member.userId === session?.user.id,
   )?.role;
   return role === "owner" || role === "admin";
+}
+
+export type Workspace = typeof authClient.$Infer.ActiveOrganization;
+export type WorkspaceList = (typeof authClient.$Infer.Organization)[];
+export type WorkspaceMember = Workspace["members"][number];
+
+export async function invalidateWorkspace(client: QueryClient, id: string) {
+  await Promise.all([
+    client.invalidateQueries({ queryKey: queryKeys.workspace(id) }),
+    client.invalidateQueries({ queryKey: queryKeys.workspaces }),
+  ]);
 }

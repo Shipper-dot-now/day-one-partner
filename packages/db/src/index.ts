@@ -1,6 +1,7 @@
 export type { Database, Executor, Transaction } from "./client.ts";
 export { createDb } from "./client.ts";
 export { isUniqueViolation } from "./errors.ts";
+export { createDatabaseProbe } from "./probe.ts";
 export { commissionColumns, commissionRuleOf } from "./program-rule.ts";
 export {
   type Affiliate,
@@ -34,4 +35,5 @@ export {
   clicks,
   type Referral,
   referrals,
+  scriptSightings,
 } from "./schema/tracking.ts";

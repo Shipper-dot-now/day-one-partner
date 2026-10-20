@@ -1,6 +1,8 @@
 import type { Database } from "@dop/db";
+import type { EmailTransport } from "@dop/email";
 import type { Logger } from "@dop/logger";
 import { jobs, type PgBoss } from "@dop/queue";
+import { registerEmailJob } from "./email.ts";
 import {
   connectionsToReconcile,
   type ReconcileDeps,
@@ -17,6 +19,7 @@ export type JobDeps = SyncDeps &
   ReconcileDeps & {
     db: Database;
     logger: Logger;
+    emailTransport: EmailTransport;
     hashIp: (ip: string) => string;
   };
 
@@ -27,6 +30,7 @@ export const RECONCILE_CRON = "15 3 * * *";
 
 /** Subscribes this process to every queue it handles and starts schedules. */
 export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
+  await registerEmailJob(boss, deps);
   await boss.work(
     jobs.stripeEvent.name,
     { localConcurrency: 5 },

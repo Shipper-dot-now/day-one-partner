@@ -8,6 +8,7 @@ import {
   createStripeClient,
   createTokenCipher,
 } from "@dop/stripe";
+import { createEmailTransport } from "./email.ts";
 import { loadEnv } from "./env.ts";
 import { registerJobs } from "./jobs.ts";
 
@@ -35,6 +36,7 @@ const connections = createConnectionStore({
 await registerJobs(boss, {
   db: database.db,
   logger,
+  emailTransport: createEmailTransport(env, logger),
   boss,
   cipher,
   hashIp: createIpHasher(env.TOKEN_ENCRYPTION_KEY),

@@ -12,6 +12,7 @@ import { healthRoutes } from "./routes/health.ts";
 import { joinRoutes } from "./routes/join.ts";
 import { programRoutes } from "./routes/programs.ts";
 import { reconciliationRoutes } from "./routes/reconciliation.ts";
+import { setupCheckRoutes } from "./routes/setup-check.ts";
 import { stripeConnectRoutes } from "./routes/stripe-connect.ts";
 import { stripeDisconnectRoutes } from "./routes/stripe-disconnect.ts";
 import { stripeKeyRoutes } from "./routes/stripe-key.ts";
@@ -49,6 +50,7 @@ export function createApp(deps: AppDeps) {
   app.route("/", stripeDisconnectRoutes(deps));
   app.route("/", programRoutes(deps));
   app.route("/", affiliateRoutes(deps));
+  app.route("/", setupCheckRoutes(deps));
   app.route("/", commissionRoutes(deps));
   app.route("/", reconciliationRoutes(deps));
   app.route("/", joinRoutes(deps));
