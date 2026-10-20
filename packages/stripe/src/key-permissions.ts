@@ -40,13 +40,21 @@ export const KEY_PERMISSIONS = [
     id: "invoice_read",
     label: "Invoices",
     why: "calculate commissions from paid invoices",
-    probe: (stripe: Stripe) => stripe.invoices.list({ limit: 1 }),
+    probe: (stripe: Stripe) =>
+      Promise.all([
+        stripe.invoices.list({ limit: 1 }),
+        stripe.invoicePayments.list({ limit: 1 }),
+      ]),
   },
   {
     id: "charge_read",
     label: "Charges and Refunds",
     why: "reverse commissions when payments are refunded",
-    probe: (stripe: Stripe) => stripe.charges.list({ limit: 1 }),
+    probe: (stripe: Stripe) =>
+      Promise.all([
+        stripe.charges.list({ limit: 1 }),
+        stripe.refunds.list({ limit: 1 }),
+      ]),
   },
   {
     id: "dispute_read",

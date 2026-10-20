@@ -1,0 +1,74 @@
+# Commissions and the ledger
+
+How Day One Partner turns a referred customer's Stripe payments into what an
+affiliate is owed, and how the numbers are kept matching Stripe.
+
+## Earning
+
+A commission is earned once per paid **invoice** (subscriptions, renewals,
+upgrades, invoiced sales) or per paid **one-off Checkout payment** that
+created no invoice, when the paying customer was referred (see
+`docs/tracking.md`) and their affiliate is approved.
+
+- The amount is the program's rule applied to what the customer actually
+  paid, minus tax. Discounts are already out of the invoice total, and a
+  partly paid invoice counts in proportion.
+- Trials and fully credited invoices pay nothing, so they earn nothing and
+  don't count as the customer's first payment.
+- Upgrades and downgrades need no special handling: each invoice already
+  reflects them.
+- Duration: once (first commissioned payment only), N calendar months from
+  the customer's first commissioned payment, or lifetime.
+- The rule is copied onto the commission, so later program changes don't
+  rewrite past earnings.
+
+## Status
+
+Worked out from the facts, never moved along by a job:
+
+| Status | Meaning |
+| --- | --- |
+| pending | within the program's hold period (30 days by default) |
+| due | the hold period has passed; ready to pay |
+| held | the fraud check flagged it; the company approves or rejects |
+| rejected | the company rejected it |
+| reversed | refunds or disputes took it all back |
+
+## The ledger
+
+Every change to what an affiliate is owed is an entry with a signed amount
+and a unique key, so a repeated event can't count twice. Entries are never
+updated or deleted (a database trigger refuses it); corrections are new
+entries:
+
+- `earned`: the commission.
+- `refund`, `dispute`: a share taken back, in proportion to what the
+  customer got back. The running total is exact: refunding everything
+  reverses the commission to the cent, however many partial refunds it took.
+- `refund_reversed`, `dispute_reinstated`: money put back when a refund
+  fails or the company wins a dispute.
+- `rejected`: what was left of a commission the company rejected.
+
+A refund after a payout leaves a negative balance, which comes off the next
+payout. Each workspace's money changes are applied one at a time (an
+advisory lock), and arriving out of order is handled: a refund stored before
+its payment's commission is applied once the commission exists.
+
+## Fraud check
+
+A commission is **held** for review when the customer's email is the
+affiliate's own, or the referral click came from an internet connection the
+affiliate signs in from (compared as keyed hashes, never raw IPs).
+
+## Daily check against Stripe
+
+Every day at 03:15 UTC, for each connected account, the worker:
+
+1. recovers events from the last 3 days that never reached us;
+2. compares referred customers' paid invoices from the last 35 days with
+   their commissions;
+3. compares refunds and disputes from the same window with the ledger.
+
+Anything missing is filled in by the same code that handles events, so a fix
+is exactly what the event would have done. Each run is recorded, and the
+dashboard shows when the numbers last matched Stripe.

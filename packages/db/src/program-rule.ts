@@ -1,5 +1,5 @@
 import { type CommissionRule, money } from "@dop/core";
-import type { Program } from "@dop/db";
+import type { Program } from "./schema/affiliates.ts";
 
 type CommissionColumns = Pick<
   Program,

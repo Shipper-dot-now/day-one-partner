@@ -4,6 +4,7 @@ import { loadEnv } from "./env.ts";
 const base = {
   DATABASE_URL: "postgres://localhost/worker",
   TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
+  STRIPE_SECRET_KEY: "sk_test_worker",
 };
 
 it("requires the encryption key when email preview mode is enabled", () => {
@@ -30,6 +31,13 @@ it("requires Encharge credentials and sender before a production worker starts",
       EMAIL_FROM_ADDRESS: "accounts@example.test",
     }).EMAIL_TRANSPORT,
   ).toBe("encharge");
+});
+
+it("requires the Stripe secret key that refreshes Stripe App tokens", () => {
+  const { STRIPE_SECRET_KEY: _, ...withoutKey } = base;
+  expect(() => loadEnv({ ...withoutKey, EMAIL_TRANSPORT: "preview" })).toThrow(
+    "STRIPE_SECRET_KEY",
+  );
 });
 
 it("supports an explicit local preview sink and rejects malformed sender addresses", () => {

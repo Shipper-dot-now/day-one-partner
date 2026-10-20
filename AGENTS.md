@@ -25,7 +25,10 @@ handles other people's money, so correctness beats speed everywhere.
 - `apps/web` never touches the database (enforced by Biome); it calls the API.
 - Money is an integer count of minor units held as a `bigint`, with a currency
   code. Never use floats for money.
-- Ledger entries are append-only. Corrections are new reversing entries.
+- Ledger entries are append-only (a database trigger refuses UPDATE and
+  DELETE). Corrections are new entries with their own idempotency key.
+  Commission and ledger writes take `lockWorkspaceMoney` and must work in any
+  event order; see `docs/commissions.md`.
 - Every provider event is stored raw and processed idempotently, keyed by the
   provider's event ID. Enqueue jobs inside the transaction that writes their
   data (`transactionDb(tx)`), never after it.

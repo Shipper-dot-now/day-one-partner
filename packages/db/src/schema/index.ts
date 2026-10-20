@@ -1,5 +1,6 @@
 import * as affiliates from "./affiliates.ts";
 import * as auth from "./auth.ts";
+import * as commissions from "./commissions.ts";
 import * as events from "./events.ts";
 import * as stripe from "./stripe.ts";
 import * as tracking from "./tracking.ts";
@@ -8,6 +9,7 @@ import * as tracking from "./tracking.ts";
 export const schema = {
   ...affiliates,
   ...auth,
+  ...commissions,
   ...events,
   ...stripe,
   ...tracking,

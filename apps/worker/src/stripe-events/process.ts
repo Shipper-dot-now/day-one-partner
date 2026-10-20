@@ -6,6 +6,7 @@ import {
 } from "@dop/db";
 import type { Logger } from "@dop/logger";
 import { and, eq } from "drizzle-orm";
+import { lockWorkspaceMoney } from "../commissions/lock.ts";
 import { type EventHandler, stripeEventHandlers } from "./handlers.ts";
 
 export type ProcessOutcome = "processed" | "already_processed" | "missing";
@@ -22,6 +23,7 @@ export async function processStripeEvent(
     logger: Logger;
     now?: () => Date;
     handlers?: Readonly<Record<string, EventHandler>>;
+    hashIp: (ip: string) => string;
   },
   eventId: string,
 ): Promise<ProcessOutcome> {
@@ -46,9 +48,14 @@ export async function processStripeEvent(
       const owner = event.providerAccountId
         ? await connectionFor(tx, event.providerAccountId, event.livemode)
         : null;
+      // One workspace's money changes apply one at a time (see the lock).
+      if (owner?.status === "active") {
+        await lockWorkspaceMoney(tx, owner.workspaceId);
+      }
       await handlers[event.type]?.({
         db: tx,
         event,
+        hashIp: deps.hashIp,
         // A disconnected account's events are kept, but credit nothing.
         workspaceId: owner?.status === "active" ? owner.workspaceId : null,
         now: at,

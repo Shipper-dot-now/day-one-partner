@@ -56,6 +56,7 @@ See [AGENTS.md](AGENTS.md) for architecture rules,
 [docs/google-sign-in.md](docs/google-sign-in.md) for Google sign-in,
 [docs/email.md](docs/email.md) for Encharge and local email previews,
 [docs/tracking.md](docs/tracking.md) for the companies' tracking setup,
+[docs/commissions.md](docs/commissions.md) for commissions, the ledger and the daily Stripe check,
 [the setup skill](skills/day-one-partner-setup/SKILL.md) for AI-assisted application integration, and
 [docs/previews.md](docs/previews.md) for per-PR preview environments.
 

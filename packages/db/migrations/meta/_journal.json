@@ -50,6 +50,13 @@
       "when": 1792440433744,
       "tag": "0006_stripe_event_recovery",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1792465458359,
+      "tag": "0007_commissions_ledger",
+      "breakpoints": true
     }
   ]
 }

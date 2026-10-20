@@ -1,7 +1,7 @@
 import { type CommissionRule, money } from "@dop/core";
 import type { Program } from "@dop/db";
+import { commissionRuleOf } from "@dop/db";
 import type { z } from "@hono/zod-openapi";
-import { commissionRuleOf } from "./commission-columns.ts";
 import type { CommissionRuleJson, ProgramJson } from "./json.ts";
 
 type RuleJson = z.infer<typeof CommissionRuleJson>;

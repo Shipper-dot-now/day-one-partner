@@ -1,0 +1,206 @@
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  boolean,
+  check,
+  index,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { affiliates, programs } from "./affiliates.ts";
+import { organization, user } from "./auth.ts";
+import { providerEvents } from "./events.ts";
+import { referrals } from "./tracking.ts";
+
+/**
+ * What one referred payment earned: a paid invoice, or a one-off Checkout
+ * payment with no invoice. The amounts here describe the sale and the
+ * commission as first earned; everything that changes the affiliate's money
+ * afterwards (refunds, disputes, rejections) is a ledger entry. Only the
+ * review fields change, when a company approves or rejects a held one.
+ */
+export const commissions = pgTable(
+  "commissions",
+  {
+    id: uuid().primaryKey().default(sql`uuidv7()`),
+    workspaceId: text()
+      .notNull()
+      .references(() => organization.id, { onDelete: "restrict" }),
+    programId: uuid()
+      .notNull()
+      .references(() => programs.id, { onDelete: "restrict" }),
+    affiliateId: uuid()
+      .notNull()
+      .references(() => affiliates.id, { onDelete: "restrict" }),
+    referralId: uuid()
+      .notNull()
+      .references(() => referrals.id, { onDelete: "restrict" }),
+    livemode: boolean().notNull(),
+    stripeInvoiceId: text(),
+    /** Set for one-off payments, which have no invoice. */
+    stripePaymentIntentId: text(),
+    stripeCustomerId: text(),
+    /** What the customer paid, tax included, in the sale's currency. */
+    paidAmount: bigint({ mode: "bigint" }).notNull(),
+    /** The part of it that earns commission: paid minus tax. */
+    baseAmount: bigint({ mode: "bigint" }).notNull(),
+    saleCurrency: text().notNull(),
+    /** The commission as earned, in the reward's currency. */
+    amount: bigint({ mode: "bigint" }).notNull(),
+    currency: text().notNull(),
+    /** The program's rule when this was earned; later rule changes don't apply. */
+    rule: jsonb().notNull(),
+    paidAt: timestamp({ withTimezone: true }).notNull(),
+    /** When the hold period ends and the commission becomes due. */
+    dueAt: timestamp({ withTimezone: true }).notNull(),
+    review: text({ enum: ["clear", "held", "rejected"] })
+      .notNull()
+      .default("clear"),
+    /** Why it was held for review, in words the company sees. */
+    reviewReason: text(),
+    reviewedAt: timestamp({ withTimezone: true }),
+    reviewedByUserId: text().references(() => user.id, {
+      onDelete: "set null",
+    }),
+    providerEventId: uuid().references(() => providerEvents.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("commissions_invoice_key")
+      .on(table.workspaceId, table.livemode, table.stripeInvoiceId)
+      .where(sql`${table.stripeInvoiceId} is not null`),
+    uniqueIndex("commissions_payment_intent_key")
+      .on(table.workspaceId, table.livemode, table.stripePaymentIntentId)
+      .where(sql`${table.stripeInvoiceId} is null`),
+    index("commissions_workspace_paid_idx").on(table.workspaceId, table.paidAt),
+    index("commissions_affiliate_idx").on(table.affiliateId),
+    index("commissions_referral_idx").on(table.referralId),
+    check(
+      "commissions_payment_check",
+      sql`${table.stripeInvoiceId} is not null or ${table.stripePaymentIntentId} is not null`,
+    ),
+    check(
+      "commissions_amounts_check",
+      sql`${table.amount} > 0 and ${table.baseAmount} >= 0 and ${table.paidAmount} >= 0`,
+    ),
+  ],
+);
+
+/**
+ * Every change to what an affiliate is owed, as a signed amount. Entries are
+ * never updated or deleted (a database trigger refuses it): a correction is
+ * a new entry. Each has a key that makes it happen once, so a repeated Stripe
+ * event or job can't count twice. An affiliate's balance is the sum.
+ */
+export const ledgerEntries = pgTable(
+  "ledger_entries",
+  {
+    id: uuid().primaryKey().default(sql`uuidv7()`),
+    workspaceId: text()
+      .notNull()
+      .references(() => organization.id, { onDelete: "restrict" }),
+    affiliateId: uuid()
+      .notNull()
+      .references(() => affiliates.id, { onDelete: "restrict" }),
+    /** Null only for entries that aren't about one commission. */
+    commissionId: uuid().references(() => commissions.id, {
+      onDelete: "restrict",
+    }),
+    kind: text({
+      enum: [
+        "earned",
+        "refund",
+        "refund_reversed",
+        "dispute",
+        "dispute_reinstated",
+        "rejected",
+        "opening_balance",
+      ],
+    }).notNull(),
+    amount: bigint({ mode: "bigint" }).notNull(),
+    currency: text().notNull(),
+    /**
+     * For refunds and disputes: the Stripe amount behind the entry, signed
+     * like the entry's effect on the refunded total. Keeps partial refunds
+     * exact.
+     */
+    stripeAmount: bigint({ mode: "bigint" }),
+    stripeObjectId: text(),
+    idempotencyKey: text().notNull(),
+    providerEventId: uuid().references(() => providerEvents.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("ledger_entries_key").on(
+      table.workspaceId,
+      table.idempotencyKey,
+    ),
+    index("ledger_entries_affiliate_idx").on(table.affiliateId, table.currency),
+    index("ledger_entries_commission_idx").on(table.commissionId),
+  ],
+);
+
+/**
+ * Which Stripe payment paid which invoice, so a refund or dispute (which
+ * names the payment) finds the invoice's commission. Learned from Stripe's
+ * invoice payment events and from older invoice payloads.
+ */
+export const invoicePayments = pgTable(
+  "invoice_payments",
+  {
+    workspaceId: text()
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    livemode: boolean().notNull(),
+    stripePaymentIntentId: text().notNull(),
+    stripeInvoiceId: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("invoice_payments_key").on(
+      table.workspaceId,
+      table.livemode,
+      table.stripePaymentIntentId,
+      table.stripeInvoiceId,
+    ),
+  ],
+);
+
+/** One daily comparison of our records with Stripe, for one connection. */
+export const reconciliationRuns = pgTable(
+  "reconciliation_runs",
+  {
+    id: uuid().primaryKey().default(sql`uuidv7()`),
+    workspaceId: text()
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    livemode: boolean().notNull(),
+    /** matched: nothing to do; fixed: we filled gaps; failed: couldn't check. */
+    status: text({ enum: ["matched", "fixed", "failed"] }).notNull(),
+    /** What was compared, e.g. { invoices: 120, refunds: 3 }. */
+    checked: jsonb().notNull().default({}),
+    /** What was missing and has been filled, by kind. */
+    fixed: jsonb().notNull().default({}),
+    error: text(),
+    startedAt: timestamp({ withTimezone: true }).notNull(),
+    finishedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("reconciliation_runs_workspace_idx").on(
+      table.workspaceId,
+      table.finishedAt,
+    ),
+  ],
+);
+
+export type Commission = typeof commissions.$inferSelect;
+export type LedgerEntry = typeof ledgerEntries.$inferSelect;
+export type ReconciliationRun = typeof reconciliationRuns.$inferSelect;

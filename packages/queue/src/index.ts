@@ -21,6 +21,16 @@ export const jobs = {
     name: "stripe-key-sync",
     payload: z.object({ connectionId: z.uuid() }),
   },
+  /** Daily: queue a check against Stripe for every connection. */
+  reconcileDue: {
+    name: "reconcile-due",
+    payload: z.object({}),
+  },
+  /** Compare one connection's records with Stripe and fill any gaps. */
+  reconcile: {
+    name: "reconcile",
+    payload: z.object({ connectionId: z.uuid() }),
+  },
 } as const;
 
 export type StripeEventJob = z.infer<typeof jobs.stripeEvent.payload>;
@@ -68,6 +78,15 @@ export async function declareQueues(boss: PgBoss): Promise<void> {
     retryLimit: 0,
   });
   await boss.createQueue(jobs.stripeKeySync.name, {
+    policy: "exclusive",
+    retryLimit: 0,
+  });
+  // A failed check is recorded as a failed run and tried again tomorrow.
+  await boss.createQueue(jobs.reconcileDue.name, {
+    policy: "exclusive",
+    retryLimit: 0,
+  });
+  await boss.createQueue(jobs.reconcile.name, {
     policy: "exclusive",
     retryLimit: 0,
   });

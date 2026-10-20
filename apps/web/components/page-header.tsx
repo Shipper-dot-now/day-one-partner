@@ -14,7 +14,7 @@ export function PageHeader({
       <div className="space-y-2">
         <h1 className="font-semibold text-3xl tracking-tight">{title}</h1>
         {description && (
-          <p className="max-w-2xl text-muted-foreground">{description}</p>
+          <div className="max-w-2xl text-muted-foreground">{description}</div>
         )}
       </div>
       {actions}

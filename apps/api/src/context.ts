@@ -18,7 +18,7 @@ export type AppDeps = {
   auth: Auth;
   boss: PgBoss;
   stateSigner: StateSigner;
-  /** Keyed hash for visitors' IPs; see lib/ip-hash.ts. */
+  /** Keyed hash for visitors' IPs; see createIpHasher in @dop/core. */
   hashIp: (ip: string) => string;
   urls: { web: string };
   stripe: {

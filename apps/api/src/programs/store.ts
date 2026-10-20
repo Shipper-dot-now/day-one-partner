@@ -1,5 +1,6 @@
 import { type CommissionRule, commissionRuleProblems } from "@dop/core";
 import {
+  commissionColumns,
   type Database,
   isUniqueViolation,
   organization,
@@ -7,7 +8,6 @@ import {
   programs,
 } from "@dop/db";
 import { and, asc, eq } from "drizzle-orm";
-import { commissionColumns } from "./commission-columns.ts";
 
 export type ProgramSettings = {
   name: string;

@@ -1,8 +1,8 @@
+import { commissionRuleOf } from "@dop/db";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { requireUser } from "../auth/middleware.ts";
 import type { AppDeps, AppEnv } from "../context.ts";
 import { errorResponse } from "../lib/openapi.ts";
-import { commissionRuleOf } from "../programs/commission-columns.ts";
 import { ruleToJson } from "../programs/convert.ts";
 import { applyToProgram } from "../programs/enrollment.ts";
 import { MembershipJson, PublicProgramJson } from "../programs/json.ts";
@@ -108,6 +108,8 @@ export function joinRoutes(deps: AppDeps) {
       const [membership] = await listMemberships(db, {
         userId: user.id,
         affiliateId: affiliate.id,
+        livemode: deps.stripe.livemode,
+        now: new Date(),
       });
       if (!membership) throw new Error("New membership missing");
       return c.json(membership, 200);
@@ -115,6 +117,8 @@ export function joinRoutes(deps: AppDeps) {
     .openapi(memberships, async (c) => {
       const mine = await listMemberships(db, {
         userId: c.get("session").user.id,
+        livemode: deps.stripe.livemode,
+        now: new Date(),
       });
       return c.json({ memberships: mine }, 200);
     });

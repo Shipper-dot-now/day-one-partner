@@ -1,24 +1,23 @@
-import type { Executor, ProviderEvent } from "@dop/db";
 import { revokeConnection } from "@dop/stripe";
 import {
   attributeCheckout,
   attributeCustomer,
   attributeSubscription,
 } from "../attribution/handlers.ts";
+import {
+  onCheckoutPaid,
+  onInvoicePaid,
+  onInvoicePaymentPaid,
+  onTakeBack,
+} from "../commissions/handlers.ts";
+import type { EventContext, EventHandler } from "./context.ts";
 
-export type EventContext = {
-  /** The open transaction the event is being processed in. */
-  db: Executor;
-  event: ProviderEvent;
-  /**
-   * The workspace the event's Stripe account is actively connected to; null
-   * for unknown or disconnected accounts, whose events credit nothing.
-   */
-  workspaceId: string | null;
-  now: Date;
-};
-
-export type EventHandler = (context: EventContext) => Promise<void>;
+/** Runs several handlers for one event type, in order. */
+const all =
+  (...handlers: EventHandler[]): EventHandler =>
+  async (context) => {
+    for (const handler of handlers) await handler(context);
+  };
 
 /**
  * Stripe event types the system acts on. Every other type is still stored
@@ -27,10 +26,25 @@ export type EventHandler = (context: EventContext) => Promise<void>;
 export const stripeEventHandlers: Readonly<Record<string, EventHandler>> = {
   // Who referred a customer: a checkout carrying a click id, or a customer
   // or subscription the company created with our referral in its metadata.
-  "checkout.session.completed": attributeCheckout,
+  // A checkout both credits its customer and, for one-off payments, earns.
+  "checkout.session.completed": all(attributeCheckout, onCheckoutPaid),
+  "checkout.session.async_payment_succeeded": all(
+    attributeCheckout,
+    onCheckoutPaid,
+  ),
   "customer.created": attributeCustomer,
   "customer.updated": attributeCustomer,
   "customer.subscription.created": attributeSubscription,
+
+  // What referred payments earn, and what refunds and disputes take back.
+  "invoice.paid": onInvoicePaid,
+  "invoice_payment.paid": onInvoicePaymentPaid,
+  "refund.created": onTakeBack,
+  "refund.updated": onTakeBack,
+  "refund.failed": onTakeBack,
+  "charge.dispute.funds_withdrawn": onTakeBack,
+  "charge.dispute.funds_reinstated": onTakeBack,
+  "charge.dispute.closed": onTakeBack,
   // An account uninstalled our app. Stripe sends both: the app-install event
   // (named apps.install.deleted from API version 2026-09-30) and the
   // long-standing account.application.deauthorized.
@@ -47,3 +61,5 @@ async function revokeInstall({ db, event, now }: EventContext): Promise<void> {
     at: now,
   });
 }
+
+export type { EventContext, EventHandler } from "./context.ts";

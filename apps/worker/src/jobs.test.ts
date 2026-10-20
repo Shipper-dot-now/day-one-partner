@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { createIpHasher } from "@dop/core";
 import { createDb, providerEvents } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import type { EmailTransport } from "@dop/email";
@@ -23,6 +24,9 @@ let boss: PgBoss;
 const sendEmail = vi.fn<EmailTransport["send"]>(() => Promise.resolve());
 
 beforeAll(async () => {
+  // Other files leave queued jobs behind; clear them before the workers start
+  // or they're processed while the first test's reset truncates the tables.
+  await resetDatabase(url);
   boss = createBoss(url, "worker");
   await boss.start();
   await declareQueues(boss);
@@ -32,6 +36,8 @@ beforeAll(async () => {
     logger: createLogger("worker", "silent"),
     cipher: createTokenCipher(randomBytes(32).toString("base64")),
     emailTransport: { send: sendEmail },
+    hashIp: createIpHasher("test-secret"),
+    stripeFor: () => Promise.reject(new Error("not used in this test")),
   });
 });
 beforeEach(async () => {
@@ -54,20 +60,23 @@ it("processes a queued Stripe event end to end", async () => {
       payload: {},
     })
     .returning();
-  await boss.send(jobs.stripeEvent.name, { eventId: event?.id });
+  const jobId = await boss.send(jobs.stripeEvent.name, { eventId: event?.id });
 
+  // Wait for the job itself to finish too, so the next reset doesn't race it.
   await expect
     .poll(
       async () =>
-        (
-          await db
-            .select()
-            .from(providerEvents)
-            .where(eq(providerEvents.id, event?.id ?? ""))
-        )[0]?.processedAt,
+        (await boss.findJobs(jobs.stripeEvent.name)).find(
+          (job) => job.id === jobId,
+        )?.state,
       { timeout: 10_000, interval: 100 },
     )
-    .toBeInstanceOf(Date);
+    .toBe("completed");
+  const [processed] = await db
+    .select()
+    .from(providerEvents)
+    .where(eq(providerEvents.id, event?.id ?? ""));
+  expect(processed?.processedAt).toBeInstanceOf(Date);
 });
 
 it("delivers email alongside restricted-key sync jobs and their schedule", async () => {

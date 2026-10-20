@@ -18,6 +18,8 @@ const envSchema = z
     DATABASE_URL_DIRECT: z.url().optional(),
     /** Decrypts restricted keys to fetch their accounts' events; same as the API's. */
     TOKEN_ENCRYPTION_KEY: z.string().min(1),
+    /** Refreshes Stripe App tokens for the daily check; the API's value. */
+    STRIPE_SECRET_KEY: z.string().regex(/^(sk|rk)_(test|live)_/),
     EMAIL_TRANSPORT: z.enum(["encharge", "preview"]).default("encharge"),
     ENCHARGE_API_KEY: optionalValue,
     EMAIL_FROM_ADDRESS: z.preprocess(

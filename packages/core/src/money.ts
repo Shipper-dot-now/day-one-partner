@@ -54,6 +54,18 @@ export function applyRate(m: Money, basisPoints: number): Money {
   };
 }
 
+/**
+ * `m × numerator ÷ denominator`, rounded half away from zero: an exact share
+ * of an amount, e.g. the tax-free part of a payment.
+ */
+export function share(m: Money, numerator: bigint, denominator: bigint): Money {
+  if (denominator === 0n) throw new RangeError("Share of zero");
+  return {
+    amount: divideRoundingHalfAwayFromZero(m.amount * numerator, denominator),
+    currency: m.currency,
+  };
+}
+
 function divideRoundingHalfAwayFromZero(
   dividend: bigint,
   divisor: bigint,

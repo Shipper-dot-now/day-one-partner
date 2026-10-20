@@ -1,3 +1,4 @@
+import { createIpHasher } from "@dop/core";
 import { createDb, providerEvents, referrals } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { createLogger } from "@dop/logger";
@@ -10,22 +11,30 @@ import { seedProgram, storeEvent } from "../test/fixtures.ts";
 const url = inject("databaseUrl");
 const { db, close } = createDb(url, { maxConnections: 3 });
 const logger = createLogger("worker", "silent");
+const hashIp = createIpHasher("test-secret");
 
 beforeEach(() => resetDatabase(url));
 afterAll(() => close());
 
 async function process(type: string, object: Record<string, unknown>) {
   const event = await storeEvent(db, { type, object });
-  await processStripeEvent({ db, logger }, event.id);
+  await processStripeEvent({ db, logger, hashIp }, event.id);
   return event;
 }
 
+/** A completed subscription checkout, as Stripe sends it. */
 const checkout = (overrides: Record<string, unknown>) => ({
   id: "cs_1",
+  mode: "subscription",
+  payment_status: "paid",
   client_reference_id: null,
   customer: "cus_1",
   payment_intent: null,
+  invoice: "in_1",
   metadata: {},
+  currency: "usd",
+  amount_total: 4_900,
+  created: 1_790_000_000,
   ...overrides,
 });
 
