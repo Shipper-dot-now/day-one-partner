@@ -1,5 +1,6 @@
 import type { Schemas } from "@dop/api-client";
 import { PromoterPosts } from "@/components/promo/promoter-posts";
+import { MembershipStats } from "@/components/stats/membership-stats";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -81,6 +82,11 @@ export function MembershipCard({ membership }: { membership: Membership }) {
             codes={[firstLink.code, ...otherLinks.map((link) => link.code)]}
           />
           <PromoterPosts posts={membership.posts} link={firstLink.url} />
+        </CardContent>
+      )}
+      {status === "approved" && (
+        <CardContent className="border-t pt-4">
+          <MembershipStats affiliateId={membership.id} />
         </CardContent>
       )}
     </Card>

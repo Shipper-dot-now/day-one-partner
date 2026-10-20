@@ -52,6 +52,19 @@ export {
 } from "./setup-check.ts";
 export { slugify } from "./slug.ts";
 export {
+  addDays,
+  conversionRate,
+  type Day,
+  type DayCount,
+  dailySeries,
+  isTimeZone,
+  localDay,
+  type StatsDay,
+  type StatsTotals,
+  statsWindow,
+  totals,
+} from "./stats.ts";
+export {
   clickToKeep,
   isLikelyBot,
   parseReferralToken,
