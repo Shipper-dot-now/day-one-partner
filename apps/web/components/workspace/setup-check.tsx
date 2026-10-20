@@ -55,6 +55,7 @@ function CheckRow({ check, base }: { check: SetupCheck; base: string }) {
         <Button
           size="sm"
           variant="outline"
+          nativeButton={false}
           render={<Link href={`${base}${fix.path}`} />}
         >
           {fix.label}
