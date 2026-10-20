@@ -36,6 +36,13 @@
       "when": 1792389768600,
       "tag": "0004_stripe_disconnect",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1792409746150,
+      "tag": "0005_commissions_ledger",
+      "breakpoints": true
     }
   ]
 }

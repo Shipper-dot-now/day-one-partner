@@ -1,3 +1,4 @@
+import { createIpHasher } from "@dop/core";
 import { createDb } from "@dop/db";
 import { createLogger, exitOnFatalErrors } from "@dop/logger";
 import { createBoss, declareQueues } from "@dop/queue";
@@ -12,7 +13,6 @@ import { serve } from "@hono/node-server";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth/auth.ts";
 import { loadEnv } from "./env.ts";
-import { createIpHasher } from "./lib/ip-hash.ts";
 import { createStateSigner } from "./lib/signed-state.ts";
 import { createMailer } from "./mailer.ts";
 
@@ -57,7 +57,7 @@ const app = createApp({
     }),
   }),
   stateSigner: createStateSigner(env.BETTER_AUTH_SECRET),
-  hashIp: createIpHasher(env.BETTER_AUTH_SECRET),
+  hashIp: createIpHasher(env.TOKEN_ENCRYPTION_KEY),
   urls: { web: env.WEB_URL },
   stripe: {
     client: createStripeClient(env.STRIPE_SECRET_KEY),

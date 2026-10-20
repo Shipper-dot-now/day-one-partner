@@ -1,0 +1,54 @@
+"use client";
+
+import type { Schemas } from "@dop/api-client";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatMoney } from "@/lib/money";
+import { useCommissionTotals } from "./queries";
+
+const columns = [
+  { key: "pending", label: "Pending", hint: "Still within the refund window" },
+  { key: "due", label: "Due", hint: "Ready to pay out" },
+  { key: "held", label: "Held for review", hint: "Waiting for your decision" },
+] as const;
+
+function total(
+  totals: Schemas["CommissionTotals"][],
+  key: (typeof columns)[number]["key"],
+) {
+  const amounts = totals.filter((t) => t[key] !== "0");
+  if (amounts.length === 0)
+    return formatMoney({ amount: "0", currency: totals[0]?.currency ?? "USD" });
+  return amounts
+    .map((t) => formatMoney({ amount: t[key], currency: t.currency }))
+    .join(" · ");
+}
+
+/** What's owed to affiliates right now, by status. */
+export function CommissionTotals({ workspaceId }: { workspaceId: string }) {
+  const { data: totals, isPending } = useCommissionTotals(workspaceId);
+  if (isPending || !totals) return <Skeleton className="h-28 w-full" />;
+  return (
+    <div className="grid gap-4 sm:grid-cols-3">
+      {columns.map((column) => (
+        <Card key={column.key} size="sm">
+          <CardHeader>
+            <CardDescription>{column.label}</CardDescription>
+            <CardTitle className="font-semibold text-2xl tabular-nums tracking-tight">
+              {total(totals, column.key)}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-muted-foreground text-xs">
+            {column.hint}
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  );
+}

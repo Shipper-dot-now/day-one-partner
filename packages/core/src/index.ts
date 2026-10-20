@@ -4,14 +4,26 @@ export {
   decideAffiliate,
 } from "./affiliate-status.ts";
 export {
+  addMonths,
+  type CommissionReview,
+  type CommissionStatus,
+  commissionableAmount,
+  commissionFor,
+  commissionStatus,
+  dueAt,
+  type ReferralHistory,
+  reversalFor,
+} from "./commission.ts";
+export {
   type CommissionDuration,
   type CommissionReward,
   type CommissionRule,
   commissionRuleProblems,
 } from "./commission-rule.ts";
 export { minorUnitDigits, parseMoney, toDecimalString } from "./currency.ts";
+export { createIpHasher } from "./ip-hash.ts";
 export type { Money } from "./money.ts";
-export { add, applyRate, money, negate, subtract } from "./money.ts";
+export { add, applyRate, money, negate, share, subtract } from "./money.ts";
 export {
   normalizeReferralCode,
   referralLink,

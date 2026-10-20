@@ -1,0 +1,66 @@
+import { commissions, type Database, ledgerEntries } from "@dop/db";
+import { and, eq, sql } from "drizzle-orm";
+
+export type ReviewResult =
+  | { ok: true }
+  | { ok: false; reason: "not_found" | "not_held" };
+
+/**
+ * Settles a commission held for review. Approving clears it to follow the
+ * normal hold period; rejecting takes back what's left of it with a new
+ * ledger entry, so nothing in the ledger is ever edited.
+ */
+export function reviewCommission(
+  db: Database,
+  input: {
+    workspaceId: string;
+    commissionId: string;
+    decision: "approve" | "reject";
+    reviewedByUserId: string;
+    now: Date;
+  },
+): Promise<ReviewResult> {
+  return db.transaction(async (tx) => {
+    const where = and(
+      eq(commissions.id, input.commissionId),
+      eq(commissions.workspaceId, input.workspaceId),
+    );
+    const [commission] = await tx
+      .select()
+      .from(commissions)
+      .where(where)
+      .for("update");
+    if (!commission) return { ok: false, reason: "not_found" };
+    if (commission.review !== "held") return { ok: false, reason: "not_held" };
+
+    const rejected = input.decision === "reject";
+    await tx
+      .update(commissions)
+      .set({
+        review: rejected ? "rejected" : "clear",
+        reviewedAt: input.now,
+        reviewedByUserId: input.reviewedByUserId,
+      })
+      .where(where);
+    if (!rejected) return { ok: true };
+
+    const [left] = await tx
+      .select({ net: sql<string>`coalesce(sum(${ledgerEntries.amount}), 0)` })
+      .from(ledgerEntries)
+      .where(eq(ledgerEntries.commissionId, commission.id));
+    const net = BigInt(left?.net ?? "0");
+    await tx
+      .insert(ledgerEntries)
+      .values({
+        workspaceId: commission.workspaceId,
+        affiliateId: commission.affiliateId,
+        commissionId: commission.id,
+        kind: "rejected",
+        amount: net > 0n ? -net : 0n,
+        currency: commission.currency,
+        idempotencyKey: `rejected:${commission.id}`,
+      })
+      .onConflictDoNothing();
+    return { ok: true };
+  });
+}

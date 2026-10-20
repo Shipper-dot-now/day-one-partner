@@ -1,7 +1,13 @@
+import { createIpHasher } from "@dop/core";
 import { createDb } from "@dop/db";
 import { createLogger, exitOnFatalErrors } from "@dop/logger";
 import { createBoss, declareQueues } from "@dop/queue";
-import { createTokenCipher } from "@dop/stripe";
+import {
+  createConnectionStore,
+  createStripeAppOAuth,
+  createStripeClient,
+  createTokenCipher,
+} from "@dop/stripe";
 import { loadEnv } from "./env.ts";
 import { registerJobs } from "./jobs.ts";
 
@@ -18,11 +24,22 @@ boss.on("error", (error) => logger.error({ err: error }, "pg-boss error"));
 
 await boss.start();
 await declareQueues(boss);
+const cipher = createTokenCipher(env.TOKEN_ENCRYPTION_KEY);
+// Only token refresh is needed here, so no install link.
+const connections = createConnectionStore({
+  db: database.db,
+  cipher,
+  oauth: createStripeAppOAuth({ secretKey: env.STRIPE_SECRET_KEY }),
+});
+
 await registerJobs(boss, {
   db: database.db,
   logger,
   boss,
-  cipher: createTokenCipher(env.TOKEN_ENCRYPTION_KEY),
+  cipher,
+  hashIp: createIpHasher(env.TOKEN_ENCRYPTION_KEY),
+  stripeFor: async (connectionId) =>
+    createStripeClient(await connections.credential(connectionId)),
 });
 logger.info("worker started");
 

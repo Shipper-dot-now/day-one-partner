@@ -1,6 +1,7 @@
 import { referralLink } from "@dop/core";
 import {
   affiliates,
+  commissionRuleOf,
   type Database,
   organization,
   programs,
@@ -9,7 +10,7 @@ import {
 } from "@dop/db";
 import type { z } from "@hono/zod-openapi";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
-import { commissionRuleOf } from "./commission-columns.ts";
+import { commissionTotals } from "../commissions/queries.ts";
 import { ruleToJson } from "./convert.ts";
 import type { AffiliateJson, MembershipJson } from "./json.ts";
 
@@ -75,7 +76,12 @@ export async function listAffiliates(
  */
 export async function listMemberships(
   db: Database,
-  filter: { userId: string; affiliateId?: string },
+  filter: {
+    userId: string;
+    affiliateId?: string;
+    livemode: boolean;
+    now: Date;
+  },
 ): Promise<z.infer<typeof MembershipJson>[]> {
   const rows = await db
     .select({
@@ -97,7 +103,16 @@ export async function listMemberships(
     db,
     rows.map((row) => row.affiliate.id),
   );
-  return rows.map(({ affiliate, program, companyName }) => ({
+  const earnings = await Promise.all(
+    rows.map(({ affiliate }) =>
+      commissionTotals(db, {
+        affiliateId: affiliate.id,
+        livemode: filter.livemode,
+        now: filter.now,
+      }),
+    ),
+  );
+  return rows.map(({ affiliate, program, companyName }, i) => ({
     id: affiliate.id,
     status: affiliate.status,
     program: {
@@ -113,5 +128,6 @@ export async function listMemberships(
             url: referralLink(program.websiteUrl, code),
           }))
         : [],
+    earnings: earnings[i] ?? [],
   }));
 }

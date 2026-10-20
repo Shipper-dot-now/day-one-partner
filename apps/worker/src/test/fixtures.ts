@@ -17,8 +17,13 @@ export const ACCOUNT = "acct_merchant";
  */
 export async function seedProgram(
   db: Database,
-  { status = "approved" as "approved" | "pending" } = {},
+  options: {
+    status?: "approved" | "pending" | "suspended";
+    program?: Partial<typeof programs.$inferInsert>;
+    clickIpHash?: string | null;
+  } = {},
 ) {
+  const { status = "approved", clickIpHash = null } = options;
   const { workspaceId, userId } = await seedWorkspace(db);
   await db.insert(stripeConnections).values({
     workspaceId,
@@ -36,6 +41,7 @@ export async function seedProgram(
       websiteUrl: "https://acme.example",
       commissionType: "percentage",
       commissionBasisPoints: 2_000,
+      ...options.program,
     })
     .returning();
   if (!program) throw new Error("no program");
@@ -56,10 +62,11 @@ export async function seedProgram(
       programId: program.id,
       affiliateId: affiliate.id,
       referralCodeId: code.id,
+      ipHash: clickIpHash,
     })
     .returning();
   if (!click) throw new Error("no click");
-  return { workspaceId, program, affiliate, click };
+  return { workspaceId, userId, program, affiliate, click };
 }
 
 /** Stores a Stripe event from ACCOUNT as the webhook or fetcher would. */

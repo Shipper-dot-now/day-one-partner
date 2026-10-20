@@ -39,12 +39,12 @@ const setup: NavItem[] = [
 
 const program: NavItem[] = [
   { title: "Affiliates", path: "/affiliates", icon: UsersRoundIcon },
+  { title: "Commissions", path: "/commissions", icon: HandCoinsIcon },
   { title: "Settings", path: "/program", icon: SlidersHorizontalIcon },
 ];
 
 // Still to come, shown so the roadmap is visible from day one.
 const upcoming: NavItem[] = [
-  { title: "Commissions", path: "", icon: HandCoinsIcon },
   { title: "Payouts", path: "", icon: BanknoteIcon },
 ];
 

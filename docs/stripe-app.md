@@ -22,7 +22,9 @@ The worker's `stripe-key-sync-due` schedule queues a fetch per connection
 each minute; each fetch records new events oldest first and saves its place
 after every one. If the company deletes or rolls the key, Stripe rejects it
 and the connection is marked disconnected. The worker needs
-`TOKEN_ENCRYPTION_KEY` (the API's value) to read stored keys.
+`TOKEN_ENCRYPTION_KEY` and `STRIPE_SECRET_KEY` (the API's values): the
+first reads stored keys, the second refreshes Stripe App tokens for the
+daily check against Stripe (see `docs/commissions.md`).
 
 ## The Stripe App
 
@@ -104,10 +106,13 @@ In the same Stripe account: **Developers → Webhooks → Add destination**.
 - API version: **`2026-09-30.endive`**: the version the SDK pins
   (`STRIPE_API_VERSION`), so stored payloads have the shape the code expects
 - Events: `apps.install.deleted`, `account.application.deauthorized`,
-  `checkout.session.completed`, `customer.created`, `customer.updated`,
-  `customer.subscription.created`, `customer.subscription.updated`,
-  `customer.subscription.deleted`, `invoice.paid`, `charge.succeeded`
-  (one-off payments without an invoice), `charge.refunded`
+  `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+  `customer.created`, `customer.updated`, `customer.subscription.created`,
+  `invoice.paid`, `invoice_payment.paid`, `refund.created`,
+  `refund.updated`, `refund.failed`, `charge.dispute.funds_withdrawn`,
+  `charge.dispute.funds_reinstated`, `charge.dispute.closed`. Don't add
+  `invoice.created`: Stripe holds a merchant's invoices until every
+  connected endpoint answers it.
 
 Copy its signing secret into `STRIPE_WEBHOOK_SECRET`.
 

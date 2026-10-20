@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { createIpHasher } from "@dop/core";
 import { createDb, member, user } from "@dop/db";
 import { createLogger } from "@dop/logger";
 import { createBoss, declareQueues } from "@dop/queue";
@@ -15,7 +16,6 @@ import { z } from "zod";
 import { createApp } from "../app.ts";
 import { createAuth, type GoogleClient } from "../auth/auth.ts";
 import type { AppDeps } from "../context.ts";
-import { createIpHasher } from "../lib/ip-hash.ts";
 import { createStateSigner } from "../lib/signed-state.ts";
 import type { Email } from "../mailer.ts";
 

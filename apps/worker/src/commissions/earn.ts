@@ -1,0 +1,195 @@
+import {
+  commissionableAmount,
+  commissionFor,
+  dueAt,
+  money,
+  type ReferralHistory,
+} from "@dop/core";
+import {
+  affiliates,
+  commissionRuleOf,
+  commissions,
+  type Executor,
+  programs,
+  type Referral,
+  referrals,
+} from "@dop/db";
+import { and, count, eq, min } from "drizzle-orm";
+import { reviewSale } from "./fraud.ts";
+import { addEntry } from "./ledger.ts";
+import { lockWorkspaceMoney } from "./lock.ts";
+
+/** A payment by a possibly-referred customer, from an invoice or Checkout. */
+export type Payment = {
+  /** Null for one-off Checkout payments, which have no invoice. */
+  invoiceId: string | null;
+  paymentIntentId: string | null;
+  customerId: string | null;
+  customerEmail: string | null;
+  currency: string;
+  paid: bigint;
+  total: bigint;
+  totalExcludingTax: bigint;
+  paidAt: Date;
+};
+
+export type EarnInput = {
+  workspaceId: string;
+  livemode: boolean;
+  payment: Payment;
+  providerEventId: string | null;
+  hashIp: (ip: string) => string;
+};
+
+export type EarnOutcome =
+  | "earned"
+  | "already_earned"
+  | "no_referral"
+  | "affiliate_inactive"
+  | "not_commissionable";
+
+/** How a payment names its customer: the Stripe customer, else the payment. */
+function paymentSubject(payment: Payment) {
+  if (payment.customerId) {
+    return eq(referrals.stripeCustomerId, payment.customerId);
+  }
+  if (payment.paymentIntentId) {
+    return eq(referrals.stripePaymentIntentId, payment.paymentIntentId);
+  }
+  return null;
+}
+
+/**
+ * The referral behind a payment, locked so commissions for one customer
+ * are worked out one at a time (each depends on the ones before it).
+ */
+async function referralFor(
+  db: Executor,
+  { workspaceId, livemode, payment }: EarnInput,
+): Promise<Referral | null> {
+  const subject = paymentSubject(payment);
+  if (!subject) return null;
+  const [referral] = await db
+    .select()
+    .from(referrals)
+    .where(
+      and(
+        eq(referrals.workspaceId, workspaceId),
+        eq(referrals.livemode, livemode),
+        subject,
+      ),
+    )
+    .for("update");
+  return referral ?? null;
+}
+
+async function historyOf(
+  db: Executor,
+  referralId: string,
+): Promise<ReferralHistory> {
+  const [history] = await db
+    .select({ firstPaidAt: min(commissions.paidAt), commissioned: count() })
+    .from(commissions)
+    .where(eq(commissions.referralId, referralId));
+  return {
+    firstPaidAt: history?.firstPaidAt ?? null,
+    commissioned: history?.commissioned ?? 0,
+  };
+}
+
+/**
+ * Earns the commission on a referred customer's payment, once: works out
+ * the amount from the program's rule and the customer's history, holds it
+ * for review if it looks like a self-referral, and records it in the ledger.
+ */
+export async function earnCommission(
+  db: Executor,
+  input: EarnInput,
+): Promise<EarnOutcome> {
+  await lockWorkspaceMoney(db, input.workspaceId);
+  const referral = await referralFor(db, input);
+  if (!referral) return "no_referral";
+  const [owner] = await db
+    .select({ affiliate: affiliates, program: programs })
+    .from(affiliates)
+    .innerJoin(programs, eq(programs.id, affiliates.programId))
+    .where(eq(affiliates.id, referral.affiliateId));
+  if (owner?.affiliate.status !== "approved") {
+    return "affiliate_inactive";
+  }
+
+  const { payment } = input;
+  const rule = commissionRuleOf(owner.program);
+  const base = commissionableAmount({
+    paid: money(payment.paid, payment.currency),
+    total: payment.total,
+    totalExcludingTax: payment.totalExcludingTax,
+  });
+  const earned = commissionFor({
+    rule,
+    base,
+    paidAt: payment.paidAt,
+    history: await historyOf(db, referral.id),
+  });
+  if (!earned) return "not_commissionable";
+
+  const review = await reviewSale(db, {
+    affiliateUserId: owner.affiliate.userId,
+    customerEmail: payment.customerEmail,
+    clickId: referral.clickId,
+    hashIp: input.hashIp,
+  });
+  const [commission] = await db
+    .insert(commissions)
+    .values({
+      workspaceId: input.workspaceId,
+      programId: owner.program.id,
+      affiliateId: owner.affiliate.id,
+      referralId: referral.id,
+      livemode: input.livemode,
+      stripeInvoiceId: payment.invoiceId,
+      stripePaymentIntentId: payment.invoiceId ? null : payment.paymentIntentId,
+      stripeCustomerId: payment.customerId,
+      paidAmount: payment.paid,
+      baseAmount: base.amount,
+      saleCurrency: payment.currency,
+      amount: earned.amount,
+      currency: earned.currency,
+      rule: ruleSnapshot(rule),
+      paidAt: payment.paidAt,
+      dueAt: dueAt(payment.paidAt, owner.program.holdDays),
+      review: review.review,
+      reviewReason: review.reason,
+      providerEventId: input.providerEventId,
+    })
+    .onConflictDoNothing()
+    .returning();
+  if (!commission) return "already_earned";
+
+  await addEntry(db, {
+    workspaceId: input.workspaceId,
+    affiliateId: commission.affiliateId,
+    commissionId: commission.id,
+    kind: "earned",
+    amount: commission.amount,
+    currency: commission.currency,
+    idempotencyKey: `earned:${commission.id}`,
+    providerEventId: input.providerEventId,
+  });
+  return "earned";
+}
+
+/** The rule as plain JSON (bigints as strings), kept with the commission. */
+function ruleSnapshot(rule: ReturnType<typeof commissionRuleOf>) {
+  return {
+    reward:
+      rule.reward.type === "flat"
+        ? {
+            type: "flat",
+            amount: rule.reward.amount.amount.toString(),
+            currency: rule.reward.amount.currency,
+          }
+        : rule.reward,
+    duration: rule.duration,
+  };
+}

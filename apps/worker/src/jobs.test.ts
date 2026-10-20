@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { createIpHasher } from "@dop/core";
 import { createDb, providerEvents } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { createLogger } from "@dop/logger";
@@ -21,6 +22,8 @@ beforeAll(async () => {
     boss,
     logger: createLogger("worker", "silent"),
     cipher: createTokenCipher(randomBytes(32).toString("base64")),
+    hashIp: createIpHasher("test-secret"),
+    stripeFor: () => Promise.reject(new Error("not used in this test")),
   });
 });
 beforeEach(() => resetDatabase(url));
