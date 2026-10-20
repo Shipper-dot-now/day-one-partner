@@ -10,6 +10,7 @@ import { authProviderRoutes } from "./routes/auth-providers.ts";
 import { commissionRoutes } from "./routes/commissions.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { joinRoutes } from "./routes/join.ts";
+import { migrationHistoryRoutes } from "./routes/migration-history.ts";
 import { migrationNormalizeRoutes } from "./routes/migration-normalize.ts";
 import { migrationRoutes } from "./routes/migrations.ts";
 import { programRoutes } from "./routes/programs.ts";
@@ -58,6 +59,7 @@ export function createApp(deps: AppDeps) {
   app.route("/", joinRoutes(deps));
   app.route("/", migrationRoutes(deps));
   app.route("/", migrationNormalizeRoutes(deps));
+  app.route("/", migrationHistoryRoutes(deps));
   app.route("/", stripeWebhookRoutes(deps));
   app.route("/", trackingRoutes(deps));
 

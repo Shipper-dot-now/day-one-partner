@@ -1,5 +1,5 @@
 import { type Database, ledgerEntries, migrationRecords } from "@dop/db";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { CommissionTotalsJson } from "./json.ts";
 
@@ -27,7 +27,7 @@ export async function addImportedBalances(
     )
     .where(
       and(
-        eq(migrationRecords.kind, "balance"),
+        inArray(migrationRecords.kind, ["balance", "balance_reversal"]),
         eq(migrationRecords.livemode, input.livemode),
         input.workspaceId
           ? eq(ledgerEntries.workspaceId, input.workspaceId)

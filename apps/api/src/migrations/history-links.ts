@@ -1,0 +1,44 @@
+import { referralLink } from "@dop/core";
+import {
+  affiliates,
+  type Database,
+  migrationRecords,
+  programs,
+  referralCodes,
+} from "@dop/db";
+import { and, eq, sql } from "drizzle-orm";
+export async function migrationLinks(db: Database, workspaceId: string) {
+  const imported = await db
+    .select({
+      links: migrationRecords.legacyLinks,
+      website: programs.websiteUrl,
+      code: referralCodes.code,
+    })
+    .from(migrationRecords)
+    .innerJoin(
+      affiliates,
+      and(
+        sql`${affiliates.id}::text = ${migrationRecords.targetId}`,
+        eq(affiliates.workspaceId, workspaceId),
+      ),
+    )
+    .innerJoin(programs, eq(programs.id, affiliates.programId))
+    .innerJoin(referralCodes, eq(referralCodes.affiliateId, affiliates.id))
+    .where(
+      and(
+        eq(migrationRecords.workspaceId, workspaceId),
+        eq(migrationRecords.kind, "promoter"),
+      ),
+    )
+    .limit(500);
+  const links = new Map<string, string>();
+  for (const row of imported)
+    for (const original of row.links) {
+      if (!links.has(original))
+        links.set(original, referralLink(row.website, row.code));
+    }
+  return [...links].map(([original, destination]) => ({
+    original,
+    destination,
+  }));
+}

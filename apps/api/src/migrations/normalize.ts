@@ -117,7 +117,14 @@ export function normalizeExport(input: z.infer<typeof NormalizeInput>) {
             promoterId: text(
               get("promoterId", ["promoter_id", "affiliate_id", "partner_id"]),
             ),
-            amount: text(get("amount", ["amount_minor"])),
+            amount: text(
+              value(
+                row,
+                input.mapping.amount
+                  ? [input.mapping.amount]
+                  : ["amount_minor"],
+              ),
+            ),
             currency: text(get("currency", [])),
           }),
         );

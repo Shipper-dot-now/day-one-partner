@@ -1339,7 +1339,56 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    /** Recent imports, opening balances and legacy link destinations */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          workspaceId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Up to 500 imported records; newest first */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["MigrationHistory"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such workspace */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
     put?: never;
     /** Preview or atomically import competitor data */
     post: {
@@ -1491,6 +1540,87 @@ export interface paths {
         };
         /** @description File too large */
         413: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/workspaces/{workspaceId}/migrations/balances/{recordId}/reverse": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Reverse an imported opening balance with a new ledger entry */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          workspaceId: string;
+          recordId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            reason: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Existing entries preserved; retries return the same reversal */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["MigrationReversal"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such workspace */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Opening balance not found */
+        409: {
           headers: {
             [name: string]: unknown;
           };
@@ -1806,6 +1936,30 @@ export interface components {
       mapping: {
         [key: string]: string;
       };
+    };
+    MigrationHistory: {
+      runs: {
+        /** Format: uuid */
+        id: string;
+        source: string;
+        createdAt: string;
+      }[];
+      balances: {
+        /** Format: uuid */
+        recordId: string;
+        externalId: string;
+        amount: string;
+        currency: string;
+        reversed: boolean;
+      }[];
+      links: {
+        original: string;
+        destination: string;
+      }[];
+    };
+    MigrationReversal: {
+      /** Format: uuid */
+      entryId: string;
     };
   };
   responses: never;
