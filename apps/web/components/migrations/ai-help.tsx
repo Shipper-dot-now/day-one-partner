@@ -50,7 +50,7 @@ export function MigrationAiHelp({ workspaceId }: { workspaceId: string }) {
       setFailure(null);
       setSuggestion("");
       await submitWith(mapping, value);
-      formApi.setFieldValue("apiKey", "");
+      formApi.resetField("apiKey");
       mapping.reset();
     },
   });

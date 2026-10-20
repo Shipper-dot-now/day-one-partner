@@ -1,9 +1,9 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { signUpWithWorkspace, uniqueEmail } from "./helpers.ts";
 
 test("imports competitor exports through preview and preserves balances on retry", async ({
   page,
-}) => {
+}, testInfo) => {
   test.slow();
   const workspaceId = await signUpWithWorkspace(page, {
     email: uniqueEmail("migration-owner"),
@@ -61,6 +61,10 @@ test("imports competitor exports through preview and preserves balances on retry
   await expect(
     page.getByRole("button", { name: "Import records", exact: true }),
   ).toBeDisabled();
+  await page.screenshot({
+    path: testInfo.outputPath("migration-preview.png"),
+    fullPage: true,
+  });
   await page.getByRole("checkbox").check();
   await page
     .getByRole("button", { name: "Import records", exact: true })
@@ -82,18 +86,17 @@ test("imports competitor exports through preview and preserves balances on retry
     .getByRole("button", { name: "Reverse this opening balance" })
     .click();
   await expect(page.getByText("Reversed", { exact: true })).toBeVisible();
-  const response = await page.request.get(
-    `/v1/workspaces/${workspaceId}/commissions/totals`,
-  );
-  expect(response.ok()).toBe(true);
-  expect(await response.json()).toMatchObject({
-    totals: [{ currency: "USD", due: "0" }],
+  await page.getByText("Legacy link destinations", { exact: true }).click();
+  await page.screenshot({
+    path: testInfo.outputPath("migration-history.png"),
+    fullPage: true,
   });
+  await verifyCorrectedBalance(page, workspaceId);
 });
 
 test("both company AI providers return reviewable suggestions and clear the key", async ({
   page,
-}) => {
+}, testInfo) => {
   test.slow();
   const workspaceId = await signUpWithWorkspace(page, {
     email: uniqueEmail("mapping-owner"),
@@ -139,6 +142,24 @@ test("both company AI providers return reviewable suggestions and clear the key"
       '"id":"partner_id"',
     );
     await expect(page.getByLabel("AI provider API key")).toHaveValue("");
+    await expect(page.getByLabel("AI provider API key")).toHaveAttribute(
+      "aria-invalid",
+      "false",
+    );
     await page.unroute("**/migrations/mapping");
   }
+  await page.screenshot({
+    path: testInfo.outputPath("ai-mapping.png"),
+    fullPage: true,
+  });
 });
+
+async function verifyCorrectedBalance(page: Page, workspaceId: string) {
+  const response = await page.request.get(
+    `/v1/workspaces/${workspaceId}/commissions/totals`,
+  );
+  expect(response.ok()).toBe(true);
+  expect(await response.json()).toMatchObject({
+    totals: [{ currency: "USD", due: "0" }],
+  });
+}
