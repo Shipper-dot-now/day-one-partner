@@ -1,4 +1,9 @@
-import { commissions, type Database, ledgerEntries } from "@dop/db";
+import {
+  commissions,
+  type Database,
+  ledgerEntries,
+  lockWorkspaceMoney,
+} from "@dop/db";
 import { and, eq, sql } from "drizzle-orm";
 
 export type ReviewResult =
@@ -21,6 +26,9 @@ export function reviewCommission(
   },
 ): Promise<ReviewResult> {
   return db.transaction(async (tx) => {
+    // Rejecting reads what's left of the commission and takes it back, so it
+    // must not interleave with a refund or payout changing the same money.
+    await lockWorkspaceMoney(tx, input.workspaceId);
     const where = and(
       eq(commissions.id, input.commissionId),
       eq(commissions.workspaceId, input.workspaceId),
@@ -53,6 +61,7 @@ export function reviewCommission(
       .insert(ledgerEntries)
       .values({
         workspaceId: commission.workspaceId,
+        livemode: commission.livemode,
         affiliateId: commission.affiliateId,
         commissionId: commission.id,
         kind: "rejected",

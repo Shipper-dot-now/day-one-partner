@@ -79,6 +79,7 @@ export async function seedCommission(
   if (!commission) throw new Error("no commission");
   const entry = {
     workspaceId: input.workspaceId,
+    livemode: false,
     affiliateId: affiliate.id,
     commissionId: commission.id,
     currency,

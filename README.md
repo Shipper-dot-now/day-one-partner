@@ -57,6 +57,7 @@ See [AGENTS.md](AGENTS.md) for architecture rules,
 [docs/email.md](docs/email.md) for Encharge and local email previews,
 [docs/tracking.md](docs/tracking.md) for the companies' tracking setup,
 [docs/commissions.md](docs/commissions.md) for commissions, the ledger and the daily Stripe check,
+[docs/payouts.md](docs/payouts.md) for paying promoters and the PayPal and Wise files,
 [the setup skill](skills/day-one-partner-setup/SKILL.md) for AI-assisted application integration, and
 [docs/previews.md](docs/previews.md) for per-PR preview environments.
 

@@ -14,6 +14,7 @@ import {
 import { affiliates, programs } from "./affiliates.ts";
 import { organization, user } from "./auth.ts";
 import { providerEvents } from "./events.ts";
+import { payouts } from "./payouts.ts";
 import { referrals } from "./tracking.ts";
 
 /**
@@ -108,10 +109,14 @@ export const ledgerEntries = pgTable(
     affiliateId: uuid()
       .notNull()
       .references(() => affiliates.id, { onDelete: "restrict" }),
+    /** Test-mode money and live money are separate balances. */
+    livemode: boolean().notNull(),
     /** Null only for entries that aren't about one commission. */
     commissionId: uuid().references(() => commissions.id, {
       onDelete: "restrict",
     }),
+    /** For payout entries: the payment that took the money off the balance. */
+    payoutId: uuid().references(() => payouts.id, { onDelete: "restrict" }),
     kind: text({
       enum: [
         "earned",
@@ -121,6 +126,7 @@ export const ledgerEntries = pgTable(
         "dispute_reinstated",
         "rejected",
         "opening_balance",
+        "payout",
       ],
     }).notNull(),
     amount: bigint({ mode: "bigint" }).notNull(),
@@ -145,6 +151,10 @@ export const ledgerEntries = pgTable(
     ),
     index("ledger_entries_affiliate_idx").on(table.affiliateId, table.currency),
     index("ledger_entries_commission_idx").on(table.commissionId),
+    check(
+      "ledger_entries_payout_check",
+      sql`(${table.kind} = 'payout') = (${table.payoutId} is not null)`,
+    ),
   ],
 );
 
