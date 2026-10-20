@@ -248,3 +248,17 @@ it("concurrent imports cannot duplicate balances", async () => {
   expect(responses.map((response) => response.status)).toEqual([200, 200]);
   expect(await t.deps.db.select().from(ledgerEntries)).toHaveLength(1);
 });
+
+it("returns a validation response for malformed money without writing anything", async () => {
+  const ctx = await setup();
+  const balance = ctx.data.balances[0];
+  if (!balance) throw new Error("Missing balance fixture");
+  balance.amount = "12.50";
+  const response = await t.app.request(
+    ctx.path,
+    asUser(ctx.cookie, "POST", { data: ctx.data, preview: true }),
+  );
+  expect(response.status).toBe(400);
+  expect(await t.deps.db.select().from(ledgerEntries)).toHaveLength(0);
+  expect(await t.deps.db.select().from(affiliates)).toHaveLength(0);
+});

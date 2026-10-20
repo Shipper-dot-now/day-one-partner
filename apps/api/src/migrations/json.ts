@@ -57,7 +57,9 @@ export const ImportBalance = z
     amount: z
       .string()
       .regex(/^[1-9][0-9]{0,18}$/)
-      .refine((value) => BigInt(value) <= 9223372036854775807n),
+      .pipe(
+        z.string().refine((value) => BigInt(value) <= 9223372036854775807n),
+      ),
     currency: z.string().regex(/^[A-Z]{3}$/),
   })
   .strict()
