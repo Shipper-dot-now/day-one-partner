@@ -1,5 +1,6 @@
 import type { Schemas } from "@dop/api-client";
 import { CodeBlock } from "@/components/code-block";
+import { MembershipStats } from "@/components/stats/membership-stats";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -41,6 +42,11 @@ export function MembershipCard({ membership }: { membership: Membership }) {
           {links.map((link) => (
             <CodeBlock key={link.code} code={link.url} />
           ))}
+        </CardContent>
+      )}
+      {status === "approved" && (
+        <CardContent className="border-t pt-4">
+          <MembershipStats affiliateId={membership.id} />
         </CardContent>
       )}
     </Card>

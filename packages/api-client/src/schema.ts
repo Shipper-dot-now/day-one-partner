@@ -824,6 +824,134 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/workspaces/{workspaceId}/stats": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The workspace's program stats over the last days */
+    get: {
+      parameters: {
+        query?: {
+          days?: "7" | "30" | "90";
+          tz?: string;
+          programId?: string;
+        };
+        header?: never;
+        path: {
+          workspaceId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Stats */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["ProgramStats"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such workspace */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/me/memberships/{affiliateId}/stats": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The signed-in affiliate's own stats in one program */
+    get: {
+      parameters: {
+        query?: {
+          days?: "7" | "30" | "90";
+          tz?: string;
+        };
+        header?: never;
+        path: {
+          affiliateId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Stats */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["MembershipStats"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such membership */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/programs/{slug}": {
     parameters: {
       query?: never;
@@ -1110,6 +1238,43 @@ export interface components {
       appliedAt: string;
       /** Format: date-time */
       decidedAt: string | null;
+    };
+    ProgramStats: {
+      range: components["schemas"]["StatsRange"];
+      totals: components["schemas"]["StatsTotals"];
+      daily: components["schemas"]["StatsDay"][];
+      topAffiliates: components["schemas"]["AffiliateStats"][];
+    };
+    StatsRange: {
+      from: string;
+      to: string;
+      tz: string;
+    };
+    StatsTotals: {
+      clicks: number;
+      referredCustomers: number;
+      /** @description Referred customers per click; null before the first click. Can exceed 1 when sales come through a bare code, which records no click. */
+      conversionRate: number | null;
+    };
+    StatsDay: {
+      /** @description YYYY-MM-DD in the requested time zone */
+      day: string;
+      clicks: number;
+      referredCustomers: number;
+    };
+    AffiliateStats: {
+      /** Format: uuid */
+      affiliateId: string;
+      name: string;
+      clicks: number;
+      referredCustomers: number;
+      /** @description Referred customers per click; null before the first click. Can exceed 1 when sales come through a bare code, which records no click. */
+      conversionRate: number | null;
+    };
+    MembershipStats: {
+      range: components["schemas"]["StatsRange"];
+      totals: components["schemas"]["StatsTotals"];
+      daily: components["schemas"]["StatsDay"][];
     };
     PublicProgram: {
       name: string;
