@@ -166,7 +166,11 @@ describe("the company's decision", () => {
     );
     expect(mine.memberships[0]).toMatchObject({
       status: "approved",
-      program: { companyName: expect.any(String), slug: c.program.slug },
+      program: {
+        companyName: expect.any(String),
+        slug: c.program.slug,
+        websiteUrl: c.program.websiteUrl,
+      },
       links: [{ code: "ada-lovelace" }],
     });
   });

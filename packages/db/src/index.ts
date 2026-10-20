@@ -29,6 +29,7 @@ export {
 } from "./schema/commissions.ts";
 export { type ProviderEvent, providerEvents } from "./schema/events.ts";
 export { authTables, schema } from "./schema/index.ts";
+export { type ProgramPost, programPosts } from "./schema/promo.ts";
 export { type StripeConnection, stripeConnections } from "./schema/stripe.ts";
 export {
   type Click,
