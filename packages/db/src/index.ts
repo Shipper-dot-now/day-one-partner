@@ -27,6 +27,12 @@ export {
   type ReconciliationRun,
   reconciliationRuns,
 } from "./schema/commissions.ts";
+export {
+  type EmbedIdentity,
+  embedIdentities,
+  type ProgramEmbedSecret,
+  programEmbedSecrets,
+} from "./schema/embed.ts";
 export { type ProviderEvent, providerEvents } from "./schema/events.ts";
 export { authTables, schema } from "./schema/index.ts";
 export { type StripeConnection, stripeConnections } from "./schema/stripe.ts";

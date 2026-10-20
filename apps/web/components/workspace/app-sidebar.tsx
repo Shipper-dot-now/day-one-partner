@@ -4,6 +4,7 @@ import {
   BanknoteIcon,
   CodeIcon,
   CreditCardIcon,
+  GiftIcon,
   HandCoinsIcon,
   HouseIcon,
   type LucideIcon,
@@ -42,6 +43,7 @@ const setup: NavItem[] = [
 const program: NavItem[] = [
   { title: "Affiliates", path: "/affiliates", icon: UsersRoundIcon },
   { title: "Commissions", path: "/commissions", icon: HandCoinsIcon },
+  { title: "Refer-a-friend", path: "/refer-a-friend", icon: GiftIcon },
   { title: "Settings", path: "/program", icon: SlidersHorizontalIcon },
 ];
 

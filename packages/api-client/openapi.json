@@ -384,6 +384,105 @@
           "decidedAt"
         ]
       },
+      "EmbedSettings": {
+        "type": "object",
+        "properties": {
+          "embedUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "secretCreatedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          }
+        },
+        "required": ["embedUrl", "secretCreatedAt"]
+      },
+      "EmbedPass": {
+        "type": "object",
+        "properties": {
+          "pass": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["pass", "expiresAt"]
+      },
+      "Membership": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "approved", "rejected", "suspended"]
+          },
+          "program": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "companyName": {
+                "type": "string"
+              },
+              "commission": {
+                "$ref": "#/components/schemas/CommissionRule"
+              }
+            },
+            "required": ["name", "slug", "companyName", "commission"]
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              },
+              "required": ["code", "url"]
+            }
+          },
+          "earnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommissionTotals"
+            }
+          }
+        },
+        "required": ["id", "status", "program", "links", "earnings"]
+      },
+      "CommissionTotals": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "pending": {
+            "type": "string"
+          },
+          "due": {
+            "type": "string"
+          },
+          "held": {
+            "type": "string"
+          }
+        },
+        "required": ["currency", "pending", "due", "held"]
+      },
       "SetupReport": {
         "type": "object",
         "properties": {
@@ -510,24 +609,6 @@
           "dueAt"
         ]
       },
-      "CommissionTotals": {
-        "type": "object",
-        "properties": {
-          "currency": {
-            "type": "string"
-          },
-          "pending": {
-            "type": "string"
-          },
-          "due": {
-            "type": "string"
-          },
-          "held": {
-            "type": "string"
-          }
-        },
-        "required": ["currency", "pending", "due", "held"]
-      },
       "ReconciliationRun": {
         "type": "object",
         "properties": {
@@ -585,60 +666,6 @@
           "approval",
           "commission"
         ]
-      },
-      "Membership": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "status": {
-            "type": "string",
-            "enum": ["pending", "approved", "rejected", "suspended"]
-          },
-          "program": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string"
-              },
-              "slug": {
-                "type": "string"
-              },
-              "companyName": {
-                "type": "string"
-              },
-              "commission": {
-                "$ref": "#/components/schemas/CommissionRule"
-              }
-            },
-            "required": ["name", "slug", "companyName", "commission"]
-          },
-          "links": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "code": {
-                  "type": "string"
-                },
-                "url": {
-                  "type": "string",
-                  "format": "uri"
-                }
-              },
-              "required": ["code", "url"]
-            }
-          },
-          "earnings": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CommissionTotals"
-            }
-          }
-        },
-        "required": ["id", "status", "program", "links", "earnings"]
       }
     },
     "parameters": {}
@@ -1457,6 +1484,250 @@
           },
           "409": {
             "description": "The decision doesn't fit the affiliate's status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/programs/{programId}/embed": {
+      "get": {
+        "summary": "The program's refer-a-friend embed settings",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "programId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbedSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such program",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/programs/{programId}/embed/secret": {
+      "post": {
+        "summary": "Create or replace the secret the company signs tokens with",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "programId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The new secret, shown this once",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "secret": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["secret"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such program",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/embed/{slug}/session": {
+      "post": {
+        "summary": "Trade a company-signed customer token for an embed pass",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "slug",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  }
+                },
+                "required": ["token"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A pass for the customer's membership",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbedPass"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is invalid, expired or too long-lived",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such program, or embedding isn't set up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/embed/membership": {
+      "get": {
+        "summary": "The embedded customer's links, posts and earnings",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "authorization",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Their membership",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Membership"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired pass",
             "content": {
               "application/json": {
                 "schema": {

@@ -84,7 +84,7 @@ async function existingMembership(
 }
 
 /** Tries "ada", "ada-2" … "ada-9", then random suffixes, until one is free. */
-async function reserveCode(
+export async function reserveCode(
   tx: Executor,
   input: { workspaceId: string; affiliateId: string; base: string },
 ): Promise<string> {

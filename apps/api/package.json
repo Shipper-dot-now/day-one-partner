@@ -11,10 +11,10 @@
     "openapi:generate": "node src/openapi-cli.ts ../../packages/api-client/openapi.json"
   },
   "dependencies": {
-    "@dop/email": "workspace:*",
     "@better-auth/drizzle-adapter": "^1.7.10",
     "@dop/core": "workspace:*",
     "@dop/db": "workspace:*",
+    "@dop/email": "workspace:*",
     "@dop/logger": "workspace:*",
     "@dop/queue": "workspace:*",
     "@dop/stripe": "workspace:*",
@@ -23,6 +23,7 @@
     "better-auth": "^1.7.10",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.0",
+    "jose": "6.2.12",
     "stripe": "^23.0.0",
     "zod": "^4.6.0"
   },

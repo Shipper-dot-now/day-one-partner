@@ -824,6 +824,249 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/workspaces/{workspaceId}/programs/{programId}/embed": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The program's refer-a-friend embed settings */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          workspaceId: string;
+          programId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Settings */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["EmbedSettings"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such program */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/workspaces/{workspaceId}/programs/{programId}/embed/secret": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Create or replace the secret the company signs tokens with */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          workspaceId: string;
+          programId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description The new secret, shown this once */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              secret: string;
+            };
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such program */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/embed/{slug}/session": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Trade a company-signed customer token for an embed pass */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          slug: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            token: string;
+          };
+        };
+      };
+      responses: {
+        /** @description A pass for the customer's membership */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["EmbedPass"];
+          };
+        };
+        /** @description The token is invalid, expired or too long-lived */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such program, or embedding isn't set up */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/embed/membership": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The embedded customer's links, posts and earnings */
+    get: {
+      parameters: {
+        query?: never;
+        header?: {
+          authorization?: string;
+        };
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Their membership */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Membership"];
+          };
+        };
+        /** @description Missing or expired pass */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/workspaces/{workspaceId}/setup-check": {
     parameters: {
       query?: never;
@@ -1463,6 +1706,41 @@ export interface components {
       /** Format: date-time */
       decidedAt: string | null;
     };
+    EmbedSettings: {
+      /** Format: uri */
+      embedUrl: string;
+      /** Format: date-time */
+      secretCreatedAt: string | null;
+    };
+    EmbedPass: {
+      pass: string;
+      /** Format: date-time */
+      expiresAt: string;
+    };
+    Membership: {
+      /** Format: uuid */
+      id: string;
+      /** @enum {string} */
+      status: "pending" | "approved" | "rejected" | "suspended";
+      program: {
+        name: string;
+        slug: string;
+        companyName: string;
+        commission: components["schemas"]["CommissionRule"];
+      };
+      links: {
+        code: string;
+        /** Format: uri */
+        url: string;
+      }[];
+      earnings: components["schemas"]["CommissionTotals"][];
+    };
+    CommissionTotals: {
+      currency: string;
+      pending: string;
+      due: string;
+      held: string;
+    };
     SetupReport: {
       checks: components["schemas"]["SetupCheck"][];
       /** Format: date-time */
@@ -1513,12 +1791,6 @@ export interface components {
       /** Format: date-time */
       dueAt: string;
     };
-    CommissionTotals: {
-      currency: string;
-      pending: string;
-      due: string;
-      held: string;
-    };
     ReconciliationRun: {
       /** @enum {string} */
       status: "matched" | "fixed" | "failed";
@@ -1540,24 +1812,6 @@ export interface components {
       /** @enum {string} */
       approval: "auto" | "manual";
       commission: components["schemas"]["CommissionRule"];
-    };
-    Membership: {
-      /** Format: uuid */
-      id: string;
-      /** @enum {string} */
-      status: "pending" | "approved" | "rejected" | "suspended";
-      program: {
-        name: string;
-        slug: string;
-        companyName: string;
-        commission: components["schemas"]["CommissionRule"];
-      };
-      links: {
-        code: string;
-        /** Format: uri */
-        url: string;
-      }[];
-      earnings: components["schemas"]["CommissionTotals"][];
     };
   };
   responses: never;

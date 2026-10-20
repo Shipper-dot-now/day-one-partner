@@ -8,6 +8,8 @@ import { requestLogger } from "./middleware/request-logger.ts";
 import { affiliateRoutes } from "./routes/affiliates.ts";
 import { authProviderRoutes } from "./routes/auth-providers.ts";
 import { commissionRoutes } from "./routes/commissions.ts";
+import { embedRoutes } from "./routes/embed.ts";
+import { embedSettingsRoutes } from "./routes/embed-settings.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { joinRoutes } from "./routes/join.ts";
 import { programRoutes } from "./routes/programs.ts";
@@ -50,6 +52,8 @@ export function createApp(deps: AppDeps) {
   app.route("/", stripeDisconnectRoutes(deps));
   app.route("/", programRoutes(deps));
   app.route("/", affiliateRoutes(deps));
+  app.route("/", embedSettingsRoutes(deps));
+  app.route("/", embedRoutes(deps));
   app.route("/", setupCheckRoutes(deps));
   app.route("/", commissionRoutes(deps));
   app.route("/", reconciliationRoutes(deps));

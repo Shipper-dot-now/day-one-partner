@@ -85,6 +85,7 @@ export async function createTestApp(
           },
     }),
     stateSigner: createStateSigner(SECRET),
+    cipher,
     hashIp: createIpHasher(SECRET),
     urls: { web: WEB_URL },
     stripe: {
