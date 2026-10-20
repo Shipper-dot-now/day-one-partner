@@ -1,0 +1,180 @@
+# Switch affiliate platforms
+
+Workspace owners and admins can open **Import** in the dashboard to bring
+promoters, referred Stripe customers and final unpaid balances from Tolt,
+Rewardful, FirstPromoter or Dub. Imports use CSV files or JSON arrays. They do
+not connect to the old platform's API or cancel its account.
+
+## Prepare the switch
+
+Choose the destination program and check its commission rule. Imported
+customers will use this rule for future eligible payments. Separate programs
+are needed when historical agreements have different rules.
+
+Set one cutover instant, with its timezone. Stop commission processing and
+payouts in the old platform at that instant, export the final outstanding
+amounts, and keep the exports as your audit record. Do not keep paying the same
+balance in both platforms. Use the same source account ID, Stripe mode and
+cutover time for every batch from this migration.
+
+Connect the same Stripe account in Day One Partner. The import requires Stripe
+customer IDs rather than email matches. Check those IDs against that account
+before committing; the import does not make a Stripe network lookup per row.
+A customer already attributed in Day One Partner is a conflict, even if the
+promoter appears to match. Resolve the discrepancy before trying again.
+
+The tracker must replace the old platform's tracking and checkout handoff in
+the company's application. Follow the [setup skill](../skills/day-one-partner-setup/SKILL.md),
+then test the full referral and checkout journey before retiring the old setup.
+
+## Export files
+
+Each file may contain up to 500 records and must be smaller than 1 MB. Split
+larger exports into batches. Import promoters before their customer and balance
+batches. Use stable source IDs for every retry.
+
+Promoters:
+
+```csv
+id,email,name,status,codes,links
+partner_1,ada@example.test,Ada Lovelace,approved,ada,https://company.example/?via=ada
+```
+
+`codes` and `links` accept `|` separated values in CSV and string arrays in JSON.
+Codes must be lowercase, start with a letter or number, and contain 2 to 32
+letters, numbers, underscores or hyphens. Unsupported codes stop the import;
+they are never silently replaced. JSON exports from Rewardful can also use
+`first_name`, `last_name`, `state`, and `links: [{token, url}]`.
+
+Statuses are explicit. `active` and `accepted` become `approved`; `disabled`
+and `suspicious` become `suspended`. Other supported values are `approved`,
+`pending`, `rejected`, and `suspended`. Missing or unknown states require review.
+Existing accounts are reused by email without changing their name, password,
+verification state or team access. New accounts remain unverified and can set
+a password through Forgot password. Importing does not send bulk email.
+
+Referred customers:
+
+```csv
+id,promoter_id,stripe_customer_id,referred_at,first_paid_at,commissioned_payments
+referral_1,partner_1,cus_example,2025-01-01T00:00:00Z,2025-02-01T00:00:00Z,3
+```
+
+Supply the first commissioned payment date and the number of payments that
+already earned commission. For a customer with no commissioned payments,
+leave `first_paid_at` empty and explicitly set `commissioned_payments` to `0`.
+The importer does not guess this history from revenue or signup dates. It
+preserves once-only and time-limited commission rules. Payments at or before
+the cutover instant never earn new commissions here.
+
+Final unpaid balances:
+
+```csv
+id,promoter_id,amount_minor,currency
+balance_1,partner_1,12345,USD
+```
+
+Amounts are positive integer minor units, as text. `12345` USD means $123.45.
+Each currency stays separate; no exchange rate is applied. The default parser
+requires `amount_minor`. A column named `amount` is ambiguous; map it explicitly
+only after checking its unit. Decimal values are rejected. Use one final
+opening snapshot per promoter, currency and Stripe mode, rather than importing
+every historical commission or multiple snapshots. Negative source balances
+need a separate accounting review and are not accepted by this importer.
+
+## Match columns
+
+The importer recognizes canonical names and common aliases such as
+`affiliate_id`, `partner_id`, `ref_id`, `stripe_customer_id`, and `created_at`.
+Export layouts vary. Override columns with a JSON mapping:
+
+```json
+{
+  "promoters": {"codes": "my_referral_code"},
+  "customers": {"promoterId": "affiliate.id"},
+  "balances": {"amount": "outstanding_cents"}
+}
+```
+
+Mapping values are exact CSV header names or dotted JSON paths. Values such as
+money units, approval state and commission history still need validation.
+Promoter/customer exports may need joining by their source IDs before upload
+when the source report keeps identity, links and commission history separate.
+
+Optional AI help supports a company-supplied Anthropic or OpenAI API key and a
+model ID the company can access. Enter column names only. The selected provider
+receives those names and the record type; customer rows are not sent. Keys are
+used for that request, cleared from the form afterwards, and are not saved in
+the database or browser storage. OpenAI requests disable response storage.
+Review suggestions and copy the mapping into the import form. AI cannot create
+missing customer IDs, decide money units, or commit an import.
+
+## Preview and commit
+
+Preview validates the full batch against the database, then rolls back every
+write, including new accounts. It shows new and previously imported records
+and totals by currency. Check the result, confirm the cutover, then select
+**Import records**. Any conflict rolls back the whole batch.
+
+Repeating identical source records is safe, including concurrent retries.
+Changing a record that was already imported stops the batch. Source accounts
+must retain their stable IDs: inventing a new account ID to bypass a conflict
+is not a correction. Existing customer attribution and other promoters' codes
+are never reassigned.
+
+## Preserve existing links
+
+Company-site links using `?via=`, `?ref=` or FirstPromoter's `?fpr=` continue to
+work after installing the tracker, provided their codes imported successfully.
+Original URLs are kept with the imported promoter. Import history lists target
+URLs for setting up old short-link redirects; these use the destination
+program's website, so review the intended landing page for every redirect.
+
+A database import cannot take ownership of a competitor's domain. For Dub or
+other hosted short links, keep the old redirect service active or configure
+redirects on a domain the company controls before cancelling it. Existing
+visitor cookies from the old tracker are not imported. Test a fresh referral,
+existing referred customers and any cross-domain path before switching off the
+old service.
+
+## Correct an opening balance
+
+Import history lists opening balances. Enter a reason and select **Reverse
+this opening balance** to add an equal negative ledger entry. The original
+entry stays unchanged. Retrying the reversal returns the same correction and
+cannot subtract it twice. The reason and acting user are kept for audit.
+Reversals update the company and promoter totals in the same Stripe mode.
+
+A reversal does not delete customers, remove accounts or undo payments made
+outside Day One Partner. Customer attribution stays fixed. If an incorrect
+batch contains customer assignments, stop the cutover and have an operator
+review it before enabling new commissions. Refunds against historical source
+payments cannot be reconstructed from an aggregate opening balance; review
+those separately instead of replaying old sales to manufacture commissions.
+
+## API and verification
+
+The dashboard uses these workspace-scoped routes through the generated client:
+
+- `POST /v1/workspaces/{workspaceId}/migrations/normalize`
+- `POST /v1/workspaces/{workspaceId}/migrations` with `preview: true`, then
+  `preview: false` and the exact preview `fingerprint`.
+- `GET /v1/workspaces/{workspaceId}/migrations` for recent imports, opening
+  balances and legacy link destinations.
+- `POST /v1/workspaces/{workspaceId}/migrations/mapping` for optional AI help.
+- `POST /v1/workspaces/{workspaceId}/migrations/balances/{recordId}/reverse`
+  with a correction `reason`.
+
+History returns the latest 50 runs and up to 500 balances and link destinations.
+Full provenance remains in `migration_records` and `migration_runs`.
+
+Run focused API migration tests, worker imported-history tests, and the
+Playwright `migrations.spec.ts` suite. They cover atomic preview/import,
+permissions, concurrent retries, exact amounts, mode separation, prior
+commission history, account recovery, legacy-link destinations and append-only
+balance reversals. AI provider tests use stub responses; live model access
+requires the company's key and model.
+
+Source references: [Rewardful affiliate fields](https://developers.rewardful.com/rest-api/affiliates/object),
+[Rewardful referral fields](https://developers.rewardful.com/rest-api/referrals/list),
+and [FirstPromoter referral-link parameters](https://help.firstpromoter.com/en/articles/9625829-how-to-set-up-postbacks-on-firstpromoter).

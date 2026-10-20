@@ -954,6 +954,15 @@
                 "externalId": {
                   "type": "string"
                 },
+                "livemode": {
+                  "type": "boolean"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "sourceAccount": {
+                  "type": "string"
+                },
                 "amount": {
                   "type": "string"
                 },
@@ -967,6 +976,9 @@
               "required": [
                 "recordId",
                 "externalId",
+                "livemode",
+                "source",
+                "sourceAccount",
                 "amount",
                 "currency",
                 "reversed"

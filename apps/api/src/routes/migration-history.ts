@@ -16,6 +16,9 @@ const History = z
       z.object({
         recordId: z.uuid(),
         externalId: z.string(),
+        livemode: z.boolean(),
+        source: z.string(),
+        sourceAccount: z.string(),
         amount: z.string(),
         currency: z.string(),
         reversed: z.boolean(),

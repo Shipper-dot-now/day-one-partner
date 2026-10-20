@@ -75,8 +75,8 @@ Preserve `data-key` on the actual external script element; the tracker reads
 Allow the Day One Partner origin in the site's CSP `script-src` and
 `connect-src` policies if those policies restrict it.
 
-The script recognizes `?ref=CODE` and `?via=CODE`. It records the click, then
-stores a click UUID in the first-party `dop_ref` cookie with localStorage as a
+The script recognizes `?ref=CODE`, `?via=CODE` and `?fpr=CODE`. It records the
+click, then stores a click UUID in the first-party `dop_ref` cookie with localStorage as a
 fallback. The program controls cookie duration and first/last-click behavior.
 If the click request fails or times out, it remembers the affiliate code for
 60 days. An unrecognized or unapproved code does not create a new referral.
@@ -239,5 +239,5 @@ Then exercise these cases in Stripe test mode:
 
 Report changed files, checks run, observed Stripe fields, and any manual step
 still required. Separate observed attribution from checks that could not run.
-Current event handlers implement attribution; they do not yet calculate
-commissions or pay affiliates. Do not use a commission balance as setup proof.
+Check attributed customers as well as eligible commissions. A successful
+checkout redirect alone does not prove that attribution reached Day One Partner.

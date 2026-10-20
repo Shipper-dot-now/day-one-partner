@@ -2035,6 +2035,9 @@ export interface components {
         /** Format: uuid */
         recordId: string;
         externalId: string;
+        livemode: boolean;
+        source: string;
+        sourceAccount: string;
         amount: string;
         currency: string;
         reversed: boolean;

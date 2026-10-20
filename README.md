@@ -55,6 +55,7 @@ See [AGENTS.md](AGENTS.md) for architecture rules,
 [docs/stripe-app.md](docs/stripe-app.md) for connecting Stripe,
 [docs/google-sign-in.md](docs/google-sign-in.md) for Google sign-in,
 [docs/email.md](docs/email.md) for Encharge and local email previews,
+[docs/migrations.md](docs/migrations.md) for competitor imports,
 [docs/tracking.md](docs/tracking.md) for the companies' tracking setup,
 [docs/commissions.md](docs/commissions.md) for commissions, the ledger and the daily Stripe check,
 [the setup skill](skills/day-one-partner-setup/SKILL.md) for AI-assisted application integration, and

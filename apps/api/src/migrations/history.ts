@@ -50,6 +50,9 @@ export async function migrationHistory(db: Database, workspaceId: string) {
     balances: rows.map(({ record, entry }) => ({
       recordId: record.id,
       externalId: record.externalId,
+      livemode: record.livemode,
+      source: record.source,
+      sourceAccount: record.sourceAccount,
       amount: entry.amount.toString(),
       currency: entry.currency,
       reversed: reversed.has(record.id),
