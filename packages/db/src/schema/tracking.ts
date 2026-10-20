@@ -3,6 +3,7 @@ import {
   boolean,
   check,
   index,
+  integer,
   pgTable,
   text,
   timestamp,
@@ -79,12 +80,20 @@ export const referrals = pgTable(
     stripeCustomerId: text(),
     stripePaymentIntentId: text(),
     source: text({
-      enum: ["checkout", "customer_metadata", "subscription_metadata"],
+      enum: [
+        "checkout",
+        "customer_metadata",
+        "subscription_metadata",
+        "import",
+      ],
     }).notNull(),
     /** The Stripe event that created the referral, for auditing. */
     providerEventId: uuid().references(() => providerEvents.id, {
       onDelete: "set null",
     }),
+    importedCutoverAt: timestamp({ withTimezone: true }),
+    importedFirstPaidAt: timestamp({ withTimezone: true }),
+    importedCommissioned: integer().notNull().default(0),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

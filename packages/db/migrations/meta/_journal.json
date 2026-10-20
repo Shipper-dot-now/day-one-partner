@@ -57,6 +57,13 @@
       "when": 1792465458359,
       "tag": "0007_commissions_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1792497833212,
+      "tag": "0008_calm_kulan_gath",
+      "breakpoints": true
     }
   ]
 }

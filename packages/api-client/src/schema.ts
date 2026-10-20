@@ -1332,6 +1332,180 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/workspaces/{workspaceId}/migrations": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Preview or atomically import competitor data */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          workspaceId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["MigrationRequest"];
+        };
+      };
+      responses: {
+        /** @description Import summary; preview rolls back every write */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["MigrationSummary"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such workspace */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Import conflict or stale preview */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Import is too large */
+        413: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/workspaces/{workspaceId}/migrations/normalize": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Map a competitor CSV or JSON export to import records */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          workspaceId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["MigrationNormalizeInput"];
+        };
+      };
+      responses: {
+        /** @description Validated records for preview */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["MigrationNormalizedExport"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such workspace */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Export needs column mapping or history */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description File too large */
+        413: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1558,6 +1732,80 @@ export interface components {
         url: string;
       }[];
       earnings: components["schemas"]["CommissionTotals"][];
+    };
+    MigrationSummary: {
+      fingerprint: string;
+      promoters: number;
+      customers: number;
+      balances: number;
+      skipped: number;
+      totals: {
+        currency: string;
+        amount: string;
+      }[];
+    };
+    MigrationRequest: {
+      data: components["schemas"]["MigrationInput"];
+      preview: boolean;
+      fingerprint?: string;
+    };
+    MigrationInput: {
+      /** @enum {string} */
+      source: "tolt" | "rewardful" | "firstpromoter" | "dub";
+      sourceAccount: string;
+      /** Format: uuid */
+      programId: string;
+      livemode: boolean;
+      /** Format: date-time */
+      cutoverAt: string;
+      promoters: components["schemas"]["ImportPromoter"][];
+      customers: components["schemas"]["ImportCustomer"][];
+      balances: components["schemas"]["ImportBalance"][];
+    };
+    ImportPromoter: {
+      id: string;
+      /** Format: email */
+      email: string;
+      name: string;
+      /** @enum {string} */
+      status: "pending" | "approved" | "rejected" | "suspended";
+      codes: string[];
+      /** @default [] */
+      links: string[];
+    };
+    ImportCustomer: {
+      id: string;
+      promoterId: string;
+      stripeCustomerId: string;
+      /** Format: date-time */
+      referredAt: string;
+      /** Format: date-time */
+      firstPaidAt: string | null;
+      commissionedPayments: number;
+    };
+    ImportBalance: {
+      id: string;
+      promoterId: string;
+      amount: string;
+      currency: string;
+    };
+    MigrationNormalizedExport: {
+      promoters: components["schemas"]["ImportPromoter"][];
+      customers: components["schemas"]["ImportCustomer"][];
+      balances: components["schemas"]["ImportBalance"][];
+    };
+    MigrationNormalizeInput: {
+      /** @enum {string} */
+      source: "tolt" | "rewardful" | "firstpromoter" | "dub";
+      /** @enum {string} */
+      kind: "promoters" | "customers" | "balances";
+      /** @enum {string} */
+      format: "csv" | "json";
+      content: string;
+      /** @default {} */
+      mapping: {
+        [key: string]: string;
+      };
     };
   };
   responses: never;

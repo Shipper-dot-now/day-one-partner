@@ -21,7 +21,7 @@
 // private to the script, which browsers load as a classic script.
 {
   const STORAGE_KEY = "dop_ref";
-  const PARAMS = ["ref", "via"];
+  const PARAMS = ["ref", "via", "fpr"];
   // Used only when the click can't be recorded; the program decides otherwise.
   const FALLBACK_LIFETIME_MS = 60 * 24 * 60 * 60 * 1000;
   const CLICK_TIMEOUT_MS = 3000;

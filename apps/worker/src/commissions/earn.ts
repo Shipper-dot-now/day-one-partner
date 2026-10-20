@@ -85,15 +85,15 @@ async function referralFor(
 
 async function historyOf(
   db: Executor,
-  referralId: string,
+  referral: Referral,
 ): Promise<ReferralHistory> {
   const [history] = await db
     .select({ firstPaidAt: min(commissions.paidAt), commissioned: count() })
     .from(commissions)
-    .where(eq(commissions.referralId, referralId));
+    .where(eq(commissions.referralId, referral.id));
   return {
-    firstPaidAt: history?.firstPaidAt ?? null,
-    commissioned: history?.commissioned ?? 0,
+    firstPaidAt: referral.importedFirstPaidAt ?? history?.firstPaidAt ?? null,
+    commissioned: (history?.commissioned ?? 0) + referral.importedCommissioned,
   };
 }
 
@@ -109,6 +109,11 @@ export async function earnCommission(
   await lockWorkspaceMoney(db, input.workspaceId);
   const referral = await referralFor(db, input);
   if (!referral) return "no_referral";
+  if (
+    referral.importedCutoverAt &&
+    input.payment.paidAt <= referral.importedCutoverAt
+  )
+    return "not_commissionable";
   const [owner] = await db
     .select({ affiliate: affiliates, program: programs })
     .from(affiliates)
@@ -129,7 +134,7 @@ export async function earnCommission(
     rule,
     base,
     paidAt: payment.paidAt,
-    history: await historyOf(db, referral.id),
+    history: await historyOf(db, referral),
   });
   if (!earned) return "not_commissionable";
 

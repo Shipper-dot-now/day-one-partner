@@ -9,6 +9,7 @@ import {
 } from "@dop/db";
 import { type z, z as zod } from "@hono/zod-openapi";
 import { and, desc, eq, sql } from "drizzle-orm";
+import { addImportedBalances } from "./imported-totals.ts";
 import type {
   CommissionJson,
   CommissionTotalsJson,
@@ -148,12 +149,16 @@ export async function commissionTotals(
     )
     .groupBy(commissions.currency)
     .orderBy(commissions.currency);
-  return rows.map((row) => ({
-    currency: row.currency,
-    pending: BigInt(row.pending).toString(),
-    due: BigInt(row.due).toString(),
-    held: BigInt(row.held).toString(),
-  }));
+  return addImportedBalances(
+    db,
+    input,
+    rows.map((row) => ({
+      currency: row.currency,
+      pending: BigInt(row.pending).toString(),
+      due: BigInt(row.due).toString(),
+      held: BigInt(row.held).toString(),
+    })),
+  );
 }
 
 const Counts = zod.record(zod.string(), zod.number());
