@@ -5,6 +5,10 @@ promoters, referred Stripe customers and final unpaid balances from Tolt,
 Rewardful, FirstPromoter or Dub. Imports use CSV files or JSON arrays. They do
 not connect to the old platform's API or cancel its account.
 
+This flow accepts prepared records. It does not verify complete source extraction
+or preserve every source agreement. Read the [switching review](migration-review.md)
+for the source-specific gaps before planning a production cutover.
+
 ## Prepare the switch
 
 Choose the destination program and check its commission rule. Imported
@@ -64,15 +68,21 @@ Supply the first commissioned payment date and the number of payments that
 already earned commission. For a customer with no commissioned payments,
 leave `first_paid_at` empty and explicitly set `commissioned_payments` to `0`.
 The importer does not guess this history from revenue or signup dates. It
-preserves once-only and time-limited commission rules. Payments at or before
-the cutover instant never earn new commissions here.
+preserves prior history for matching once-only and time-limited destination
+rules. It does not import source reward rules, referral expiry or deactivation.
+Payments at or before the cutover instant never earn new commissions here.
 
-Final unpaid balances:
+Final payable balances:
 
 ```csv
 id,promoter_id,amount_minor,currency
 balance_1,partner_1,12345,USD
 ```
+
+Every imported opening balance appears as due immediately. Prepare only final
+approved, unpaid and currently payable amounts. Exclude pending or held money,
+paid amounts and money committed to in-flight payouts. The importer does not
+validate these source states or retain historical commission/sale references.
 
 Amounts are positive integer minor units, as text. `12345` USD means $123.45.
 Each currency stays separate; no exchange rate is applied. The default parser
