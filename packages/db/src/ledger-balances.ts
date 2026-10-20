@@ -1,6 +1,7 @@
-import { commissions, type Executor, ledgerEntries } from "@dop/db";
 import { and, eq, inArray, type SQL, sql } from "drizzle-orm";
-import { statusSql } from "../commissions/status-sql.ts";
+import type { Executor } from "./client.ts";
+import { statusSql } from "./commission-status-sql.ts";
+import { commissions, ledgerEntries } from "./schema/commissions.ts";
 
 /** One affiliate's money in one currency, in minor units. */
 export type Balance = {
@@ -86,32 +87,4 @@ export async function ledgerBalances(
     due: BigInt(row.due),
     paid: -BigInt(row.paid),
   }));
-}
-
-/** Balances added up per currency, as the API shows totals. */
-export function totalsByCurrency(balances: Balance[]) {
-  const totals = new Map<string, Omit<Balance, "affiliateId">>();
-  for (const balance of balances) {
-    const total = totals.get(balance.currency) ?? {
-      currency: balance.currency,
-      pending: 0n,
-      held: 0n,
-      due: 0n,
-      paid: 0n,
-    };
-    total.pending += balance.pending;
-    total.held += balance.held;
-    total.due += balance.due;
-    total.paid += balance.paid;
-    totals.set(balance.currency, total);
-  }
-  return [...totals.values()]
-    .sort((a, b) => a.currency.localeCompare(b.currency))
-    .map((total) => ({
-      currency: total.currency,
-      pending: total.pending.toString(),
-      due: total.due.toString(),
-      held: total.held.toString(),
-      paid: total.paid.toString(),
-    }));
 }

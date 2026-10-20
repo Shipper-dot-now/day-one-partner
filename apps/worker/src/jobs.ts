@@ -4,6 +4,11 @@ import type { Logger } from "@dop/logger";
 import { jobs, type PgBoss } from "@dop/queue";
 import { registerEmailJob } from "./email.ts";
 import {
+  type NotificationDeps,
+  sendCommissionEmails,
+} from "./notifications/commission-emails.ts";
+import { sendPayoutReminders } from "./notifications/payout-reminders.ts";
+import {
   connectionsToReconcile,
   type ReconcileDeps,
   reconcileConnection,
@@ -16,7 +21,8 @@ import {
 } from "./stripe-sync/sync-events.ts";
 
 export type JobDeps = SyncDeps &
-  ReconcileDeps & {
+  ReconcileDeps &
+  NotificationDeps & {
     db: Database;
     logger: Logger;
     emailTransport: EmailTransport;
@@ -27,6 +33,10 @@ export type JobDeps = SyncDeps &
 export const KEY_SYNC_CRON = "* * * * *";
 /** When the daily check against Stripe runs (UTC). */
 export const RECONCILE_CRON = "15 3 * * *";
+/** How often promoters hear about new commissions. */
+export const COMMISSION_EMAILS_CRON = "*/15 * * * *";
+/** When companies are reminded about waiting payouts (UTC). */
+export const PAYOUT_REMINDERS_CRON = "0 9 * * *";
 
 /** Subscribes this process to every queue it handles and starts schedules. */
 export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
@@ -93,6 +103,20 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
     }
   });
 
+  await registerNotificationJobs(boss, deps);
   await boss.schedule(jobs.stripeKeySyncDue.name, KEY_SYNC_CRON);
   await boss.schedule(jobs.reconcileDue.name, RECONCILE_CRON);
+}
+
+async function registerNotificationJobs(boss: PgBoss, deps: JobDeps) {
+  await boss.work(jobs.commissionEmails.name, async () => {
+    const sent = await sendCommissionEmails(deps, new Date());
+    deps.logger.info(sent, "commission emails");
+  });
+  await boss.work(jobs.payoutReminders.name, async () => {
+    const sent = await sendPayoutReminders(deps, new Date());
+    deps.logger.info(sent, "payout reminders");
+  });
+  await boss.schedule(jobs.commissionEmails.name, COMMISSION_EMAILS_CRON);
+  await boss.schedule(jobs.payoutReminders.name, PAYOUT_REMINDERS_CRON);
 }

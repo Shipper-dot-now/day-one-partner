@@ -7,6 +7,7 @@ import {
   createStripeAppOAuth,
   createStripeClient,
   createTokenCipher,
+  isLiveKey,
 } from "@dop/stripe";
 import { createEmailTransport } from "./email.ts";
 import { loadEnv } from "./env.ts";
@@ -40,6 +41,8 @@ await registerJobs(boss, {
   boss,
   cipher,
   hashIp: createIpHasher(env.TOKEN_ENCRYPTION_KEY),
+  webUrl: env.WEB_URL,
+  livemode: isLiveKey(env.STRIPE_SECRET_KEY),
   stripeFor: async (connectionId) =>
     createStripeClient(await connections.credential(connectionId)),
 });

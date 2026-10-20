@@ -120,6 +120,24 @@ export const payouts = pgTable(
   ],
 );
 
+/**
+ * When a workspace was last reminded that promoters are waiting to be paid,
+ * so the reminder goes out at most once a week.
+ */
+export const payoutReminders = pgTable(
+  "payout_reminders",
+  {
+    workspaceId: text()
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    livemode: boolean().notNull(),
+    sentAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("payout_reminders_key").on(table.workspaceId, table.livemode),
+  ],
+);
+
 export type PayoutProfile = typeof payoutProfiles.$inferSelect;
 export type PayoutBatch = typeof payoutBatches.$inferSelect;
 export type Payout = typeof payouts.$inferSelect;

@@ -5,6 +5,7 @@ import {
   payouts,
 } from "@dop/db";
 import { and, eq, inArray } from "drizzle-orm";
+import { type PayoutEmailDeps, queuePayoutSentEmails } from "./payout-email.ts";
 
 export type MarkPaidResult =
   | { ok: true; paid: number }
@@ -14,10 +15,11 @@ export type MarkPaidResult =
  * Records that the company sent the money: each pending payout becomes
  * paid, and a ledger entry takes its amount off the promoter's balance.
  * Payouts already paid or cancelled are left alone, so marking twice is
- * harmless.
+ * harmless. Each promoter paid is emailed.
  */
 export function markPayoutsPaid(
   db: Database,
+  deps: PayoutEmailDeps,
   input: {
     workspaceId: string;
     livemode: boolean;
@@ -70,6 +72,11 @@ export function markPayoutsPaid(
         )
         .onConflictDoNothing();
     }
+    await queuePayoutSentEmails(tx, deps, {
+      workspaceId: input.workspaceId,
+      paid,
+      now: input.now,
+    });
     return { ok: true, paid: paid.length };
   });
 }

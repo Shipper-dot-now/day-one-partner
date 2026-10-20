@@ -31,6 +31,16 @@ export const jobs = {
     name: "reconcile",
     payload: z.object({ connectionId: z.uuid() }),
   },
+  /** Every 15 minutes: tell promoters about commissions they just earned. */
+  commissionEmails: {
+    name: "commission-emails",
+    payload: z.object({}),
+  },
+  /** Daily: remind companies that promoters are waiting to be paid. */
+  payoutReminders: {
+    name: "payout-reminders",
+    payload: z.object({}),
+  },
 } as const;
 
 export type StripeEventJob = z.infer<typeof jobs.stripeEvent.payload>;
@@ -87,6 +97,15 @@ export async function declareQueues(boss: PgBoss): Promise<void> {
     retryLimit: 0,
   });
   await boss.createQueue(jobs.reconcile.name, {
+    policy: "exclusive",
+    retryLimit: 0,
+  });
+  // Notification sweeps pick up whatever an earlier run missed.
+  await boss.createQueue(jobs.commissionEmails.name, {
+    policy: "exclusive",
+    retryLimit: 0,
+  });
+  await boss.createQueue(jobs.payoutReminders.name, {
     policy: "exclusive",
     retryLimit: 0,
   });

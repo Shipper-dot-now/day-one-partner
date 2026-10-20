@@ -1,4 +1,6 @@
 import { resetDatabase } from "@dop/db/testing";
+import type { Email } from "@dop/email";
+import { jobs } from "@dop/queue";
 import { z } from "@hono/zod-openapi";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PayoutProfileJson, ReceivedPayoutJson } from "../payouts/json.ts";
@@ -110,5 +112,34 @@ describe("a promoter's payments", () => {
     expect(memberships[0]?.earnings).toEqual([
       { currency: "USD", pending: "0", due: "0", held: "0", paid: "980" },
     ]);
+  });
+});
+
+it("emails the promoter, at their account address, when they're paid", async () => {
+  const c = await payoutCompany(t);
+  await seedCommission(t, {
+    workspaceId: c.workspaceId,
+    amount: 12_345n,
+    paidDaysAgo: 40,
+  });
+  await setProfile(t, c.ada);
+  const batch = await newBatch(c);
+  const paid = () => c.request(`/payout-batches/${batch.id}/paid`, "POST", {});
+  await paid();
+  await paid();
+
+  const jobsQueued = await t.deps.boss.findJobs<Email>(jobs.email.name);
+  const sent = jobsQueued.filter(
+    (job) => job.data.template.kind === "payout-sent",
+  );
+  expect(sent).toHaveLength(1);
+  expect(sent[0]?.data.to).toMatch(/^ada-.+@x\.test$/);
+  expect(sent[0]?.data.template).toEqual({
+    kind: "payout-sent",
+    name: "Ada Lovelace",
+    companyName: expect.stringMatching(/^ws-/),
+    amount: "$123.45",
+    method: "PayPal",
+    actionUrl: "http://localhost:3000/portal",
   });
 });

@@ -1,10 +1,11 @@
+import { payables } from "@dop/db";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { requireWorkspace } from "../auth/middleware.ts";
 import type { AppDeps, AppEnv } from "../context.ts";
 import { errorResponse, workspaceErrors } from "../lib/openapi.ts";
 import { createPayoutBatch, listPayoutBatches } from "../payouts/batches.ts";
 import { PayableJson, PayoutBatchJson } from "../payouts/json.ts";
-import { payables, payableToJson } from "../payouts/payable.ts";
+import { payableToJson } from "../payouts/payable.ts";
 
 const WorkspaceParams = z.object({ workspaceId: z.string().min(1) });
 const json = <T extends z.ZodType>(schema: T) => ({

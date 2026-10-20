@@ -3,6 +3,7 @@ import {
   affiliates,
   commissionRuleOf,
   type Database,
+  ledgerBalances,
   organization,
   programs,
   referralCodes,
@@ -10,7 +11,7 @@ import {
 } from "@dop/db";
 import type { z } from "@hono/zod-openapi";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
-import { ledgerBalances, totalsByCurrency } from "../ledger/balances.ts";
+import { totalsByCurrency } from "../ledger/totals.ts";
 import { ruleToJson } from "./convert.ts";
 import type { AffiliateJson, MembershipJson } from "./json.ts";
 import { postsByProgram, postToJson } from "./posts.ts";

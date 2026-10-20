@@ -20,6 +20,8 @@ const envSchema = z
     TOKEN_ENCRYPTION_KEY: z.string().min(1),
     /** Refreshes Stripe App tokens for the daily check; the API's value. */
     STRIPE_SECRET_KEY: z.string().regex(/^(sk|rk)_(test|live)_/),
+    /** The dashboard's origin, for links in notification emails; the API's value. */
+    WEB_URL: z.url(),
     EMAIL_TRANSPORT: z.enum(["encharge", "preview"]).default("encharge"),
     ENCHARGE_API_KEY: optionalValue,
     EMAIL_FROM_ADDRESS: z.preprocess(

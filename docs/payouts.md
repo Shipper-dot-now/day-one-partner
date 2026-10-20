@@ -52,6 +52,12 @@ them in production.
   (`lockWorkspaceMoney`), like every other ledger write.
 - Test-mode and live payouts are kept apart, like the rest of the ledger.
 
+## Emails
+
+Promoters are emailed when their payout is marked paid, and owners and
+admins get a weekly reminder while promoters are ready to be paid. See
+`docs/email.md`.
+
 ## Who can do what
 
 Any workspace member sees the Payouts page. Owners and admins create

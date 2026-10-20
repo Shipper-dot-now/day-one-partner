@@ -3,13 +3,14 @@ import {
   affiliates,
   commissions,
   type Database,
+  ledgerBalances,
   ledgerEntries,
   reconciliationRuns,
   user,
 } from "@dop/db";
 import { type z, z as zod } from "@hono/zod-openapi";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { ledgerBalances, totalsByCurrency } from "../ledger/balances.ts";
+import { totalsByCurrency } from "../ledger/totals.ts";
 import type {
   CommissionJson,
   CommissionTotalsJson,

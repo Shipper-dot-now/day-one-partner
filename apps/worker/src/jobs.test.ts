@@ -38,6 +38,8 @@ beforeAll(async () => {
     emailTransport: { send: sendEmail },
     hashIp: createIpHasher("test-secret"),
     stripeFor: () => Promise.reject(new Error("not used in this test")),
+    webUrl: "http://localhost:3000",
+    livemode: false,
   });
 });
 beforeEach(async () => {

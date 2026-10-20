@@ -12,11 +12,8 @@ const json = <T extends z.ZodType>(schema: T) => ({
   "application/json": { schema },
 });
 
-/** Paying a batch: download its files, then record what was sent. */
-export function payoutBatchRoutes(deps: AppDeps) {
-  const { db, stripe } = deps;
-  const managers = requireWorkspace(db, ["owner", "admin"]);
-
+/** The routes' contracts; only owners and admins pay promoters. */
+function contracts(managers: ReturnType<typeof requireWorkspace>) {
   const file = createRoute({
     method: "get",
     path: "/v1/workspaces/{workspaceId}/payout-batches/{batchId}/files/{format}",
@@ -74,7 +71,16 @@ export function payoutBatchRoutes(deps: AppDeps) {
       409: errorResponse("The payout was already paid or cancelled"),
     },
   });
+  return { file, paid, cancel };
+}
 
+/** Paying a batch: download its files, then record what was sent. */
+export function payoutBatchRoutes(deps: AppDeps) {
+  const { db, stripe } = deps;
+  const { file, paid, cancel } = contracts(
+    requireWorkspace(db, ["owner", "admin"]),
+  );
+  const notifications = { boss: deps.boss, webUrl: deps.urls.web };
   const scope = (workspaceId: string) => ({
     workspaceId,
     livemode: stripe.livemode,
@@ -100,7 +106,7 @@ export function payoutBatchRoutes(deps: AppDeps) {
       });
     })
     .openapi(paid, async (c) => {
-      const result = await markPayoutsPaid(db, {
+      const result = await markPayoutsPaid(db, notifications, {
         ...scope(c.get("workspace").id),
         batchId: c.req.valid("param").batchId,
         payoutIds: c.req.valid("json").payoutIds,

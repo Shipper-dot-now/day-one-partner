@@ -22,7 +22,8 @@ import { referrals } from "./tracking.ts";
  * payment with no invoice. The amounts here describe the sale and the
  * commission as first earned; everything that changes the affiliate's money
  * afterwards (refunds, disputes, rejections) is a ledger entry. Only the
- * review fields change, when a company approves or rejects a held one.
+ * review fields change, when a company approves or rejects a held one, and
+ * the time the affiliate was told about it.
  */
 export const commissions = pgTable(
   "commissions",
@@ -70,6 +71,8 @@ export const commissions = pgTable(
     providerEventId: uuid().references(() => providerEvents.id, {
       onDelete: "set null",
     }),
+    /** When the "you earned" email was queued, so it goes out once. */
+    earnedNotifiedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -82,6 +85,9 @@ export const commissions = pgTable(
     index("commissions_workspace_paid_idx").on(table.workspaceId, table.paidAt),
     index("commissions_affiliate_idx").on(table.affiliateId),
     index("commissions_referral_idx").on(table.referralId),
+    index("commissions_unnotified_idx")
+      .on(table.createdAt)
+      .where(sql`${table.earnedNotifiedAt} is null`),
     check(
       "commissions_payment_check",
       sql`${table.stripeInvoiceId} is not null or ${table.stripePaymentIntentId} is not null`,
