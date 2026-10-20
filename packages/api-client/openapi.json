@@ -384,6 +384,126 @@
           "decidedAt"
         ]
       },
+      "ProgramStats": {
+        "type": "object",
+        "properties": {
+          "range": {
+            "$ref": "#/components/schemas/StatsRange"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/StatsTotals"
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatsDay"
+            }
+          },
+          "topAffiliates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AffiliateStats"
+            }
+          }
+        },
+        "required": ["range", "totals", "daily", "topAffiliates"]
+      },
+      "StatsRange": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "tz": {
+            "type": "string"
+          }
+        },
+        "required": ["from", "to", "tz"]
+      },
+      "StatsTotals": {
+        "type": "object",
+        "properties": {
+          "clicks": {
+            "type": "integer"
+          },
+          "referredCustomers": {
+            "type": "integer"
+          },
+          "conversionRate": {
+            "type": ["number", "null"],
+            "minimum": 0,
+            "description": "Referred customers per click; null before the first click. Can exceed 1 when sales come through a bare code, which records no click."
+          }
+        },
+        "required": ["clicks", "referredCustomers", "conversionRate"]
+      },
+      "StatsDay": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "description": "YYYY-MM-DD in the requested time zone"
+          },
+          "clicks": {
+            "type": "integer"
+          },
+          "referredCustomers": {
+            "type": "integer"
+          }
+        },
+        "required": ["day", "clicks", "referredCustomers"]
+      },
+      "AffiliateStats": {
+        "type": "object",
+        "properties": {
+          "affiliateId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "clicks": {
+            "type": "integer"
+          },
+          "referredCustomers": {
+            "type": "integer"
+          },
+          "conversionRate": {
+            "type": ["number", "null"],
+            "minimum": 0,
+            "description": "Referred customers per click; null before the first click. Can exceed 1 when sales come through a bare code, which records no click."
+          }
+        },
+        "required": [
+          "affiliateId",
+          "name",
+          "clicks",
+          "referredCustomers",
+          "conversionRate"
+        ]
+      },
+      "MembershipStats": {
+        "type": "object",
+        "properties": {
+          "range": {
+            "$ref": "#/components/schemas/StatsRange"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/StatsTotals"
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatsDay"
+            }
+          }
+        },
+        "required": ["range", "totals", "daily"]
+      },
       "SetupReport": {
         "type": "object",
         "properties": {
@@ -1457,6 +1577,161 @@
           },
           "409": {
             "description": "The decision doesn't fit the affiliate's status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/stats": {
+      "get": {
+        "summary": "The workspace's program stats over the last days",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["7", "30", "90"],
+              "default": "30"
+            },
+            "required": false,
+            "name": "days",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "default": "UTC"
+            },
+            "required": false,
+            "name": "tz",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "programId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stats",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramStats"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/memberships/{affiliateId}/stats": {
+      "get": {
+        "summary": "The signed-in affiliate's own stats in one program",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "affiliateId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["7", "30", "90"],
+              "default": "30"
+            },
+            "required": false,
+            "name": "days",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "default": "UTC"
+            },
+            "required": false,
+            "name": "tz",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stats",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembershipStats"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such membership",
             "content": {
               "application/json": {
                 "schema": {
