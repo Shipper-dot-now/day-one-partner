@@ -41,6 +41,21 @@ export const jobs = {
     name: "payout-reminders",
     payload: z.object({}),
   },
+  /** Act on one event from our own Stripe account (workspace billing). */
+  billingEvent: {
+    name: "billing-event",
+    payload: z.object({ eventId: z.uuid() }),
+  },
+  /** Hourly: measure each workspace's usage this month. */
+  billingUsage: {
+    name: "billing-usage",
+    payload: z.object({}),
+  },
+  /** Daily: add last month's usage fees to workspaces' invoices. */
+  billingCharges: {
+    name: "billing-charges",
+    payload: z.object({}),
+  },
 } as const;
 
 export type StripeEventJob = z.infer<typeof jobs.stripeEvent.payload>;
@@ -106,6 +121,20 @@ export async function declareQueues(boss: PgBoss): Promise<void> {
     retryLimit: 0,
   });
   await boss.createQueue(jobs.payoutReminders.name, {
+    policy: "exclusive",
+    retryLimit: 0,
+  });
+  // Subscription changes must not be lost: retried like Stripe events.
+  await boss.createQueue(jobs.billingEvent.name, {
+    retryLimit: 150,
+    retryBackoff: true,
+    retryDelayMax: 600,
+  });
+  await boss.createQueue(jobs.billingUsage.name, {
+    policy: "exclusive",
+    retryLimit: 0,
+  });
+  await boss.createQueue(jobs.billingCharges.name, {
     policy: "exclusive",
     retryLimit: 0,
   });

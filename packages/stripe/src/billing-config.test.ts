@@ -1,0 +1,60 @@
+import { money } from "@dop/core";
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { billingConfig, billingEnv } from "./billing-config.ts";
+
+const parse = (env: Record<string, string>) =>
+  billingConfig(z.object(billingEnv).parse(env));
+
+describe("billingConfig", () => {
+  it("is off without a price, so self-hosted installs charge nothing", () => {
+    expect(parse({})).toBeNull();
+    expect(parse({ BILLING_PRICE_ID: "" })).toBeNull();
+  });
+
+  it("defaults to a flat plan, free up to $5,000 of affiliate revenue", () => {
+    expect(parse({ BILLING_PRICE_ID: "price_1" })).toEqual({
+      priceId: "price_1",
+      plan: { model: "flat", freeUpTo: money(500_000n, "USD") },
+      basis: "affiliate_revenue",
+    });
+  });
+
+  it("reads a percentage plan exactly", () => {
+    expect(
+      parse({
+        BILLING_PRICE_ID: "price_1",
+        BILLING_MODEL: "percentage",
+        BILLING_FREE_UP_TO_USD: "7500.50",
+        BILLING_RATE_PERCENT: "1.5",
+        BILLING_USAGE_BASIS: "total_revenue",
+      }),
+    ).toEqual({
+      priceId: "price_1",
+      plan: {
+        model: "percentage",
+        freeUpTo: money(750_050n, "USD"),
+        basisPoints: 150,
+      },
+      basis: "total_revenue",
+    });
+    expect(
+      parse({
+        BILLING_PRICE_ID: "price_1",
+        BILLING_MODEL: "percentage",
+        BILLING_RATE_PERCENT: "0.05",
+      })?.plan,
+    ).toMatchObject({ basisPoints: 5 });
+  });
+
+  it("refuses values it can't read exactly", () => {
+    for (const bad of [
+      { BILLING_FREE_UP_TO_USD: "5,000" },
+      { BILLING_RATE_PERCENT: "1.555" },
+      { BILLING_RATE_PERCENT: "101" },
+      { BILLING_MODEL: "tiered" },
+    ]) {
+      expect(() => parse({ BILLING_PRICE_ID: "price_1", ...bad })).toThrow();
+    }
+  });
+});

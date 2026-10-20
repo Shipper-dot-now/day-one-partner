@@ -386,6 +386,9 @@ importers:
 
   packages/stripe:
     dependencies:
+      '@dop/core':
+        specifier: workspace:*
+        version: link:../core
       '@dop/db':
         specifier: workspace:*
         version: link:../db

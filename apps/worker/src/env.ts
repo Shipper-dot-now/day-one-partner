@@ -1,3 +1,4 @@
+import { billingEnv } from "@dop/stripe";
 import { z } from "zod";
 
 const optionalValue = z.preprocess(
@@ -29,6 +30,8 @@ const envSchema = z
       z.email().optional(),
     ),
     EMAIL_FROM_NAME: z.string().min(1).default("Day One Partner"),
+    /** Our billing of workspaces; off unless BILLING_PRICE_ID is set. */
+    ...billingEnv,
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "production" && env.EMAIL_TRANSPORT === "preview") {

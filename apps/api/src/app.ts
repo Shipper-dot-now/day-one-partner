@@ -7,6 +7,8 @@ import type { AppDeps, AppEnv } from "./context.ts";
 import { requestLogger } from "./middleware/request-logger.ts";
 import { affiliateRoutes } from "./routes/affiliates.ts";
 import { authProviderRoutes } from "./routes/auth-providers.ts";
+import { billingRoutes } from "./routes/billing.ts";
+import { billingWebhookRoutes } from "./routes/billing-webhook.ts";
 import { commissionRoutes } from "./routes/commissions.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { joinRoutes } from "./routes/join.ts";
@@ -63,8 +65,10 @@ export function createApp(deps: AppDeps) {
   app.route("/", payoutRoutes(deps));
   app.route("/", payoutBatchRoutes(deps));
   app.route("/", payoutProfileRoutes(deps));
+  app.route("/", billingRoutes(deps));
   app.route("/", joinRoutes(deps));
   app.route("/", stripeWebhookRoutes(deps));
+  app.route("/", billingWebhookRoutes(deps));
   app.route("/", trackingRoutes(deps));
 
   app.doc31("/openapi.json", {

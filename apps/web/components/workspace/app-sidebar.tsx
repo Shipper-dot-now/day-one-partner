@@ -12,6 +12,7 @@ import {
   SlidersHorizontalIcon,
   UsersIcon,
   UsersRoundIcon,
+  WalletIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -37,6 +38,7 @@ const setup: NavItem[] = [
   { title: "Stripe", path: "/settings/stripe", icon: CreditCardIcon },
   { title: "Tracking", path: "/tracking", icon: CodeIcon },
   { title: "Team", path: "/team", icon: UsersIcon },
+  { title: "Billing", path: "/settings/billing", icon: WalletIcon },
   { title: "Settings", path: "/settings", icon: SettingsIcon },
 ];
 

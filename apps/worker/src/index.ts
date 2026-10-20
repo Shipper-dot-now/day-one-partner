@@ -3,6 +3,7 @@ import { createDb } from "@dop/db";
 import { createLogger, exitOnFatalErrors } from "@dop/logger";
 import { createBoss, declareQueues } from "@dop/queue";
 import {
+  billingConfig,
   createConnectionStore,
   createStripeAppOAuth,
   createStripeClient,
@@ -43,6 +44,8 @@ await registerJobs(boss, {
   hashIp: createIpHasher(env.TOKEN_ENCRYPTION_KEY),
   webUrl: env.WEB_URL,
   livemode: isLiveKey(env.STRIPE_SECRET_KEY),
+  billing: billingConfig(env),
+  billingStripe: createStripeClient(env.STRIPE_SECRET_KEY),
   stripeFor: async (connectionId) =>
     createStripeClient(await connections.credential(connectionId)),
 });

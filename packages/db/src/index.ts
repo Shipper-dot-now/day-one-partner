@@ -23,6 +23,14 @@ export {
   user,
 } from "./schema/auth.ts";
 export {
+  type BillingCharge,
+  type BillingUsage,
+  billingCharges,
+  billingUsage,
+  type WorkspaceBilling,
+  workspaceBilling,
+} from "./schema/billing.ts";
+export {
   type Commission,
   commissions,
   invoicePayments,

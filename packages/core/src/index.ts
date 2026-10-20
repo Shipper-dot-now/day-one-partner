@@ -4,6 +4,17 @@ export {
   decideAffiliate,
 } from "./affiliate-status.ts";
 export {
+  type BillingMonth,
+  type BillingPlan,
+  billingMonth,
+  isOverLimit,
+  monthBounds,
+  monthlyFee,
+  previousMonth,
+  USAGE_BASES,
+  type UsageBasis,
+} from "./billing.ts";
+export {
   addMonths,
   type CommissionReview,
   type CommissionStatus,

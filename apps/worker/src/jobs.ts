@@ -2,6 +2,8 @@ import type { Database } from "@dop/db";
 import type { EmailTransport } from "@dop/email";
 import type { Logger } from "@dop/logger";
 import { jobs, type PgBoss } from "@dop/queue";
+import { registerBillingJobs } from "./billing/jobs.ts";
+import type { BillingDeps } from "./billing/usage.ts";
 import { registerEmailJob } from "./email.ts";
 import {
   type NotificationDeps,
@@ -22,7 +24,8 @@ import {
 
 export type JobDeps = SyncDeps &
   ReconcileDeps &
-  NotificationDeps & {
+  NotificationDeps &
+  BillingDeps & {
     db: Database;
     logger: Logger;
     emailTransport: EmailTransport;
@@ -104,6 +107,7 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
   });
 
   await registerNotificationJobs(boss, deps);
+  await registerBillingJobs(boss, deps);
   await boss.schedule(jobs.stripeKeySyncDue.name, KEY_SYNC_CRON);
   await boss.schedule(jobs.reconcileDue.name, RECONCILE_CRON);
 }
