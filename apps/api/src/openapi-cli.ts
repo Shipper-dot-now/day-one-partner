@@ -5,6 +5,7 @@
 // but connects to nothing: Postgres and pg-boss only open connections on
 // first use, and no request here reaches them.
 import { writeFileSync } from "node:fs";
+import { createIpHasher } from "@dop/core";
 import { createDb } from "@dop/db";
 import { createLogger } from "@dop/logger";
 import { createBoss } from "@dop/queue";
@@ -16,7 +17,6 @@ import {
 } from "@dop/stripe";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth/auth.ts";
-import { createIpHasher } from "./lib/ip-hash.ts";
 import { createStateSigner } from "./lib/signed-state.ts";
 
 const output = process.argv[2];

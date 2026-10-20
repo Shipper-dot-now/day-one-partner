@@ -64,13 +64,17 @@ export function affiliateRoutes(deps: AppDeps) {
       return c.json({ affiliates }, 200);
     })
     .openapi(decide, async (c) => {
-      const result = await decideOnAffiliate(db, {
-        workspaceId: c.get("workspace").id,
-        affiliateId: c.req.valid("param").affiliateId,
-        decision: c.req.valid("json").decision,
-        decidedByUserId: c.get("session").user.id,
-        now: new Date(),
-      });
+      const result = await decideOnAffiliate(
+        db,
+        {
+          workspaceId: c.get("workspace").id,
+          affiliateId: c.req.valid("param").affiliateId,
+          decision: c.req.valid("json").decision,
+          decidedByUserId: c.get("session").user.id,
+          now: new Date(),
+        },
+        { boss: deps.boss, webUrl: deps.urls.web },
+      );
       if (result.ok) return c.body(null, 204);
       if (result.reason === "not_applicable") {
         return c.json({ error: "decision_not_applicable" }, 409);

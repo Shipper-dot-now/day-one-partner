@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@dop/email": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "pg-boss": "^12.37.1",
     "zod": "^4.6.7"

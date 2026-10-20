@@ -1,4 +1,5 @@
-import { createDb } from "@dop/db";
+import { createIpHasher } from "@dop/core";
+import { createDatabaseProbe, createDb } from "@dop/db";
 import { createLogger, exitOnFatalErrors } from "@dop/logger";
 import { createBoss, declareQueues } from "@dop/queue";
 import {
@@ -12,7 +13,6 @@ import { serve } from "@hono/node-server";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth/auth.ts";
 import { loadEnv } from "./env.ts";
-import { createIpHasher } from "./lib/ip-hash.ts";
 import { createStateSigner } from "./lib/signed-state.ts";
 import { createMailer } from "./mailer.ts";
 
@@ -37,7 +37,7 @@ const oauth = createStripeAppOAuth({
 const app = createApp({
   logger,
   db: database.db,
-  checkDatabase: database.ping,
+  checkDatabase: createDatabaseProbe(env.DATABASE_URL),
   boss,
   auth: createAuth({
     db: database.db,
@@ -50,14 +50,10 @@ const app = createApp({
             clientSecret: env.GOOGLE_CLIENT_SECRET,
           }
         : undefined,
-    mailer: createMailer({
-      resendApiKey: env.RESEND_API_KEY,
-      from: env.EMAIL_FROM,
-      logger,
-    }),
+    mailer: createMailer(boss),
   }),
   stateSigner: createStateSigner(env.BETTER_AUTH_SECRET),
-  hashIp: createIpHasher(env.BETTER_AUTH_SECRET),
+  hashIp: createIpHasher(env.TOKEN_ENCRYPTION_KEY),
   urls: { web: env.WEB_URL },
   stripe: {
     client: createStripeClient(env.STRIPE_SECRET_KEY),

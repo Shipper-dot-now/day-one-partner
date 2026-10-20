@@ -11,6 +11,7 @@
     "openapi:generate": "node src/openapi-cli.ts ../../packages/api-client/openapi.json"
   },
   "dependencies": {
+    "@dop/email": "workspace:*",
     "@better-auth/drizzle-adapter": "^1.7.10",
     "@dop/core": "workspace:*",
     "@dop/db": "workspace:*",

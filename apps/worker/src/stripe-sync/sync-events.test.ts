@@ -128,20 +128,21 @@ describe("fetching a restricted-key connection's events", () => {
 
   it("falls back to recent events when the cursor has expired", async () => {
     const connection = await keyConnection();
-    const outcome = await sync(connection.id, ({ query }) =>
-      query.has("ending_before")
-        ? {
-            status: 404,
-            body: {
-              error: {
-                type: "invalid_request_error",
-                code: "resource_missing",
-                message: "No such event",
-              },
-            },
-          }
-        : { status: 200, body: stripeList([event("evt_9")]) },
-    );
+    const outcome = await sync(connection.id, ({ query, path }) => {
+      if (query.get("ending_before") === "evt_0") {
+        return {
+          status: 404,
+          body: {
+            error: { type: "invalid_request_error", code: "resource_missing" },
+          },
+        };
+      }
+      if (path.endsWith("/evt_9")) return { status: 200, body: event("evt_9") };
+      return {
+        status: 200,
+        body: stripeList(query.has("ending_before") ? [] : [event("evt_9")]),
+      };
+    });
     expect(outcome).toEqual({ status: "synced", events: 1 });
   });
 

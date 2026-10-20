@@ -54,5 +54,24 @@ Add UI components from `apps/web`: `pnpm dlx shadcn@latest add <component>`.
 See [AGENTS.md](AGENTS.md) for architecture rules,
 [docs/stripe-app.md](docs/stripe-app.md) for connecting Stripe,
 [docs/google-sign-in.md](docs/google-sign-in.md) for Google sign-in,
-[docs/tracking.md](docs/tracking.md) for the companies' tracking setup, and
+[docs/email.md](docs/email.md) for Encharge and local email previews,
+[docs/tracking.md](docs/tracking.md) for the companies' tracking setup,
+[docs/commissions.md](docs/commissions.md) for commissions, the ledger and the daily Stripe check,
+[the setup skill](skills/day-one-partner-setup/SKILL.md) for AI-assisted application integration, and
 [docs/previews.md](docs/previews.md) for per-PR preview environments.
+
+## Install the integration skill
+
+Copy `skills/day-one-partner-setup` into the client application's skill directory.
+For tools that discover `.agents/skills`, run from this repository:
+
+```bash
+mkdir -p path/to/client-app/.agents/skills
+cp -R skills/day-one-partner-setup path/to/client-app/.agents/skills/
+```
+
+Replace `path/to/client-app` with the application repository. For a tool with a
+different skill directory, copy the same folder there. Ask the coding tool to
+use `day-one-partner-setup` to integrate Day One Partner. The skill is
+self-contained; the client application does not need this platform repository
+or the MCP server to follow it.

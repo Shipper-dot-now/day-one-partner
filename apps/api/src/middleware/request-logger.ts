@@ -18,7 +18,7 @@ export function requestLogger(logger: Logger) {
         {
           requestId: c.get("requestId"),
           method: c.req.method,
-          path: c.req.path,
+          path: loggedPath(c.req.path),
           status,
           durationMs: Math.round(performance.now() - startedAt),
         },
@@ -26,6 +26,12 @@ export function requestLogger(logger: Logger) {
       );
     },
   );
+}
+
+/** Recovery callbacks carry a bearer token in the path rather than the query. */
+function loggedPath(path: string): string {
+  const resetPrefix = "/api/auth/reset-password/";
+  return path.startsWith(resetPrefix) ? `${resetPrefix}[redacted]` : path;
 }
 
 function levelFor(path: string, status: number) {

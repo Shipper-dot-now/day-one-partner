@@ -1,6 +1,13 @@
 import type { Database } from "@dop/db";
+import type { EmailTransport } from "@dop/email";
 import type { Logger } from "@dop/logger";
 import { jobs, type PgBoss } from "@dop/queue";
+import { registerEmailJob } from "./email.ts";
+import {
+  connectionsToReconcile,
+  type ReconcileDeps,
+  reconcileConnection,
+} from "./reconcile/reconcile.ts";
 import { processStripeEvent } from "./stripe-events/process.ts";
 import {
   dueKeyConnections,
@@ -8,13 +15,22 @@ import {
   syncKeyConnection,
 } from "./stripe-sync/sync-events.ts";
 
-export type JobDeps = SyncDeps & { db: Database; logger: Logger };
+export type JobDeps = SyncDeps &
+  ReconcileDeps & {
+    db: Database;
+    logger: Logger;
+    emailTransport: EmailTransport;
+    hashIp: (ip: string) => string;
+  };
 
 /** How often restricted-key connections are checked for new events. */
 export const KEY_SYNC_CRON = "* * * * *";
+/** When the daily check against Stripe runs (UTC). */
+export const RECONCILE_CRON = "15 3 * * *";
 
 /** Subscribes this process to every queue it handles and starts schedules. */
 export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
+  await registerEmailJob(boss, deps);
   await boss.work(
     jobs.stripeEvent.name,
     { localConcurrency: 5 },
@@ -22,7 +38,7 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
       for (const job of batch) {
         const { eventId } = jobs.stripeEvent.payload.parse(job.data);
         const outcome = await processStripeEvent(
-          { db: deps.db, logger: deps.logger },
+          { db: deps.db, logger: deps.logger, hashIp: deps.hashIp },
           eventId,
         );
         deps.logger.info(
@@ -56,5 +72,27 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
     },
   );
 
+  await boss.work(jobs.reconcileDue.name, async () => {
+    for (const connectionId of await connectionsToReconcile(deps.db)) {
+      await boss.send(
+        jobs.reconcile.name,
+        { connectionId },
+        { singletonKey: connectionId },
+      );
+    }
+  });
+
+  await boss.work(jobs.reconcile.name, async (batch) => {
+    for (const job of batch) {
+      const { connectionId } = jobs.reconcile.payload.parse(job.data);
+      const run = await reconcileConnection(deps, connectionId);
+      deps.logger.info(
+        { connectionId, status: run?.status, fixed: run?.fixed },
+        "reconciliation",
+      );
+    }
+  });
+
   await boss.schedule(jobs.stripeKeySyncDue.name, KEY_SYNC_CRON);
+  await boss.schedule(jobs.reconcileDue.name, RECONCILE_CRON);
 }

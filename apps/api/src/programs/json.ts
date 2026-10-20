@@ -1,12 +1,6 @@
 import { z } from "@hono/zod-openapi";
-
-/** Money crosses the API as an integer string of minor units, never a float. */
-export const MoneyJson = z
-  .object({
-    amount: z.string().regex(/^-?\d+$/),
-    currency: z.string().regex(/^[A-Z]{3}$/),
-  })
-  .openapi("Money");
+import { CommissionTotalsJson } from "../commissions/json.ts";
+import { MoneyJson } from "../lib/money-json.ts";
 
 export const CommissionRuleJson = z
   .object({
@@ -111,5 +105,7 @@ export const MembershipJson = z
     }),
     /** Shareable links; empty until the company approves the affiliate. */
     links: z.array(z.object({ code: z.string(), url: z.url() })),
+    /** What the affiliate has earned here, by currency. */
+    earnings: z.array(CommissionTotalsJson),
   })
   .openapi("Membership");

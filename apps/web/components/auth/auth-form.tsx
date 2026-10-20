@@ -10,6 +10,7 @@ import { submitWith } from "@/components/form/submit";
 import { useAppForm } from "@/components/form/use-app-form";
 import { FieldGroup } from "@/components/ui/field";
 import { authClient, unwrap } from "@/lib/auth-client";
+import { passwordSchema } from "@/lib/password-schema";
 import { safeNext } from "@/lib/safe-next";
 import { signInErrorMessage } from "@/lib/sign-in-errors";
 import { SocialSignIn } from "./social-sign-in";
@@ -47,10 +48,7 @@ const schemas = {
   "sign-up": z.object({
     name: z.string().trim().min(1, "Enter your name."),
     email,
-    password: z
-      .string()
-      .min(10, "Use at least 10 characters.")
-      .max(128, "Use at most 128 characters."),
+    password: passwordSchema,
   }),
 } as const;
 
@@ -139,6 +137,14 @@ export function AuthForm({ mode }: { mode: Mode }) {
               />
             )}
           </form.AppField>
+          {mode === "sign-in" && (
+            <Link
+              href="/forgot-password"
+              className="self-end text-sm underline-offset-4 hover:underline"
+            >
+              Forgot password?
+            </Link>
+          )}
           <form.SubmitButton size="lg" pendingLabel="Please wait…">
             {text.submit}
           </form.SubmitButton>

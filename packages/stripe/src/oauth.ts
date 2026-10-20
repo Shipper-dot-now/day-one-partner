@@ -45,8 +45,11 @@ export class StripeOAuthError extends Error {
 export function createStripeAppOAuth(config: {
   /** Our app developer account's secret key, in the same mode as the install link. */
   secretKey: string;
-  /** The install link from the app's settings (or External test tab). */
-  installUrl: string;
+  /**
+   * The install link from the app's settings (or External test tab). Only
+   * starting an install needs it; refreshing tokens (the worker) doesn't.
+   */
+  installUrl?: string | undefined;
   fetchFn?: typeof fetch;
   now?: () => Date;
 }) {
@@ -96,6 +99,8 @@ export function createStripeAppOAuth(config: {
       state: string;
       redirectUri: string;
     }): string {
+      if (!installUrl)
+        throw new Error("The Stripe App install link isn't configured");
       const url = new URL(installUrl);
       url.searchParams.set("state", state);
       url.searchParams.set("redirect_uri", redirectUri);

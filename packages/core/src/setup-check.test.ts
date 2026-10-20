@@ -1,0 +1,196 @@
+import { describe, expect, it } from "vitest";
+import {
+  runSetupChecks,
+  type SetupFacts,
+  siteHost,
+  timeAgo,
+} from "./setup-check.ts";
+
+const NOW = new Date("2026-10-19T12:00:00Z");
+const minutesAgo = (n: number) => new Date(NOW.getTime() - n * 60_000);
+
+/** A workspace where everything works. */
+function healthy(overrides: Partial<SetupFacts> = {}): SetupFacts {
+  return {
+    now: NOW,
+    websites: ["https://www.acme.example/"],
+    sightings: [{ host: "acme.example", lastSeenAt: minutesAgo(5) }],
+    stripe: {
+      status: "active",
+      method: "app",
+      revocationReason: null,
+      connectedAt: minutesAgo(60 * 24),
+      eventsSyncedAt: null,
+    },
+    events: { received: 3, failed: 0, lastReceivedAt: minutesAgo(10) },
+    clicks: { total: 2, lastAt: minutesAgo(30) },
+    ...overrides,
+  };
+}
+
+const result = (facts: SetupFacts, id: string) =>
+  runSetupChecks(facts).find((c) => c.id === id);
+
+describe("runSetupChecks", () => {
+  it("passes everything for a working setup", () => {
+    expect(runSetupChecks(healthy()).map((c) => [c.id, c.status])).toEqual([
+      ["program", "pass"],
+      ["tracking_script", "pass"],
+      ["stripe_connection", "pass"],
+      ["stripe_events", "pass"],
+      ["referral_clicks", "pass"],
+    ]);
+  });
+
+  it("asks for a program first", () => {
+    expect(result(healthy({ websites: [] }), "program")).toMatchObject({
+      status: "fail",
+      fix: "create_program",
+    });
+  });
+
+  describe("tracking script", () => {
+    it("fails when the script was never seen", () => {
+      expect(
+        result(healthy({ sightings: [] }), "tracking_script"),
+      ).toMatchObject({ status: "fail", fix: "add_script" });
+    });
+
+    it("fails when it runs elsewhere but not where links land", () => {
+      const check = result(
+        healthy({
+          sightings: [{ host: "app.acme.example", lastSeenAt: minutesAgo(1) }],
+        }),
+        "tracking_script",
+      );
+      expect(check?.status).toBe("fail");
+      expect(check?.detail).toContain("not on acme.example");
+    });
+
+    it("lists at most three hosts", () => {
+      const sightings = ["a", "b", "c", "d", "e"].map((name) => ({
+        host: `${name}.example`,
+        lastSeenAt: minutesAgo(1),
+      }));
+      expect(
+        result(healthy({ sightings }), "tracking_script")?.detail,
+      ).toContain("a.example, b.example, c.example and 2 more");
+    });
+
+    it("treats www and the bare domain as the same site", () => {
+      const facts = healthy({
+        websites: ["https://acme.example"],
+        sightings: [{ host: "www.acme.example", lastSeenAt: minutesAgo(1) }],
+      });
+      expect(result(facts, "tracking_script")?.status).toBe("pass");
+    });
+
+    it("warns when the script hasn't been seen for over a week", () => {
+      const facts = healthy({
+        sightings: [{ host: "acme.example", lastSeenAt: minutesAgo(8 * 1440) }],
+      });
+      expect(result(facts, "tracking_script")).toMatchObject({
+        status: "warn",
+        detail: expect.stringContaining("8 days ago"),
+      });
+    });
+  });
+
+  describe("Stripe", () => {
+    it("fails without a connection and skips the events check", () => {
+      const checks = runSetupChecks(healthy({ stripe: null }));
+      expect(checks.find((c) => c.id === "stripe_connection")).toMatchObject({
+        status: "fail",
+        fix: "connect_stripe",
+      });
+      expect(checks.some((c) => c.id === "stripe_events")).toBe(false);
+    });
+
+    it("explains a rejected key", () => {
+      const facts = healthy({
+        stripe: {
+          status: "revoked",
+          method: "restricted_key",
+          revocationReason: "key_rejected",
+          connectedAt: minutesAgo(60),
+          eventsSyncedAt: null,
+        },
+      });
+      expect(result(facts, "stripe_connection")).toMatchObject({
+        status: "fail",
+        fix: "replace_key",
+      });
+    });
+
+    it("warns when no event has arrived yet", () => {
+      const facts = healthy({
+        events: { received: 0, failed: 0, lastReceivedAt: null },
+      });
+      expect(result(facts, "stripe_events")).toMatchObject({
+        status: "warn",
+        fix: "test_purchase",
+      });
+    });
+
+    it("warns about failed events", () => {
+      const facts = healthy({
+        events: { received: 4, failed: 2, lastReceivedAt: minutesAgo(1) },
+      });
+      expect(result(facts, "stripe_events")?.detail).toContain("2 events");
+    });
+
+    it("warns when a restricted key's event sync has stalled", () => {
+      const facts = healthy({
+        stripe: {
+          status: "active",
+          method: "restricted_key",
+          revocationReason: null,
+          connectedAt: minutesAgo(60),
+          eventsSyncedAt: minutesAgo(30),
+        },
+      });
+      expect(result(facts, "stripe_events")?.title).toBe(
+        "Stripe events are delayed",
+      );
+    });
+
+    it("gives a just-connected key time for its first sync", () => {
+      const facts = healthy({
+        stripe: {
+          status: "active",
+          method: "restricted_key",
+          revocationReason: null,
+          connectedAt: minutesAgo(1),
+          eventsSyncedAt: null,
+        },
+      });
+      expect(result(facts, "stripe_events")?.status).toBe("pass");
+    });
+  });
+
+  it("warns until the first referral click", () => {
+    const facts = healthy({ clicks: { total: 0, lastAt: null } });
+    expect(result(facts, "referral_clicks")).toMatchObject({
+      status: "warn",
+      fix: "test_link",
+    });
+  });
+});
+
+describe("siteHost", () => {
+  it("keeps the host without www", () => {
+    expect(siteHost("https://www.Acme.example/pricing")).toBe("acme.example");
+    expect(siteHost("not a url")).toBeNull();
+  });
+});
+
+describe("timeAgo", () => {
+  it.each([
+    [0.5, "just now"],
+    [1, "1 minute ago"],
+    [90, "1 hour ago"],
+    [3 * 1440, "3 days ago"],
+  ])("%d minutes → %s", (minutes, expected) => {
+    expect(timeAgo(NOW, minutesAgo(minutes))).toBe(expected);
+  });
+});

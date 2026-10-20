@@ -1,3 +1,4 @@
+import { createIpHasher } from "@dop/core";
 import { createDb, providerEvents, stripeConnections } from "@dop/db";
 import { resetDatabase, seedWorkspace } from "@dop/db/testing";
 import { createLogger } from "@dop/logger";
@@ -9,11 +10,12 @@ import { processStripeEvent } from "./process.ts";
 const url = inject("databaseUrl");
 const { db, close } = createDb(url, { maxConnections: 3 });
 const logger = createLogger("worker", "silent");
+const hashIp = createIpHasher("test-secret");
 const NOW = new Date("2026-10-13T12:00:00Z");
 
 const run = (eventId: string, handlers?: Record<string, EventHandler>) =>
   processStripeEvent(
-    { db, logger, now: () => NOW, ...(handlers ? { handlers } : {}) },
+    { db, logger, hashIp, now: () => NOW, ...(handlers ? { handlers } : {}) },
     eventId,
   );
 
@@ -78,7 +80,7 @@ describe("processStripeEvent", () => {
   it("stores and completes event types it has no handler for", async () => {
     const { workspaceId } = await seedWorkspace(db);
     await connect(workspaceId);
-    const event = await storeEvent("invoice.paid");
+    const event = await storeEvent("product.created");
 
     expect(await run(event.id)).toBe("processed");
     expect(await eventRow(event.id)).toMatchObject({
@@ -88,14 +90,14 @@ describe("processStripeEvent", () => {
   });
 
   it("leaves events from unknown or platform accounts without a workspace", async () => {
-    const event = await storeEvent("invoice.paid", null);
+    const event = await storeEvent("product.created", null);
 
     expect(await run(event.id)).toBe("processed");
     expect(await eventRow(event.id)).toMatchObject({ workspaceId: null });
   });
 
   it("does nothing the second time", async () => {
-    const event = await storeEvent("invoice.paid");
+    const event = await storeEvent("product.created");
     await run(event.id);
 
     expect(await run(event.id)).toBe("already_processed");
@@ -106,9 +108,10 @@ describe("processStripeEvent", () => {
   });
 
   it("rolls back a failed handler and records why, for the retry", async () => {
-    const event = await storeEvent("invoice.paid");
+    const event = await storeEvent("product.created");
     const failing = {
-      "invoice.paid": () => Promise.reject(new Error("downstream unavailable")),
+      "product.created": () =>
+        Promise.reject(new Error("downstream unavailable")),
     };
 
     await expect(run(event.id, failing)).rejects.toThrow(

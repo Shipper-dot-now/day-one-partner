@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { MailIcon } from "lucide-react";
 import { toast } from "sonner";
+import { FormError } from "@/components/form/form-parts";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { authClient, unwrap } from "@/lib/auth-client";
 import { InviteForm } from "./invite-form";
 import { queryKeys, useCanManage, useWorkspace } from "./queries";
+import { TeamMember } from "./team-member";
 
 function Row({
   title,
@@ -44,8 +46,9 @@ function Row({
 }
 
 export function TeamPanel({ workspaceId }: { workspaceId: string }) {
-  const { data: workspace, isPending } = useWorkspace(workspaceId);
+  const { data: workspace, isPending, error } = useWorkspace(workspaceId);
   const canManage = useCanManage(workspaceId);
+  const { data: session } = authClient.useSession();
   const queryClient = useQueryClient();
   const cancel = useMutation({
     mutationFn: (invitationId: string) =>
@@ -57,8 +60,15 @@ export function TeamPanel({ workspaceId }: { workspaceId: string }) {
     onError: () => toast.error("Couldn't cancel the invitation."),
   });
 
+  if (error) return <FormError error={error} />;
   if (isPending || !workspace) return <Skeleton className="h-64 w-full" />;
   const pending = workspace.invitations.filter((i) => i.status === "pending");
+  const viewer = workspace.members.find(
+    (member) => member.userId === session?.user.id,
+  );
+  const ownerCount = workspace.members.filter(
+    (member) => member.role === "owner",
+  ).length;
 
   return (
     <div className="flex flex-col gap-6">
@@ -67,21 +77,27 @@ export function TeamPanel({ workspaceId }: { workspaceId: string }) {
         <CardHeader>
           <CardTitle>Members</CardTitle>
           <CardDescription>
-            Owners and admins can change settings; members can view.
+            Owners and admins can manage members; members can view. Only owners
+            can assign or change ownership.
           </CardDescription>
         </CardHeader>
         <CardContent>
+          {viewer?.role === "owner" && (
+            <p className="mb-3 text-muted-foreground text-sm">
+              To transfer ownership, make a teammate an owner first. You can
+              then change your role or leave in workspace settings. A workspace
+              must keep at least one owner.
+            </p>
+          )}
           <ul className="divide-y">
             {workspace.members.map((member) => (
-              <Row
+              <TeamMember
                 key={member.id}
-                title={member.user.name}
-                subtitle={member.user.email}
-              >
-                <Badge variant="secondary" className="capitalize">
-                  {member.role}
-                </Badge>
-              </Row>
+                workspaceId={workspaceId}
+                member={member}
+                viewer={viewer}
+                ownerCount={ownerCount}
+              />
             ))}
             {pending.map((invitation) => (
               <Row

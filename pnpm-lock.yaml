@@ -133,6 +133,9 @@ importers:
       '@dop/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@dop/email':
+        specifier: workspace:*
+        version: link:../../packages/email
       '@dop/logger':
         specifier: workspace:*
         version: link:../../packages/logger
@@ -173,6 +176,22 @@ importers:
       postgres:
         specifier: ^3.4.9
         version: 3.4.9
+      vitest:
+        specifier: ^5.0.0
+        version: 5.0.4(@opentelemetry/api@1.9.1)(@types/node@24.19.2)(vite@8.3.4(@types/node@24.19.2))
+
+  apps/mcp:
+    dependencies:
+      '@dop/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
+      '@modelcontextprotocol/sdk':
+        specifier: 1.32.1
+        version: 1.32.1(supports-color@10.2.2)(zod@4.6.7)
+      zod:
+        specifier: ^4.6.0
+        version: 4.6.7
+    devDependencies:
       vitest:
         specifier: ^5.0.0
         version: 5.0.4(@opentelemetry/api@1.9.1)(@types/node@24.19.2)(vite@8.3.4(@types/node@24.19.2))
@@ -264,6 +283,9 @@ importers:
       '@dop/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@dop/email':
+        specifier: workspace:*
+        version: link:../../packages/email
       '@dop/logger':
         specifier: workspace:*
         version: link:../../packages/logger
@@ -308,6 +330,9 @@ importers:
 
   packages/db:
     dependencies:
+      '@dop/core':
+        specifier: workspace:*
+        version: link:../core
       drizzle-orm:
         specifier: ^0.45.0
         version: 0.45.4(@opentelemetry/api@1.9.1)(kysely@0.29.6)(pg@8.23.1)(postgres@3.4.9)
@@ -322,6 +347,16 @@ importers:
         specifier: ^5.0.4
         version: 5.0.4(@opentelemetry/api@1.9.1)(@types/node@24.19.2)(vite@8.3.4(@types/node@24.19.2))
 
+  packages/email:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      vitest:
+        specifier: ^5.0.4
+        version: 5.0.4(@opentelemetry/api@1.9.1)(@types/node@24.19.2)(vite@8.3.4(@types/node@24.19.2))
+
   packages/logger:
     dependencies:
       pino:
@@ -330,6 +365,9 @@ importers:
 
   packages/queue:
     dependencies:
+      '@dop/email':
+        specifier: workspace:*
+        version: link:../email
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@opentelemetry/api@1.9.1)(kysely@0.29.6)(pg@8.23.1)(postgres@3.4.9)
@@ -376,6 +414,9 @@ importers:
       '@dop/db':
         specifier: workspace:*
         version: link:../../packages/db
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@opentelemetry/api@1.9.1)(kysely@0.29.6)(pg@8.23.1)(postgres@3.4.9)
     devDependencies:
       '@playwright/test':
         specifier: 1.64.1
@@ -4957,6 +4998,28 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  '@modelcontextprotocol/sdk@1.32.1(supports-color@10.2.2)(zod@4.6.7)':
+    dependencies:
+      '@hono/node-server': 2.1.4(hono@4.13.13)
+      ajv: 8.20.0
+      ajv-formats: 3.0.1(ajv@8.20.0)
+      content-type: 1.0.5
+      cors: 2.8.6
+      cross-spawn: 7.0.6
+      eventsource: 3.0.7
+      eventsource-parser: 3.1.1
+      express: 5.3.0(supports-color@10.2.2)
+      express-rate-limit: 8.7.1(express@5.3.0(supports-color@10.2.2))(supports-color@10.2.2)
+      hono: 4.13.13
+      jose: 6.2.12
+      json-schema-typed: 8.0.2
+      pkce-challenge: 5.0.1
+      raw-body: 3.0.2
+      zod: 4.6.7
+      zod-to-json-schema: 3.25.2(zod@4.6.7)
+    transitivePeerDependencies:
+      - supports-color
+
   '@mrleebo/prisma-ast@0.16.0':
     dependencies:
       chevrotain: 12.0.0
@@ -7323,6 +7386,10 @@ snapshots:
   zod-to-json-schema@3.25.2(zod@3.25.76):
     dependencies:
       zod: 3.25.76
+
+  zod-to-json-schema@3.25.2(zod@4.6.7):
+    dependencies:
+      zod: 4.6.7
 
   zod@3.25.76: {}
 

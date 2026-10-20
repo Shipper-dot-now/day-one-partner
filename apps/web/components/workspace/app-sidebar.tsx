@@ -8,6 +8,7 @@ import {
   HandCoinsIcon,
   HouseIcon,
   type LucideIcon,
+  SettingsIcon,
   SlidersHorizontalIcon,
   UsersIcon,
   UsersRoundIcon,
@@ -36,17 +37,18 @@ const setup: NavItem[] = [
   { title: "Stripe", path: "/settings/stripe", icon: CreditCardIcon },
   { title: "Tracking", path: "/tracking", icon: CodeIcon },
   { title: "Team", path: "/team", icon: UsersIcon },
+  { title: "Settings", path: "/settings", icon: SettingsIcon },
 ];
 
 const program: NavItem[] = [
   { title: "Stats", path: "/stats", icon: ChartColumnIcon },
   { title: "Affiliates", path: "/affiliates", icon: UsersRoundIcon },
+  { title: "Commissions", path: "/commissions", icon: HandCoinsIcon },
   { title: "Settings", path: "/program", icon: SlidersHorizontalIcon },
 ];
 
 // Still to come, shown so the roadmap is visible from day one.
 const upcoming: NavItem[] = [
-  { title: "Commissions", path: "", icon: HandCoinsIcon },
   { title: "Payouts", path: "", icon: BanknoteIcon },
 ];
 

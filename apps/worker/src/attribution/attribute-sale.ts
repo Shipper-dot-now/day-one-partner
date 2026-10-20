@@ -7,6 +7,7 @@ import {
   referrals,
 } from "@dop/db";
 import { and, eq } from "drizzle-orm";
+import { lockWorkspaceMoney } from "../commissions/lock.ts";
 
 type Credit = {
   affiliateId: string;
@@ -89,6 +90,7 @@ export async function attributeSale(
   if (!input.stripeCustomerId && !input.stripePaymentIntentId) {
     return "no_referral";
   }
+  await lockWorkspaceMoney(db, input.workspaceId);
   const credit = await creditFor(db, input.workspaceId, input.referral);
   if (!credit) return "unknown_referral";
 

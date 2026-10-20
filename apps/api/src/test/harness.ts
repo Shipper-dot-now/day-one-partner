@@ -1,5 +1,7 @@
 import { randomBytes } from "node:crypto";
-import { createDb, member, user } from "@dop/db";
+import { createIpHasher } from "@dop/core";
+import { createDatabaseProbe, createDb, member, user } from "@dop/db";
+import { type RenderedEmail, renderEmail } from "@dop/email";
 import { createLogger } from "@dop/logger";
 import { createBoss, declareQueues } from "@dop/queue";
 import {
@@ -15,9 +17,8 @@ import { z } from "zod";
 import { createApp } from "../app.ts";
 import { createAuth, type GoogleClient } from "../auth/auth.ts";
 import type { AppDeps } from "../context.ts";
-import { createIpHasher } from "../lib/ip-hash.ts";
 import { createStateSigner } from "../lib/signed-state.ts";
-import type { Email } from "../mailer.ts";
+import { createMailer } from "../mailer.ts";
 
 export const WEB_URL = "http://localhost:3000";
 export const WEBHOOK_SECRET = "whsec_test_secret";
@@ -38,6 +39,7 @@ export async function createTestApp(
   options: {
     tokenEndpoint?: TokenEndpoint;
     google?: GoogleClient;
+    queueEmails?: boolean;
     /** Answers calls made with companies' restricted keys. */
     stripeClient?: (apiKey: string) => Stripe;
   } = {},
@@ -48,7 +50,7 @@ export async function createTestApp(
   await boss.start();
   await declareQueues(boss);
 
-  const sentEmails: Email[] = [];
+  const sentEmails: RenderedEmail[] = [];
   const tokenEndpoint: TokenEndpoint =
     options.tokenEndpoint ??
     (() => ({ status: 500, body: { error: "unconfigured" } }));
@@ -68,14 +70,19 @@ export async function createTestApp(
   const deps: AppDeps = {
     logger: createLogger("api", "silent"),
     db: database.db,
-    checkDatabase: database.ping,
+    checkDatabase: createDatabaseProbe(url),
     boss,
     auth: createAuth({
       db: database.db,
       secret: SECRET,
       webUrl: WEB_URL,
       google: options.google,
-      mailer: { send: (email) => Promise.resolve(void sentEmails.push(email)) },
+      mailer: options.queueEmails
+        ? createMailer(boss)
+        : {
+            send: (email) =>
+              Promise.resolve(void sentEmails.push(renderEmail(email))),
+          },
     }),
     stateSigner: createStateSigner(SECRET),
     hashIp: createIpHasher(SECRET),
