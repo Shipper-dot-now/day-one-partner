@@ -1,3 +1,4 @@
+import { POST_BODY_MAX, POST_TITLE_MAX } from "@dop/core";
 import { z } from "@hono/zod-openapi";
 import { CommissionTotalsJson } from "../commissions/json.ts";
 import { MoneyJson } from "../lib/money-json.ts";
@@ -92,6 +93,18 @@ export const PublicProgramJson = z
   })
   .openapi("PublicProgram");
 
+/** A ready-made post; `{link}` in the body is the promoter's own link. */
+export const PromoPostJson = z
+  .object({ id: z.uuid(), title: z.string(), body: z.string() })
+  .openapi("PromoPost");
+
+export const PromoPostInputJson = z
+  .object({
+    title: z.string().trim().min(1).max(POST_TITLE_MAX),
+    body: z.string().trim().min(1).max(POST_BODY_MAX),
+  })
+  .openapi("PromoPostInput");
+
 /** A program the signed-in user has joined or applied to. */
 export const MembershipJson = z
   .object({
@@ -109,5 +122,7 @@ export const MembershipJson = z
     links: z.array(z.object({ code: z.string(), url: z.url() })),
     /** What the affiliate has earned here, by currency. */
     earnings: z.array(CommissionTotalsJson),
+    /** The company's ready-made posts; empty until approved. */
+    posts: z.array(PromoPostJson),
   })
   .openapi("Membership");

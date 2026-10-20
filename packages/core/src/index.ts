@@ -25,6 +25,12 @@ export { createIpHasher } from "./ip-hash.ts";
 export type { Money } from "./money.ts";
 export { add, applyRate, money, negate, share, subtract } from "./money.ts";
 export {
+  fillPost,
+  LINK_PLACEHOLDER,
+  POST_BODY_MAX,
+  POST_TITLE_MAX,
+} from "./promo-post.ts";
+export {
   normalizeReferralCode,
   type PageLink,
   pageReferralLink,

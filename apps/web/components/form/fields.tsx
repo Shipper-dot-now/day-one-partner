@@ -51,6 +51,41 @@ export function TextField({
   );
 }
 
+type TextareaFieldProps = FieldChrome &
+  Omit<
+    ComponentProps<"textarea">,
+    "id" | "name" | "value" | "onChange" | "onBlur" | "className"
+  >;
+
+/** Multi-line text, styled like the app's inputs. */
+export function TextareaField({
+  label,
+  description,
+  className,
+  ...textareaProps
+}: TextareaFieldProps) {
+  const id = useId();
+  const { field, invalid, errors } = useFieldState<string>();
+  return (
+    <Field data-invalid={invalid} className={className}>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <textarea
+        rows={4}
+        {...textareaProps}
+        id={id}
+        name={field.name}
+        value={field.state.value}
+        onChange={(event) => field.handleChange(event.target.value)}
+        onBlur={field.handleBlur}
+        aria-invalid={invalid}
+        className="min-h-24 w-full rounded-lg border border-input bg-background px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive"
+      />
+      {description && <FieldDescription>{description}</FieldDescription>}
+      {invalid && <FieldError errors={errors} />}
+    </Field>
+  );
+}
+
 type SelectFieldProps<T extends string> = FieldChrome & {
   options: ReadonlyArray<{ value: T; label: string }>;
 };

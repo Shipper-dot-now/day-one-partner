@@ -13,6 +13,7 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { commissionTotals } from "../commissions/queries.ts";
 import { ruleToJson } from "./convert.ts";
 import type { AffiliateJson, MembershipJson } from "./json.ts";
+import { postsByProgram, postToJson } from "./posts.ts";
 
 /** Each affiliate's codes, oldest (their first link) first. */
 async function codesByAffiliate(
@@ -103,15 +104,23 @@ export async function listMemberships(
     db,
     rows.map((row) => row.affiliate.id),
   );
-  const earnings = await Promise.all(
-    rows.map(({ affiliate }) =>
-      commissionTotals(db, {
-        affiliateId: affiliate.id,
-        livemode: filter.livemode,
-        now: filter.now,
-      }),
+  const approved = (row: (typeof rows)[number]) =>
+    row.affiliate.status === "approved";
+  const [earnings, posts] = await Promise.all([
+    Promise.all(
+      rows.map(({ affiliate }) =>
+        commissionTotals(db, {
+          affiliateId: affiliate.id,
+          livemode: filter.livemode,
+          now: filter.now,
+        }),
+      ),
     ),
-  );
+    postsByProgram(
+      db,
+      rows.filter(approved).map((row) => row.program.id),
+    ),
+  ]);
   return rows.map(({ affiliate, program, companyName }, i) => ({
     id: affiliate.id,
     status: affiliate.status,
@@ -130,5 +139,9 @@ export async function listMemberships(
           }))
         : [],
     earnings: earnings[i] ?? [],
+    posts:
+      affiliate.status === "approved"
+        ? (posts.get(program.id) ?? []).map(postToJson)
+        : [],
   }));
 }

@@ -1,4 +1,5 @@
 import type { Schemas } from "@dop/api-client";
+import { PromoterPosts } from "@/components/promo/promoter-posts";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -39,7 +40,7 @@ function earningsLine(earnings: Membership["earnings"]): string | null {
 export function MembershipCard({ membership }: { membership: Membership }) {
   const { program, status, links } = membership;
   const earned = earningsLine(membership.earnings);
-  const [firstCode, ...otherCodes] = links.map((link) => link.code);
+  const [firstLink, ...otherLinks] = links;
   return (
     <Card>
       <CardHeader>
@@ -65,7 +66,7 @@ export function MembershipCard({ membership }: { membership: Membership }) {
           </p>
         </CardContent>
       )}
-      {firstCode && (
+      {firstLink && (
         <CardContent className="space-y-4">
           {links.map((link) => (
             <ShareLink
@@ -77,8 +78,9 @@ export function MembershipCard({ membership }: { membership: Membership }) {
           ))}
           <LinkBuilder
             websiteUrl={program.websiteUrl}
-            codes={[firstCode, ...otherCodes]}
+            codes={[firstLink.code, ...otherLinks.map((link) => link.code)]}
           />
+          <PromoterPosts posts={membership.posts} link={firstLink.url} />
         </CardContent>
       )}
     </Card>
