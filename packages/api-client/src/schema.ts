@@ -1550,6 +1550,8 @@ export interface components {
         name: string;
         slug: string;
         companyName: string;
+        /** Format: uri */
+        websiteUrl: string;
         commission: components["schemas"]["CommissionRule"];
       };
       links: {

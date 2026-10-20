@@ -119,6 +119,7 @@ export async function listMemberships(
       name: program.name,
       slug: program.slug,
       companyName,
+      websiteUrl: program.websiteUrl,
       commission: ruleToJson(commissionRuleOf(program)),
     },
     links:

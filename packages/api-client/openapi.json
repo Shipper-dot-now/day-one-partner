@@ -609,11 +609,21 @@
               "companyName": {
                 "type": "string"
               },
+              "websiteUrl": {
+                "type": "string",
+                "format": "uri"
+              },
               "commission": {
                 "$ref": "#/components/schemas/CommissionRule"
               }
             },
-            "required": ["name", "slug", "companyName", "commission"]
+            "required": [
+              "name",
+              "slug",
+              "companyName",
+              "websiteUrl",
+              "commission"
+            ]
           },
           "links": {
             "type": "array",

@@ -101,6 +101,8 @@ export const MembershipJson = z
       name: z.string(),
       slug: z.string(),
       companyName: z.string(),
+      /** Links may point to any page of this site or its subdomains. */
+      websiteUrl: z.url(),
       commission: CommissionRuleJson,
     }),
     /** Shareable links; empty until the company approves the affiliate. */

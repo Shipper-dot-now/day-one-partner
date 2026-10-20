@@ -1,5 +1,4 @@
 import type { Schemas } from "@dop/api-client";
-import { CodeBlock } from "@/components/code-block";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -10,6 +9,8 @@ import {
 } from "@/components/ui/card";
 import { describeCommission } from "@/lib/commission";
 import { formatMoney } from "@/lib/money";
+import { LinkBuilder } from "./link-builder";
+import { ShareLink } from "./share-link";
 
 type Membership = Schemas["Membership"];
 
@@ -38,6 +39,7 @@ function earningsLine(earnings: Membership["earnings"]): string | null {
 export function MembershipCard({ membership }: { membership: Membership }) {
   const { program, status, links } = membership;
   const earned = earningsLine(membership.earnings);
+  const [firstCode, ...otherCodes] = links.map((link) => link.code);
   return (
     <Card>
       <CardHeader>
@@ -63,11 +65,20 @@ export function MembershipCard({ membership }: { membership: Membership }) {
           </p>
         </CardContent>
       )}
-      {links.length > 0 && (
-        <CardContent className="space-y-3">
+      {firstCode && (
+        <CardContent className="space-y-4">
           {links.map((link) => (
-            <CodeBlock key={link.code} code={link.url} />
+            <ShareLink
+              key={link.code}
+              url={link.url}
+              fileName={link.code}
+              qrShown
+            />
           ))}
+          <LinkBuilder
+            websiteUrl={program.websiteUrl}
+            codes={[firstCode, ...otherCodes]}
+          />
         </CardContent>
       )}
     </Card>

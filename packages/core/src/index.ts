@@ -26,6 +26,8 @@ export type { Money } from "./money.ts";
 export { add, applyRate, money, negate, share, subtract } from "./money.ts";
 export {
   normalizeReferralCode,
+  type PageLink,
+  pageReferralLink,
   referralLink,
   suggestReferralCode,
 } from "./referral-code.ts";

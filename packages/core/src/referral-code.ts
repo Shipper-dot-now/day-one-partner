@@ -19,9 +19,66 @@ export function suggestReferralCode(name: string): string {
   return base.length >= 2 ? base : "partner";
 }
 
-/** The link an affiliate shares: the company's site with ?via=<code>. */
-export function referralLink(websiteUrl: string, code: string): string {
-  const url = new URL(websiteUrl);
+/**
+ * Puts the affiliate's code on a URL as ?via=. The tracker reads ?ref=
+ * first, so any ref already there goes, or it would credit someone else.
+ */
+function withCode(url: URL, code: string): string {
+  url.searchParams.delete("ref");
   url.searchParams.set("via", code);
   return url.toString();
+}
+
+/** The link an affiliate shares: the company's site with ?via=<code>. */
+export function referralLink(websiteUrl: string, code: string): string {
+  return withCode(new URL(websiteUrl), code);
+}
+
+export type PageLink =
+  | { ok: true; url: string }
+  | { ok: false; reason: "invalid_url" | "other_site" };
+
+const bareHost = (host: string) => host.toLowerCase().replace(/^www\./, "");
+
+/** "/pricing", "acme.com/pricing" or a full URL, as a URL; null if none. */
+function parseTarget(target: string, websiteUrl: string): URL | null {
+  const trimmed = target.trim();
+  if (!trimmed) return null;
+  try {
+    if (trimmed.startsWith("/")) return new URL(trimmed, websiteUrl);
+    // A scheme of its own ("https:", "ftp:"), not a port ("acme.com:8080").
+    const hasScheme = /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(trimmed);
+    const scheme = new URL(websiteUrl).protocol;
+    return new URL(hasScheme ? trimmed : `${scheme}//${trimmed}`);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A referral link to any page of the company's site (or its subdomains,
+ * which share the tracking cookie): the page with ?via=<code>. Any referral
+ * parameter already on it is replaced.
+ */
+export function pageReferralLink(input: {
+  websiteUrl: string;
+  target: string;
+  code: string;
+}): PageLink {
+  const url = parseTarget(input.target, input.websiteUrl);
+  if (!url || (url.protocol !== "https:" && url.protocol !== "http:")) {
+    return { ok: false, reason: "invalid_url" };
+  }
+  const website = new URL(input.websiteUrl);
+  const site = bareHost(website.hostname);
+  const host = bareHost(url.hostname);
+  if (host !== site && !host.endsWith(`.${site}`)) {
+    return { ok: false, reason: "other_site" };
+  }
+  // Never downgrade an https site's links, and never pass on credentials
+  // ("user:pass@") or links that look like another site's.
+  if (website.protocol === "https:") url.protocol = "https:";
+  url.username = "";
+  url.password = "";
+  return { ok: true, url: withCode(url, input.code) };
 }
