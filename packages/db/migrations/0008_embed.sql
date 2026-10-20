@@ -4,6 +4,7 @@ CREATE TABLE "embed_identities" (
 	"program_id" uuid NOT NULL,
 	"external_id" text NOT NULL,
 	"affiliate_id" uuid NOT NULL,
+	"confirmed_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint

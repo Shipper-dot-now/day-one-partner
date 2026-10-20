@@ -483,6 +483,22 @@
         },
         "required": ["currency", "pending", "due", "held"]
       },
+      "EmbedInvitation": {
+        "type": "object",
+        "properties": {
+          "affiliateId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "companyName": {
+            "type": "string"
+          },
+          "programName": {
+            "type": "string"
+          }
+        },
+        "required": ["affiliateId", "companyName", "programName"]
+      },
       "SetupReport": {
         "type": "object",
         "properties": {
@@ -1728,6 +1744,83 @@
           },
           "401": {
             "description": "Missing or expired pass",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/embed-invitations": {
+      "get": {
+        "summary": "Programs waiting for the signed-in user to accept",
+        "responses": {
+          "200": {
+            "description": "Waiting invitations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "invitations": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/EmbedInvitation"
+                      }
+                    }
+                  },
+                  "required": ["invitations"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/embed-invitations/{affiliateId}/accept": {
+      "post": {
+        "summary": "Accept a program a company's app added you to",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "affiliateId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Accepted; it now shows in the portal"
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such invitation",
             "content": {
               "application/json": {
                 "schema": {

@@ -16,25 +16,32 @@ import {
 import { reserveCode } from "../programs/enrollment.ts";
 import type { Customer } from "./customer-token.ts";
 
-/** The customer's Day One Partner account, created on first visit. */
+type Account = { id: string; name: string };
+
+/**
+ * The customer's Day One Partner account, created on first visit. `created`
+ * says whether it's new: an existing one belongs to someone the company
+ * can't speak for, so linking it waits for its owner (see confirmedAt).
+ */
 async function accountFor(
   auth: Auth,
   customer: Customer,
-): Promise<{ id: string; name: string }> {
+): Promise<{ account: Account; created: boolean }> {
   const { internalAdapter } = await auth.$context;
   const found = await internalAdapter.findUserByEmail(customer.email);
-  if (found) return found.user;
+  if (found) return { account: found.user, created: false };
   try {
     // No password and unverified: they can claim it later with "forgot
     // password". The company vouched for the customer, not for the address.
-    return await internalAdapter.createUser(
+    const account = await internalAdapter.createUser(
       { email: customer.email, name: customer.name },
       { method: "embed" },
     );
+    return { account, created: true };
   } catch (error) {
     // Another tab created it a moment ago; use theirs.
     const raced = await internalAdapter.findUserByEmail(customer.email);
-    if (raced) return raced.user;
+    if (raced) return { account: raced.user, created: true };
     throw error;
   }
 }
@@ -50,17 +57,18 @@ async function affiliateById(tx: Executor, id: string) {
 /**
  * The customer's membership in the program, approved because the company
  * vouched for them. A pending application (from the public sign-up page) is
- * approved too; a company's earlier reject or suspend stands.
+ * approved too; a company's earlier reject or suspend stands. `joinedBefore`
+ * says the account's owner had already joined the program themselves.
  */
 async function approvedMembership(
   tx: Executor,
   input: {
     program: Program;
-    user: { id: string; name: string };
+    user: Account;
     now: Date;
     notifications: ApprovalEmailDeps;
   },
-): Promise<Affiliate> {
+): Promise<{ affiliate: Affiliate; joinedBefore: boolean }> {
   const { program, user, now } = input;
   const [created] = await tx
     .insert(affiliates)
@@ -79,7 +87,7 @@ async function approvedMembership(
       affiliateId: created.id,
       base: suggestReferralCode(user.name),
     });
-    return created;
+    return { affiliate: created, joinedBefore: false };
   }
   const [existing] = await tx
     .update(affiliates)
@@ -100,7 +108,7 @@ async function approvedMembership(
       workspaceId: program.workspaceId,
       now,
     });
-    return existing;
+    return { affiliate: existing, joinedBefore: true };
   }
   const [current] = await tx
     .select()
@@ -109,7 +117,7 @@ async function approvedMembership(
       and(eq(affiliates.programId, program.id), eq(affiliates.userId, user.id)),
     );
   if (!current) throw new Error("Membership vanished during enrollment");
-  return current;
+  return { affiliate: current, joinedBefore: true };
 }
 
 /**
@@ -138,11 +146,11 @@ export async function enrollCustomer(
   const linked = known && (await affiliateById(db, known.affiliateId));
   if (linked) return linked;
 
-  const user = await accountFor(input.auth, customer);
+  const { account, created } = await accountFor(input.auth, customer);
   return db.transaction(async (tx) => {
-    const affiliate = await approvedMembership(tx, {
+    const { affiliate, joinedBefore } = await approvedMembership(tx, {
       program,
-      user,
+      user: account,
       now: input.now,
       notifications: input.notifications,
     });
@@ -153,6 +161,7 @@ export async function enrollCustomer(
         programId: program.id,
         externalId: customer.externalId,
         affiliateId: affiliate.id,
+        confirmedAt: created || joinedBefore ? input.now : null,
       })
       .onConflictDoNothing()
       .returning({ affiliateId: embedIdentities.affiliateId });

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { Brand } from "@/components/brand";
+import { EmbedInvitations } from "@/components/embed/embed-invitations";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -35,6 +36,7 @@ export function Portal() {
         title="Your programs"
         description="The companies you promote, what you earn, and your links."
       />
+      <EmbedInvitations />
       {isPending || !memberships ? (
         <Skeleton className="h-48 w-full" />
       ) : (

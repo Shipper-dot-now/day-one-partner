@@ -52,6 +52,13 @@ export const embedIdentities = pgTable(
     affiliateId: uuid()
       .notNull()
       .references(() => affiliates.id, { onDelete: "cascade" }),
+    /**
+     * When the account's owner agreed to this link. Set at once for accounts
+     * the embed created (or that had already joined); null when the company
+     * named the email of an existing account, until its owner accepts in
+     * their portal, since a company could name anyone's address.
+     */
+    confirmedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

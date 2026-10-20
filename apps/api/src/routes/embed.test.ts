@@ -188,3 +188,79 @@ describe("embedding the page", () => {
     expect(asSession.status).toBe(401);
   });
 });
+
+describe("an existing account named by a company's app", () => {
+  async function portal(cookie: string) {
+    const res = await t.app.request(
+      "/v1/me/memberships",
+      asUser(cookie, "GET"),
+    );
+    return ((await res.json()) as { memberships: unknown[] }).memberships;
+  }
+  async function invitations(cookie: string) {
+    const res = await t.app.request(
+      "/v1/me/embed-invitations",
+      asUser(cookie, "GET"),
+    );
+    return ((await res.json()) as { invitations: { affiliateId: string }[] })
+      .invitations;
+  }
+
+  it("stays out of the owner's portal until they accept", async () => {
+    const owner = await signUp(t.app, "jane@example.com", "Jane");
+    const c = await company();
+    const { body } = await session(
+      c.program.slug,
+      await customerToken(await rotate(c)),
+    );
+    // The company's own page still works.
+    expect((await membership(body.pass ?? "")).status).toBe(200);
+    expect(await portal(owner)).toEqual([]);
+
+    const [invite] = await invitations(owner);
+    expect(invite).toMatchObject({ companyName: expect.any(String) });
+    const accepted = await t.app.request(
+      `/v1/me/embed-invitations/${invite?.affiliateId}/accept`,
+      asUser(owner, "POST"),
+    );
+    expect(accepted.status).toBe(204);
+    expect(await portal(owner)).toHaveLength(1);
+    expect(await invitations(owner)).toEqual([]);
+  });
+
+  it("can only be accepted by its owner", async () => {
+    await signUp(t.app, "jane@example.com", "Jane");
+    const c = await company();
+    await session(c.program.slug, await customerToken(await rotate(c)));
+    const [row] = await t.deps.db.select().from(affiliates);
+    const res = await t.app.request(
+      `/v1/me/embed-invitations/${row?.id}/accept`,
+      asUser(c.cookie, "POST"),
+    );
+    expect(res.status).toBe(404);
+  });
+
+  it("needs no yes from someone who had joined the program", async () => {
+    const c = await company("auto");
+    const owner = await signUp(t.app, "jane@example.com", "Jane");
+    await t.app.request(
+      `/v1/programs/${c.program.slug}/applications`,
+      asUser(owner, "POST", {}),
+    );
+    await session(c.program.slug, await customerToken(await rotate(c)));
+    expect(await portal(owner)).toHaveLength(1);
+    expect(await invitations(owner)).toEqual([]);
+  });
+
+  it("is accepted by applying on the public sign-up page", async () => {
+    const owner = await signUp(t.app, "jane@example.com", "Jane");
+    const c = await company("auto");
+    await session(c.program.slug, await customerToken(await rotate(c)));
+    const applied = await t.app.request(
+      `/v1/programs/${c.program.slug}/applications`,
+      asUser(owner, "POST", {}),
+    );
+    expect(applied.status).toBe(200);
+    expect(await portal(owner)).toHaveLength(1);
+  });
+});

@@ -118,6 +118,7 @@ export function embedRoutes(deps: AppDeps) {
       const [mine] = await listMemberships(db, {
         userId: pass.userId,
         affiliateId: pass.affiliateId,
+        includeAwaitingConsent: true,
         livemode: deps.stripe.livemode,
         now: new Date(),
       });
