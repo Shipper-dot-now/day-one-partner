@@ -55,6 +55,7 @@ export const migrationImports = pgTable("migration_imports", {
   error: text(),
   attemptId: uuid(),
   queueJobId: uuid(),
+  dismissedAt: timestamp({ withTimezone: true }),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });

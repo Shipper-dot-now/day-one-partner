@@ -1827,6 +1827,10 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "dismissedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
           }
         },
         "required": [
@@ -1843,7 +1847,8 @@
           "result",
           "error",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "dismissedAt"
         ]
       },
       "MigrationConfiguration": {
@@ -1943,9 +1948,12 @@
             "items": {
               "$ref": "#/components/schemas/MigrationImportStatus"
             }
+          },
+          "hasDismissed": {
+            "type": "boolean"
           }
         },
-        "required": ["imports"]
+        "required": ["imports", "hasDismissed"]
       },
       "MigrationImportApproval": {
         "type": "object",
@@ -1956,6 +1964,15 @@
           }
         },
         "required": ["fingerprint"]
+      },
+      "MigrationImportVisibility": {
+        "type": "object",
+        "properties": {
+          "dismissed": {
+            "type": "boolean"
+          }
+        },
+        "required": ["dismissed"]
       }
     },
     "parameters": {}
@@ -6045,6 +6062,15 @@
             "required": true,
             "name": "workspaceId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"]
+            },
+            "required": false,
+            "name": "includeDismissed",
+            "in": "query"
           }
         ],
         "responses": {
@@ -6320,6 +6346,103 @@
         ],
         "responses": {
           "202": {
+            "description": "Durable background import progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationImportStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Import conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Background import unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/migrations/imports/{importId}/dismiss": {
+      "post": {
+        "summary": "Hide or restore a failed or completed background import",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "importId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MigrationImportVisibility"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
             "description": "Durable background import progress",
             "content": {
               "application/json": {

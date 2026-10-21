@@ -3,6 +3,7 @@ import {
   ImportCreate,
   ImportList,
   ImportStatus,
+  ImportVisibility,
 } from "@dop/migrations/background";
 import { createRoute, z } from "@hono/zod-openapi";
 import { errorResponse, workspaceErrors } from "../lib/openapi.ts";
@@ -42,7 +43,10 @@ export const listImportRoute = createRoute({
   method: "get",
   path: base,
   summary: "Recent background imports, including unfinished work",
-  request: { params: params.omit({ importId: true }) },
+  request: {
+    params: params.omit({ importId: true }),
+    query: z.object({ includeDismissed: z.enum(["true", "false"]).optional() }),
+  },
   responses: {
     200: {
       description: "Recent background imports",
@@ -70,4 +74,17 @@ export const retryImportRoute = createRoute({
   summary: "Resume a failed import from its last saved batch",
   request: { params },
   responses: { 202: response, ...errors },
+});
+export const importVisibilityRoute = createRoute({
+  method: "post",
+  path: `${base}/{importId}/dismiss`,
+  summary: "Hide or restore a failed or completed background import",
+  request: {
+    params,
+    body: {
+      required: true,
+      content: { "application/json": { schema: ImportVisibility } },
+    },
+  },
+  responses: { 200: response, ...errors },
 });

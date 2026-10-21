@@ -120,6 +120,13 @@
       "when": 1792619589052,
       "tag": "0016_slippery_darkstar",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1792621417482,
+      "tag": "0017_wakeful_power_man",
+      "breakpoints": true
     }
   ]
 }

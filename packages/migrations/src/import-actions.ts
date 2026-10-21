@@ -43,6 +43,7 @@ export function approveImport(
       .set({
         phase: "commit",
         status: "queued",
+        dismissedAt: null,
         approvedByUserId: scope.userId,
         queueJobId,
         result: emptySummary(item.fingerprint),
@@ -88,6 +89,7 @@ export function retryImport(
       .update(migrationImports)
       .set({
         status: "queued",
+        dismissedAt: null,
         error: null,
         queueJobId,
         approvedByUserId:

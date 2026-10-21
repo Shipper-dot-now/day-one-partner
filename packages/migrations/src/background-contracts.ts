@@ -98,11 +98,15 @@ export const ImportStatus = z
     error: z.string().nullable(),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
+    dismissedAt: z.iso.datetime().nullable(),
   })
   .openapi("MigrationImportStatus");
 export const ImportList = z
-  .object({ imports: z.array(ImportStatus) })
+  .object({ imports: z.array(ImportStatus), hasDismissed: z.boolean() })
   .openapi("MigrationImportList");
 export const ImportApproval = z
   .object({ fingerprint: z.string().min(1) })
   .openapi("MigrationImportApproval");
+export const ImportVisibility = z
+  .object({ dismissed: z.boolean() })
+  .openapi("MigrationImportVisibility");

@@ -3786,7 +3786,9 @@ export interface paths {
     /** Recent background imports, including unfinished work */
     get: {
       parameters: {
-        query?: never;
+        query?: {
+          includeDismissed?: "true" | "false";
+        };
         header?: never;
         path: {
           workspaceId: string;
@@ -4126,6 +4128,94 @@ export interface paths {
       responses: {
         /** @description Durable background import progress */
         202: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["MigrationImportStatus"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such workspace */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Import conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Background import unavailable */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/workspaces/{workspaceId}/migrations/imports/{importId}/dismiss": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Hide or restore a failed or completed background import */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          workspaceId: string;
+          importId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["MigrationImportVisibility"];
+        };
+      };
+      responses: {
+        /** @description Durable background import progress */
+        200: {
           headers: {
             [name: string]: unknown;
           };
@@ -4776,6 +4866,8 @@ export interface components {
       createdAt: string;
       /** Format: date-time */
       updatedAt: string;
+      /** Format: date-time */
+      dismissedAt: string | null;
     };
     MigrationConfiguration: {
       /** @enum {string} */
@@ -4813,9 +4905,13 @@ export interface components {
     };
     MigrationImportList: {
       imports: components["schemas"]["MigrationImportStatus"][];
+      hasDismissed: boolean;
     };
     MigrationImportApproval: {
       fingerprint: string;
+    };
+    MigrationImportVisibility: {
+      dismissed: boolean;
     };
   };
   responses: never;

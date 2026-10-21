@@ -1,4 +1,4 @@
-import { migrationUploads } from "@dop/db";
+import { type MigrationSource, migrationUploads } from "@dop/db";
 import {
   ImportStatus,
   inspectUpload,
@@ -11,7 +11,10 @@ import { ProgramJson } from "../programs/json.ts";
 import { createWorkspace, signUp, type TestApp } from "./harness.ts";
 import { asUser, newProgram, parsed } from "./programs.ts";
 
-export async function backgroundContext(t: TestApp) {
+export async function backgroundContext(
+  t: TestApp,
+  source: MigrationSource = "rewardful",
+) {
   const cookie = await signUp(t.app, "owner@background.test");
   const workspaceId = await createWorkspace(
     t.app,
@@ -30,7 +33,7 @@ export async function backgroundContext(t: TestApp) {
     workspaceId,
     base: `/v1/workspaces/${workspaceId}/migrations`,
     configuration: {
-      source: "rewardful" as const,
+      source,
       sourceAccount: "primary",
       programId: program.id,
       livemode: false,
@@ -58,7 +61,7 @@ export async function uploadFile(
       `${ctx.base}/uploads`,
       asUser(ctx.cookie, "POST", {
         id,
-        source: "rewardful",
+        source: ctx.configuration.source,
         kind: input.kind,
         filename: `${input.kind}.${format}`,
         format,

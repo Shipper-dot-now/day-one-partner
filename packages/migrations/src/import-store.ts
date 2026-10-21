@@ -6,7 +6,7 @@ import {
   programs,
 } from "@dop/db";
 import { jobs, type PgBoss, transactionDb } from "@dop/queue";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import type { z } from "zod";
 import { type ImportCreate, ImportStatus } from "./background-contracts.ts";
 import { emptySummary } from "./progress.ts";
@@ -38,6 +38,7 @@ export function importJson(item: MigrationImport) {
     ...item,
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),
+    dismissedAt: item.dismissedAt?.toISOString() ?? null,
   });
 }
 export async function createImport(
@@ -164,14 +165,31 @@ export async function importStatus(
 export async function listImports(
   deps: { db: Database; boss: PgBoss },
   workspaceId: string,
+  includeDismissed = false,
 ) {
   const items = await deps.db
     .select({ id: migrationImports.id })
     .from(migrationImports)
-    .where(eq(migrationImports.workspaceId, workspaceId))
+    .where(
+      and(
+        eq(migrationImports.workspaceId, workspaceId),
+        includeDismissed ? undefined : isNull(migrationImports.dismissedAt),
+      ),
+    )
     .orderBy(desc(migrationImports.createdAt))
     .limit(20);
+  const [dismissed] = await deps.db
+    .select({ id: migrationImports.id })
+    .from(migrationImports)
+    .where(
+      and(
+        eq(migrationImports.workspaceId, workspaceId),
+        isNotNull(migrationImports.dismissedAt),
+      ),
+    )
+    .limit(1);
   return {
+    hasDismissed: Boolean(dismissed),
     imports: await Promise.all(
       items.map((item) => importStatus(deps, { workspaceId, id: item.id })),
     ),

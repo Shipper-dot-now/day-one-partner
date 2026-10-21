@@ -4,6 +4,7 @@ export {
   ImportCreate,
   ImportList,
   ImportStatus,
+  ImportVisibility,
   MigrationConfiguration,
   MigrationUploadIds,
   UploadCreate,
@@ -18,6 +19,7 @@ export {
   importStatus,
   listImports,
 } from "./import-store.ts";
+export { setImportVisibility } from "./import-visibility.ts";
 export { inspectUpload } from "./inspect-upload.ts";
 export { processImport } from "./process-import.ts";
 export { MigrationApprovalRequired, MigrationConflict } from "./records.ts";
