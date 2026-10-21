@@ -686,7 +686,12 @@ export interface paths {
     /** A program's affiliates and applicants */
     get: {
       parameters: {
-        query?: never;
+        query?: {
+          search?: string;
+          status?: "pending" | "approved" | "rejected" | "suspended";
+          before?: string;
+          limit?: number;
+        };
         header?: never;
         path: {
           workspaceId: string;
@@ -702,9 +707,7 @@ export interface paths {
             [name: string]: unknown;
           };
           content: {
-            "application/json": {
-              affiliates: components["schemas"]["Affiliate"][];
-            };
+            "application/json": components["schemas"]["AffiliatePage"];
           };
         };
         /** @description Not signed in */
@@ -1818,6 +1821,13 @@ export interface components {
       cookieDays?: number;
       holdDays?: number;
       commission?: components["schemas"]["CommissionRule"];
+    };
+    AffiliatePage: {
+      affiliates: components["schemas"]["Affiliate"][];
+      /** Format: uuid */
+      nextBefore: string | null;
+      total: number;
+      pending: number;
     };
     Affiliate: {
       /** Format: uuid */

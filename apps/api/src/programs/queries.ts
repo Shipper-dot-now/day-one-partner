@@ -6,17 +6,16 @@ import {
   organization,
   programs,
   referralCodes,
-  user,
 } from "@dop/db";
 import type { z } from "@hono/zod-openapi";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { commissionTotals } from "../commissions/queries.ts";
 import { ruleToJson } from "./convert.ts";
-import type { AffiliateJson, MembershipJson } from "./json.ts";
+import type { MembershipJson } from "./json.ts";
 import { postsByProgram, postToJson } from "./posts.ts";
 
 /** Each affiliate's codes, oldest (their first link) first. */
-async function codesByAffiliate(
+export async function codesByAffiliate(
   db: Database,
   affiliateIds: string[],
 ): Promise<Map<string, string[]>> {
@@ -37,38 +36,6 @@ async function codesByAffiliate(
     ]);
   }
   return codes;
-}
-
-/** A program's affiliates, newest applications first. */
-export async function listAffiliates(
-  db: Database,
-  input: { workspaceId: string; programId: string },
-): Promise<z.infer<typeof AffiliateJson>[]> {
-  const rows = await db
-    .select({ affiliate: affiliates, name: user.name, email: user.email })
-    .from(affiliates)
-    .innerJoin(user, eq(user.id, affiliates.userId))
-    .where(
-      and(
-        eq(affiliates.workspaceId, input.workspaceId),
-        eq(affiliates.programId, input.programId),
-      ),
-    )
-    .orderBy(desc(affiliates.appliedAt));
-  const codes = await codesByAffiliate(
-    db,
-    rows.map((row) => row.affiliate.id),
-  );
-  return rows.map(({ affiliate, name, email }) => ({
-    id: affiliate.id,
-    name,
-    email,
-    status: affiliate.status,
-    applicationNote: affiliate.applicationNote,
-    codes: codes.get(affiliate.id) ?? [],
-    appliedAt: affiliate.appliedAt.toISOString(),
-    decidedAt: affiliate.decidedAt?.toISOString() ?? null,
-  }));
 }
 
 /**
