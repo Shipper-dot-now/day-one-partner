@@ -8,6 +8,8 @@ not connect to the old platform's API or cancel its account.
 This flow accepts prepared records. It does not verify complete source extraction
 or preserve every source agreement. Read the [switching review](migration-review.md)
 for the source-specific gaps before planning a production cutover.
+Use the [manual testing checklist](migration-testing.md) and its sample exports
+to try the current flow in a disposable workspace.
 
 ## Prepare the switch
 
