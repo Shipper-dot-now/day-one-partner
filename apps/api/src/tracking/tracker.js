@@ -37,7 +37,7 @@
     const preferred = document.currentScript?.getAttribute(
       "data-referral-param",
     );
-    for (const name of preferred ? [preferred] : PARAMS) {
+    for (const name of preferred ? [preferred, "via"] : PARAMS) {
       const value = query.get(name);
       if (value && VALID_CODE.test(value)) return value;
     }

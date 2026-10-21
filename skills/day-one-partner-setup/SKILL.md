@@ -81,6 +81,15 @@ fallback. The program controls cookie duration and first/last-click behavior.
 If the click request fails or times out, it remembers the affiliate code for
 60 days. An unrecognized or unapproved code does not create a new referral.
 
+For a FirstPromoter migration, use the referral parameter shown in the import
+preview. Add `data-referral-param="deal"` to the script when the campaign uses
+`deal`, replacing that value for other campaigns. Set it on both marketing and
+app pages. With this attribute, the tracker reads the campaign parameter first,
+then the canonical `via` parameter used by new Day One Partner links. An
+unrelated `ref` value cannot override the campaign parameter.
+Verify an original exported link that contains both parameters, and check the
+recorded click's promoter before completing the switch.
+
 Cookies can span subdomains such as `example.com` and `app.example.com`.
 Unrelated domains cannot share this cookie. If marketing and checkout use
 unrelated domains, explicitly preserve the original referral query parameter

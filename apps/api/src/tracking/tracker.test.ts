@@ -29,6 +29,11 @@ describe("capturing the referral", () => {
         dataReferralParam: "deal",
       }).tracker.referral(),
     ).toBeNull();
+    expect(
+      browser("https://example.com/?via=new-partner", {
+        dataReferralParam: "deal",
+      }).tracker.referral(),
+    ).toBe("new-partner");
   });
 
   it("stores the code on the registrable domain so subdomains see it", () => {
