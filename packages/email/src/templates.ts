@@ -8,11 +8,17 @@ export type EmailCopy = {
   note: string;
 };
 
+/** Subjects are one line, whatever a user typed into a name. */
+const oneLine = (value: string) => value.replace(/[\r\n]/g, " ");
+
+const plural = (count: number, one: string, many: string) =>
+  count === 1 ? one : `${count} ${many}`;
+
 export function emailCopy(template: Email["template"]): EmailCopy {
   switch (template.kind) {
     case "affiliate-approved":
       return {
-        subject: `You're approved for ${template.programName.replace(/[\r\n]/g, " ")}`,
+        subject: `You're approved for ${oneLine(template.programName)}`,
         title: "Your application is approved",
         introduction: `Hi ${template.name}, you can now share your referral link for ${template.programName}.`,
         action: "View your referral link",
@@ -36,11 +42,43 @@ export function emailCopy(template: Email["template"]): EmailCopy {
       };
     case "invitation":
       return {
-        subject: `Join ${template.workspaceName.replace(/[\r\n]/g, " ")} on Day One Partner`,
+        subject: `Join ${oneLine(template.workspaceName)} on Day One Partner`,
         title: `Join ${template.workspaceName}`,
         introduction: `${template.inviterName} invited you to join ${template.workspaceName} on Day One Partner.`,
         action: "Accept invitation",
         note: "Sign in or create an account with this email address to accept the invitation.",
+      };
+    case "application-received":
+      return {
+        subject: `New application for ${oneLine(template.programName)}`,
+        title: `${template.applicantName} applied to ${template.programName}`,
+        introduction: `${template.applicantName} wants to promote ${template.programName}. Approve or reject the application from your affiliates list.`,
+        action: "Review the application",
+        note: "You get this email because you're an owner or admin of the workspace.",
+      };
+    case "commission-earned":
+      return {
+        subject: `You earned ${template.amount} from ${oneLine(template.programName)}`,
+        title: `You earned ${template.amount}`,
+        introduction: `Hi ${template.name}, ${plural(template.sales, "a customer you referred", "customers you referred")} just paid, earning you ${template.amount} from ${template.programName}. It becomes payable once the program's hold period ends.`,
+        action: "View your earnings",
+        note: "A commission goes down if the customer is refunded during the hold period.",
+      };
+    case "payout-sent":
+      return {
+        subject: `${oneLine(template.companyName)} sent you ${template.amount}`,
+        title: `You've been paid ${template.amount}`,
+        introduction: `Hi ${template.name}, ${template.companyName} has sent ${template.amount} to your ${template.method} account. It can take a few days to arrive.`,
+        action: "View your payments",
+        note: `If it hasn't arrived within a week, contact ${template.companyName}.`,
+      };
+    case "payouts-due":
+      return {
+        subject: `${plural(template.promoters, "A promoter is", "promoters are")} waiting to be paid`,
+        title: `${template.amount} is ready to pay`,
+        introduction: `${plural(template.promoters, "One promoter", "promoters")} in ${template.workspaceName} ${template.promoters === 1 ? "is" : "are"} owed ${template.amount} and ready to be paid.`,
+        action: "Open payouts",
+        note: "We remind you at most once a week while payouts are waiting.",
       };
   }
 }

@@ -10,6 +10,7 @@ import {
   commissionRuleOf,
   commissions,
   type Executor,
+  lockWorkspaceMoney,
   programs,
   promotionCodeAssignments,
   type Referral,
@@ -18,7 +19,6 @@ import {
 import { and, count, eq, min } from "drizzle-orm";
 import { reviewSale } from "./fraud.ts";
 import { addEntry } from "./ledger.ts";
-import { lockWorkspaceMoney } from "./lock.ts";
 
 /** A payment by a possibly-referred customer, from an invoice or Checkout. */
 export type Payment = {
@@ -178,6 +178,7 @@ export async function earnCommission(
 
   await addEntry(db, {
     workspaceId: input.workspaceId,
+    livemode: commission.livemode,
     affiliateId: commission.affiliateId,
     commissionId: commission.id,
     kind: "earned",

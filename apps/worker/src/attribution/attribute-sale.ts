@@ -3,11 +3,11 @@ import {
   affiliates,
   clicks,
   type Executor,
+  lockWorkspaceMoney,
   referralCodes,
   referrals,
 } from "@dop/db";
 import { and, eq } from "drizzle-orm";
-import { lockWorkspaceMoney } from "../commissions/lock.ts";
 import {
   type PromotionCreditInput,
   promotionCredit,

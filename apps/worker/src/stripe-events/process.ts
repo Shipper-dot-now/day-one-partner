@@ -1,6 +1,7 @@
 import {
   type Database,
   type Executor,
+  lockWorkspaceMoney,
   providerEvents,
   stripeConnections,
 } from "@dop/db";
@@ -8,7 +9,6 @@ import type { Logger } from "@dop/logger";
 import type { Stripe } from "@dop/stripe";
 import { and, eq } from "drizzle-orm";
 import { resolveEventDiscounts } from "../attribution/resolve-discounts.ts";
-import { lockWorkspaceMoney } from "../commissions/lock.ts";
 import { type EventHandler, stripeEventHandlers } from "./handlers.ts";
 
 export type ProcessOutcome = "processed" | "already_processed" | "missing";

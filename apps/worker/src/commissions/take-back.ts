@@ -4,11 +4,11 @@ import {
   commissions,
   type Executor,
   invoicePayments,
+  lockWorkspaceMoney,
 } from "@dop/db";
 import type { MoneyTakenBack } from "@dop/stripe";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { addEntry, commissionTotals, findEntry } from "./ledger.ts";
-import { lockWorkspaceMoney } from "./lock.ts";
 
 export type TakeBackInput = {
   workspaceId: string;
@@ -104,6 +104,7 @@ export async function takeBack(
   // stays right for any refund after it.
   await addEntry(db, {
     workspaceId: input.workspaceId,
+    livemode: commission.livemode,
     affiliateId: commission.affiliateId,
     commissionId: commission.id,
     kind: input.kind,
@@ -139,6 +140,7 @@ export async function reinstate(
   }
   const added = await addEntry(db, {
     workspaceId: input.workspaceId,
+    livemode: commission.livemode,
     affiliateId: commission.affiliateId,
     commissionId: commission.id,
     kind: reinstatedKind[input.kind],

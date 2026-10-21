@@ -14,8 +14,9 @@ import { useCommissionTotals } from "./queries";
 
 const columns = [
   { key: "pending", label: "Pending", hint: "Still within the refund window" },
-  { key: "due", label: "Due", hint: "Ready to pay out" },
+  { key: "due", label: "Due", hint: "Owed now, after earlier payouts" },
   { key: "held", label: "Held for review", hint: "Waiting for your decision" },
+  { key: "paid", label: "Paid out", hint: "Marked paid on the Payouts page" },
 ] as const;
 
 function total(
@@ -35,7 +36,7 @@ export function CommissionTotals({ workspaceId }: { workspaceId: string }) {
   const { data: totals, isPending } = useCommissionTotals(workspaceId);
   if (isPending || !totals) return <Skeleton className="h-28 w-full" />;
   return (
-    <div className="grid gap-4 sm:grid-cols-3">
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {columns.map((column) => (
         <Card key={column.key} size="sm">
           <CardHeader>

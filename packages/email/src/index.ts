@@ -6,6 +6,7 @@ export {
 export {
   type Email,
   type EmailTransport,
+  EXPIRING_KINDS,
   emailSchema,
   type Mailer,
   type RenderedEmail,

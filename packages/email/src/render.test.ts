@@ -94,3 +94,105 @@ it("renders approval without suggesting its portal link expires", () => {
   expect(email.text).not.toContain("This link expires");
   expect(email.text).toContain("https://app.example.test/portal");
 });
+
+describe("notifications", () => {
+  const portal = "https://app.example.test/portal";
+  const notifications: [Email["template"], string, string][] = [
+    [
+      {
+        kind: "application-received",
+        programName: "Acme Partners",
+        applicantName: "Ada Lovelace",
+        actionUrl: "https://app.example.test/workspaces/w1/affiliates",
+      },
+      "New application for Acme Partners",
+      "Ada Lovelace wants to promote Acme Partners.",
+    ],
+    [
+      {
+        kind: "commission-earned",
+        name: "Ada",
+        programName: "Acme Partners",
+        amount: "$9.80",
+        sales: 1,
+        actionUrl: portal,
+      },
+      "You earned $9.80 from Acme Partners",
+      "Hi Ada, a customer you referred just paid, earning you $9.80",
+    ],
+    [
+      {
+        kind: "commission-earned",
+        name: "Ada",
+        programName: "Acme Partners",
+        amount: "$29.40",
+        sales: 3,
+        actionUrl: portal,
+      },
+      "You earned $29.40 from Acme Partners",
+      "Hi Ada, 3 customers you referred just paid",
+    ],
+    [
+      {
+        kind: "payout-sent",
+        name: "Ada",
+        companyName: "Acme Analytics",
+        amount: "$120.00",
+        method: "PayPal",
+        actionUrl: portal,
+      },
+      "Acme Analytics sent you $120.00",
+      "has sent $120.00 to your PayPal account",
+    ],
+    [
+      {
+        kind: "payouts-due",
+        workspaceName: "Acme Analytics",
+        promoters: 1,
+        amount: "$120.00",
+        actionUrl: "https://app.example.test/workspaces/w1/payouts",
+      },
+      "A promoter is waiting to be paid",
+      "One promoter in Acme Analytics is owed $120.00",
+    ],
+    [
+      {
+        kind: "payouts-due",
+        workspaceName: "Acme Analytics",
+        promoters: 4,
+        amount: "$120.00 and €40.00",
+        actionUrl: "https://app.example.test/workspaces/w1/payouts",
+      },
+      "4 promoters are waiting to be paid",
+      "4 promoters in Acme Analytics are owed $120.00 and €40.00",
+    ],
+  ];
+
+  it.each(notifications)(
+    "renders %o without an expiry line",
+    (template, subject, introduction) => {
+      const email = renderEmail({ ...base, template });
+      expect(email.subject).toBe(subject);
+      expect(email.text).toContain(introduction);
+      expect(email.text).toContain(template.actionUrl);
+      expect(email.text).not.toContain("This link expires");
+      expect(email.html).not.toContain("This link expires");
+    },
+  );
+
+  it("keeps names from breaking subjects or markup", () => {
+    const email = renderEmail({
+      ...base,
+      template: {
+        kind: "payout-sent",
+        name: "Ada",
+        companyName: "Acme\r\nBcc: x <b>",
+        amount: "$1.00",
+        method: "Wise",
+        actionUrl: portal,
+      },
+    });
+    expect(email.subject).not.toMatch(/[\r\n]/);
+    expect(email.html).toContain("Bcc: x &lt;b&gt;");
+  });
+});

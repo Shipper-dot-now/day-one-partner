@@ -1,11 +1,12 @@
 import {
   affiliates,
   type Database,
+  lockWorkspaceMoney,
   promotionCodeAssignments,
   stripeConnections,
 } from "@dop/db";
 import { type Stripe, stripeErrorKind } from "@dop/stripe";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { AppDeps } from "../context.ts";
 
 export type AssignmentScope = {
@@ -53,9 +54,7 @@ export async function assignPromotionCode(
   if (!code.active || code.livemode !== scope.livemode)
     return { error: "promotion_code_inactive" } as const;
   return deps.db.transaction(async (tx) => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`money:${scope.workspaceId}`}, 0))`,
-    );
+    await lockWorkspaceMoney(tx, scope.workspaceId);
     const [affiliate] = await tx
       .select()
       .from(affiliates)
@@ -102,9 +101,7 @@ export function disableAssignment(
   assignmentId: string,
 ) {
   return db.transaction(async (tx) => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`money:${scope.workspaceId}`}, 0))`,
-    );
+    await lockWorkspaceMoney(tx, scope.workspaceId);
     const [assignment] = await tx
       .update(promotionCodeAssignments)
       .set({ disabledAt: new Date(Math.ceil(Date.now() / 1000) * 1000) })
