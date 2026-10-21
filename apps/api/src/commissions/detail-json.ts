@@ -1,0 +1,73 @@
+import type { Commission } from "@dop/db";
+import { z } from "@hono/zod-openapi";
+import { MoneyJson } from "../lib/money-json.ts";
+import { CommissionRuleJson } from "../programs/json.ts";
+import { CommissionJson } from "./json.ts";
+
+export const CommissionEntryJson = z
+  .object({
+    id: z.uuid(),
+    kind: z.enum([
+      "earned",
+      "refund",
+      "refund_reversed",
+      "dispute",
+      "dispute_reinstated",
+      "rejected",
+      "opening_balance",
+    ]),
+    amount: MoneyJson,
+    stripeAmount: z.union([MoneyJson, z.null()]),
+    stripeObjectId: z.string().nullable(),
+    stripeEventId: z.string().nullable(),
+    createdAt: z.iso.datetime(),
+  })
+  .openapi("CommissionEntry");
+
+export const CommissionDetailJson = z
+  .object({
+    commission: CommissionJson,
+    base: MoneyJson,
+    rule: z.union([CommissionRuleJson, z.null()]),
+    review: z
+      .object({
+        decision: z.enum(["approved", "rejected"]),
+        at: z.iso.datetime(),
+        by: z.object({ id: z.string(), name: z.string() }).nullable(),
+      })
+      .nullable(),
+    entries: z.array(CommissionEntryJson),
+  })
+  .openapi("CommissionDetail");
+
+/** Older/imported records may have no usable snapshot. Never use today's rule. */
+const RuleSnapshot = z.object({
+  reward: z.discriminatedUnion("type", [
+    z.object({
+      type: z.literal("percentage"),
+      basisPoints: z.int().min(1).max(10000),
+    }),
+    z.object({
+      type: z.literal("flat"),
+      amount: z.string().regex(/^[1-9]\d*$/),
+      currency: MoneyJson.shape.currency,
+    }),
+  ]),
+  duration: CommissionRuleJson.shape.duration,
+});
+
+export function storedRule(value: Commission["rule"]) {
+  const result = RuleSnapshot.safeParse(value);
+  if (!result.success) return null;
+  const { reward, duration } = result.data;
+  return {
+    reward:
+      reward.type === "flat"
+        ? {
+            type: reward.type,
+            amount: { amount: reward.amount, currency: reward.currency },
+          }
+        : reward,
+    duration,
+  };
+}

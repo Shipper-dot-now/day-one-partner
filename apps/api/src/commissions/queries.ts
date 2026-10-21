@@ -1,4 +1,3 @@
-import { commissionStatus } from "@dop/core";
 import {
   affiliates,
   commissions,
@@ -14,6 +13,7 @@ import type {
   CommissionTotalsJson,
   ReconciliationRunJson,
 } from "./json.ts";
+import { commissionToJson } from "./serialize.ts";
 import { statusSql } from "./status-sql.ts";
 
 /** Each commission's net: the sum of its ledger entries. */
@@ -26,11 +26,6 @@ const nets = (db: Database) =>
     .from(ledgerEntries)
     .groupBy(ledgerEntries.commissionId)
     .as("nets");
-
-const money = (amount: bigint | string, currency: string) => ({
-  amount: amount.toString(),
-  currency,
-});
 
 /**
  * Commissions after `before` in the list's order (newest payment first,
@@ -80,30 +75,16 @@ export async function listCommissions(
     .limit(input.limit);
   return rows.map(
     ({ commission: c, net: left, affiliateName, affiliateEmail }) => {
-      const remaining = BigInt(left ?? "0");
-      return {
-        id: c.id,
+      return commissionToJson({
+        commission: c,
+        net: BigInt(left ?? "0"),
         affiliate: {
           id: c.affiliateId,
           name: affiliateName,
           email: affiliateEmail,
         },
-        stripeCustomerId: c.stripeCustomerId,
-        stripeInvoiceId: c.stripeInvoiceId,
-        stripePaymentIntentId: c.stripePaymentIntentId,
-        sale: money(c.paidAmount, c.saleCurrency),
-        earned: money(c.amount, c.currency),
-        net: money(remaining, c.currency),
-        status: commissionStatus({
-          review: c.review,
-          net: remaining,
-          dueAt: c.dueAt,
-          now: input.now,
-        }),
-        reviewReason: c.reviewReason,
-        paidAt: c.paidAt.toISOString(),
-        dueAt: c.dueAt.toISOString(),
-      };
+        now: input.now,
+      });
     },
   );
 }

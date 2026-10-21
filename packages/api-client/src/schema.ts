@@ -1482,6 +1482,72 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/workspaces/{workspaceId}/commissions/{commissionId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The earned rule, sale and adjustment history of a commission */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          workspaceId: string;
+          commissionId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Commission details */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["CommissionDetail"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such workspace */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/workspaces/{workspaceId}/reconciliation": {
     parameters: {
       query?: never;
@@ -1945,6 +2011,41 @@ export interface components {
       pending: string;
       due: string;
       held: string;
+    };
+    CommissionDetail: {
+      commission: components["schemas"]["Commission"];
+      base: components["schemas"]["Money"];
+      rule: components["schemas"]["CommissionRule"] | null;
+      review: {
+        /** @enum {string} */
+        decision: "approved" | "rejected";
+        /** Format: date-time */
+        at: string;
+        by: {
+          id: string;
+          name: string;
+        } | null;
+      } | null;
+      entries: components["schemas"]["CommissionEntry"][];
+    };
+    CommissionEntry: {
+      /** Format: uuid */
+      id: string;
+      /** @enum {string} */
+      kind:
+        | "earned"
+        | "refund"
+        | "refund_reversed"
+        | "dispute"
+        | "dispute_reinstated"
+        | "rejected"
+        | "opening_balance";
+      amount: components["schemas"]["Money"];
+      stripeAmount: components["schemas"]["Money"] | null;
+      stripeObjectId: string | null;
+      stripeEventId: string | null;
+      /** Format: date-time */
+      createdAt: string;
     };
     ReconciliationRun: {
       /** @enum {string} */

@@ -60,5 +60,7 @@ test("companies search, filter, page and review affiliates", async ({
   await page.getByLabel("Search affiliates").fill("");
   await page.getByLabel("Affiliate status").selectOption("all");
   await expect(page.getByText("52 matching", { exact: false })).toBeVisible();
-  await expect(page.getByText("Search Partner 1", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Search Partner 1", { exact: true }),
+  ).toBeVisible();
 });

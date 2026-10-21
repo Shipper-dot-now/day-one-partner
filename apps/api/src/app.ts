@@ -8,6 +8,7 @@ import type { AppDeps, AppEnv } from "./context.ts";
 import { requestLogger } from "./middleware/request-logger.ts";
 import { affiliateRoutes } from "./routes/affiliates.ts";
 import { authProviderRoutes } from "./routes/auth-providers.ts";
+import { commissionDetailRoutes } from "./routes/commission-detail.ts";
 import { commissionRoutes } from "./routes/commissions.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { joinRoutes } from "./routes/join.ts";
@@ -57,6 +58,7 @@ export function createApp(deps: AppDeps) {
   app.route("/", statsRoutes(deps));
   app.route("/", setupCheckRoutes(deps));
   app.route("/", commissionRoutes(deps));
+  app.route("/", commissionDetailRoutes(deps));
   app.route("/", reconciliationRoutes(deps));
   app.route("/", joinRoutes(deps));
   app.route("/", stripeWebhookRoutes(deps));

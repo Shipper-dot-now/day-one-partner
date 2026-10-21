@@ -704,6 +704,113 @@
         },
         "required": ["currency", "pending", "due", "held"]
       },
+      "CommissionDetail": {
+        "type": "object",
+        "properties": {
+          "commission": {
+            "$ref": "#/components/schemas/Commission"
+          },
+          "base": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CommissionRule"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "review": {
+            "type": ["object", "null"],
+            "properties": {
+              "decision": {
+                "type": "string",
+                "enum": ["approved", "rejected"]
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "by": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "name"]
+              }
+            },
+            "required": ["decision", "at", "by"]
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommissionEntry"
+            }
+          }
+        },
+        "required": ["commission", "base", "rule", "review", "entries"]
+      },
+      "CommissionEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "earned",
+              "refund",
+              "refund_reversed",
+              "dispute",
+              "dispute_reinstated",
+              "rejected",
+              "opening_balance"
+            ]
+          },
+          "amount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "stripeAmount": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stripeObjectId": {
+            "type": ["string", "null"]
+          },
+          "stripeEventId": {
+            "type": ["string", "null"]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "amount",
+          "stripeAmount",
+          "stripeObjectId",
+          "stripeEventId",
+          "createdAt"
+        ]
+      },
       "ReconciliationRun": {
         "type": "object",
         "properties": {
@@ -2450,6 +2557,73 @@
           },
           "409": {
             "description": "The commission isn't held for review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/commissions/{commissionId}": {
+      "get": {
+        "summary": "The earned rule, sale and adjustment history of a commission",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "commissionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Commission details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommissionDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
             "content": {
               "application/json": {
                 "schema": {
