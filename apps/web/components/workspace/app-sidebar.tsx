@@ -2,6 +2,7 @@
 
 import {
   BanknoteIcon,
+  ChartColumnIcon,
   CodeIcon,
   CreditCardIcon,
   GiftIcon,
@@ -41,6 +42,7 @@ const setup: NavItem[] = [
 ];
 
 const program: NavItem[] = [
+  { title: "Stats", path: "/stats", icon: ChartColumnIcon },
   { title: "Affiliates", path: "/affiliates", icon: UsersRoundIcon },
   { title: "Commissions", path: "/commissions", icon: HandCoinsIcon },
   { title: "Refer-a-friend", path: "/refer-a-friend", icon: GiftIcon },

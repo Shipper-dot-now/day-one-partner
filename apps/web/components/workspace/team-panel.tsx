@@ -1,12 +1,6 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { MailIcon } from "lucide-react";
-import { toast } from "sonner";
 import { FormError } from "@/components/form/form-parts";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -15,54 +9,20 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { authClient, unwrap } from "@/lib/auth-client";
+import { authClient } from "@/lib/auth-client";
 import { InviteForm } from "./invite-form";
-import { queryKeys, useCanManage, useWorkspace } from "./queries";
+import { useCanManage, useWorkspace } from "./queries";
+import { currentInvitations, TeamInvitation } from "./team-invitation";
 import { TeamMember } from "./team-member";
-
-function Row({
-  title,
-  subtitle,
-  children,
-}: {
-  title: string;
-  subtitle?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <li className="flex items-center gap-3 py-3">
-      <Avatar className="size-9">
-        <AvatarFallback>{title.slice(0, 1).toUpperCase()}</AvatarFallback>
-      </Avatar>
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-medium text-sm">{title}</p>
-        {subtitle && (
-          <p className="truncate text-muted-foreground text-sm">{subtitle}</p>
-        )}
-      </div>
-      {children}
-    </li>
-  );
-}
 
 export function TeamPanel({ workspaceId }: { workspaceId: string }) {
   const { data: workspace, isPending, error } = useWorkspace(workspaceId);
   const canManage = useCanManage(workspaceId);
   const { data: session } = authClient.useSession();
-  const queryClient = useQueryClient();
-  const cancel = useMutation({
-    mutationFn: (invitationId: string) =>
-      unwrap(authClient.organization.cancelInvitation({ invitationId })),
-    onSuccess: () =>
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.workspace(workspaceId),
-      }),
-    onError: () => toast.error("Couldn't cancel the invitation."),
-  });
 
   if (error) return <FormError error={error} />;
   if (isPending || !workspace) return <Skeleton className="h-64 w-full" />;
-  const pending = workspace.invitations.filter((i) => i.status === "pending");
+  const pending = currentInvitations(workspace.invitations);
   const viewer = workspace.members.find(
     (member) => member.userId === session?.user.id,
   );
@@ -100,25 +60,13 @@ export function TeamPanel({ workspaceId }: { workspaceId: string }) {
               />
             ))}
             {pending.map((invitation) => (
-              <Row
+              <TeamInvitation
                 key={invitation.id}
-                title={invitation.email}
-                subtitle="Invitation sent"
-              >
-                <Badge variant="outline">
-                  <MailIcon />
-                  Pending
-                </Badge>
-                {canManage && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => cancel.mutate(invitation.id)}
-                  >
-                    Cancel
-                  </Button>
-                )}
-              </Row>
+                workspaceId={workspaceId}
+                invitation={invitation}
+                canManage={canManage}
+                isOwner={viewer?.role === "owner"}
+              />
             ))}
           </ul>
         </CardContent>

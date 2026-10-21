@@ -2,6 +2,7 @@ import { OpenAPIHono } from "@hono/zod-openapi";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import { requestId } from "hono/request-id";
+import { handleAuthRequest } from "./auth/handler.ts";
 import { session } from "./auth/middleware.ts";
 import type { AppDeps, AppEnv } from "./context.ts";
 import { requestLogger } from "./middleware/request-logger.ts";
@@ -13,9 +14,11 @@ import { embedInvitationRoutes } from "./routes/embed-invitations.ts";
 import { embedSettingsRoutes } from "./routes/embed-settings.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { joinRoutes } from "./routes/join.ts";
+import { postRoutes } from "./routes/posts.ts";
 import { programRoutes } from "./routes/programs.ts";
 import { reconciliationRoutes } from "./routes/reconciliation.ts";
 import { setupCheckRoutes } from "./routes/setup-check.ts";
+import { statsRoutes } from "./routes/stats.ts";
 import { stripeConnectRoutes } from "./routes/stripe-connect.ts";
 import { stripeDisconnectRoutes } from "./routes/stripe-disconnect.ts";
 import { stripeKeyRoutes } from "./routes/stripe-key.ts";
@@ -40,7 +43,7 @@ export function createApp(deps: AppDeps) {
   app.use("/api/auth/*", dashboard);
   app.use("/v1/workspaces/*", dashboard);
 
-  app.all("/api/auth/*", (c) => auth.handler(c.req.raw));
+  app.all("/api/auth/*", (c) => handleAuthRequest(auth, c.req.raw));
   app.use("/v1/workspaces/*", session(auth));
   app.use("/v1/stripe/*", session(auth));
   app.use("/v1/programs/*", session(auth));
@@ -56,6 +59,8 @@ export function createApp(deps: AppDeps) {
   app.route("/", embedSettingsRoutes(deps));
   app.route("/", embedRoutes(deps));
   app.route("/", embedInvitationRoutes(deps));
+  app.route("/", postRoutes(deps));
+  app.route("/", statsRoutes(deps));
   app.route("/", setupCheckRoutes(deps));
   app.route("/", commissionRoutes(deps));
   app.route("/", reconciliationRoutes(deps));
