@@ -70,7 +70,7 @@ test("a visit through an affiliate link is recorded and handed to Stripe", async
 
   // The company's own site, with our script and a Stripe Payment Link.
   const site = await companySite(workspaceId);
-  for (const parameter of ["via", "ref", "fpr"]) {
+  for (const parameter of ["via", "ref", "fpr", "deal"]) {
     const visitorContext = await browser.newContext();
     const visitor = await visitorContext.newPage();
     await visitor.goto(`${site.url}/pricing?${parameter}=ada-lovelace`);

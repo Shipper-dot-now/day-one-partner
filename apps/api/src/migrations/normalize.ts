@@ -7,6 +7,7 @@ import {
   MigrationSource,
 } from "./json.ts";
 import { MigrationConflict } from "./records.ts";
+import { type Getter, normalizePromoter, text } from "./source-promoters.ts";
 
 export const NormalizeInput = z
   .object({
@@ -47,11 +48,15 @@ export function parseExport(
       headers.some((header) => !header)
     )
       throw new Error("Invalid headers");
-    if (values.length > 500) throw new Error("Too many rows");
+    if (values.length > 500)
+      throw new MigrationConflict(
+        `Export has ${values.length} records. Split it into batches of at most 500 records, keeping the same source account and cutover.`,
+      );
     return values.map((row) =>
       Object.fromEntries(headers.map((header, index) => [header, row[index]])),
     );
-  } catch {
+  } catch (error) {
+    if (error instanceof MigrationConflict) throw error;
     throw new MigrationConflict(
       "Use a valid CSV with unique headers or a JSON array, with at most 500 records.",
     );
@@ -59,6 +64,8 @@ export function parseExport(
 }
 function value(row: ExportRow, paths: string[]): unknown {
   for (const path of paths) {
+    if (Object.hasOwn(row, path) && row[path] !== "" && row[path] != null)
+      return row[path];
     let current: unknown = row;
     for (const key of path.split("."))
       current = Row.safeParse(current).data?.[key];
@@ -67,31 +74,6 @@ function value(row: ExportRow, paths: string[]): unknown {
   }
   return undefined;
 }
-function text(input: unknown): string | undefined {
-  if (typeof input === "string") return input.trim();
-  if (typeof input === "number" && Number.isSafeInteger(input))
-    return input.toString();
-  return undefined;
-}
-function list(input: unknown): string[] {
-  if (Array.isArray(input)) return z.array(z.string()).parse(input);
-  return (
-    text(input)
-      ?.split("|")
-      .map((part) => part.trim())
-      .filter(Boolean) ?? []
-  );
-}
-const statuses: Record<string, string> = {
-  active: "approved",
-  accepted: "approved",
-  approved: "approved",
-  pending: "pending",
-  rejected: "rejected",
-  disabled: "suspended",
-  suspicious: "suspended",
-  suspended: "suspended",
-};
 export function normalizeExport(input: z.infer<typeof NormalizeInput>) {
   const output: z.infer<typeof NormalizedExport> = {
     promoters: [],
@@ -107,7 +89,7 @@ export function normalizeExport(input: z.infer<typeof NormalizeInput>) {
           input.mapping[field] ? [input.mapping[field]] : [field, ...aliases],
         );
       if (input.kind === "promoters")
-        output.promoters.push(normalizePromoter(row, get));
+        output.promoters.push(normalizePromoter(row, get, input.source));
       if (input.kind === "customers")
         output.customers.push(normalizeCustomer(get));
       if (input.kind === "balances")
@@ -128,38 +110,15 @@ export function normalizeExport(input: z.infer<typeof NormalizeInput>) {
             currency: text(get("currency", [])),
           }),
         );
-    } catch {
+    } catch (error) {
+      if (error instanceof MigrationConflict)
+        throw new MigrationConflict(`Row ${index + 1}: ${error.message}`);
       throw new MigrationConflict(
         `Row ${index + 1}: missing or invalid ${input.kind} fields. Map columns explicitly; balances must be integer minor units and customer commission history must be supplied.`,
       );
     }
   }
   return output;
-}
-type Getter = (field: string, aliases: string[]) => unknown;
-function normalizePromoter(row: ExportRow, get: Getter) {
-  const links = z
-    .array(
-      z.object({ token: z.string().optional(), url: z.string().optional() }),
-    )
-    .safeParse(row.links);
-  const codes = get("codes", ["referral_code", "ref_id", "token"]);
-  const urls = get("links", ["referral_link", "referral_url"]);
-  return ImportPromoter.parse({
-    id: text(get("id", ["promoter_id", "affiliate_id", "partner_id"])),
-    email: text(get("email", [])),
-    name:
-      text(get("name", [])) ??
-      [text(row.first_name), text(row.last_name)].filter(Boolean).join(" "),
-    status: statuses[text(get("status", ["state"])) ?? ""],
-    codes:
-      codes === undefined && links.success
-        ? links.data.flatMap((link) => (link.token ? [link.token] : []))
-        : list(codes),
-    links: links.success
-      ? links.data.flatMap((link) => (link.url ? [link.url] : []))
-      : list(urls),
-  });
 }
 function normalizeCustomer(get: Getter) {
   const firstPaidAt = text(get("firstPaidAt", ["first_paid_at"]));

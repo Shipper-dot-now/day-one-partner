@@ -75,7 +75,7 @@ Preserve `data-key` on the actual external script element; the tracker reads
 Allow the Day One Partner origin in the site's CSP `script-src` and
 `connect-src` policies if those policies restrict it.
 
-The script recognizes `?ref=CODE`, `?via=CODE` and `?fpr=CODE`. It records the
+The script recognizes `?ref=CODE`, `?via=CODE`, `?fpr=CODE` and `?deal=CODE`. It records the
 click, then stores a click UUID in the first-party `dop_ref` cookie with localStorage as a
 fallback. The program controls cookie duration and first/last-click behavior.
 If the click request fails or times out, it remembers the affiliate code for

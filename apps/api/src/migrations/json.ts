@@ -11,8 +11,8 @@ const date = z.iso.datetime({ offset: true });
 const code = z
   .string()
   .regex(
-    /^[a-z0-9][a-z0-9_-]{1,31}$/,
-    "Use an existing lowercase referral code of 2 to 32 characters.",
+    /^[a-z0-9_-]{1,32}$/,
+    "Use an existing lowercase referral code of 1 to 32 letters, numbers, underscores or hyphens.",
   );
 export const ImportPromoter = z
   .object({
@@ -30,7 +30,7 @@ export const ImportPromoter = z
             ["http:", "https:"].includes(new URL(value).protocol),
           ),
       )
-      .max(20)
+      .max(100)
       .default([]),
   })
   .strict()

@@ -41,7 +41,11 @@ describe("parseReferralToken", () => {
     });
   });
 
-  it.each([null, undefined, "", "   ", "a", "not a code!"])(
+  it.each(["a", "-ada", "_ada"])("reads legacy imported code %j", (code) => {
+    expect(parseReferralToken(code)).toEqual({ kind: "code", code });
+  });
+
+  it.each([null, undefined, "", "   ", "not a code!"])(
     "ignores %j",
     (value) => {
       expect(parseReferralToken(value)).toBeNull();
