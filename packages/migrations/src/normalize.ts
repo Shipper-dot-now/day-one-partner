@@ -118,7 +118,7 @@ export function normalizeExportRow(
         data: normalizePromoter(row, get, input.source),
       };
     if (input.kind === "customers")
-      return { kind: "customers", data: normalizeCustomer(get) };
+      return { kind: "customers", data: normalizeCustomer(get, input.source) };
     return {
       kind: "balances",
       data: ImportBalance.parse({
@@ -141,8 +141,11 @@ export function normalizeExportRow(
     );
   }
 }
-function normalizeCustomer(get: Getter) {
-  const firstPaidAt = text(get("firstPaidAt", ["first_paid_at"]));
+function normalizeCustomer(
+  get: Getter,
+  source: z.infer<typeof MigrationSource>,
+) {
+  const firstPaidAt = exportDate(get("firstPaidAt", ["first_paid_at"]));
   const count = text(get("commissionedPayments", ["commissioned_payments"]));
   return ImportCustomer.parse({
     id: text(get("id", ["referral_id", "customer_id"])),
@@ -154,10 +157,23 @@ function normalizeCustomer(get: Getter) {
         "partner_id",
       ]),
     ),
-    stripeCustomerId: text(get("stripeCustomerId", ["stripe_customer_id"])),
-    referredAt: text(get("referredAt", ["referred_at", "created_at"])),
+    stripeCustomerId: text(
+      get(
+        "stripeCustomerId",
+        source === "firstpromoter"
+          ? ["stripe_customer_id", "uid"]
+          : ["stripe_customer_id"],
+      ),
+    ),
+    referredAt: exportDate(get("referredAt", ["referred_at", "created_at"])),
     firstPaidAt: firstPaidAt ?? null,
     commissionedPayments:
       count && /^[0-9]+$/.test(count) ? Number(count) : undefined,
   });
+}
+function exportDate(input: unknown) {
+  return text(input)?.replace(
+    /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) UTC$/,
+    "$1T$2Z",
+  );
 }

@@ -6039,6 +6039,16 @@
               }
             }
           },
+          "413": {
+            "description": "Import configuration too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Background import unavailable",
             "content": {
@@ -6116,6 +6126,16 @@
           },
           "409": {
             "description": "Import conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Import configuration too large",
             "content": {
               "application/json": {
                 "schema": {
@@ -6203,6 +6223,16 @@
           },
           "409": {
             "description": "Import conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Import configuration too large",
             "content": {
               "application/json": {
                 "schema": {
@@ -6308,6 +6338,16 @@
               }
             }
           },
+          "413": {
+            "description": "Import configuration too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Background import unavailable",
             "content": {
@@ -6387,6 +6427,16 @@
           },
           "409": {
             "description": "Import conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Import configuration too large",
             "content": {
               "application/json": {
                 "schema": {
@@ -6484,6 +6534,16 @@
           },
           "409": {
             "description": "Import conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Import configuration too large",
             "content": {
               "application/json": {
                 "schema": {

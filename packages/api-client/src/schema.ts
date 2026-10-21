@@ -3842,6 +3842,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description Import configuration too large */
+        413: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Background import unavailable */
         500: {
           headers: {
@@ -3908,6 +3917,15 @@ export interface paths {
         };
         /** @description Import conflict */
         409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Import configuration too large */
+        413: {
           headers: {
             [name: string]: unknown;
           };
@@ -3990,6 +4008,15 @@ export interface paths {
         };
         /** @description Import conflict */
         409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Import configuration too large */
+        413: {
           headers: {
             [name: string]: unknown;
           };
@@ -4087,6 +4114,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description Import configuration too large */
+        413: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Background import unavailable */
         500: {
           headers: {
@@ -4164,6 +4200,15 @@ export interface paths {
         };
         /** @description Import conflict */
         409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Import configuration too large */
+        413: {
           headers: {
             [name: string]: unknown;
           };
@@ -4252,6 +4297,15 @@ export interface paths {
         };
         /** @description Import conflict */
         409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Import configuration too large */
+        413: {
           headers: {
             [name: string]: unknown;
           };

@@ -13,6 +13,7 @@ const params = z.object({ workspaceId: z.string().min(1), importId: z.uuid() });
 const errors = {
   ...workspaceErrors,
   409: errorResponse("Import conflict"),
+  413: errorResponse("Import configuration too large"),
   500: errorResponse("Background import unavailable"),
 };
 const response = {

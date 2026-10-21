@@ -189,4 +189,42 @@ describe("native exports observed in Rewardful and FirstPromoter", () => {
       }),
     ).toThrow();
   });
+  it("reads explicit UTC source dates and accepts a FirstPromoter UID only when it is a Stripe customer ID", () => {
+    const result = normalizeExport({
+      ...base,
+      source: "firstpromoter",
+      kind: "customers",
+      content: csv({
+        id: "r1",
+        promoter_id: "p1",
+        uid: "cus_verified",
+        created_at: "2025-01-01 12:30:00 UTC",
+        first_paid_at: "",
+        commissioned_payments: "0",
+      }),
+    });
+    expect(result.customers[0]).toMatchObject({
+      stripeCustomerId: "cus_verified",
+      referredAt: "2025-01-01T12:30:00Z",
+      firstPaidAt: null,
+      commissionedPayments: 0,
+    });
+  });
+  it("does not guess a timezone for a source customer date", () => {
+    expect(() =>
+      normalizeExport({
+        ...base,
+        source: "firstpromoter",
+        kind: "customers",
+        content: csv({
+          id: "r1",
+          promoter_id: "p1",
+          uid: "cus_verified",
+          created_at: "2025-01-01 12:30:00",
+          first_paid_at: "",
+          commissioned_payments: "0",
+        }),
+      }),
+    ).toThrow("referredAt");
+  });
 });

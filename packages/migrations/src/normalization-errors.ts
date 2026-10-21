@@ -67,7 +67,7 @@ export function rowValidationMessage(input: {
           )
           .map((field) => `${field} (${advice[field]})`)
       : [];
-  const details = fields.length ? `: ${fields.join("; ")}` : ".";
+  const details = fields.length ? `: ${fields.join("; ")}.` : ".";
   const history =
     input.kind === "customers"
       ? " Customer commission history must be supplied; first payment date and prior commission count must agree."
