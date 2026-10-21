@@ -6,10 +6,9 @@ Rewardful, FirstPromoter or Dub. Imports use CSV files or JSON arrays. They do
 not connect to the old platform's API or cancel its account.
 
 This flow accepts prepared records. It does not verify complete source extraction
-or preserve every source agreement. Read the [switching review](migration-review.md)
-for the source-specific gaps before planning a production cutover.
-Use the [manual testing checklist](migration-testing.md) and its sample exports
-to try the current flow in a disposable workspace.
+or preserve every source agreement. Pending or held commissions, split rewards,
+source expiry rules and refunds against imported balances require separate
+review before a production cutover. Use a disposable workspace to rehearse.
 
 ## Prepare the switch
 
