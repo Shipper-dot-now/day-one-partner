@@ -110,7 +110,7 @@ export function EmbedView({ slug }: { slug: string }) {
     <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-8 px-4 py-8 sm:px-6">
       {message && <Notice>{message}</Notice>}
       {!message && !ready && <Skeleton className="h-72 w-full rounded-xl" />}
-      {membership.data && pass.data && (
+      {!message && membership.data && pass.data && (
         <Referral membership={membership.data} pass={pass.data.pass} />
       )}
       <footer className="mt-auto pt-4 text-center text-muted-foreground text-xs">

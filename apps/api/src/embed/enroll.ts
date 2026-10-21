@@ -15,6 +15,7 @@ import {
 } from "../programs/approval-email.ts";
 import { reserveCode } from "../programs/enrollment.ts";
 import type { Customer } from "./customer-token.ts";
+import { awaitingConsent } from "./invitations.ts";
 
 type Account = { id: string; name: string };
 
@@ -39,9 +40,10 @@ async function accountFor(
     );
     return { account, created: true };
   } catch (error) {
-    // Another tab created it a moment ago; use theirs.
+    // Someone created it a moment ago: another tab, but just as well its
+    // real owner or another company. Not ours, so linking waits for a yes.
     const raced = await internalAdapter.findUserByEmail(customer.email);
-    if (raced) return { account: raced.user, created: true };
+    if (raced) return { account: raced.user, created: false };
     throw error;
   }
 }
@@ -117,7 +119,13 @@ async function approvedMembership(
       and(eq(affiliates.programId, program.id), eq(affiliates.userId, user.id)),
     );
   if (!current) throw new Error("Membership vanished during enrollment");
-  return { affiliate: current, joinedBefore: true };
+  // Joined before only if they joined themselves (or accepted): a company
+  // that created it unasked mustn't get it confirmed by sending a new id.
+  const [unasked] = await tx
+    .select({ id: affiliates.id })
+    .from(affiliates)
+    .where(and(eq(affiliates.id, current.id), awaitingConsent(tx)));
+  return { affiliate: current, joinedBefore: !unasked };
 }
 
 /**

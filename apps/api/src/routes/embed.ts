@@ -2,7 +2,7 @@ import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import type { AppDeps, AppEnv } from "../context.ts";
 import { verifyCustomerToken } from "../embed/customer-token.ts";
 import { enrollCustomer } from "../embed/enroll.ts";
-import { issuePass, PASS_TTL_SECONDS, readPass } from "../embed/pass.ts";
+import { issuePass, PASS_TTL_SECONDS, requirePass } from "../embed/pass.ts";
 import { embedSecretFor } from "../embed/secret.ts";
 import { errorResponse } from "../lib/openapi.ts";
 import { MembershipJson } from "../programs/json.ts";
@@ -51,6 +51,7 @@ export function embedRoutes(deps: AppDeps) {
     method: "get",
     path: "/v1/embed/membership",
     summary: "The embedded customer's links, posts and earnings",
+    middleware: [requirePass(db, stateSigner)] as const,
     request: { headers: z.object({ authorization: z.string().optional() }) },
     responses: {
       200: { description: "Their membership", content: json(MembershipJson) },
@@ -90,11 +91,7 @@ export function embedRoutes(deps: AppDeps) {
       return c.json({ pass, expiresAt: expiresAt.toISOString() }, 200);
     })
     .openapi(membership, async (c) => {
-      const pass = await readPass(db, {
-        signer: stateSigner,
-        header: c.req.header("authorization"),
-      });
-      if (!pass) return c.json({ error: "pass_invalid" }, 401);
+      const pass = c.get("pass");
       const [mine] = await listMemberships(db, {
         userId: pass.userId,
         affiliateId: pass.affiliateId,

@@ -1,6 +1,14 @@
+import { createApiClient } from "@dop/api-client";
 import { NextResponse } from "next/server";
 
-const apiOrigin = process.env.API_INTERNAL_URL ?? "http://localhost:3001";
+/** Server-side, like next.config.ts's rewrites: straight to the API. */
+const api = createApiClient({
+  baseUrl: process.env.API_INTERNAL_URL ?? "http://localhost:3001",
+});
+
+/** Websites change rarely; don't ask the API on every page load. */
+const CACHE_MS = 60_000;
+const cache = new Map<string, { origins: string[]; until: number }>();
 
 /**
  * Where the company's site and app live: the website's domain without
@@ -21,18 +29,20 @@ function siteOrigins(websiteUrl: string): string[] {
   }
 }
 
-/** The program's website, from the public sign-up endpoint; null if none. */
-async function websiteOf(slug: string): Promise<string | null> {
+/** The origins allowed to frame a program's page; empty if there's none. */
+async function framingOrigins(slug: string): Promise<string[]> {
+  const cached = cache.get(slug);
+  if (cached && cached.until > Date.now()) return cached.origins;
   try {
-    const res = await fetch(
-      `${apiOrigin}/v1/programs/${encodeURIComponent(slug)}`,
-      { cache: "no-store" },
-    );
-    if (!res.ok) return null;
-    const body = (await res.json()) as { websiteUrl?: unknown };
-    return typeof body.websiteUrl === "string" ? body.websiteUrl : null;
+    const { data } = await api.GET("/v1/programs/{slug}", {
+      params: { path: { slug } },
+    });
+    const origins = data ? siteOrigins(data.websiteUrl) : [];
+    cache.set(slug, { origins, until: Date.now() + CACHE_MS });
+    return origins;
   } catch {
-    return null;
+    // API unreachable: refuse framing now, but don't remember the failure.
+    return [];
   }
 }
 
@@ -42,9 +52,8 @@ async function websiteOf(slug: string): Promise<string | null> {
  * address carries the customer's token.
  */
 export async function embedResponse(pathname: string): Promise<NextResponse> {
-  const slug = pathname.split("/")[2] ?? "";
-  const website = slug ? await websiteOf(slug) : null;
-  const ancestors = website ? siteOrigins(website) : [];
+  const slug = decodeURIComponent(pathname.split("/")[2] ?? "");
+  const ancestors = slug ? await framingOrigins(slug) : [];
   const response = NextResponse.next();
   response.headers.set(
     "Content-Security-Policy",

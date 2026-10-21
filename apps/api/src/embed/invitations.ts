@@ -1,6 +1,7 @@
 import {
   affiliates,
   type Database,
+  type Executor,
   embedIdentities,
   organization,
   programs,
@@ -21,7 +22,7 @@ import {
  * account's email, and its owner hasn't accepted yet. Such memberships stay
  * out of the portal until they do.
  */
-export function awaitingConsent(db: Database): SQL {
+export function awaitingConsent(db: Executor): SQL {
   const linked = (confirmed: boolean) =>
     db
       .select({ id: embedIdentities.id })
@@ -40,7 +41,7 @@ export function awaitingConsent(db: Database): SQL {
 }
 
 /** Visible in the owner's portal: everything not waiting for their yes. */
-export function visibleToOwner(db: Database): SQL {
+export function visibleToOwner(db: Executor): SQL {
   return not(awaitingConsent(db));
 }
 
@@ -64,7 +65,14 @@ export async function listInvitations(
     .from(affiliates)
     .innerJoin(programs, eq(programs.id, affiliates.programId))
     .innerJoin(organization, eq(organization.id, affiliates.workspaceId))
-    .where(and(eq(affiliates.userId, userId), awaitingConsent(db)));
+    .where(
+      and(
+        eq(affiliates.userId, userId),
+        // A company that has since rejected or suspended them isn't inviting.
+        eq(affiliates.status, "approved"),
+        awaitingConsent(db),
+      ),
+    );
 }
 
 /** The user agrees to the link; false if there was nothing to accept. */
@@ -79,6 +87,7 @@ export async function acceptInvitation(
       and(
         eq(affiliates.id, input.affiliateId),
         eq(affiliates.userId, input.userId),
+        eq(affiliates.status, "approved"),
       ),
     );
   if (!mine) return false;

@@ -13,7 +13,7 @@ export function takeToken(): string | null {
   const token = url.searchParams.get("token");
   if (token) {
     url.searchParams.delete("token");
-    window.history.replaceState(null, "", url.pathname + url.search);
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
   }
   return token;
 }

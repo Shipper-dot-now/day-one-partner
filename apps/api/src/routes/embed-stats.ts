@@ -1,6 +1,6 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import type { AppDeps, AppEnv } from "../context.ts";
-import { readPass } from "../embed/pass.ts";
+import { requirePass } from "../embed/pass.ts";
 import { errorResponse } from "../lib/openapi.ts";
 import { AffiliateOwnStatsJson, StatsQueryJson } from "../stats/json.ts";
 import { prepareStats, statsSummary } from "../stats/summary.ts";
@@ -11,6 +11,7 @@ export function embedStatsRoutes({ db, stateSigner, stripe }: AppDeps) {
     method: "get",
     path: "/v1/embed/stats",
     summary: "The embedded customer's own stats",
+    middleware: [requirePass(db, stateSigner)] as const,
     request: {
       headers: z.object({ authorization: z.string().optional() }),
       query: StatsQueryJson,
@@ -25,11 +26,7 @@ export function embedStatsRoutes({ db, stateSigner, stripe }: AppDeps) {
   });
 
   return new OpenAPIHono<AppEnv>().openapi(stats, async (c) => {
-    const pass = await readPass(db, {
-      signer: stateSigner,
-      header: c.req.header("authorization"),
-    });
-    if (!pass) return c.json({ error: "pass_invalid" }, 401);
+    const pass = c.get("pass");
     const body = await statsSummary(
       db,
       prepareStats({

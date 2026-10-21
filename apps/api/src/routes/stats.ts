@@ -3,6 +3,7 @@ import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { and, eq } from "drizzle-orm";
 import { requireUser, requireWorkspace } from "../auth/middleware.ts";
 import type { AppDeps, AppEnv } from "../context.ts";
+import { visibleToOwner } from "../embed/invitations.ts";
 import { errorResponse, workspaceErrors } from "../lib/openapi.ts";
 import {
   AffiliateOwnStatsJson,
@@ -74,6 +75,7 @@ export function statsRoutes({ db, stripe }: AppDeps) {
           and(
             eq(affiliates.id, affiliateId),
             eq(affiliates.userId, c.get("session").user.id),
+            visibleToOwner(db),
           ),
         );
       if (!mine) return c.json({ error: "membership_not_found" }, 404);

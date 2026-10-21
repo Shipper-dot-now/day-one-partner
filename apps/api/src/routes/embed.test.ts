@@ -32,7 +32,7 @@ async function company(approval: "auto" | "manual" = "manual") {
     )
   ).json()) as { id: string; slug: string };
   const settings = `/v1/workspaces/${workspaceId}/programs/${program.id}/embed`;
-  return { cookie, program, settings };
+  return { cookie, workspaceId, program, settings };
 }
 
 type Company = Awaited<ReturnType<typeof company>>;
@@ -241,6 +241,43 @@ describe("an existing account named by a company's app", () => {
     );
     expect(accepted.status).toBe(204);
     expect(await portal(owner)).toHaveLength(1);
+    expect(await invitations(owner)).toEqual([]);
+  });
+
+  it("isn't confirmed by the company sending another customer id", async () => {
+    const owner = await signUp(t.app, "jane@example.com", "Jane");
+    const c = await company();
+    const secret = await rotate(c);
+    await session(c.program.slug, await customerToken(secret));
+    await session(
+      c.program.slug,
+      await customerToken(secret, { sub: "cus_2", email: "jane@example.com" }),
+    );
+    expect(await portal(owner)).toEqual([]);
+    expect(await invitations(owner)).toHaveLength(1);
+  });
+
+  it("keeps its stats private until accepted", async () => {
+    const owner = await signUp(t.app, "jane@example.com", "Jane");
+    const c = await company();
+    await session(c.program.slug, await customerToken(await rotate(c)));
+    const [row] = await t.deps.db.select().from(affiliates);
+    const res = await t.app.request(
+      `/v1/me/memberships/${row?.id}/stats`,
+      asUser(owner, "GET"),
+    );
+    expect(res.status).toBe(404);
+  });
+
+  it("is withdrawn when the company suspends them", async () => {
+    const owner = await signUp(t.app, "jane@example.com", "Jane");
+    const c = await company();
+    await session(c.program.slug, await customerToken(await rotate(c)));
+    const [row] = await t.deps.db.select().from(affiliates);
+    await t.app.request(
+      `/v1/workspaces/${c.workspaceId}/affiliates/${row?.id}/decision`,
+      asUser(c.cookie, "POST", { decision: "suspend" }),
+    );
     expect(await invitations(owner)).toEqual([]);
   });
 

@@ -1,5 +1,7 @@
 import type { Database } from "@dop/db";
+import { createMiddleware } from "hono/factory";
 import { z } from "zod";
+import type { AppEnv } from "../context.ts";
 import type { StateSigner } from "../lib/signed-state.ts";
 import { embedSecretVersion } from "./secret.ts";
 
@@ -40,3 +42,20 @@ export async function readPass(
   const version = await embedSecretVersion(db, pass.programId);
   return version === pass.secretVersion ? pass : null;
 }
+
+/** Context for routes the embedded page calls with its pass. */
+export type EmbedEnv = {
+  Variables: AppEnv["Variables"] & { pass: EmbedPass };
+};
+
+/** Rejects requests without a valid pass; the route reads it as `pass`. */
+export const requirePass = (db: Database, signer: StateSigner) =>
+  createMiddleware<EmbedEnv>(async (c, next) => {
+    const pass = await readPass(db, {
+      signer,
+      header: c.req.header("authorization"),
+    });
+    if (!pass) return c.json({ error: "pass_invalid" }, 401);
+    c.set("pass", pass);
+    await next();
+  });
