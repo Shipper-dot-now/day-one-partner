@@ -106,6 +106,20 @@
       "when": 1792613170804,
       "tag": "0014_round_the_liberteens",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1792618508552,
+      "tag": "0015_illegal_jack_power",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1792619589052,
+      "tag": "0016_slippery_darkstar",
+      "breakpoints": true
     }
   ]
 }

@@ -79,6 +79,22 @@ describe("native exports observed in Rewardful and FirstPromoter", () => {
       ],
     });
   });
+  it("uses the default campaign parameter while preserving other ref values on additional links", () => {
+    const extra =
+      "https://company.example/pricing?ref=unrelated&deal=Ada&gclid=campaign";
+    const result = normalizeExport({
+      ...base,
+      source: "firstpromoter",
+      content: csv({
+        ...promoter,
+        all_referral_links: JSON.stringify([
+          { campaign: "Partners", url: extra },
+        ]),
+      }),
+    });
+    expect(result.promoters[0]?.codes).toEqual(["ada"]);
+    expect(result.promoters[0]?.links).toContain(extra);
+  });
   it.each(["a", "-ada", "_ada"])(
     "preserves registered legacy token %s",
     (code) => {
@@ -131,13 +147,10 @@ describe("native exports observed in Rewardful and FirstPromoter", () => {
       }),
     ).toThrow();
   });
-  it("reports oversized real exports as a batch limit, not corrupt CSV", () => {
-    expect(() =>
-      normalizeExport({
-        ...base,
-        content: `id\n${Array.from({ length: 501 }, (_, i) => String(i)).join("\n")}`,
-      }),
-    ).toThrow("501 records. Split it into batches of at most 500");
+  it("accepts exports beyond the former 500-record cap", () => {
+    const content = `id,email,name,status,codes\n${Array.from({ length: 993 }, (_, i) => `${i},partner-${i}@example.test,Partner ${i},approved,partner-${i}`).join("\n")}`;
+    const result = normalizeExport({ ...base, content });
+    expect(result.promoters).toHaveLength(993);
   });
   it("maps a literal dotted CSV header", () => {
     const result = normalizeExport({

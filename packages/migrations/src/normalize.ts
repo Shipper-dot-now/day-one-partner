@@ -6,6 +6,10 @@ import {
   ImportPromoter,
   MigrationSource,
 } from "./json.ts";
+import {
+  assertExportSource,
+  rowValidationMessage,
+} from "./normalization-errors.ts";
 import { MigrationConflict } from "./records.ts";
 import { type Getter, normalizePromoter, text } from "./source-promoters.ts";
 
@@ -39,7 +43,7 @@ export function parseExport(
 ): ExportRow[] {
   try {
     if (input.format === "json")
-      return z.array(Row).max(500).parse(JSON.parse(input.content));
+      return z.array(Row).parse(JSON.parse(input.content));
     const rows = parse(input.content, {
       bom: true,
       skip_empty_lines: true,
@@ -54,17 +58,13 @@ export function parseExport(
       headers.some((header) => !header)
     )
       throw new Error("Invalid headers");
-    if (values.length > 500)
-      throw new MigrationConflict(
-        `Export has ${values.length} records. Split it into batches of at most 500 records, keeping the same source account and cutover.`,
-      );
     return values.map((row) =>
       Object.fromEntries(headers.map((header, index) => [header, row[index]])),
     );
   } catch (error) {
     if (error instanceof MigrationConflict) throw error;
     throw new MigrationConflict(
-      "Use a valid CSV with unique headers or a JSON array, with at most 500 records.",
+      "Use a valid CSV with unique headers or a JSON array.",
     );
   }
 }
@@ -80,51 +80,66 @@ function value(row: ExportRow, paths: string[]): unknown {
   }
   return undefined;
 }
+export type NormalizedRow =
+  | { kind: "promoters"; data: z.infer<typeof ImportPromoter> }
+  | { kind: "customers"; data: z.infer<typeof ImportCustomer> }
+  | { kind: "balances"; data: z.infer<typeof ImportBalance> };
 export function normalizeExport(input: z.infer<typeof NormalizeInput>) {
   const output: z.infer<typeof NormalizedExport> = {
     promoters: [],
     customers: [],
     balances: [],
   };
-  const rows = parseExport(input);
-  for (const [index, row] of rows.entries()) {
-    try {
-      const get = (field: string, aliases: string[]) =>
-        value(
-          row,
-          input.mapping[field] ? [input.mapping[field]] : [field, ...aliases],
-        );
-      if (input.kind === "promoters")
-        output.promoters.push(normalizePromoter(row, get, input.source));
-      if (input.kind === "customers")
-        output.customers.push(normalizeCustomer(get));
-      if (input.kind === "balances")
-        output.balances.push(
-          ImportBalance.parse({
-            id: text(get("id", ["balance_id"])),
-            promoterId: text(
-              get("promoterId", ["promoter_id", "affiliate_id", "partner_id"]),
-            ),
-            amount: text(
-              value(
-                row,
-                input.mapping.amount
-                  ? [input.mapping.amount]
-                  : ["amount_minor"],
-              ),
-            ),
-            currency: text(get("currency", [])),
-          }),
-        );
-    } catch (error) {
-      if (error instanceof MigrationConflict)
-        throw new MigrationConflict(`Row ${index + 1}: ${error.message}`);
-      throw new MigrationConflict(
-        `Row ${index + 1}: missing or invalid ${input.kind} fields. Map columns explicitly; balances must be integer minor units and customer commission history must be supplied.`,
-      );
-    }
+  for (const [index, row] of parseExport(input).entries()) {
+    const result = normalizeExportRow({ ...input, index, row });
+    if (result.kind === "promoters") output.promoters.push(result.data);
+    if (result.kind === "customers") output.customers.push(result.data);
+    if (result.kind === "balances") output.balances.push(result.data);
   }
   return output;
+}
+export function normalizeExportRow(
+  input: Pick<z.infer<typeof NormalizeInput>, "source" | "kind" | "mapping"> & {
+    row: ExportRow;
+    index: number;
+  },
+): NormalizedRow {
+  const { row } = input;
+  try {
+    assertExportSource(input);
+    const get = (field: string, aliases: string[]) =>
+      value(
+        row,
+        input.mapping[field] ? [input.mapping[field]] : [field, ...aliases],
+      );
+    if (input.kind === "promoters")
+      return {
+        kind: "promoters",
+        data: normalizePromoter(row, get, input.source),
+      };
+    if (input.kind === "customers")
+      return { kind: "customers", data: normalizeCustomer(get) };
+    return {
+      kind: "balances",
+      data: ImportBalance.parse({
+        id: text(get("id", ["balance_id"])),
+        promoterId: text(
+          get("promoterId", ["promoter_id", "affiliate_id", "partner_id"]),
+        ),
+        amount: text(
+          value(
+            row,
+            input.mapping.amount ? [input.mapping.amount] : ["amount_minor"],
+          ),
+        ),
+        currency: text(get("currency", [])),
+      }),
+    };
+  } catch (error) {
+    throw new MigrationConflict(
+      rowValidationMessage({ kind: input.kind, index: input.index, error }),
+    );
+  }
 }
 function normalizeCustomer(get: Getter) {
   const firstPaidAt = text(get("firstPaidAt", ["first_paid_at"]));

@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import type { MigrationInput } from "./json.ts";
 
 export class MigrationConflict extends Error {}
+export class MigrationApprovalRequired extends MigrationConflict {}
 export function fingerprint(value: object): string {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
 }

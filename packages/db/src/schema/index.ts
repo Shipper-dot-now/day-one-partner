@@ -4,6 +4,16 @@ import * as auth from "./auth.ts";
 import * as billing from "./billing.ts";
 import * as commissions from "./commissions.ts";
 import * as events from "./events.ts";
+import {
+  migrationImportKeys,
+  migrationImportRows,
+  migrationImports,
+} from "./migration-imports.ts";
+import {
+  migrationUploadChunks,
+  migrationUploadRows,
+  migrationUploads,
+} from "./migration-uploads.ts";
 import * as migrations from "./migrations.ts";
 import * as payouts from "./payouts.ts";
 import * as promo from "./promo.ts";
@@ -19,6 +29,12 @@ export const schema = {
   ...commissions,
   ...events,
   ...migrations,
+  migrationUploads,
+  migrationUploadChunks,
+  migrationUploadRows,
+  migrationImports,
+  migrationImportRows,
+  migrationImportKeys,
   ...payouts,
   ...promo,
   ...stripe,

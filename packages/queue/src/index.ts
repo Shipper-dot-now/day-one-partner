@@ -5,6 +5,18 @@ import { z } from "zod";
 
 /** Every background job type, with the payload it carries. */
 export const jobs = {
+  migrationUpload: {
+    name: "migration-upload",
+    payload: z.object({ uploadId: z.uuid() }),
+  },
+  migrationImport: {
+    name: "migration-import",
+    payload: z.object({
+      importId: z.uuid(),
+      phase: z.enum(["preview", "commit"]),
+      cursor: z.number().int().nonnegative(),
+    }),
+  },
   email: { name: "email", payload: emailSchema },
   /** Act on one stored provider event (see the provider_events table). */
   stripeEvent: {
@@ -79,6 +91,7 @@ export function createBoss(
 
 /** Declares every queue with its retry policy. Idempotent; call on startup. */
 export async function declareQueues(boss: PgBoss): Promise<void> {
+  await declareMigrationQueues(boss);
   await boss.createQueue(jobs.email.name, {
     retryLimit: 12,
     retryDelay: 30,
@@ -137,6 +150,24 @@ export async function declareQueues(boss: PgBoss): Promise<void> {
   await boss.createQueue(jobs.billingCharges.name, {
     policy: "exclusive",
     retryLimit: 0,
+  });
+}
+
+async function declareMigrationQueues(boss: PgBoss) {
+  const options = {
+    retryLimit: 12,
+    retryDelay: 5,
+    retryBackoff: true,
+    retryDelayMax: 60,
+    heartbeatSeconds: 20,
+  };
+  await boss.createQueue(jobs.migrationUpload.name, {
+    ...options,
+    expireInSeconds: 86_400,
+  });
+  await boss.createQueue(jobs.migrationImport.name, {
+    ...options,
+    expireInSeconds: 300,
   });
 }
 

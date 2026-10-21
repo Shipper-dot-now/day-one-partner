@@ -208,7 +208,7 @@ it.each([402, 429, 503])(
   },
 );
 
-it("reads file headers before normalization and rejects oversized batches", async () => {
+it("reads file headers before normalization without a record-count cap", async () => {
   const ctx = await setup();
   const path = `/v1/workspaces/${ctx.workspaceId}/migrations/columns`;
   const body = {
@@ -229,8 +229,8 @@ it("reads file headers before normalization and rejects oversized batches", asyn
       content: `uid,promoter_email\n${Array.from({ length: 501 }, (_, i) => `${i},affiliate@example.test`).join("\n")}`,
     }),
   );
-  expect(large.status).toBe(409);
-  expect(await large.json()).toMatchObject({ error: "invalid_export" });
+  expect(large.status).toBe(200);
+  expect(await large.json()).toMatchObject({ records: 501 });
 });
 it("rejects ambiguous or missing credentials before contacting a provider", async () => {
   const ctx = await setup();

@@ -71,9 +71,9 @@ export const MigrationInput = z
     programId: z.uuid(),
     livemode: z.boolean(),
     cutoverAt: date,
-    promoters: z.array(ImportPromoter).max(500),
-    customers: z.array(ImportCustomer).max(500),
-    balances: z.array(ImportBalance).max(500),
+    promoters: z.array(ImportPromoter),
+    customers: z.array(ImportCustomer),
+    balances: z.array(ImportBalance),
   })
   .strict()
   .refine(
@@ -91,6 +91,7 @@ export const MigrationSummary = z
     balances: z.number(),
     skipped: z.number(),
     totals: z.array(z.object({ currency: z.string(), amount: z.string() })),
+    trackingParameters: z.array(z.string()).optional(),
   })
   .openapi("MigrationSummary");
 export type MigrationInput = z.infer<typeof MigrationInput>;

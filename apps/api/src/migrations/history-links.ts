@@ -10,6 +10,7 @@ import {
   programs,
   referralCodes,
 } from "@dop/db";
+import { firstPromoterParameter } from "@dop/migrations/source-promoters";
 import { and, eq, sql } from "drizzle-orm";
 export async function migrationLinks(db: Database, workspaceId: string) {
   const imported = await db
@@ -17,6 +18,7 @@ export async function migrationLinks(db: Database, workspaceId: string) {
       links: migrationRecords.legacyLinks,
       website: programs.websiteUrl,
       code: referralCodes.code,
+      source: migrationRecords.source,
     })
     .from(migrationRecords)
     .innerJoin(
@@ -41,7 +43,7 @@ export async function migrationLinks(db: Database, workspaceId: string) {
       if (!links.has(original))
         links.set(original, referralLink(row.website, row.code));
       const url = new URL(original);
-      const codes = ["ref", "via", "fpr", "deal"]
+      const codes = linkParameters(row)
         .flatMap((key) => url.searchParams.getAll(key))
         .map(normalizeTrackingCode);
       if (codes.length && codes.every((code) => code === row.code)) {
@@ -57,4 +59,14 @@ export async function migrationLinks(db: Database, workspaceId: string) {
     original,
     destination,
   }));
+}
+function linkParameters(row: { source: string; links: string[] }) {
+  if (row.source === "firstpromoter" && row.links[0]) {
+    try {
+      return [firstPromoterParameter(row.links[0])];
+    } catch {
+      // Prepared canonical exports may not include a native default link.
+    }
+  }
+  return ["ref", "via", "fpr", "deal"];
 }

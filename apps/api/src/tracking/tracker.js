@@ -34,7 +34,10 @@
   /** The affiliate code in the page's ?ref= or ?via=, if any. */
   const readParam = () => {
     const query = new URLSearchParams(window.location.search);
-    for (const name of PARAMS) {
+    const preferred = document.currentScript?.getAttribute(
+      "data-referral-param",
+    );
+    for (const name of preferred ? [preferred] : PARAMS) {
       const value = query.get(name);
       if (value && VALID_CODE.test(value)) return value;
     }

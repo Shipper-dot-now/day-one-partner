@@ -1,7 +1,10 @@
 import { normalizeTrackingCode } from "@dop/core";
 import { z } from "zod";
+import { firstPromoterLinks } from "./firstpromoter-links.ts";
+
+export { firstPromoterParameter } from "./firstpromoter-links.ts";
+
 import { ImportPromoter, type MigrationInput } from "./json.ts";
-import { MigrationConflict } from "./records.ts";
 
 type ExportRow = Record<string, unknown>;
 export type Getter = (field: string, aliases: string[]) => unknown;
@@ -30,37 +33,6 @@ const statuses: Record<string, string> = {
   suspicious: "suspended",
   suspended: "suspended",
 };
-const FirstPromoterLink = z.object({ campaign: z.string(), url: z.url() });
-function firstPromoterLinks(row: ExportRow) {
-  if (!row.default_referral_link) return null;
-  const links = row.all_referral_links
-    ? z
-        .array(FirstPromoterLink)
-        .parse(JSON.parse(z.string().parse(row.all_referral_links)))
-    : [];
-  if (links.some((link) => link.campaign !== row.default_campaign))
-    throw new MigrationConflict(
-      "Separate FirstPromoter campaign memberships before importing their links.",
-    );
-  const urls = [
-    ...new Set([
-      z.string().parse(row.default_referral_link),
-      ...links.map((link) => link.url),
-    ]),
-  ];
-  const codes = urls.map((url) => {
-    const params = new URL(url).searchParams;
-    const values = ["ref", "via", "fpr", "deal"].flatMap((key) =>
-      params.getAll(key),
-    );
-    if (!values.length || new Set(values).size !== 1)
-      throw new MigrationConflict(
-        "FirstPromoter links need one unambiguous ref, via, fpr or deal code.",
-      );
-    return values[0];
-  });
-  return { urls, codes: [...new Set(codes)] };
-}
 export function normalizePromoter(
   row: ExportRow,
   get: Getter,

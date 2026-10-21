@@ -19,7 +19,7 @@ class PreviewRollback extends Error {
     this.summary = summary;
   }
 }
-function validateBatch(input: MigrationInput) {
+export function validateBatch(input: MigrationInput) {
   if (new Date(input.cutoverAt) > new Date())
     throw new MigrationConflict(
       "Cutover must be in the past. Stop old payouts and export the final unpaid balance at that instant.",

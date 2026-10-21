@@ -11,7 +11,8 @@
     "./promoters": "./src/promoters.ts",
     "./customers": "./src/customers.ts",
     "./balances": "./src/balances.ts",
-    "./source-promoters": "./src/source-promoters.ts"
+    "./source-promoters": "./src/source-promoters.ts",
+    "./background": "./src/background.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

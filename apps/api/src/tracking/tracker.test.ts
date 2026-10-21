@@ -16,6 +16,20 @@ describe("capturing the referral", () => {
       browser("https://example.com/?ref=%3Cscript%3E").tracker.referral(),
     ).toBeNull();
   });
+  it("uses the configured campaign parameter when a legacy URL has a different ref value", () => {
+    const page = browser(
+      "https://example.com/?ref=unrelated&deal=actual-partner",
+      {
+        dataReferralParam: "deal",
+      },
+    );
+    expect(page.tracker.referral()).toBe("actual-partner");
+    expect(
+      browser("https://example.com/?ref=unrelated", {
+        dataReferralParam: "deal",
+      }).tracker.referral(),
+    ).toBeNull();
+  });
 
   it("stores the code on the registrable domain so subdomains see it", () => {
     const landing = browser("https://www.example.co.uk/?ref=jane");
