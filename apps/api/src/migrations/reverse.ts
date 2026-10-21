@@ -1,4 +1,9 @@
-import { type Database, ledgerEntries, migrationRecords } from "@dop/db";
+import {
+  type Database,
+  ledgerEntries,
+  lockWorkspaceMoney,
+  migrationRecords,
+} from "@dop/db";
 import { and, eq, sql } from "drizzle-orm";
 import { fingerprint, MigrationConflict } from "./records.ts";
 
@@ -12,9 +17,7 @@ export function reverseImportedBalance(
   },
 ) {
   return db.transaction(async (tx) => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`money:${input.workspaceId}`}, 0))`,
-    );
+    await lockWorkspaceMoney(tx, input.workspaceId);
     const [record] = await tx
       .select()
       .from(migrationRecords)
@@ -56,6 +59,7 @@ export function reverseImportedBalance(
       .insert(ledgerEntries)
       .values({
         workspaceId: input.workspaceId,
+        livemode: original.livemode,
         affiliateId: original.affiliateId,
         kind: "opening_balance",
         amount: -original.amount,

@@ -38,3 +38,34 @@ export async function recordStripeEvent(
   );
   return true;
 }
+
+/**
+ * Stores an event from our own Stripe account (workspaces' subscriptions to
+ * us) and queues its processing, like recordStripeEvent. Kept apart from
+ * the connected accounts' events, which commissions are made from.
+ */
+export async function recordBillingEvent(
+  tx: Transaction,
+  input: { boss: PgBoss; event: Stripe.Event },
+): Promise<boolean> {
+  const { event } = input;
+  const [row] = await tx
+    .insert(providerEvents)
+    .values({
+      provider: "stripe_billing",
+      providerEventId: event.id,
+      providerAccountId: null,
+      livemode: event.livemode,
+      type: event.type,
+      payload: event,
+    })
+    .onConflictDoNothing()
+    .returning({ id: providerEvents.id });
+  if (!row) return false;
+  await input.boss.send(
+    jobs.billingEvent.name,
+    { eventId: row.id },
+    { db: transactionDb(tx) },
+  );
+  return true;
+}

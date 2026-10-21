@@ -1,5 +1,11 @@
-import { type Database, type Executor, migrationRuns, programs } from "@dop/db";
-import { and, eq, sql } from "drizzle-orm";
+import {
+  type Database,
+  type Executor,
+  lockWorkspaceMoney,
+  migrationRuns,
+  programs,
+} from "@dop/db";
+import { and, eq } from "drizzle-orm";
 import { importBalance } from "./balances.ts";
 import { importCustomer } from "./customers.ts";
 import type { MigrationInput, MigrationSummary } from "./json.ts";
@@ -48,9 +54,7 @@ export async function runMigration(
   try {
     return await db.transaction(async (tx) => {
       // Same lock as the commission worker: no overlap with earning/reversals.
-      await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtextextended(${`money:${workspaceId}`}, 0))`,
-      );
+      await lockWorkspaceMoney(tx, workspaceId);
       const [program] = await tx
         .select()
         .from(programs)

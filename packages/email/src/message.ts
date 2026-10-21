@@ -31,8 +31,46 @@ export const emailSchema = z.object({
       inviterName: z.string(),
       actionUrl,
     }),
+    z.object({
+      kind: z.literal("application-received"),
+      programName: z.string(),
+      applicantName: z.string(),
+      actionUrl,
+    }),
+    z.object({
+      kind: z.literal("commission-earned"),
+      name: z.string(),
+      programName: z.string(),
+      /** Already formatted, e.g. "$29.40". */
+      amount: z.string(),
+      sales: z.number().int().positive(),
+      actionUrl,
+    }),
+    z.object({
+      kind: z.literal("payout-sent"),
+      name: z.string(),
+      companyName: z.string(),
+      amount: z.string(),
+      method: z.enum(["PayPal", "Wise"]),
+      actionUrl,
+    }),
+    z.object({
+      kind: z.literal("payouts-due"),
+      workspaceName: z.string(),
+      promoters: z.number().int().positive(),
+      /** Already formatted; several currencies are joined, "$120.00 and €40.00". */
+      amount: z.string(),
+      actionUrl,
+    }),
   ]),
 });
+
+/** Kinds whose link stops working, so the email says when. */
+export const EXPIRING_KINDS: ReadonlySet<Email["template"]["kind"]> = new Set([
+  "verification",
+  "password-reset",
+  "invitation",
+]);
 
 export type Email = z.infer<typeof emailSchema>;
 export type Mailer = { send: (email: Email) => Promise<void> };

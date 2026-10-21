@@ -1,5 +1,5 @@
-import { commissions } from "@dop/db";
 import { type SQL, sql } from "drizzle-orm";
+import { commissions } from "./schema/commissions.ts";
 
 /**
  * commissionStatus (in @dop/core) as SQL, for totals and filters the

@@ -62,14 +62,25 @@ export function useSetupCheck(workspaceId: string) {
   });
 }
 
-/** Whether the signed-in user may change workspace settings. */
-export function useCanManage(workspaceId: string): boolean {
+/** The signed-in user's roles in the workspace (Better Auth joins several with commas). */
+function useRoles(workspaceId: string): string[] {
   const { data: session } = authClient.useSession();
   const { data: workspace } = useWorkspace(workspaceId);
   const role = workspace?.members.find(
     (member) => member.userId === session?.user.id,
   )?.role;
-  return role === "owner" || role === "admin";
+  return role?.split(",") ?? [];
+}
+
+/** Whether the signed-in user may change workspace settings. */
+export function useCanManage(workspaceId: string): boolean {
+  const roles = useRoles(workspaceId);
+  return roles.includes("owner") || roles.includes("admin");
+}
+
+/** Whether the signed-in user owns the workspace, e.g. to manage billing. */
+export function useIsOwner(workspaceId: string): boolean {
+  return useRoles(workspaceId).includes("owner");
 }
 
 export type Workspace = typeof authClient.$Infer.ActiveOrganization;

@@ -68,22 +68,36 @@
     {
       "idx": 9,
       "version": "7",
-      "when": 1792497833212,
-      "tag": "0009_calm_kulan_gath",
+      "when": 1792536365405,
+      "tag": "0009_payouts",
       "breakpoints": true
     },
     {
       "idx": 10,
       "version": "7",
-      "when": 1792498819278,
-      "tag": "0010_rainy_titania",
+      "when": 1792538271959,
+      "tag": "0010_notification_emails",
       "breakpoints": true
     },
     {
       "idx": 11,
       "version": "7",
-      "when": 1792550675972,
-      "tag": "0011_backfill_program_posts",
+      "when": 1792539750394,
+      "tag": "0011_billing",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1792602931301,
+      "tag": "0012_cold_bullseye",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1792602949483,
+      "tag": "0013_legacy_branch_upgrade",
       "breakpoints": true
     }
   ]

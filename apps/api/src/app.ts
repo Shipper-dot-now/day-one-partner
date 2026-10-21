@@ -8,6 +8,8 @@ import type { AppDeps, AppEnv } from "./context.ts";
 import { requestLogger } from "./middleware/request-logger.ts";
 import { affiliateRoutes } from "./routes/affiliates.ts";
 import { authProviderRoutes } from "./routes/auth-providers.ts";
+import { billingRoutes } from "./routes/billing.ts";
+import { billingWebhookRoutes } from "./routes/billing-webhook.ts";
 import { commissionRoutes } from "./routes/commissions.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { joinRoutes } from "./routes/join.ts";
@@ -15,6 +17,9 @@ import { migrationHistoryRoutes } from "./routes/migration-history.ts";
 import { migrationMappingRoutes } from "./routes/migration-mapping.ts";
 import { migrationNormalizeRoutes } from "./routes/migration-normalize.ts";
 import { migrationRoutes } from "./routes/migrations.ts";
+import { payoutBatchRoutes } from "./routes/payout-batches.ts";
+import { payoutProfileRoutes } from "./routes/payout-profile.ts";
+import { payoutRoutes } from "./routes/payouts.ts";
 import { postRoutes } from "./routes/posts.ts";
 import { programRoutes } from "./routes/programs.ts";
 import { reconciliationRoutes } from "./routes/reconciliation.ts";
@@ -62,12 +67,17 @@ export function createApp(deps: AppDeps) {
   app.route("/", setupCheckRoutes(deps));
   app.route("/", commissionRoutes(deps));
   app.route("/", reconciliationRoutes(deps));
+  app.route("/", payoutRoutes(deps));
+  app.route("/", payoutBatchRoutes(deps));
+  app.route("/", payoutProfileRoutes(deps));
+  app.route("/", billingRoutes(deps));
   app.route("/", joinRoutes(deps));
   app.route("/", migrationRoutes(deps));
   app.route("/", migrationNormalizeRoutes(deps));
   app.route("/", migrationHistoryRoutes(deps));
   app.route("/", migrationMappingRoutes(deps));
   app.route("/", stripeWebhookRoutes(deps));
+  app.route("/", billingWebhookRoutes(deps));
   app.route("/", trackingRoutes(deps));
 
   app.doc31("/openapi.json", {

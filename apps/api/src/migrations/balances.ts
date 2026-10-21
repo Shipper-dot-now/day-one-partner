@@ -48,6 +48,7 @@ export async function importBalance(
     .insert(ledgerEntries)
     .values({
       workspaceId: ctx.workspaceId,
+      livemode: ctx.input.livemode,
       affiliateId,
       kind: "opening_balance",
       amount: BigInt(row.amount),

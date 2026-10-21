@@ -130,7 +130,13 @@ it("previews without leaving users, referrals or money; imports exact balances o
       now: new Date(),
     }),
   ).toEqual([
-    { currency: "USD", pending: "0", due: "9007199254740993", held: "0" },
+    {
+      currency: "USD",
+      pending: "0",
+      due: "9007199254740993",
+      held: "0",
+      paid: "0",
+    },
   ]);
   expect(
     await commissionTotals(t.deps.db, {

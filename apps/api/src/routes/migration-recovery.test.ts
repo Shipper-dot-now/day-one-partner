@@ -111,7 +111,9 @@ it("keeps old links and reverses a balance once without editing its entry", asyn
       livemode: false,
       now: new Date(),
     }),
-  ).toEqual([{ currency: "USD", pending: "0", due: "0", held: "0" }]);
+  ).toEqual([
+    { currency: "USD", pending: "0", due: "0", held: "0", paid: "0" },
+  ]);
 });
 it("lets an imported unverified user establish credentials through password recovery", async () => {
   await imported();

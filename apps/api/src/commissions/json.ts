@@ -23,13 +23,18 @@ export const CommissionJson = z
   })
   .openapi("Commission");
 
-/** Totals in one currency, by status. */
+/** Totals in one currency, by status, in minor units. */
 export const CommissionTotalsJson = z
   .object({
     currency: z.string(),
+    /** Still within the hold period. */
     pending: z.string(),
+    /** Owed now, after payouts already made. */
     due: z.string(),
+    /** Waiting for the company's review. */
     held: z.string(),
+    /** Paid out so far. */
+    paid: z.string(),
   })
   .openapi("CommissionTotals");
 

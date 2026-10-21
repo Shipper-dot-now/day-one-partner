@@ -13,6 +13,7 @@ import {
   referralCodes,
 } from "@dop/db";
 import { and, eq } from "drizzle-orm";
+import { queueApplicationEmails } from "./application-email.ts";
 import {
   type ApprovalEmailDeps,
   queueApprovalEmail,
@@ -58,12 +59,20 @@ export function applyToProgram(
       affiliateId: created.id,
       base: suggestReferralCode(user.name),
     });
-    if (approved)
+    if (approved) {
       await queueApprovalEmail(tx, notifications, {
         affiliateId: created.id,
         workspaceId: program.workspaceId,
         now,
       });
+    } else {
+      await queueApplicationEmails(tx, notifications, {
+        workspaceId: program.workspaceId,
+        programName: program.name,
+        applicantName: user.name,
+        now,
+      });
+    }
     return created;
   });
 }

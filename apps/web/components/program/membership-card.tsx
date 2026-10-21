@@ -23,15 +23,19 @@ const statusText: Record<Membership["status"], string> = {
   suspended: "This program has paused your account.",
 };
 
-/** "$96.00 due · $40.00 pending" across currencies, or null before any. */
+/**
+ * "$96.00 due · $40.00 pending · $200.00 paid" across currencies, or null
+ * before any.
+ */
 function earningsLine(earnings: Membership["earnings"]): string | null {
-  const parts = earnings.flatMap(({ currency, due, pending, held }) => {
+  const parts = earnings.flatMap(({ currency, due, pending, held, paid }) => {
     const waiting = (BigInt(pending) + BigInt(held)).toString();
     return [
       due !== "0" ? `${formatMoney({ amount: due, currency })} due` : null,
       waiting !== "0"
         ? `${formatMoney({ amount: waiting, currency })} pending`
         : null,
+      paid !== "0" ? `${formatMoney({ amount: paid, currency })} paid` : null,
     ].filter((part) => part !== null);
   });
   return parts.length > 0 ? parts.join(" · ") : null;
