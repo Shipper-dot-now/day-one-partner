@@ -1,0 +1,73 @@
+import { PAYOUT_METHODS } from "@dop/db";
+import { z } from "@hono/zod-openapi";
+import { MoneyJson } from "../lib/money-json.ts";
+
+/** Where a promoter wants to be paid. */
+export const PayoutProfileJson = z
+  .object({
+    method: z.enum(PAYOUT_METHODS),
+    /** The PayPal or Wise account's email address. */
+    email: z.email().max(254),
+    /** The name on that account. */
+    accountName: z.string().trim().min(1).max(100),
+  })
+  .openapi("PayoutProfile");
+
+const AffiliateRef = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  email: z.string(),
+});
+
+/** One promoter's balance in one currency, and whether it can be paid. */
+export const PayableJson = z
+  .object({
+    affiliate: AffiliateRef,
+    /** Owed now, in this currency. */
+    due: MoneyJson,
+    // Unions, not .nullable(): that would mark the shared schemas themselves
+    // as nullable.
+    /** Already in a payout not yet marked paid or cancelled. */
+    inPayout: z.union([MoneyJson, z.null()]),
+    /** Null until the promoter says where to be paid. */
+    profile: z.union([PayoutProfileJson, z.null()]),
+  })
+  .openapi("Payable");
+
+export const PayoutJson = z
+  .object({
+    id: z.uuid(),
+    affiliate: AffiliateRef,
+    amount: MoneyJson,
+    method: z.enum(PAYOUT_METHODS),
+    recipientEmail: z.string(),
+    recipientName: z.string(),
+    status: z.enum(["pending", "paid", "cancelled"]),
+    paidAt: z.iso.datetime().nullable(),
+    cancelledAt: z.iso.datetime().nullable(),
+  })
+  .openapi("Payout");
+
+export const PayoutBatchJson = z
+  .object({
+    id: z.uuid(),
+    createdAt: z.iso.datetime(),
+    createdBy: z.string().nullable(),
+    /** open while any payout in it is still pending. */
+    status: z.enum(["open", "done"]),
+    /** One export file per currency. */
+    currencies: z.array(z.string()),
+    payouts: z.array(PayoutJson),
+  })
+  .openapi("PayoutBatch");
+
+/** A payment a promoter received, for their own records. */
+export const ReceivedPayoutJson = z
+  .object({
+    id: z.uuid(),
+    companyName: z.string(),
+    amount: MoneyJson,
+    method: z.enum(PAYOUT_METHODS),
+    paidAt: z.iso.datetime(),
+  })
+  .openapi("ReceivedPayout");

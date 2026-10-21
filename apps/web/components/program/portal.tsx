@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { Brand } from "@/components/brand";
 import { PageHeader } from "@/components/page-header";
+import { PayoutDetailsCard } from "@/components/payouts/payout-details-card";
+import { ReceivedPayouts } from "@/components/payouts/received-payouts";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { authClient } from "@/lib/auth-client";
@@ -48,6 +50,12 @@ export function Portal() {
           {memberships.map((membership) => (
             <MembershipCard key={membership.id} membership={membership} />
           ))}
+          {memberships.some((m) => m.status === "approved") && (
+            <>
+              <PayoutDetailsCard />
+              <ReceivedPayouts />
+            </>
+          )}
         </div>
       )}
     </div>

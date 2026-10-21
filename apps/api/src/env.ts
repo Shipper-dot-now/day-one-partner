@@ -1,3 +1,4 @@
+import { billingEnv } from "@dop/stripe";
 import { z } from "zod";
 
 /** Optional, where an empty value (as hosts store a cleared one) means unset. */
@@ -43,6 +44,18 @@ const envSchema = z
      */
     GOOGLE_CLIENT_ID: optionalValue,
     GOOGLE_CLIENT_SECRET: optionalValue,
+
+    /** Our billing of workspaces; off unless BILLING_PRICE_ID is set. */
+    ...billingEnv,
+    /** Signing secret of the webhook endpoint for our own account's events. */
+    BILLING_WEBHOOK_SECRET: z.preprocess(
+      (value) => (value === "" ? undefined : value),
+      z.string().startsWith("whsec_").optional(),
+    ),
+  })
+  .refine((env) => !env.BILLING_PRICE_ID || env.BILLING_WEBHOOK_SECRET, {
+    message: "Set BILLING_WEBHOOK_SECRET when billing is on",
+    path: ["BILLING_WEBHOOK_SECRET"],
   })
   .refine(
     (env) =>

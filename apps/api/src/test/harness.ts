@@ -42,6 +42,9 @@ export async function createTestApp(
     queueEmails?: boolean;
     /** Answers calls made with companies' restricted keys. */
     stripeClient?: (apiKey: string) => Stripe;
+    /** Our own Stripe account (billing); a real client is never reached. */
+    ourStripe?: Stripe;
+    billing?: AppDeps["billing"];
   } = {},
 ) {
   const url = inject("databaseUrl");
@@ -88,13 +91,14 @@ export async function createTestApp(
     hashIp: createIpHasher(SECRET),
     urls: { web: WEB_URL },
     stripe: {
-      client: createStripeClient("sk_test_harness"),
+      client: options.ourStripe ?? createStripeClient("sk_test_harness"),
       livemode: false,
       webhookSecret: WEBHOOK_SECRET,
       clientFor: options.stripeClient ?? createStripeClient,
       oauth,
       connections: createConnectionStore({ db: database.db, cipher, oauth }),
     },
+    billing: options.billing ?? null,
   };
 
   return {

@@ -21,7 +21,8 @@ export const providerEvents = pgTable(
   "provider_events",
   {
     id: uuid().primaryKey().default(sql`uuidv7()`),
-    provider: text({ enum: ["stripe"] }).notNull(),
+    /** stripe: our App's connected accounts; stripe_billing: our own account. */
+    provider: text({ enum: ["stripe", "stripe_billing"] }).notNull(),
     providerEventId: text().notNull(),
     /** The connected account the event belongs to; null for our own account. */
     providerAccountId: text(),

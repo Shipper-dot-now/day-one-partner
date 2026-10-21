@@ -16,6 +16,7 @@ Set these on the worker only. The API does not need provider credentials.
 | `ENCHARGE_API_KEY` | Encharge's transactional email API key from the account settings, not its Ingest write key |
 | `EMAIL_FROM_ADDRESS` | A sender address verified in the Encharge account |
 | `EMAIL_FROM_NAME` | Sender name; defaults to `Day One Partner` |
+| `WEB_URL` | The dashboard's origin, for links in notification emails (the API's value) |
 
 Encharge mode requires the API key and sender address at startup. Production
 rejects preview mode. Configure the sender domain in Encharge before enabling
@@ -58,6 +59,26 @@ Approval changes, referral-code creation and notification enqueue share the same
 database transaction. If enqueue fails, the request fails and its changes roll
 back; retrying can complete the approval. Notification jobs have a seven-day
 delivery deadline. The portal link itself does not expire.
+
+## Program and payout notifications
+
+| Email | To | Sent |
+| --- | --- | --- |
+| New application | The workspace's owners and admins | When someone applies to a program that needs manual approval |
+| Commission earned | The promoter | Every 15 minutes, one email per promoter and program covering the sales since the last one |
+| Payout sent | The promoter, at their account email | When the company marks their payout paid |
+| Payouts due | The workspace's owners and admins | Daily at 09:00 UTC, at most once a week, while promoters are ready to be paid |
+
+The API queues the first and third in the transaction that makes the
+change, like approvals. The worker sends the other two from scheduled jobs:
+each commission is marked as announced, and each reminder recorded, in the
+same transaction that queues its email, so nothing is sent twice. A held
+commission is announced once the company approves it; commissions older than
+a week when they become announceable are skipped, so backfills don't flood
+inboxes. These links don't expire, so the emails don't mention an expiry.
+
+The worker needs `WEB_URL`, the dashboard's origin (the API's value), for
+the links in these emails.
 
 ## Delivery and failures
 

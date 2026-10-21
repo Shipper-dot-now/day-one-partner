@@ -3,18 +3,19 @@ import {
   affiliates,
   commissions,
   type Database,
+  ledgerBalances,
   ledgerEntries,
   reconciliationRuns,
   user,
 } from "@dop/db";
 import { type z, z as zod } from "@hono/zod-openapi";
 import { and, desc, eq, sql } from "drizzle-orm";
+import { totalsByCurrency } from "../ledger/totals.ts";
 import type {
   CommissionJson,
   CommissionTotalsJson,
   ReconciliationRunJson,
 } from "./json.ts";
-import { statusSql } from "./status-sql.ts";
 
 /** Each commission's net: the sum of its ledger entries. */
 const nets = (db: Database) =>
@@ -109,8 +110,9 @@ export async function listCommissions(
 }
 
 /**
- * What's owed, by currency and status: pending (still refundable), due,
- * and held for review. Limited to one workspace, or one affiliate.
+ * What's owed, by currency: pending (still refundable), due (owed now, net
+ * of payouts), held for review, and paid out. Limited to one workspace, or
+ * one affiliate.
  */
 export async function commissionTotals(
   db: Database,
@@ -121,39 +123,13 @@ export async function commissionTotals(
     now: Date;
   },
 ): Promise<z.infer<typeof CommissionTotalsJson>[]> {
-  const net = nets(db);
-  const left = sql`coalesce(${net.net}, 0)`;
-  const status = statusSql(left, input.now);
-  const sumWhen = (wanted: string) =>
-    sql<string>`coalesce(sum(${left}) filter (where ${status} = ${wanted}), 0)`;
-  const rows = await db
-    .select({
-      currency: commissions.currency,
-      pending: sumWhen("pending"),
-      due: sumWhen("due"),
-      held: sumWhen("held"),
-    })
-    .from(commissions)
-    .leftJoin(net, eq(net.commissionId, commissions.id))
-    .where(
-      and(
-        eq(commissions.livemode, input.livemode),
-        input.workspaceId
-          ? eq(commissions.workspaceId, input.workspaceId)
-          : undefined,
-        input.affiliateId
-          ? eq(commissions.affiliateId, input.affiliateId)
-          : undefined,
-      ),
-    )
-    .groupBy(commissions.currency)
-    .orderBy(commissions.currency);
-  return rows.map((row) => ({
-    currency: row.currency,
-    pending: BigInt(row.pending).toString(),
-    due: BigInt(row.due).toString(),
-    held: BigInt(row.held).toString(),
-  }));
+  const balances = await ledgerBalances(db, {
+    livemode: input.livemode,
+    workspaceId: input.workspaceId,
+    affiliateIds: input.affiliateId ? [input.affiliateId] : undefined,
+    now: input.now,
+  });
+  return totalsByCurrency(balances);
 }
 
 const Counts = zod.record(zod.string(), zod.number());
