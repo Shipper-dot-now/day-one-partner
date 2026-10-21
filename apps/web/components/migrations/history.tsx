@@ -36,10 +36,11 @@ export function MigrationHistory({ workspaceId }: { workspaceId: string }) {
       <details>
         <summary className="cursor-pointer">Legacy link destinations</summary>
         <p className="my-3 text-sm">
-          Links using ?via=, ?ref= or ?fpr= keep their codes. For short links,
-          configure redirects on domains you control before cancelling the old
-          service. These destinations use the program's website; check each
-          landing page.
+          Links using ?via=, ?ref=, ?fpr= or ?deal= keep their codes. For short
+          links, configure redirects on domains you control before cancelling
+          the old service. Recognized company-site links keep their landing page
+          and query parameters. Short-link fallbacks use the program's website;
+          check each destination.
         </p>
         <pre className="max-h-80 overflow-auto whitespace-pre-wrap text-xs">
           {JSON.stringify(history.data.links, null, 2)}

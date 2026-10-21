@@ -1,4 +1,8 @@
-import { referralLink } from "@dop/core";
+import {
+  normalizeTrackingCode,
+  pageReferralLink,
+  referralLink,
+} from "@dop/core";
 import {
   affiliates,
   type Database,
@@ -36,6 +40,18 @@ export async function migrationLinks(db: Database, workspaceId: string) {
     for (const original of row.links) {
       if (!links.has(original))
         links.set(original, referralLink(row.website, row.code));
+      const url = new URL(original);
+      const codes = ["ref", "via", "fpr", "deal"]
+        .flatMap((key) => url.searchParams.getAll(key))
+        .map(normalizeTrackingCode);
+      if (codes.length && codes.every((code) => code === row.code)) {
+        const destination = pageReferralLink({
+          websiteUrl: row.website,
+          target: original,
+          code: row.code,
+        });
+        if (destination.ok) links.set(original, destination.url);
+      }
     }
   return [...links].map(([original, destination]) => ({
     original,

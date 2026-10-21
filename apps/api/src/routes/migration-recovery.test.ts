@@ -20,7 +20,7 @@ beforeAll(async () => {
 });
 beforeEach(() => resetDatabase(t.databaseUrl));
 afterAll(() => t.close());
-async function imported() {
+async function imported(links?: { codes: string[]; links: string[] }) {
   const cookie = await signUp(t.app, "owner@x.test");
   const workspaceId = await createWorkspace(t.app, cookie, "migration");
   const program = await parsed(
@@ -45,6 +45,7 @@ async function imported() {
         status: "approved",
         codes: ["ada"],
         links: ["https://short.example/ada"],
+        ...links,
       },
     ],
     balances: [{ id: "b1", promoterId: "a1", amount: "500", currency: "USD" }],
@@ -113,6 +114,27 @@ it("keeps old links and reverses a balance once without editing its entry", asyn
     }),
   ).toEqual([
     { currency: "USD", pending: "0", due: "0", held: "0", paid: "0" },
+  ]);
+});
+it("matches each legacy URL to its own code and preserves landing pages and UTMs", async () => {
+  const ctx = await imported({
+    codes: ["ada", "launch"],
+    links: [
+      "https://acme.example/pricing?via=launch&utm_campaign=fall",
+      "https://app.acme.example/register?deal=Ada&fp_sid=signup",
+    ],
+  });
+  const history = await migrationHistory(t.deps.db, ctx.workspaceId);
+  expect(history.links).toEqual([
+    {
+      original: "https://acme.example/pricing?via=launch&utm_campaign=fall",
+      destination: "https://acme.example/pricing?via=launch&utm_campaign=fall",
+    },
+    {
+      original: "https://app.acme.example/register?deal=Ada&fp_sid=signup",
+      destination:
+        "https://app.acme.example/register?deal=Ada&fp_sid=signup&via=ada",
+    },
   ]);
 });
 it("lets an imported unverified user establish credentials through password recovery", async () => {
