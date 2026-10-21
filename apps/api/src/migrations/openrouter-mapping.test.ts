@@ -89,9 +89,13 @@ it.each([401, 429, 502])(
     const request = vi
       .fn<typeof fetch>()
       .mockResolvedValue(new Response("sensitive-provider-error", { status }));
-    await expect(suggestMapping(input, request)).rejects.toThrow(
-      "AI mapping unavailable. Check your OpenRouter key, model support and quota.",
-    );
+    await expect(suggestMapping(input, request)).rejects.toMatchObject({
+      code: new Map([
+        [401, "key_rejected"],
+        [429, "quota_or_rate_limit"],
+        [502, "provider_unavailable"],
+      ]).get(status),
+    });
   },
 );
 

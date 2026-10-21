@@ -13,6 +13,8 @@ import { billingWebhookRoutes } from "./routes/billing-webhook.ts";
 import { commissionRoutes } from "./routes/commissions.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { joinRoutes } from "./routes/join.ts";
+import { migrationAiProviderRoutes } from "./routes/migration-ai-providers.ts";
+import { migrationColumnRoutes } from "./routes/migration-columns.ts";
 import { migrationHistoryRoutes } from "./routes/migration-history.ts";
 import { migrationMappingRoutes } from "./routes/migration-mapping.ts";
 import { migrationNormalizeRoutes } from "./routes/migration-normalize.ts";
@@ -76,6 +78,8 @@ export function createApp(deps: AppDeps) {
   app.route("/", migrationNormalizeRoutes(deps));
   app.route("/", migrationHistoryRoutes(deps));
   app.route("/", migrationMappingRoutes(deps));
+  app.route("/", migrationAiProviderRoutes(deps));
+  app.route("/", migrationColumnRoutes(deps));
   app.route("/", stripeWebhookRoutes(deps));
   app.route("/", billingWebhookRoutes(deps));
   app.route("/", trackingRoutes(deps));

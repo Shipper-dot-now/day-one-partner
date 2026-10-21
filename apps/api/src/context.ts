@@ -6,6 +6,7 @@ import type {
   Stripe,
   StripeAppOAuth,
   StripeConnectionStore,
+  TokenCipher,
 } from "@dop/stripe";
 import type { RequestIdVariables } from "hono/request-id";
 import type { Auth, AuthSession } from "./auth/auth.ts";
@@ -21,6 +22,7 @@ export type AppDeps = {
   stateSigner: StateSigner;
   /** Keyed hash for visitors' IPs; see createIpHasher in @dop/core. */
   hashIp: (ip: string) => string;
+  credentialCipher: TokenCipher;
   urls: { web: string };
   stripe: {
     client: Stripe;

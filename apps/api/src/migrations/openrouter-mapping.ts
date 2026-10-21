@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { aiRequest } from "./ai-errors.ts";
 import type { MappingInput } from "./ai-mapping.ts";
 import { mappingSchema, parseMapping } from "./mapping-output.ts";
 import { mappingPrompt } from "./mapping-spec.ts";
@@ -17,7 +18,8 @@ export async function openrouterMapping(
   input: MappingInput,
   request: typeof fetch,
 ) {
-  const response = await request(
+  const response = await aiRequest(
+    request,
     "https://openrouter.ai/api/v1/chat/completions",
     {
       method: "POST",
@@ -49,10 +51,6 @@ export async function openrouterMapping(
       }),
     },
   );
-  if (!response.ok)
-    throw new Error(
-      "AI mapping unavailable. Check your OpenRouter key, model support and quota.",
-    );
   const body = ProviderResponse.parse(await response.json());
   const choice = body.choices[0];
   if (!choice) throw new Error("Missing AI mapping");

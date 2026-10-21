@@ -3,12 +3,15 @@ import { bodyLimit } from "hono/body-limit";
 import { requireWorkspace } from "../auth/middleware.ts";
 import type { AppDeps, AppEnv } from "../context.ts";
 import { errorResponse, workspaceErrors } from "../lib/openapi.ts";
+import { resolveAiKey } from "../migrations/ai-credentials.ts";
+import { AiProviderError } from "../migrations/ai-errors.ts";
 import {
   MappingRequest,
   MappingResponse,
   suggestMapping,
 } from "../migrations/ai-mapping.ts";
-export function migrationMappingRoutes({ db }: AppDeps) {
+export function migrationMappingRoutes(deps: AppDeps) {
+  const { db } = deps;
   const app = new OpenAPIHono<AppEnv>();
   app.use(
     "/v1/workspaces/:workspaceId/migrations/mapping",
@@ -40,13 +43,23 @@ export function migrationMappingRoutes({ db }: AppDeps) {
     }),
     async (c) => {
       try {
-        return c.json(await suggestMapping(c.req.valid("json")), 200);
-      } catch {
+        const input = c.req.valid("json");
+        const apiKey = await resolveAiKey(deps, {
+          ...input,
+          workspaceId: c.get("workspace").id,
+        });
+        return c.json(await suggestMapping({ ...input, apiKey }), 200);
+      } catch (error) {
         return c.json(
           {
-            error: "mapping_unavailable",
+            error:
+              error instanceof AiProviderError
+                ? error.code
+                : "provider_unavailable",
             problems: [
-              "Check the AI provider key, model access and quota, or map the columns manually.",
+              error instanceof AiProviderError
+                ? error.message
+                : "The AI provider is unavailable. Try again or map columns manually.",
             ],
           },
           502,

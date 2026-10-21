@@ -58,7 +58,7 @@ it("does not forward provider error bodies", async () => {
       new Response("company-key-sensitive-body", { status: 401 }),
     );
   await expect(suggestMapping(input, request)).rejects.toThrow(
-    "Check your Anthropic key",
+    "The provider rejected this key.",
   );
 });
 

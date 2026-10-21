@@ -25,6 +25,12 @@ export const NormalizedExport = z
     balances: z.array(ImportBalance),
   })
   .openapi("MigrationNormalizedExport");
+export const ExportColumns = z
+  .object({
+    headers: z.array(z.string()),
+    records: z.number().int(),
+  })
+  .openapi("MigrationExportColumns");
 export type ExportRow = Record<string, unknown>;
 const Row = z.record(z.string(), z.unknown());
 
