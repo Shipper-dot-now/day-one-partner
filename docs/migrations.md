@@ -47,14 +47,24 @@ partner_1,ada@example.test,Ada Lovelace,approved,ada,https://company.example/?vi
 ```
 
 `codes` and `links` accept `|` separated values in CSV and string arrays in JSON.
-Codes must be lowercase, start with a letter or number, and contain 2 to 32
-letters, numbers, underscores or hyphens. Unsupported codes stop the import;
-they are never silently replaced. JSON exports from Rewardful can also use
+Imported codes may contain 1 to 32 letters, numbers, underscores or hyphens,
+including an initial underscore or hyphen. Source export codes are stored
+lowercase to match tracking; original link URLs stay unchanged. New code creation
+keeps its existing 2 to 32 character rules. Unsupported codes stop the import. JSON exports from Rewardful can also use
 `first_name`, `last_name`, `state`, and `links: [{token, url}]`.
 
 Statuses are explicit. `active` and `accepted` become `approved`; `disabled`
 and `suspicious` become `suspended`. Other supported values are `approved`,
 `pending`, `rejected`, and `suspended`. Missing or unknown states require review.
+Native Rewardful CSV exports support capitalized headers such as `ID`, `State`,
+`First Name`, `Tokens` and `Links`. Multiple native tokens and links use commas
+inside the CSV cell. FirstPromoter promoter exports support `default_campaign_state`,
+`default_referral_link` and the JSON `all_referral_links` cell. Those links must
+belong to the default campaign and have an unambiguous `ref`, `via`, `fpr` or `deal`
+code. Up to 100 original URLs are retained. If the source omits a name, its email
+is used as the initial display name. Exports above 500 rows must be split into
+batches; separate source campaigns into their destination programs first.
+
 Existing accounts are reused by email without changing their name, password,
 verification state or team access. New accounts remain unverified and can set
 a password through Forgot password. Importing does not send bulk email.
@@ -140,11 +150,13 @@ are never reassigned.
 
 ## Preserve existing links
 
-Company-site links using `?via=`, `?ref=` or FirstPromoter's `?fpr=` continue to
+Company-site links using `?via=`, `?ref=`, `?fpr=` or `?deal=` continue to
 work after installing the tracker, provided their codes imported successfully.
 Original URLs are kept with the imported promoter. Import history lists target
-URLs for setting up old short-link redirects; these use the destination
-program's website, so review the intended landing page for every redirect.
+URLs for setting up old short-link redirects. Recognized links on the program's
+site or subdomains retain their path and query parameters, paired with their
+own imported code. Short-link fallbacks use the program's website; review their
+intended landing page before configuring redirects.
 
 A database import cannot take ownership of a competitor's domain. For Dub or
 other hosted short links, keep the old redirect service active or configure
