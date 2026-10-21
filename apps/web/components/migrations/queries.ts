@@ -13,71 +13,61 @@ export async function explain<T>(call: Promise<T>): Promise<T> {
     throw error;
   }
 }
+export const importJobsKey = (workspaceId: string) => [
+  "migration-imports",
+  workspaceId,
+];
 export function useMigrationPreview(workspaceId: string) {
+  const client = useQueryClient();
   return useMutation({
-    mutationFn: async (values: MigrationValues) => {
-      const mappings = columnMappings.parse(JSON.parse(values.mapping));
-      const exports = await Promise.all(
-        (["promoters", "customers", "balances"] as const).map((kind) => {
-          if (!values[kind].trim())
-            return { promoters: [], customers: [], balances: [] };
-          return explain(
-            dataOrThrow(
-              api.POST("/v1/workspaces/{workspaceId}/migrations/normalize", {
-                params: { path: { workspaceId } },
-                body: {
-                  source: values.source,
-                  kind,
-                  content: values[kind],
-                  format: values[kind].trim().startsWith("[") ? "json" : "csv",
-                  mapping: mappings[kind] ?? {},
-                },
-              }),
-            ),
-          );
-        }),
-      );
-      const data: Schemas["MigrationInput"] = {
-        source: values.source,
-        sourceAccount: values.sourceAccount.trim() || "primary",
-        programId: values.programId,
-        livemode: values.mode === "live",
-        cutoverAt: values.cutoverAt,
-        promoters: exports.flatMap((row) => row.promoters),
-        customers: exports.flatMap((row) => row.customers),
-        balances: exports.flatMap((row) => row.balances),
-      };
-      const summary = await explain(
+    mutationFn: (values: MigrationValues) => {
+      const mapping = columnMappings.parse(JSON.parse(values.mapping || "{}"));
+      return explain(
         dataOrThrow(
-          api.POST("/v1/workspaces/{workspaceId}/migrations", {
-            params: { path: { workspaceId } },
-            body: { data, preview: true },
-          }),
-        ),
-      );
-      return { data, summary, snapshot: JSON.stringify(values) };
-    },
-  });
-}
-export function useMigrationCommit(workspaceId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (plan: {
-      data: Schemas["MigrationInput"];
-      summary: Schemas["MigrationSummary"];
-    }) =>
-      explain(
-        dataOrThrow(
-          api.POST("/v1/workspaces/{workspaceId}/migrations", {
+          api.POST("/v1/workspaces/{workspaceId}/migrations/imports", {
             params: { path: { workspaceId } },
             body: {
-              data: plan.data,
-              preview: false,
-              fingerprint: plan.summary.fingerprint,
+              id: crypto.randomUUID(),
+              configuration: {
+                source: values.source,
+                sourceAccount: values.sourceAccount.trim() || "primary",
+                programId: values.programId,
+                livemode: values.mode === "live",
+                cutoverAt: values.cutoverAt,
+                mapping,
+              },
+              uploads: {
+                ...(values.promoters ? { promoters: values.promoters } : {}),
+                ...(values.customers ? { customers: values.customers } : {}),
+                ...(values.balances ? { balances: values.balances } : {}),
+              },
             },
           }),
         ),
+      );
+    },
+    onSettled: () =>
+      client.invalidateQueries({ queryKey: importJobsKey(workspaceId) }),
+  });
+}
+export function useMigrationCommit(workspaceId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (
+      item: Pick<Schemas["MigrationImportStatus"], "id" | "fingerprint">,
+    ) =>
+      explain(
+        dataOrThrow(
+          api.POST(
+            "/v1/workspaces/{workspaceId}/migrations/imports/{importId}/approve",
+            {
+              params: { path: { workspaceId, importId: item.id } },
+              body: { fingerprint: item.fingerprint },
+            },
+          ),
+        ),
       ),
-    onSuccess: () => queryClient.invalidateQueries(),
+    onSettled: () =>
+      client.invalidateQueries({ queryKey: importJobsKey(workspaceId) }),
   });
 }

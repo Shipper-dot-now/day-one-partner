@@ -1,10 +1,7 @@
 import type { Schemas } from "@dop/api-client";
 export type AiProvider = Schemas["MigrationAiProviderStatus"]["provider"];
 export type ExportKind = Schemas["MigrationNormalizeInput"]["kind"];
-export type ExportInfo = Schemas["MigrationExportColumns"] & {
-  filename: string;
-  bytes: number;
-};
+export type ExportInfo = Schemas["MigrationUploadStatus"];
 export type UploadedExports = Partial<Record<ExportKind, ExportInfo>>;
 export const aiProviders = [
   {

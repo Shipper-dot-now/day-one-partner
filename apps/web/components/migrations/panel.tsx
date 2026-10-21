@@ -3,6 +3,7 @@ import { usePrograms } from "@/components/program/queries";
 import { QueryReadError } from "@/components/query-read-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCanManage } from "@/components/workspace/queries";
+import { BackgroundImports } from "./background-imports";
 import { MigrationHistory } from "./history";
 import { MigrationForm } from "./migration-form";
 export function MigrationPanel({ workspaceId }: { workspaceId: string }) {
@@ -29,6 +30,7 @@ export function MigrationPanel({ workspaceId }: { workspaceId: string }) {
         workspaceId={workspaceId}
         programs={programs.data}
       />
+      <BackgroundImports workspaceId={workspaceId} programs={programs.data} />
       <MigrationHistory workspaceId={workspaceId} />
     </>
   );

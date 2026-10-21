@@ -67,7 +67,7 @@ test("imports competitor exports through preview and preserves balances on retry
     .getByRole("button", { name: "Import records", exact: true })
     .click();
   await expect(
-    page.getByRole("status").filter({ hasText: "Batch imported" }),
+    page.getByRole("status").filter({ hasText: "Import complete" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Preview import" }).click();
   await expect(

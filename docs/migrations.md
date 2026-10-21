@@ -45,12 +45,15 @@ then test the full referral and checkout journey before retiring the old setup.
 
 ## Export files
 
-Each file may contain up to 500 records and must be smaller than 1 MB. Split
-larger exports into batches. Import promoters before their customer and balance
-batches. Use stable source IDs for every retry.
+Upload each complete export. The dashboard sends the file in small parts and
+the worker reads its rows without loading the entire file into memory. There
+is no total record-count or file-size cap in this flow. Individual CSV records
+are limited to 50 KB and JSON records to 1 MB with at most 20 nested levels.
+Use stable source IDs for every retry. Promoters are processed before their
+customers and balances, including when all three files are submitted together.
 
 Drop each file into the matching export box, or choose **browse files**. The
-dashboard reads its headers and shows the filename and record count. Clear or
+worker reads its headers and shows the filename and record count. Clear or
 replace a file before previewing if it belongs to another account or campaign.
 
 Promoters:
@@ -76,8 +79,16 @@ inside the CSV cell. FirstPromoter promoter exports support `default_campaign_st
 `default_referral_link` and the JSON `all_referral_links` cell. Those links must
 belong to the default campaign and have an unambiguous `ref`, `via`, `fpr` or `deal`
 code. Up to 100 original URLs are retained. If the source omits a name, its email
-is used as the initial display name. Exports above 500 rows must be split into
-batches; separate source campaigns into their destination programs first.
+is used as the initial display name. Select the matching source platform;
+native FirstPromoter and Rewardful layouts identify source mismatches. Separate
+source campaigns into their destination programs first.
+
+FirstPromoter's default referral link identifies the campaign's referral
+parameter. Additional links use that parameter even when another query value,
+such as `ref`, is present. Original URLs stay unchanged. The preview shows the
+`data-referral-param` attribute to add to the tracking script on the marketing
+site and app. This makes the tracker use the campaign's parameter. Separate
+campaigns with different parameters before importing them.
 
 Existing accounts are reused by email without changing their name, password,
 verification state or team access. New accounts remain unverified and can set
@@ -97,6 +108,14 @@ The importer does not guess this history from revenue or signup dates. It
 preserves prior history for matching once-only and time-limited destination
 rules. It does not import source reward rules, referral expiry or deactivation.
 Payments at or before the cutover instant never earn new commissions here.
+
+FirstPromoter's standard referrals export may omit this history and Stripe IDs.
+Join promoter IDs from the promoter export and obtain verified Stripe customer
+IDs and previously commissioned payment counts before importing customers.
+`uid` is accepted only when it contains a valid `cus_` ID; an application user
+ID or blank UID cannot identify a Stripe customer. Dates explicitly ending in
+`UTC` are converted to ISO timestamps. Dates without a timezone need correction.
+Promoters can be imported on their own while customer data is prepared.
 
 Final payable balances:
 
@@ -164,13 +183,26 @@ AI cannot create missing customer IDs, decide money units, or commit an import.
 
 ## Preview and commit
 
-Preview validates the full batch against the database, then rolls back every
-write, including new accounts. It shows new and previously imported records
-and totals by currency. Check the result, confirm the cutover, then select
-**Import records**. Any conflict rolls back the whole batch.
+Select **Preview import** to queue validation. The worker stages normalized
+records and checks the full export, including conflicts across internal batches.
+Preview does not create users, referrals or ledger entries. The dashboard shows
+progress and recovers it when you reopen the page. Review the full counts and
+currency totals, confirm the cutover, then select **Import records**.
+
+The worker commits 50 records per transaction. Each saved cursor and next job
+are committed with those records. Completed batches remain saved if a later
+batch fails. Temporary failures retry automatically; if retries stop, **Retry
+remaining records** resumes from the saved cursor. A file or ownership conflict
+needs correction and a new preview; retrying the unchanged file cannot fix it.
+Closing the page after queueing a preview or import does not stop the worker.
+
+Use **Dismiss import** to hide failed or completed background cards. This keeps
+uploaded files, progress, imported records and money unchanged. Dismissal is
+saved in the workspace and survives page reloads. **Show dismissed imports**
+lets an owner or admin review and restore them. Running imports stay visible.
 
 Repeating identical source records is safe, including concurrent retries.
-Changing a record that was already imported stops the batch. Source accounts
+Changing a record that was already imported stops processing. Source accounts
 must retain their stable labels: inventing a new account label to bypass a conflict
 is not a correction. Existing customer attribution and other promoters' codes
 are never reassigned.
@@ -211,10 +243,17 @@ those separately instead of replaying old sales to manufacture commissions.
 
 The dashboard uses these workspace-scoped routes through the generated client:
 
-- `POST /v1/workspaces/{workspaceId}/migrations/normalize`
-- `POST /v1/workspaces/{workspaceId}/migrations/columns` to inspect file headers.
-- `POST /v1/workspaces/{workspaceId}/migrations` with `preview: true`, then
-  `preview: false` and the exact preview `fingerprint`.
+- `POST /v1/workspaces/{workspaceId}/migrations/uploads` to start an upload.
+- `POST .../migrations/uploads/{uploadId}/parts` with sequential parts of up to
+  64 KiB, then `POST .../complete` to queue inspection.
+- `GET .../migrations/uploads/{uploadId}` for upload and inspection progress;
+  `POST .../retry` resumes interrupted inspection of a saved upload.
+- `POST /v1/workspaces/{workspaceId}/migrations/imports` with upload IDs and
+  immutable configuration to queue a full preview.
+- `GET .../migrations/imports` lists the latest 20 background imports;
+  `GET .../migrations/imports/{importId}` returns one import's progress.
+- `POST .../migrations/imports/{importId}/approve` with the exact preview
+  `fingerprint` queues the import. `POST .../retry` resumes a failed job.
 - `GET /v1/workspaces/{workspaceId}/migrations` for recent imports, opening
   balances and legacy link destinations.
 - `POST /v1/workspaces/{workspaceId}/migrations/mapping` for optional AI help.
@@ -228,9 +267,12 @@ The dashboard uses these workspace-scoped routes through the generated client:
 
 History returns the latest 50 runs and up to 500 balances and link destinations.
 Full provenance remains in `migration_records` and `migration_runs`.
+The synchronous normalize, columns and preview/commit routes remain available
+for existing clients, with their HTTP request-size limits. The dashboard uses
+the background routes for exports of any record count.
 
 Run focused API migration tests, worker imported-history tests, and the
-Playwright `migrations.spec.ts` suite. They cover atomic preview/import,
+Playwright `migrations.spec.ts` suite. They cover full preview and batch commits,
 permissions, concurrent retries, exact amounts, mode separation, prior
 commission history, account recovery, legacy-link destinations and append-only
 balance reversals. AI provider tests use stub responses; live model access

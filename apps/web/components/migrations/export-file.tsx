@@ -48,7 +48,7 @@ export function ExportFile(props: {
       >
         <Upload className="size-5 text-muted-foreground" aria-hidden="true" />
         <span>
-          {upload.reading ? "Reading file…" : "Drag your export here"}
+          {upload.reading ? "Processing file…" : "Drag your export here"}
         </span>
         <span className="text-muted-foreground text-xs">
           or <span className="underline underline-offset-4">browse files</span>
@@ -67,7 +67,7 @@ export function ExportFile(props: {
         />
       </label>
       <p className="text-muted-foreground text-xs">
-        CSV or JSON · up to 500 records · 1 MB
+        CSV or JSON · no record-count cap
       </p>
       {upload.file && (
         <div
@@ -81,10 +81,14 @@ export function ExportFile(props: {
           <div className="min-w-0 flex-1 text-sm">
             <p className="truncate font-medium">{upload.file.filename}</p>
             <p className="text-muted-foreground text-xs">
-              {upload.file.records}{" "}
-              {upload.file.records === 1 ? "record" : "records"} ·{" "}
-              {upload.file.headers.length} columns
+              {fileProgress(upload.file)}
             </p>
+            <progress
+              className="mt-2 h-1 w-full accent-primary"
+              value={upload.file.bytes}
+              max={upload.file.size}
+              aria-label={`Upload progress for ${props.label}`}
+            />
           </div>
           <Button
             type="button"
@@ -100,7 +104,35 @@ export function ExportFile(props: {
           </Button>
         </div>
       )}
-      {upload.error && <FieldError>{upload.error}</FieldError>}
+      {upload.error && (
+        <>
+          <FieldError>{upload.error}</FieldError>
+          {upload.canRetry && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={upload.reading || !upload.canRetry}
+              onClick={() => {
+                void upload.retry();
+              }}
+            >
+              Retry upload
+            </Button>
+          )}
+        </>
+      )}
     </Field>
   );
+}
+
+function fileProgress(file: ExportInfo) {
+  if (file.status === "blocked")
+    return "Needs correction · choose a corrected export";
+  if (file.status === "failed") return "Reading interrupted · upload is saved";
+  if (file.status === "ready")
+    return `${file.records.toLocaleString()} ${file.records === 1 ? "record" : "records"} · ${file.headers.length} columns`;
+  if (file.status === "uploading")
+    return `Uploading ${Math.floor((file.bytes / file.size) * 100)}%`;
+  return `Reading in background · ${file.records.toLocaleString()} records checked`;
 }

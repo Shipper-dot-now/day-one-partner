@@ -17,9 +17,9 @@ export const migrationSettingsSchema = z.object({
 });
 export const migrationFormSchema = migrationSettingsSchema
   .extend({
-    promoters: z.string().max(1_000_000),
-    customers: z.string().max(1_000_000),
-    balances: z.string().max(1_000_000),
+    promoters: z.string(),
+    customers: z.string(),
+    balances: z.string(),
     mapping: z.string(),
   })
   .refine(

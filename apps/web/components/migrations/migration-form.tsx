@@ -11,7 +11,6 @@ import { MigrationAiHelp } from "./ai-help";
 import type { ExportKind, UploadedExports } from "./ai-options";
 import { MigrationDraft, rememberMigrationSettings } from "./migration-draft";
 import { MigrationUploads } from "./migration-uploads";
-import { MigrationPreview } from "./preview";
 import { useMigrationPreview } from "./queries";
 import { MigrationSettingsFields } from "./settings-fields";
 import {
@@ -122,31 +121,17 @@ export function MigrationForm({
         <section className="space-y-4">
           <h2 className="font-semibold">3. Preview and review</h2>
           <p className="text-muted-foreground text-sm">
-            Checks every record before saving. Preview leaves your workspace
-            unchanged.
+            The worker checks every record before you approve the import. You
+            can leave this page while it works.
           </p>
           <FormError error={preview.error} />
           <Button
             type="submit"
             disabled={Object.values(busy).some(Boolean) || preview.isPending}
           >
-            {preview.isPending ? "Checking records…" : "Preview import"}
+            {preview.isPending ? "Queueing preview…" : "Preview import"}
           </Button>
-          <form.Subscribe selector={(state) => state.values}>
-            {(values) => (
-              <>
-                <MigrationDraft workspaceId={workspaceId} restore={restore} />
-                {preview.data &&
-                  preview.data.snapshot === JSON.stringify(values) && (
-                    <MigrationPreview
-                      key={preview.data.summary.fingerprint}
-                      workspaceId={workspaceId}
-                      plan={preview.data}
-                    />
-                  )}
-              </>
-            )}
-          </form.Subscribe>
+          <MigrationDraft workspaceId={workspaceId} restore={restore} />
         </section>
       </form.Form>
     </form.AppForm>

@@ -1,50 +1,54 @@
 "use client";
-import { dataOrThrow, type Schemas } from "@dop/api-client";
+import type { Schemas } from "@dop/api-client";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { submitWith } from "@/components/form/submit";
-import { api } from "@/lib/api";
 import type { ExportInfo, ExportKind } from "./ai-options";
-import { explain } from "./queries";
+import { type SelectedExport, uploadExport } from "./upload-export";
 
-export function useExportFile(options: {
+type Options = {
   workspaceId: string;
   source: Schemas["MigrationInput"]["source"];
   kind: ExportKind;
   onContent: (content: string) => void;
   onLoaded: (info: ExportInfo | null) => void;
   onBusy: (busy: boolean) => void;
-}) {
+};
+type UploadRequest = {
+  selected: SelectedExport;
+  token: number;
+  signal: AbortSignal;
+};
+export function useExportFile(options: Options) {
   const [file, setFile] = useState<ExportInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
+  const selected = useRef<SelectedExport | null>(null);
+  const controller = useRef<AbortController | null>(null);
   const generation = useRef(0);
-  const inspect = useMutation({
+  const transfer = useMutation({
     gcTime: 0,
-    mutationFn: (content: string) =>
-      explain(
-        dataOrThrow(
-          api.POST("/v1/workspaces/{workspaceId}/migrations/columns", {
-            params: { path: { workspaceId: options.workspaceId } },
-            body: {
-              source: options.source,
-              kind: options.kind,
-              content,
-              mapping: {},
-              format: content.trim().startsWith("[") ? "json" : "csv",
-            },
-          }),
-        ),
-      ),
+    mutationFn: (input: UploadRequest) =>
+      uploadExport({
+        workspaceId: options.workspaceId,
+        selected: input.selected,
+        signal: input.signal,
+        onProgress: (status) => {
+          if (input.token === generation.current) setFile(status);
+        },
+      }),
   });
   useEffect(
     () => () => {
       generation.current++;
+      controller.current?.abort();
     },
     [],
   );
   function clear() {
     generation.current++;
+    controller.current?.abort();
+    selected.current = null;
     setFile(null);
     setError(null);
     setReading(false);
@@ -54,7 +58,6 @@ export function useExportFile(options: {
   }
   async function select(files: File[]) {
     clear();
-    const token = generation.current;
     const picked = files[0];
     if (!picked) return;
     const problem = exportFileProblem(files, picked);
@@ -62,56 +65,59 @@ export function useExportFile(options: {
       setError(problem);
       return;
     }
-    await read(picked, token);
+    selected.current = {
+      id: crypto.randomUUID(),
+      file: picked,
+      source: options.source,
+      kind: options.kind,
+    };
+    await run();
   }
-  async function read(picked: File, token: number) {
+  async function run() {
+    const picked = selected.current;
+    if (!picked) return;
+    const token = generation.current;
+    const active = new AbortController();
+    controller.current = active;
+    setError(null);
     setReading(true);
     options.onBusy(true);
-    try {
-      const content = await picked.text();
-      if (token !== generation.current) return;
-      await submitWith(
-        {
-          mutateAsync: (value: string) =>
-            inspect.mutateAsync(value, {
-              onSuccess: (result) => {
-                if (token !== generation.current) return;
-                const info = {
-                  ...result,
-                  filename: picked.name,
-                  bytes: picked.size,
-                };
-                setFile(info);
-                options.onContent(value);
-                options.onLoaded(info);
-              },
-              onError: (cause) => {
-                if (token === generation.current) setError(cause.message);
-              },
-            }),
-        },
-        content,
-      );
-    } catch (cause) {
-      if (token === generation.current) setError(fileReadError(cause));
-    } finally {
-      if (token === generation.current) {
-        setReading(false);
-        options.onBusy(false);
-      }
-      inspect.reset();
+    await submitWith(
+      {
+        mutateAsync: (input: UploadRequest) =>
+          transfer.mutateAsync(input, {
+            onSuccess: (status) => {
+              if (token !== generation.current) return;
+              setFile(status);
+              options.onContent(status.id);
+              options.onLoaded(status);
+            },
+            onError: (cause) => {
+              if (token === generation.current) setError(cause.message);
+            },
+          }),
+      },
+      { selected: picked, token, signal: active.signal },
+    );
+    if (token === generation.current) {
+      setReading(false);
+      options.onBusy(false);
     }
+    transfer.reset();
   }
-  return { file, error, reading, clear, select };
+  return {
+    file,
+    error,
+    reading,
+    clear,
+    select,
+    retry: run,
+    canRetry: selected.current !== null && file?.status !== "blocked",
+  };
 }
-
 function exportFileProblem(files: File[], file: File) {
   if (files.length !== 1) return "Choose one file for each export type.";
   if (!/\.(csv|json)$/i.test(file.name)) return "Choose a CSV or JSON file.";
-  if (file.size > 1_000_000) return "Use a file smaller than 1 MB.";
+  if (!file.size) return "This file is empty. Choose a populated export.";
   return null;
-}
-
-function fileReadError(error: unknown) {
-  return error instanceof Error ? error.message : "Could not read this file.";
 }
