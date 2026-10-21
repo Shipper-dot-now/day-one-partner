@@ -1,7 +1,7 @@
 "use client";
 import { withForm } from "@/components/form/use-app-form";
 export const aiInitialValues = {
-  provider: "anthropic" as "anthropic" | "openai",
+  provider: "anthropic" as "anthropic" | "openai" | "openrouter",
   apiKey: "",
   model: "",
   kind: "promoters" as "promoters" | "customers" | "balances",
@@ -19,6 +19,7 @@ export const AiMappingFields = withForm({
               options={[
                 { value: "anthropic", label: "Anthropic" },
                 { value: "openai", label: "OpenAI" },
+                { value: "openrouter", label: "OpenRouter" },
               ]}
             />
           )}
@@ -36,7 +37,7 @@ export const AiMappingFields = withForm({
           {(field) => (
             <field.TextField
               label="Model ID"
-              description="Choose a model your company key can use."
+              description="Choose a model your company key can use. OpenRouter requires provider/model format and structured output support."
             />
           )}
         </form.AppField>

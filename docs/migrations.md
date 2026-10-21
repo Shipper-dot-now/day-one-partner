@@ -111,9 +111,13 @@ money units, approval state and commission history still need validation.
 Promoter/customer exports may need joining by their source IDs before upload
 when the source report keeps identity, links and commission history separate.
 
-Optional AI help supports a company-supplied Anthropic or OpenAI API key and a
-model ID the company can access. Enter column names only. The selected provider
-receives those names and the record type; customer rows are not sent. Keys are
+Optional AI help supports a company-supplied Anthropic, OpenAI or OpenRouter API
+key and a model ID the company can access. For OpenRouter, use `provider/model`
+format, including a variant suffix when needed, and a model endpoint that supports
+[structured outputs](https://openrouter.ai/docs/guides/features/structured-outputs).
+OpenRouter routes only to endpoints supporting the required request parameters.
+Enter column names only. The selected service receives those names and the record
+type; OpenRouter forwards them to a model provider. Customer rows are not sent. Keys are
 used for that request, cleared from the form afterwards, and are not saved in
 the database or browser storage. OpenAI requests disable response storage.
 Review suggestions and copy the mapping into the import form. AI cannot create

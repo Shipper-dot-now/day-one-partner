@@ -10,13 +10,23 @@ import { useAppForm } from "@/components/form/use-app-form";
 import { api } from "@/lib/api";
 import { AiMappingFields, aiInitialValues } from "./ai-fields";
 
-const schema = z.object({
-  provider: z.enum(["anthropic", "openai"]),
-  apiKey: z.string().min(1),
-  model: z.string().regex(/^[a-zA-Z0-9._-]{1,100}$/),
-  kind: z.enum(["promoters", "customers", "balances"]),
-  headers: z.string().min(1),
-});
+const schema = z
+  .object({
+    provider: z.enum(["anthropic", "openai", "openrouter"]),
+    apiKey: z.string().min(1),
+    model: z.string().min(1).max(200),
+    kind: z.enum(["promoters", "customers", "balances"]),
+    headers: z.string().min(1),
+  })
+  .refine(
+    ({ provider, model }) =>
+      model === model.trim() &&
+      (provider === "openrouter"
+        ? /^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._:-]+$/
+        : /^[a-zA-Z0-9._-]{1,100}$/
+      ).test(model),
+    { path: ["model"], message: "Use a model ID for the selected provider." },
+  );
 export function MigrationAiHelp({ workspaceId }: { workspaceId: string }) {
   const [suggestion, setSuggestion] = useState("");
   const [failure, setFailure] = useState<string | null>(null);
@@ -60,10 +70,11 @@ export function MigrationAiHelp({ workspaceId }: { workspaceId: string }) {
         Need help matching columns?
       </summary>
       <p className="my-4 text-muted-foreground text-sm">
-        Use your company's Anthropic or OpenAI key to suggest a mapping. Only
-        the column names below go to the selected provider. Your key is used for
-        this request and is not saved. Review the suggestion before copying it
-        into Column mapping.
+        Use your company's Anthropic, OpenAI or OpenRouter key to suggest a
+        mapping. Only the column names below go to the selected service.
+        OpenRouter forwards them to a model provider. Your key is used for this
+        request and is not saved. Review the suggestion before copying it into
+        Column mapping.
       </p>
       <form.AppForm>
         <form.Form className="space-y-4">

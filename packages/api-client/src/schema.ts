@@ -2058,7 +2058,7 @@ export interface components {
     };
     MigrationMappingRequest: {
       /** @enum {string} */
-      provider: "anthropic" | "openai";
+      provider: "anthropic" | "openai" | "openrouter";
       apiKey: string;
       model: string;
       /** @enum {string} */

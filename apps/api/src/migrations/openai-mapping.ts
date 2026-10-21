@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { MappingInput } from "./ai-mapping.ts";
-import { mappingFields, mappingPrompt } from "./mapping-spec.ts";
+import { mappingSchema, parseMapping } from "./mapping-output.ts";
+import { mappingPrompt } from "./mapping-spec.ts";
 
 const ProviderResponse = z.object({
   output: z.array(
@@ -11,9 +12,6 @@ const ProviderResponse = z.object({
         .optional(),
     }),
   ),
-});
-const Result = z.object({
-  mapping: z.array(z.object({ field: z.string(), header: z.string() })),
 });
 export async function openaiMapping(
   input: MappingInput,
@@ -36,27 +34,7 @@ export async function openaiMapping(
       text: {
         format: {
           type: "json_schema",
-          name: "column_mapping",
-          strict: true,
-          schema: {
-            type: "object",
-            additionalProperties: false,
-            required: ["mapping"],
-            properties: {
-              mapping: {
-                type: "array",
-                items: {
-                  type: "object",
-                  additionalProperties: false,
-                  required: ["field", "header"],
-                  properties: {
-                    field: { type: "string", enum: mappingFields[input.kind] },
-                    header: { type: "string", enum: input.headers },
-                  },
-                },
-              },
-            },
-          },
+          ...mappingSchema(input),
         },
       },
     }),
@@ -71,8 +49,5 @@ export async function openaiMapping(
     .filter((block) => block.type === "output_text")
     .map((block) => block.text ?? "")
     .join("");
-  const result = Result.parse(JSON.parse(text));
-  return Object.fromEntries(
-    result.mapping.map((row) => [row.field, row.header]),
-  );
+  return parseMapping(text);
 }

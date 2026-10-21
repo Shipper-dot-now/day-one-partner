@@ -94,7 +94,7 @@ test("imports competitor exports through preview and preserves balances on retry
   await verifyCorrectedBalance(page, workspaceId);
 });
 
-test("both company AI providers return reviewable suggestions and clear the key", async ({
+test("all three company AI services return reviewable suggestions and clear the key", async ({
   page,
 }, testInfo) => {
   test.slow();
@@ -117,12 +117,22 @@ test("both company AI providers return reviewable suggestions and clear the key"
     },
   );
   expect(created.ok()).toBe(true);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
   await page.goto(`/workspaces/${workspaceId}/migrations`);
+  await expect(page).toHaveURL(`/workspaces/${workspaceId}/migrations`);
+  await expect(page).toHaveTitle(/Day One Partner/);
   await page.getByText("Need help matching columns?", { exact: true }).click();
-  for (const provider of ["anthropic", "openai"]) {
+  for (const provider of ["anthropic", "openai", "openrouter"]) {
+    const model =
+      provider === "openrouter" ? "company/test-model" : "test-model";
     await page.route("**/migrations/mapping", async (route) => {
       expect(route.request().postDataJSON()).toMatchObject({
         provider,
+        model,
         headers: ["partner_id", "email"],
       });
       await route.fulfill({
@@ -133,7 +143,7 @@ test("both company AI providers return reviewable suggestions and clear the key"
       .getByLabel("AI provider", { exact: true })
       .selectOption(provider);
     await page.getByLabel("AI provider API key").fill("browser-test-key");
-    await page.getByLabel("Model ID", { exact: true }).fill("test-model");
+    await page.getByLabel("Model ID", { exact: true }).fill(model);
     await page
       .getByLabel("Column names separated by |")
       .fill("partner_id|email");
@@ -152,6 +162,13 @@ test("both company AI providers return reviewable suggestions and clear the key"
     path: testInfo.outputPath("ai-mapping.png"),
     fullPage: true,
   });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByLabel("AI provider", { exact: true })).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath("ai-mapping-mobile.png"),
+    fullPage: true,
+  });
+  expect(errors).toEqual([]);
 });
 
 async function verifyCorrectedBalance(page: Page, workspaceId: string) {
