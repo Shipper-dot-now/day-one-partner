@@ -3,6 +3,7 @@ import * as auth from "./auth.ts";
 import * as commissions from "./commissions.ts";
 import * as events from "./events.ts";
 import * as migrations from "./migrations.ts";
+import * as promo from "./promo.ts";
 import * as stripe from "./stripe.ts";
 import * as tracking from "./tracking.ts";
 
@@ -13,6 +14,7 @@ export const schema = {
   ...commissions,
   ...events,
   ...migrations,
+  ...promo,
   ...stripe,
   ...tracking,
 };

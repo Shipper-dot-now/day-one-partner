@@ -1,5 +1,6 @@
 import type { Schemas } from "@dop/api-client";
-import { CodeBlock } from "@/components/code-block";
+import { PromoterPosts } from "@/components/promo/promoter-posts";
+import { MembershipStats } from "@/components/stats/membership-stats";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -10,6 +11,8 @@ import {
 } from "@/components/ui/card";
 import { describeCommission } from "@/lib/commission";
 import { formatMoney } from "@/lib/money";
+import { LinkBuilder } from "./link-builder";
+import { ShareLink } from "./share-link";
 
 type Membership = Schemas["Membership"];
 
@@ -38,6 +41,7 @@ function earningsLine(earnings: Membership["earnings"]): string | null {
 export function MembershipCard({ membership }: { membership: Membership }) {
   const { program, status, links } = membership;
   const earned = earningsLine(membership.earnings);
+  const [firstLink, ...otherLinks] = links;
   return (
     <Card>
       <CardHeader>
@@ -63,11 +67,26 @@ export function MembershipCard({ membership }: { membership: Membership }) {
           </p>
         </CardContent>
       )}
-      {links.length > 0 && (
-        <CardContent className="space-y-3">
+      {firstLink && (
+        <CardContent className="space-y-4">
           {links.map((link) => (
-            <CodeBlock key={link.code} code={link.url} />
+            <ShareLink
+              key={link.code}
+              url={link.url}
+              fileName={link.code}
+              qrShown
+            />
           ))}
+          <LinkBuilder
+            websiteUrl={program.websiteUrl}
+            codes={[firstLink.code, ...otherLinks.map((link) => link.code)]}
+          />
+          <PromoterPosts posts={membership.posts} link={firstLink.url} />
+        </CardContent>
+      )}
+      {status === "approved" && (
+        <CardContent className="border-t pt-4">
+          <MembershipStats affiliateId={membership.id} />
         </CardContent>
       )}
     </Card>

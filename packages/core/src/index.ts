@@ -25,7 +25,15 @@ export { createIpHasher } from "./ip-hash.ts";
 export type { Money } from "./money.ts";
 export { add, applyRate, money, negate, share, subtract } from "./money.ts";
 export {
+  fillPost,
+  LINK_PLACEHOLDER,
+  POST_BODY_MAX,
+  POST_TITLE_MAX,
+} from "./promo-post.ts";
+export {
   normalizeReferralCode,
+  type PageLink,
+  pageReferralLink,
   referralLink,
   suggestReferralCode,
 } from "./referral-code.ts";
@@ -43,6 +51,19 @@ export {
   timeAgo,
 } from "./setup-check.ts";
 export { slugify } from "./slug.ts";
+export {
+  addDays,
+  conversionRate,
+  type Day,
+  type DayCount,
+  dailySeries,
+  isTimeZone,
+  localDay,
+  type StatsDay,
+  type StatsTotals,
+  statsWindow,
+  totals,
+} from "./stats.ts";
 export {
   clickToKeep,
   isLikelyBot,

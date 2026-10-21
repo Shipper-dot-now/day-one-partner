@@ -1,5 +1,5 @@
 {
-  "id": "1bff7adb-c17a-4b30-8668-325a64075711",
+  "id": "f2340cda-893a-4ec7-9f95-37fecdd3698b",
   "prevId": "7ca464ab-288c-4611-b658-7b312d1431a5",
   "version": "7",
   "dialect": "postgresql",
@@ -2012,8 +2012,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.migration_records": {
-      "name": "migration_records",
+    "public.program_posts": {
+      "name": "program_posts",
       "schema": "",
       "columns": {
         "id": {
@@ -2025,166 +2025,6 @@
         },
         "workspace_id": {
           "name": "workspace_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source_account": {
-          "name": "source_account",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "livemode": {
-          "name": "livemode",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "external_id": {
-          "name": "external_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "target_id": {
-          "name": "target_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "fingerprint": {
-          "name": "fingerprint",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "legacy_links": {
-          "name": "legacy_links",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "migration_records_source_key": {
-          "name": "migration_records_source_key",
-          "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "source",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "source_account",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "kind",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "external_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "migration_records_workspace_id_organization_id_fk": {
-          "name": "migration_records_workspace_id_organization_id_fk",
-          "tableFrom": "migration_records",
-          "tableTo": "organization",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.migration_runs": {
-      "name": "migration_runs",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
-        },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "requested_by_user_id": {
-          "name": "requested_by_user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "fingerprint": {
-          "name": "fingerprint",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source_account": {
-          "name": "source_account",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -2195,9 +2035,15 @@
           "primaryKey": false,
           "notNull": true
         },
-        "summary": {
-          "name": "summary",
-          "type": "jsonb",
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
@@ -2207,35 +2053,42 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {
-        "migration_runs_fingerprint_key": {
-          "name": "migration_runs_fingerprint_key",
+        "program_posts_program_idx": {
+          "name": "program_posts_program_idx",
           "columns": [
             {
-              "expression": "workspace_id",
+              "expression": "program_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "fingerprint",
+              "expression": "created_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
-          "isUnique": true,
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
         }
       },
       "foreignKeys": {
-        "migration_runs_workspace_id_organization_id_fk": {
-          "name": "migration_runs_workspace_id_organization_id_fk",
-          "tableFrom": "migration_runs",
+        "program_posts_workspace_id_organization_id_fk": {
+          "name": "program_posts_workspace_id_organization_id_fk",
+          "tableFrom": "program_posts",
           "tableTo": "organization",
           "columnsFrom": [
             "workspace_id"
@@ -2243,27 +2096,32 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "restrict",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "migration_runs_requested_by_user_id_user_id_fk": {
-          "name": "migration_runs_requested_by_user_id_user_id_fk",
-          "tableFrom": "migration_runs",
-          "tableTo": "user",
+        "program_posts_program_id_programs_id_fk": {
+          "name": "program_posts_program_id_programs_id_fk",
+          "tableFrom": "program_posts",
+          "tableTo": "programs",
           "columnsFrom": [
-            "requested_by_user_id"
+            "program_id"
           ],
           "columnsTo": [
             "id"
           ],
-          "onDelete": "restrict",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "program_posts_length_check": {
+          "name": "program_posts_length_check",
+          "value": "char_length(\"program_posts\".\"title\") between 1 and 100 and char_length(\"program_posts\".\"body\") between 1 and 2000"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.stripe_connections": {
@@ -2730,25 +2588,6 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
-        },
-        "imported_cutover_at": {
-          "name": "imported_cutover_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "imported_first_paid_at": {
-          "name": "imported_first_paid_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "imported_commissioned": {
-          "name": "imported_commissioned",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
         },
         "created_at": {
           "name": "created_at",
