@@ -16,6 +16,7 @@
     "@dop/db": "workspace:*",
     "@dop/email": "workspace:*",
     "@dop/logger": "workspace:*",
+    "@dop/migrations": "workspace:*",
     "@dop/queue": "workspace:*",
     "@dop/stripe": "workspace:*",
     "@hono/node-server": "^2.1.0",
