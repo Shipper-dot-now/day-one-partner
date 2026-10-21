@@ -531,23 +531,7 @@
         },
         "required": ["affiliateId", "companyName", "programName"]
       },
-      "PromoPostInput": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
-          },
-          "body": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 2000
-          }
-        },
-        "required": ["title", "body"]
-      },
-      "ProgramStats": {
+      "MembershipStats": {
         "type": "object",
         "properties": {
           "range": {
@@ -561,15 +545,9 @@
             "items": {
               "$ref": "#/components/schemas/StatsDay"
             }
-          },
-          "topAffiliates": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AffiliateStats"
-            }
           }
         },
-        "required": ["range", "totals", "daily", "topAffiliates"]
+        "required": ["range", "totals", "daily"]
       },
       "StatsRange": {
         "type": "object",
@@ -619,6 +597,46 @@
         },
         "required": ["day", "clicks", "referredCustomers"]
       },
+      "PromoPostInput": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": ["title", "body"]
+      },
+      "ProgramStats": {
+        "type": "object",
+        "properties": {
+          "range": {
+            "$ref": "#/components/schemas/StatsRange"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/StatsTotals"
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatsDay"
+            }
+          },
+          "topAffiliates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AffiliateStats"
+            }
+          }
+        },
+        "required": ["range", "totals", "daily", "topAffiliates"]
+      },
       "AffiliateStats": {
         "type": "object",
         "properties": {
@@ -648,24 +666,6 @@
           "referredCustomers",
           "conversionRate"
         ]
-      },
-      "MembershipStats": {
-        "type": "object",
-        "properties": {
-          "range": {
-            "$ref": "#/components/schemas/StatsRange"
-          },
-          "totals": {
-            "$ref": "#/components/schemas/StatsTotals"
-          },
-          "daily": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/StatsDay"
-            }
-          }
-        },
-        "required": ["range", "totals", "daily"]
       },
       "SetupReport": {
         "type": "object",
@@ -1989,6 +1989,63 @@
           },
           "404": {
             "description": "No such invitation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/embed/stats": {
+      "get": {
+        "summary": "The embedded customer's own stats",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["7", "30", "90"],
+              "default": "30"
+            },
+            "required": false,
+            "name": "days",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "default": "UTC"
+            },
+            "required": false,
+            "name": "tz",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "authorization",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stats",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembershipStats"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired pass",
             "content": {
               "application/json": {
                 "schema": {

@@ -64,7 +64,10 @@ filled in.
 - On their first visit they become an **approved** promoter in your program,
   even if new affiliates normally wait for approval: you vouched for them. If
   you had rejected or suspended them before, that stands.
-- Their referral link, ready to copy, and what they've earned.
+- Their referral link with its QR code (PNG or SVG), a builder for links to
+  any page of your site, your ready-made posts with their link filled in,
+  what they've earned, and their clicks, referred customers and conversion
+  rate.
 - They never sign up or sign in. If they want our full promoter portal later,
   they can use "Forgot password" with the email you sent.
 

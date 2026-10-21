@@ -1168,6 +1168,56 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/embed/stats": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The embedded customer's own stats */
+    get: {
+      parameters: {
+        query?: {
+          days?: "7" | "30" | "90";
+          tz?: string;
+        };
+        header?: {
+          authorization?: string;
+        };
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Stats */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["MembershipStats"];
+          };
+        };
+        /** @description Missing or expired pass */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/workspaces/{workspaceId}/programs/{programId}/posts": {
     parameters: {
       query?: never;
@@ -2227,15 +2277,10 @@ export interface components {
       companyName: string;
       programName: string;
     };
-    PromoPostInput: {
-      title: string;
-      body: string;
-    };
-    ProgramStats: {
+    MembershipStats: {
       range: components["schemas"]["StatsRange"];
       totals: components["schemas"]["StatsTotals"];
       daily: components["schemas"]["StatsDay"][];
-      topAffiliates: components["schemas"]["AffiliateStats"][];
     };
     StatsRange: {
       from: string;
@@ -2254,6 +2299,16 @@ export interface components {
       clicks: number;
       referredCustomers: number;
     };
+    PromoPostInput: {
+      title: string;
+      body: string;
+    };
+    ProgramStats: {
+      range: components["schemas"]["StatsRange"];
+      totals: components["schemas"]["StatsTotals"];
+      daily: components["schemas"]["StatsDay"][];
+      topAffiliates: components["schemas"]["AffiliateStats"][];
+    };
     AffiliateStats: {
       /** Format: uuid */
       affiliateId: string;
@@ -2262,11 +2317,6 @@ export interface components {
       referredCustomers: number;
       /** @description Referred customers per click; null before the first click. Can exceed 1 when sales come through a bare code, which records no click. */
       conversionRate: number | null;
-    };
-    MembershipStats: {
-      range: components["schemas"]["StatsRange"];
-      totals: components["schemas"]["StatsTotals"];
-      daily: components["schemas"]["StatsDay"][];
     };
     SetupReport: {
       checks: components["schemas"]["SetupCheck"][];

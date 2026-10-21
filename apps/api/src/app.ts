@@ -12,6 +12,7 @@ import { commissionRoutes } from "./routes/commissions.ts";
 import { embedRoutes } from "./routes/embed.ts";
 import { embedInvitationRoutes } from "./routes/embed-invitations.ts";
 import { embedSettingsRoutes } from "./routes/embed-settings.ts";
+import { embedStatsRoutes } from "./routes/embed-stats.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { joinRoutes } from "./routes/join.ts";
 import { postRoutes } from "./routes/posts.ts";
@@ -59,6 +60,7 @@ export function createApp(deps: AppDeps) {
   app.route("/", embedSettingsRoutes(deps));
   app.route("/", embedRoutes(deps));
   app.route("/", embedInvitationRoutes(deps));
+  app.route("/", embedStatsRoutes(deps));
   app.route("/", postRoutes(deps));
   app.route("/", statsRoutes(deps));
   app.route("/", setupCheckRoutes(deps));

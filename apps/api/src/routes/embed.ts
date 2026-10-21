@@ -2,30 +2,16 @@ import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import type { AppDeps, AppEnv } from "../context.ts";
 import { verifyCustomerToken } from "../embed/customer-token.ts";
 import { enrollCustomer } from "../embed/enroll.ts";
-import { embedSecretFor, embedSecretVersion } from "../embed/secret.ts";
+import { issuePass, PASS_TTL_SECONDS, readPass } from "../embed/pass.ts";
+import { embedSecretFor } from "../embed/secret.ts";
 import { errorResponse } from "../lib/openapi.ts";
 import { MembershipJson } from "../programs/json.ts";
 import { listMemberships } from "../programs/queries.ts";
 import { findPublicProgram } from "../programs/store.ts";
 
-/** How long the embedded page may use its pass before it must reload. */
-const PASS_TTL_SECONDS = 2 * 60 * 60;
-
-/** What an embed pass lets its holder see: one affiliate, nothing else. */
-const Pass = z.object({
-  purpose: z.literal("embed"),
-  affiliateId: z.uuid(),
-  userId: z.string().min(1),
-  programId: z.uuid(),
-  secretVersion: z.number(),
-});
-
 const json = <T extends z.ZodType>(schema: T) => ({
   "application/json": { schema },
 });
-
-const bearer = (header: string | undefined) =>
-  header?.startsWith("Bearer ") ? header.slice(7).trim() : null;
 
 /**
  * The refer-a-friend page a company embeds in its own app. Its server signs
@@ -94,27 +80,21 @@ export function embedRoutes(deps: AppDeps) {
         now,
         notifications: { boss: deps.boss, webUrl: deps.urls.web },
       });
-      const pass = stateSigner.sign(
-        {
-          purpose: "embed",
-          affiliateId: affiliate.id,
-          userId: affiliate.userId,
-          programId: found.program.id,
-          secretVersion: current.version,
-        },
-        PASS_TTL_SECONDS,
-      );
+      const pass = issuePass(stateSigner, {
+        affiliateId: affiliate.id,
+        userId: affiliate.userId,
+        programId: found.program.id,
+        secretVersion: current.version,
+      });
       const expiresAt = new Date(now.getTime() + PASS_TTL_SECONDS * 1000);
       return c.json({ pass, expiresAt: expiresAt.toISOString() }, 200);
     })
     .openapi(membership, async (c) => {
-      const token = bearer(c.req.header("authorization"));
-      const pass = token && stateSigner.verify(token, Pass);
-      // A replaced secret ends every pass issued under the old one.
-      const valid =
-        pass &&
-        (await embedSecretVersion(db, pass.programId)) === pass.secretVersion;
-      if (!pass || !valid) return c.json({ error: "pass_invalid" }, 401);
+      const pass = await readPass(db, {
+        signer: stateSigner,
+        header: c.req.header("authorization"),
+      });
+      if (!pass) return c.json({ error: "pass_invalid" }, 401);
       const [mine] = await listMemberships(db, {
         userId: pass.userId,
         affiliateId: pass.affiliateId,

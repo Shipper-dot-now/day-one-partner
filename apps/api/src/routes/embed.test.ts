@@ -154,6 +154,22 @@ describe("embedding the page", () => {
     expect(body.error).toBe("token_invalid");
   });
 
+  it("shows the customer their own stats", async () => {
+    const c = await company();
+    const { body } = await session(
+      c.program.slug,
+      await customerToken(await rotate(c)),
+    );
+    const res = await t.app.request("/v1/embed/stats?days=7&tz=UTC", {
+      headers: { Authorization: `Bearer ${body.pass}` },
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      totals: { clicks: 0, referredCustomers: 0, conversionRate: null },
+    });
+    expect((await t.app.request("/v1/embed/stats")).status).toBe(401);
+  });
+
   it("ends existing passes when the secret is replaced", async () => {
     const c = await company();
     const { body } = await session(

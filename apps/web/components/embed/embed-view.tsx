@@ -2,7 +2,10 @@
 
 import { ApiError, type Schemas } from "@dop/api-client";
 import { useEffect, useRef, useState } from "react";
-import { CodeBlock } from "@/components/code-block";
+import { LinkBuilder } from "@/components/program/link-builder";
+import { ShareLink } from "@/components/program/share-link";
+import { PromoterPosts } from "@/components/promo/promoter-posts";
+import { EmbedStats } from "@/components/stats/membership-stats";
 import { Skeleton } from "@/components/ui/skeleton";
 import { describeCommission } from "@/lib/commission";
 import { formatMoney } from "@/lib/money";
@@ -39,9 +42,16 @@ function earnings(totals: Membership["earnings"]): string | null {
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
-function Referral({ membership }: { membership: Membership }) {
+function Referral({
+  membership,
+  pass,
+}: {
+  membership: Membership;
+  pass: string;
+}) {
   const { program, status, links } = membership;
   const earned = earnings(membership.earnings);
+  const [firstLink, ...otherLinks] = links;
   return (
     <div className="flex flex-col gap-6">
       <header className="space-y-1">
@@ -59,11 +69,28 @@ function Referral({ membership }: { membership: Membership }) {
           Your referral link isn't available right now.
         </p>
       )}
-      {links.map((link) => (
-        <CodeBlock key={link.code} code={link.url} />
-      ))}
       {earned && (
         <p className="font-semibold tabular-nums tracking-tight">{earned}</p>
+      )}
+      {links.map((link) => (
+        <ShareLink
+          key={link.code}
+          url={link.url}
+          fileName={link.code}
+          qrShown
+        />
+      ))}
+      {firstLink && (
+        <>
+          <LinkBuilder
+            websiteUrl={program.websiteUrl}
+            codes={[firstLink.code, ...otherLinks.map((link) => link.code)]}
+          />
+          <PromoterPosts posts={membership.posts} link={firstLink.url} />
+          <div className="border-t pt-6">
+            <EmbedStats pass={pass} />
+          </div>
+        </>
       )}
     </div>
   );
@@ -90,7 +117,9 @@ export function EmbedView({ slug }: { slug: string }) {
     <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-6 p-6">
       {message && <p className="text-muted-foreground">{message}</p>}
       {!message && !membership.data && <Skeleton className="h-48 w-full" />}
-      {membership.data && <Referral membership={membership.data} />}
+      {membership.data && pass.data && (
+        <Referral membership={membership.data} pass={pass.data.pass} />
+      )}
       <footer className="mt-auto text-muted-foreground text-xs">
         Powered by Day One Partner
       </footer>
