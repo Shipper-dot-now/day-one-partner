@@ -11,6 +11,7 @@ import {
   commissions,
   type Executor,
   programs,
+  promotionCodeAssignments,
   type Referral,
   referrals,
 } from "@dop/db";
@@ -80,6 +81,15 @@ async function referralFor(
       ),
     )
     .for("update");
+  if (referral?.promotionCodeAssignmentId) {
+    const [assignment] = await db
+      .select({ assignedAt: promotionCodeAssignments.assignedAt })
+      .from(promotionCodeAssignments)
+      .where(
+        eq(promotionCodeAssignments.id, referral.promotionCodeAssignmentId),
+      );
+    if (!assignment || payment.paidAt < assignment.assignedAt) return null;
+  }
   return referral ?? null;
 }
 

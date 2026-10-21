@@ -10,6 +10,7 @@ export type EventContext = {
    */
   workspaceId: string | null;
   now: Date;
+  resolvedPromotionCodeIds?: string[];
   /** Hashes IPs the way click recording does, for the self-referral check. */
   hashIp: (ip: string) => string;
 };

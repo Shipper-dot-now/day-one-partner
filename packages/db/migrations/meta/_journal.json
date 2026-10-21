@@ -64,6 +64,13 @@
       "when": 1792478868478,
       "tag": "0008_program_posts",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1792587409677,
+      "tag": "0009_typical_vargas",
+      "breakpoints": true
     }
   ]
 }

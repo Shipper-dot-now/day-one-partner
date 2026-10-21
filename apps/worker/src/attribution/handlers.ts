@@ -2,12 +2,18 @@ import { z } from "zod";
 import { earnPastInvoices } from "../commissions/handlers.ts";
 import type { EventContext } from "../stripe-events/context.ts";
 import { attributeSale, type SaleInput } from "./attribute-sale.ts";
+import { promotionCodeIds } from "./promotion-code.ts";
 
 // Only the fields attribution reads, which are stable across Stripe API
 // versions: events fetched with a restricted key arrive in the account's
 // own version, not ours.
 const Metadata = z.record(z.string(), z.string()).nullish();
-const id = z.string().nullish();
+const id = z
+  .union([z.string(), z.object({ id: z.string() })])
+  .nullish()
+  .transform((value) =>
+    typeof value === "string" ? value : (value?.id ?? null),
+  );
 
 /** An event whose data.object is checked against `object`. */
 const eventOf = <T extends z.ZodRawShape>(object: T) =>
@@ -56,6 +62,7 @@ export async function attributeCheckout(context: EventContext): Promise<void> {
       session.client_reference_id ?? session.metadata?.dop_referral ?? null,
     stripeCustomerId: session.customer ?? null,
     stripePaymentIntentId: session.payment_intent ?? null,
+    promotion: promotionOf(context),
     source: "checkout",
   });
 }
@@ -87,5 +94,42 @@ export async function attributeSubscription(
     stripeCustomerId: subscription.customer,
     stripePaymentIntentId: null,
     source: "subscription_metadata",
+    promotion: promotionOf(context),
+  });
+}
+
+const PromotionEvent = z.object({
+  created: z.number().int().optional(),
+  data: z.object({ object: z.unknown() }),
+});
+
+function promotionOf(context: EventContext) {
+  const event = PromotionEvent.parse(context.event.payload);
+  return {
+    stripeAccountId: context.event.providerAccountId,
+    promotionCodeIds: [
+      ...promotionCodeIds(event.data.object),
+      ...(context.resolvedPromotionCodeIds ?? []),
+    ],
+    eventCreatedAt:
+      event.created === undefined
+        ? context.event.receivedAt
+        : new Date(event.created * 1000),
+  };
+}
+
+/** Invoices can be the first event carrying a customer's promotion code. */
+export async function attributeInvoice(context: EventContext): Promise<void> {
+  if (!context.workspaceId) return;
+  const invoice = eventOf({ customer: id, payment_intent: id }).parse(
+    context.event.payload,
+  ).data.object;
+  await credit(context, {
+    workspaceId: context.workspaceId,
+    referral: null,
+    stripeCustomerId: invoice.customer,
+    stripePaymentIntentId: invoice.payment_intent,
+    source: "checkout",
+    promotion: promotionOf(context),
   });
 }
