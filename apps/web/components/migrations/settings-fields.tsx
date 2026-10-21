@@ -1,13 +1,14 @@
 "use client";
 import type { Schemas } from "@dop/api-client";
 import { withForm } from "@/components/form/use-app-form";
+import { CutoverField } from "./cutover-field";
 import { initialValues, sourceOptions } from "./values";
 export const MigrationSettingsFields = withForm({
   defaultValues: initialValues,
   props: { programs: [] as Schemas["Program"][] },
   render: function Settings({ form, programs }) {
     return (
-      <>
+      <div className="space-y-6">
         <form.AppField name="source">
           {(field) => (
             <field.SelectField label="Switching from" options={sourceOptions} />
@@ -16,8 +17,9 @@ export const MigrationSettingsFields = withForm({
         <form.AppField name="sourceAccount">
           {(field) => (
             <field.TextField
-              label="Source account ID"
-              description="Use the same ID for every batch and retry from this account."
+              label="Import account label (optional)"
+              placeholder="primary"
+              description="Choose a name, such as acme. No vendor ID or API key needed. Blank uses primary; reuse the label for every batch."
             />
           )}
         </form.AppField>
@@ -43,15 +45,8 @@ export const MigrationSettingsFields = withForm({
             />
           )}
         </form.AppField>
-        <form.AppField name="cutoverAt">
-          {(field) => (
-            <field.TextField
-              label="Cutover time (ISO 8601, with timezone)"
-              description="Use one fixed instant for all batches. Payments up to this instant stay with your old platform."
-            />
-          )}
-        </form.AppField>
-      </>
+        <form.AppField name="cutoverAt">{() => <CutoverField />}</form.AppField>
+      </div>
     );
   },
 });

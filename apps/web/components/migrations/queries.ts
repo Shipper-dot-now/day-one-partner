@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { columnMappings, type MigrationValues } from "./values";
 
-async function explain<T>(call: Promise<T>): Promise<T> {
+export async function explain<T>(call: Promise<T>): Promise<T> {
   try {
     return await call;
   } catch (error) {
@@ -39,7 +39,7 @@ export function useMigrationPreview(workspaceId: string) {
       );
       const data: Schemas["MigrationInput"] = {
         source: values.source,
-        sourceAccount: values.sourceAccount,
+        sourceAccount: values.sourceAccount.trim() || "primary",
         programId: values.programId,
         livemode: values.mode === "live",
         cutoverAt: values.cutoverAt,

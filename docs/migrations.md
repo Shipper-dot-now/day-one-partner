@@ -16,11 +16,22 @@ Choose the destination program and check its commission rule. Imported
 customers will use this rule for future eligible payments. Separate programs
 are needed when historical agreements have different rules.
 
-Set one cutover instant, with its timezone. Stop commission processing and
-payouts in the old platform at that instant, export the final outstanding
+Choose the cutover date and time with the dashboard calendar. It displays your
+browser's timezone and converts the chosen time to UTC for the API. This field
+is required: payments at or before that instant belong to the old platform,
+so imported customers cannot earn duplicate commissions here for those payments.
+Stop commission processing and payouts in the old platform at that instant,
+export the final outstanding
 amounts, and keep the exports as your audit record. Do not keep paying the same
-balance in both platforms. Use the same source account ID, Stripe mode and
+balance in both platforms. Use the same import account label, Stripe mode and
 cutover time for every batch from this migration.
+
+The account label separates exports from different accounts on the old platform.
+Choose a name such as `acme`; it is not a vendor-issued ID or an API key.
+The dashboard defaults to `primary` when the label is blank. API requests still
+supply this label as `sourceAccount`. Keep it unchanged for batches and retries.
+The browser remembers account/program/mode/cutover settings, but not uploaded
+files or AI credentials.
 
 Connect the same Stripe account in Day One Partner. The import requires Stripe
 customer IDs rather than email matches. Check those IDs against that account
@@ -37,6 +48,10 @@ then test the full referral and checkout journey before retiring the old setup.
 Each file may contain up to 500 records and must be smaller than 1 MB. Split
 larger exports into batches. Import promoters before their customer and balance
 batches. Use stable source IDs for every retry.
+
+Drop each file into the matching export box, or choose **browse files**. The
+dashboard reads its headers and shows the filename and record count. Clear or
+replace a file before previewing if it belongs to another account or campaign.
 
 Promoters:
 
@@ -129,10 +144,23 @@ format, including a variant suffix when needed, and a model endpoint that suppor
 OpenRouter routes only to endpoints supporting the required request parameters.
 Enter column names only. The selected service receives those names and the record
 type; OpenRouter forwards them to a model provider. Customer rows are not sent. Keys are
-used for that request, cleared from the form afterwards, and are not saved in
-the database or browser storage. OpenAI requests disable response storage.
-Review suggestions and copy the mapping into the import form. AI cannot create
-missing customer IDs, decide money units, or commit an import.
+used for a mapping request and cleared from the form afterwards. Request-only
+keys are not saved in the database or browser storage. OpenAI requests disable
+response storage.
+
+Owners and admins can explicitly choose **Save connection** to verify and store
+one encrypted key per provider in the workspace. Connected providers can be
+replaced, set as default or disconnected. Removing the last connection does not
+switch to a platform-owned key. A rejected replacement leaves the previous key
+intact. Connection status never returns a saved key to the browser.
+
+Choose **Load models**, then select or enter an accessible model ID. A successful
+key check does not establish model access, quota or output compatibility. Errors
+distinguish rejected keys, model access, rate limits/quota and provider outages.
+Changing provider clears the entered key and model. Uploaded headers fill the
+AI form automatically. Review the suggestion and choose **Apply mapping** to
+update the import form. Editing relevant inputs hides an outdated suggestion.
+AI cannot create missing customer IDs, decide money units, or commit an import.
 
 ## Preview and commit
 
@@ -143,7 +171,7 @@ and totals by currency. Check the result, confirm the cutover, then select
 
 Repeating identical source records is safe, including concurrent retries.
 Changing a record that was already imported stops the batch. Source accounts
-must retain their stable IDs: inventing a new account ID to bypass a conflict
+must retain their stable labels: inventing a new account label to bypass a conflict
 is not a correction. Existing customer attribution and other promoters' codes
 are never reassigned.
 
@@ -184,11 +212,17 @@ those separately instead of replaying old sales to manufacture commissions.
 The dashboard uses these workspace-scoped routes through the generated client:
 
 - `POST /v1/workspaces/{workspaceId}/migrations/normalize`
+- `POST /v1/workspaces/{workspaceId}/migrations/columns` to inspect file headers.
 - `POST /v1/workspaces/{workspaceId}/migrations` with `preview: true`, then
   `preview: false` and the exact preview `fingerprint`.
 - `GET /v1/workspaces/{workspaceId}/migrations` for recent imports, opening
   balances and legacy link destinations.
 - `POST /v1/workspaces/{workspaceId}/migrations/mapping` for optional AI help.
+- `GET`/`POST /v1/workspaces/{workspaceId}/migrations/ai/providers` to list or
+  explicitly connect workspace keys.
+- `PUT`/`DELETE /v1/workspaces/{workspaceId}/migrations/ai/providers/{provider}`
+  to choose a default or disconnect.
+- `POST /v1/workspaces/{workspaceId}/migrations/ai/models` for model discovery.
 - `POST /v1/workspaces/{workspaceId}/migrations/balances/{recordId}/reverse`
   with a correction `reason`.
 

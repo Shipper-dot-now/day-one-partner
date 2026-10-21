@@ -5,17 +5,18 @@ export const sourceOptions = [
   { value: "firstpromoter", label: "FirstPromoter" },
   { value: "dub", label: "Dub" },
 ] as const;
-export const migrationFormSchema = z
-  .object({
-    source: z.enum(["tolt", "rewardful", "firstpromoter", "dub"]),
-    sourceAccount: z
-      .string()
-      .trim()
-      .min(1, "Enter the source account ID.")
-      .max(200),
-    programId: z.uuid("Choose a program."),
-    mode: z.enum(["test", "live"]),
-    cutoverAt: z.iso.datetime({ offset: true }),
+export const migrationSettingsSchema = z.object({
+  source: z.enum(["tolt", "rewardful", "firstpromoter", "dub"]),
+  sourceAccount: z.string().trim().max(200),
+  programId: z.uuid("Choose a program."),
+  mode: z.enum(["test", "live"]),
+  cutoverAt: z.iso.datetime({
+    offset: true,
+    error: "Choose a cutover date and time.",
+  }),
+});
+export const migrationFormSchema = migrationSettingsSchema
+  .extend({
     promoters: z.string().max(1_000_000),
     customers: z.string().max(1_000_000),
     balances: z.string().max(1_000_000),
@@ -33,7 +34,7 @@ export const columnMappings = z.object({
 export type MigrationValues = z.infer<typeof migrationFormSchema>;
 export const initialValues: MigrationValues = {
   source: "rewardful",
-  sourceAccount: "",
+  sourceAccount: "primary",
   programId: "",
   mode: "test",
   cutoverAt: "",

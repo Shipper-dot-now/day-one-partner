@@ -55,8 +55,9 @@ export function MigrationPreview({
       </Button>
       {commit.isSuccess && (
         <p role="status">
-          Import complete. Existing users can sign in; new promoters can use
-          Forgot password to set their password, then verify their email.
+          Batch imported. Compare source counts and balances before completing
+          your switch. Existing users can sign in; new promoters can use Forgot
+          password to set their password, then verify their email.
         </p>
       )}
     </section>

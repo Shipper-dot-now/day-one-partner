@@ -3,7 +3,6 @@ import { usePrograms } from "@/components/program/queries";
 import { QueryReadError } from "@/components/query-read-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCanManage } from "@/components/workspace/queries";
-import { MigrationAiHelp } from "./ai-help";
 import { MigrationHistory } from "./history";
 import { MigrationForm } from "./migration-form";
 export function MigrationPanel({ workspaceId }: { workspaceId: string }) {
@@ -25,8 +24,11 @@ export function MigrationPanel({ workspaceId }: { workspaceId: string }) {
     return <p>Create an affiliate program before importing records.</p>;
   return (
     <>
-      <MigrationAiHelp workspaceId={workspaceId} />
-      <MigrationForm workspaceId={workspaceId} programs={programs.data} />
+      <MigrationForm
+        key={workspaceId}
+        workspaceId={workspaceId}
+        programs={programs.data}
+      />
       <MigrationHistory workspaceId={workspaceId} />
     </>
   );
