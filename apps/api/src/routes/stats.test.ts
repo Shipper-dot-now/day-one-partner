@@ -1,6 +1,7 @@
 import { referrals } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { seedCommission } from "../test/commissions.ts";
 import {
   createTestApp,
   createWorkspace,
@@ -95,6 +96,50 @@ async function get(cookie: string, path: string) {
 }
 
 describe("GET /v1/workspaces/{id}/stats", () => {
+  it("adds up sales and commissions per currency, refunds taken off", async () => {
+    const co = await company();
+    await seedCommission(t, {
+      workspaceId: co.workspaceId,
+      amount: 2000n,
+      paidDaysAgo: 2,
+      refunded: 500n,
+    });
+    await seedCommission(t, {
+      workspaceId: co.workspaceId,
+      amount: 1000n,
+      paidDaysAgo: 1,
+      currency: "EUR",
+    });
+    const { body } = await get(
+      co.cookie,
+      `/v1/workspaces/${co.workspaceId}/stats?days=7`,
+    );
+    expect(body.money).toEqual({
+      sales: [
+        { currency: "EUR", amount: "5000" },
+        { currency: "USD", amount: "10000" },
+      ],
+      commissions: [
+        { currency: "EUR", amount: "1000" },
+        { currency: "USD", amount: "1500" },
+      ],
+    });
+  });
+
+  it("leaves out payments made before the range, whenever their entries landed", async () => {
+    const co = await company();
+    await seedCommission(t, {
+      workspaceId: co.workspaceId,
+      amount: 2000n,
+      paidDaysAgo: 40,
+    });
+    const { body } = await get(
+      co.cookie,
+      `/v1/workspaces/${co.workspaceId}/stats?days=30`,
+    );
+    expect(body.money).toEqual({ sales: [], commissions: [] });
+  });
+
   it("counts clicks, referred customers and the conversion rate", async () => {
     const co = await withActivity();
     const { res, body } = await get(
