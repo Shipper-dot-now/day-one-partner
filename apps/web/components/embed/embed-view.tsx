@@ -1,15 +1,15 @@
 "use client";
 
 import { ApiError, type Schemas } from "@dop/api-client";
+import { GiftIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { LinkBuilder } from "@/components/program/link-builder";
-import { ShareLink } from "@/components/program/share-link";
 import { PromoterPosts } from "@/components/promo/promoter-posts";
 import { EmbedStats } from "@/components/stats/membership-stats";
 import { Skeleton } from "@/components/ui/skeleton";
-import { describeCommission } from "@/lib/commission";
 import { formatMoney } from "@/lib/money";
 import { takeToken, useEmbedMembership, useEmbedPass } from "./embed-queries";
+import { LinkCard, ReferralHero } from "./embed-referral";
 
 type Membership = Schemas["Membership"];
 
@@ -42,6 +42,16 @@ function earnings(totals: Membership["earnings"]): string | null {
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
+/** A calm, centred note for every state that isn't the page itself. */
+function Notice({ children }: { children: string }) {
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed p-10 text-center">
+      <GiftIcon className="size-6 text-muted-foreground" />
+      <p className="text-muted-foreground">{children}</p>
+    </div>
+  );
+}
+
 function Referral({
   membership,
   pass,
@@ -49,48 +59,28 @@ function Referral({
   membership: Membership;
   pass: string;
 }) {
-  const { program, status, links } = membership;
-  const earned = earnings(membership.earnings);
+  const { program, links } = membership;
   const [firstLink, ...otherLinks] = links;
   return (
-    <div className="flex flex-col gap-6">
-      <header className="space-y-1">
-        <h1 className="font-semibold text-xl tracking-tight">
-          Refer a friend to {program.companyName}
-        </h1>
-        <p className="text-muted-foreground text-sm">
-          Share your link. You earn{" "}
-          {describeCommission(program.commission).toLowerCase()} from every
-          friend who pays.
-        </p>
-      </header>
-      {status !== "approved" && (
-        <p className="text-muted-foreground text-sm">
-          Your referral link isn't available right now.
-        </p>
-      )}
-      {earned && (
-        <p className="font-semibold tabular-nums tracking-tight">{earned}</p>
-      )}
-      {links.map((link) => (
-        <ShareLink
-          key={link.code}
-          url={link.url}
-          fileName={link.code}
-          qrShown
-        />
-      ))}
-      {firstLink && (
+    <div className="flex flex-col gap-8">
+      <ReferralHero program={program} earned={earnings(membership.earnings)} />
+      {firstLink ? (
         <>
-          <LinkBuilder
-            websiteUrl={program.websiteUrl}
-            codes={[firstLink.code, ...otherLinks.map((link) => link.code)]}
-          />
-          <PromoterPosts posts={membership.posts} link={firstLink.url} />
-          <div className="border-t pt-6">
+          <LinkCard link={firstLink} company={program.companyName} />
+          <section className="space-y-6">
+            <h2 className="font-medium">Share more</h2>
+            <LinkBuilder
+              websiteUrl={program.websiteUrl}
+              codes={[firstLink.code, ...otherLinks.map((link) => link.code)]}
+            />
+            <PromoterPosts posts={membership.posts} link={firstLink.url} />
+          </section>
+          <section className="border-t pt-8">
             <EmbedStats pass={pass} />
-          </div>
+          </section>
         </>
+      ) : (
+        <Notice>Your referral link isn't available right now.</Notice>
       )}
     </div>
   );
@@ -110,18 +100,21 @@ export function EmbedView({ slug }: { slug: string }) {
 
   const pass = useEmbedPass(slug, token ?? null);
   const membership = useEmbedMembership(pass.data?.pass);
-  if (token === undefined) return <Skeleton className="h-48 w-full" />;
+  const message =
+    token === undefined
+      ? null
+      : problem(pass.error ?? membership.error, token !== null);
+  const ready = membership.data && pass.data;
 
-  const message = problem(pass.error ?? membership.error, token !== null);
   return (
-    <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-6 p-6">
-      {message && <p className="text-muted-foreground">{message}</p>}
-      {!message && !membership.data && <Skeleton className="h-48 w-full" />}
+    <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-8 px-4 py-8 sm:px-6">
+      {message && <Notice>{message}</Notice>}
+      {!message && !ready && <Skeleton className="h-72 w-full rounded-xl" />}
       {membership.data && pass.data && (
         <Referral membership={membership.data} pass={pass.data.pass} />
       )}
-      <footer className="mt-auto text-muted-foreground text-xs">
-        Powered by Day One Partner
+      <footer className="mt-auto pt-4 text-center text-muted-foreground text-xs">
+        Referrals by Day One Partner
       </footer>
     </main>
   );

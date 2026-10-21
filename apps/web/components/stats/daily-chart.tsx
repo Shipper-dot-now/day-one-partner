@@ -48,8 +48,22 @@ function DailyTable({ daily }: { daily: Schemas["StatsDay"][] }) {
  * One measure per day. Clicks and customers differ by orders of magnitude,
  * so they take turns on one axis rather than sharing two.
  */
-export function DailyChart({ daily }: { daily: Schemas["StatsDay"][] }) {
+export function DailyChart({
+  daily,
+  emptyMessage = "No clicks in this range yet.",
+}: {
+  daily: Schemas["StatsDay"][];
+  /** Shown instead of an all-zero chart. */
+  emptyMessage?: string;
+}) {
   const [metric, setMetric] = useState<Metric>("clicks");
+  if (daily.every((d) => d.clicks === 0 && d.referredCustomers === 0)) {
+    return (
+      <div className="flex h-40 items-center justify-center rounded-lg border border-dashed px-6 text-center text-muted-foreground text-sm">
+        {emptyMessage}
+      </div>
+    );
+  }
   return (
     <div className="space-y-4">
       <Tabs

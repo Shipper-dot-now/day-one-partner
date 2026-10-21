@@ -19,16 +19,19 @@ function OwnStatsPanel({
   days,
   onDaysChange,
   stats,
+  heading = true,
 }: {
   days: StatsDays;
   onDaysChange: (days: StatsDays) => void;
   stats: OwnStats;
+  /** Off when a surrounding tab already says "Your results". */
+  heading?: boolean;
 }) {
   const { data, isPending, isError } = stats;
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="font-medium">Your results</h3>
+        {heading ? <h3 className="font-medium">Your results</h3> : <span />}
         <RangeTabs value={days} onChange={onDaysChange} />
       </div>
       {isError && (
@@ -39,8 +42,11 @@ function OwnStatsPanel({
       {isPending && <Skeleton className="h-64 w-full" />}
       {data && (
         <>
-          <StatTiles totals={data.totals} />
-          <DailyChart daily={data.daily} />
+          <StatTiles totals={data.totals} audience="promoter" />
+          <DailyChart
+            daily={data.daily}
+            emptyMessage="No clicks in this range yet. Share your link and they'll show up here."
+          />
         </>
       )}
     </div>

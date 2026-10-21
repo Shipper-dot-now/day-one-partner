@@ -24,24 +24,48 @@ function Tile({
   );
 }
 
+/** The tiles' words, for the company or for a promoter looking at their own. */
+const wording = {
+  company: {
+    clicks: "Visits through referral links",
+    customers: "Referred customers",
+    customersHint:
+      "Paying customers (and guest checkouts) credited to promoters",
+    rate: "Referred customers per click",
+  },
+  promoter: {
+    clicks: "People who opened your link",
+    customers: "Friends who paid",
+    customersHint: "Customers credited to you",
+    rate: "Friends who paid, per click",
+  },
+};
+
 /** Clicks, referred customers and conversion rate for the range. */
-export function StatTiles({ totals }: { totals: Schemas["StatsTotals"] }) {
+export function StatTiles({
+  totals,
+  audience = "company",
+}: {
+  totals: Schemas["StatsTotals"];
+  audience?: keyof typeof wording;
+}) {
+  const words = wording[audience];
   return (
     <div className="grid gap-4 sm:grid-cols-3">
       <Tile
         label="Clicks"
         value={formatCount(totals.clicks)}
-        hint="Visits through referral links"
+        hint={words.clicks}
       />
       <Tile
-        label="Referred customers"
+        label={words.customers}
         value={formatCount(totals.referredCustomers)}
-        hint="Paying customers (and guest checkouts) credited to promoters"
+        hint={words.customersHint}
       />
       <Tile
         label="Conversion rate"
         value={formatRate(totals.conversionRate)}
-        hint="Referred customers per click"
+        hint={words.rate}
       />
     </div>
   );
