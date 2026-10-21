@@ -2,6 +2,7 @@ import { OpenAPIHono } from "@hono/zod-openapi";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import { requestId } from "hono/request-id";
+import { handleAuthRequest } from "./auth/handler.ts";
 import { session } from "./auth/middleware.ts";
 import type { AppDeps, AppEnv } from "./context.ts";
 import { requestLogger } from "./middleware/request-logger.ts";
@@ -39,7 +40,7 @@ export function createApp(deps: AppDeps) {
   app.use("/api/auth/*", dashboard);
   app.use("/v1/workspaces/*", dashboard);
 
-  app.all("/api/auth/*", (c) => auth.handler(c.req.raw));
+  app.all("/api/auth/*", (c) => handleAuthRequest(auth, c.req.raw));
   app.use("/v1/workspaces/*", session(auth));
   app.use("/v1/stripe/*", session(auth));
   app.use("/v1/programs/*", session(auth));
