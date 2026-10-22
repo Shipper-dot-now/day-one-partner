@@ -24,7 +24,10 @@ Discovery writes no affiliate memberships or money. Confirm any missing source
 settings, pause commission processing and payouts on the old platform, then
 switch. Cutover is set on the server at that click. The source is refreshed;
 changed records or totals require renewed approval before financial writes.
-Destination terms are checked again during import.
+Destination terms are checked again during import. Reconnecting reuses the
+account identity when source programs overlap. A native referrer already
+imported under another account label requires reconciliation before a new
+membership or opening balance is created.
 
 Unpaid amounts use integer minor units, kept separate by currency. Known
 pending amounts become held opening balances, outside payable funds. In-flight

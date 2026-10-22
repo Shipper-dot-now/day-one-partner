@@ -51,7 +51,8 @@ export async function createConnector(
         workspaceId: scope.workspaceId,
         requestedByUserId: scope.userId,
         source: input.source,
-        sourceAccount: input.accountId ?? null,
+        sourceAccount:
+          input.source === "firstpromoter" ? (input.accountId ?? null) : null,
         stripeConnectionId: connection.id,
         stripeAccountId: connection.stripeAccountId,
         livemode: connection.livemode,

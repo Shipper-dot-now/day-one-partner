@@ -12,6 +12,10 @@ export const ConnectorCreate = z
     (v) => v.source !== "firstpromoter" || Boolean(v.accountId),
     "FirstPromoter requires the Account ID shown beside its API keys.",
   )
+  .refine(
+    (v) => v.source === "firstpromoter" || v.accountId === undefined,
+    "Account ID is only needed for FirstPromoter. Other source accounts are identified automatically.",
+  )
   .openapi("MigrationConnectorCreate");
 const Rule = z.object({
   commissionType: z.enum(["percentage", "flat"]),

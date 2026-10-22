@@ -3,9 +3,10 @@ import {
   type MigrationConnector,
   type MigrationConnectorRecord,
   migrationConnectorRecords,
+  migrationRecords,
   type SourcePromoter,
 } from "@dop/db";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { importCustomerProfile } from "../customer-records.ts";
 import { importPromoter } from "../promoters.ts";
 import { type ImportContext, MigrationConflict } from "../records.ts";
@@ -66,6 +67,7 @@ async function commitPromoter(
   row: MigrationConnectorRecord & { data: SourcePromoter },
 ) {
   const tx = ctx.tx;
+  await checkLegacyImport(ctx, row.externalId);
   const links = await tx
     .select({ data: migrationConnectorRecords.data })
     .from(migrationConnectorRecords)
@@ -112,4 +114,25 @@ function validateLinkUrls(urls: Set<string>) {
         "A source referral link needs a valid website destination.",
       );
   }
+}
+
+async function checkLegacyImport(ctx: ImportContext, sourceId: string) {
+  const [legacy] = await ctx.tx
+    .select({ id: migrationRecords.id })
+    .from(migrationRecords)
+    .where(
+      and(
+        eq(migrationRecords.workspaceId, ctx.workspaceId),
+        eq(migrationRecords.source, ctx.input.source),
+        eq(migrationRecords.kind, "promoter"),
+        eq(migrationRecords.externalId, sourceId),
+        eq(migrationRecords.livemode, ctx.input.livemode),
+        ne(migrationRecords.sourceAccount, ctx.input.sourceAccount),
+      ),
+    )
+    .limit(1);
+  if (legacy)
+    throw new MigrationConflict(
+      "This source referrer appears in a previous import under another account label. Reconcile that import before creating another membership or opening balance.",
+    );
 }

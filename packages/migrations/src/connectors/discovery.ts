@@ -8,6 +8,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { fingerprint, MigrationConflict } from "../records.ts";
 import { sourceAdapter } from "./registry.ts";
+import { sourceAccountForSnapshot } from "./source-account.ts";
 import { stageSourceRecord } from "./stage.ts";
 import { checkAuthority, enqueueConnector, findConnector } from "./store.ts";
 import { sourceRequest } from "./transport.ts";
@@ -74,6 +75,10 @@ async function finishDiscovery(
   item: MigrationConnector,
 ) {
   await deps.db.transaction(async (tx) => {
+    // Serialize account-label assignment across concurrent reconnections.
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`migration-source:${item.workspaceId}:${item.source}`}, 0))`,
+    );
     const current = await findConnector(tx, item);
     if (current.step !== item.step) return;
     await checkAuthority(tx, current);
@@ -105,8 +110,7 @@ async function finishDiscovery(
       phase: "reconcile",
       cursor: null,
       fingerprint: null,
-      sourceAccount:
-        current.sourceAccount ?? `${current.source}:${scope.account}`,
+      sourceAccount: await sourceAccountForSnapshot(tx, current, scope.account),
     });
   });
 }
