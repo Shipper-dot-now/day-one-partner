@@ -10,6 +10,7 @@
     "@dop/db": "workspace:*",
     "@dop/logger": "workspace:*",
     "@dop/queue": "workspace:*",
+    "@dop/stripe": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "zod": "^4.6.0"
   },

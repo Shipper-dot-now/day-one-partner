@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 import { signUpWithWorkspace, uniqueEmail } from "./helpers.ts";
+import { openMigrationExports } from "./migration-helpers.ts";
 
 test("native customer import keeps leads and unresolved referrals visible for review", async ({
   page,
@@ -9,7 +10,7 @@ test("native customer import keeps leads and unresolved referrals visible for re
   const workspaceId = await customerWorkspace(page);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(`/workspaces/${workspaceId}/migrations`);
+  await openMigrationExports(page, workspaceId, true);
   await page.getByLabel("Switching from").selectOption("firstpromoter");
   await page.getByLabel("Cutover date and time").fill("2026-01-01T12:00");
   await nativeFiles(page);
@@ -67,6 +68,9 @@ test("native customer import keeps leads and unresolved referrals visible for re
   });
   await verifyBillingReview(page);
   await page.reload();
+  await page
+    .getByText("Customer review and import history", { exact: true })
+    .click();
   await expect(
     customers.getByText("2 source records", { exact: false }),
   ).toBeVisible();
@@ -78,11 +82,7 @@ test("native customer import keeps leads and unresolved referrals visible for re
   ).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await customers.scrollIntoViewIfNeeded();
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
+  await expectNoOverflow(page);
   await page.screenshot({
     path: testInfo.outputPath("customer-review-mobile.png"),
     fullPage: false,
@@ -156,4 +156,12 @@ async function verifyIssueDownload(page: Page, path: string) {
   expect(csv).toContain("source_referral_id");
   expect(csv).toContain("application-42");
   expect(csv).toContain("application-43");
+}
+
+async function expectNoOverflow(page: Page) {
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
 }

@@ -4,6 +4,8 @@ import { QueryReadError } from "@/components/query-read-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCanManage } from "@/components/workspace/queries";
 import { BackgroundImports } from "./background-imports";
+import { ConnectorList } from "./connector-list";
+import { ConnectorStart } from "./connector-start";
 import { ImportedCustomers } from "./customers";
 import { MigrationHistory } from "./history";
 import { MigrationForm } from "./migration-form";
@@ -22,18 +24,41 @@ export function MigrationPanel({ workspaceId }: { workspaceId: string }) {
       />
     );
   if (programs.isPending) return <Skeleton className="h-80" />;
-  if (!programs.data.length)
-    return <p>Create an affiliate program before importing records.</p>;
   return (
-    <>
-      <MigrationForm
-        key={workspaceId}
-        workspaceId={workspaceId}
-        programs={programs.data}
-      />
-      <BackgroundImports workspaceId={workspaceId} programs={programs.data} />
-      <ImportedCustomers workspaceId={workspaceId} />
-      <MigrationHistory workspaceId={workspaceId} />
-    </>
+    <div className="space-y-6">
+      <ConnectorStart key={workspaceId} workspaceId={workspaceId} />
+      <ConnectorList workspaceId={workspaceId} programs={programs.data} />
+      <details className="rounded-xl border p-5">
+        <summary className="cursor-pointer text-sm font-medium">
+          No API access? Upload exports
+        </summary>
+        <div className="mt-6 space-y-6">
+          {programs.data.length ? (
+            <MigrationForm
+              key={workspaceId}
+              workspaceId={workspaceId}
+              programs={programs.data}
+            />
+          ) : (
+            <p className="text-sm">
+              Create a destination program before uploading exports.
+            </p>
+          )}
+          <BackgroundImports
+            workspaceId={workspaceId}
+            programs={programs.data}
+          />
+        </div>
+      </details>
+      <details className="rounded-xl border p-5">
+        <summary className="cursor-pointer text-sm font-medium">
+          Customer review and import history
+        </summary>
+        <div className="mt-6 space-y-6">
+          <ImportedCustomers workspaceId={workspaceId} />
+          <MigrationHistory workspaceId={workspaceId} />
+        </div>
+      </details>
+    </div>
   );
 }

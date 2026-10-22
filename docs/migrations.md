@@ -1,16 +1,53 @@
 # Switch affiliate platforms
 
-Workspace owners and admins can open **Import** in the dashboard to bring
-promoters, customer/referral records and final unpaid balances from Tolt,
-Rewardful, FirstPromoter or Dub. Imports use CSV files or JSON arrays. They do
-not connect to the old platform's API or cancel its account.
+Workspace owners and admins can connect Rewardful, FirstPromoter, Tolt or Dub
+from **Import**. Enter the source credentials, review the discovered records,
+then choose **Switch to Day 1**. The worker copies records in resumable pages;
+there is no total record-count limit. Source accounts are read only. CSV and
+JSON imports remain under **No API access? Upload exports**.
 
-Customer profiles can be imported before billing verification. The flow does not
-verify complete source extraction or preserve every source agreement. Pending or held commissions, split rewards,
-source expiry rules and refunds against imported balances require separate
-review before a production cutover. Use a disposable workspace to rehearse.
+## Connect a source
 
-## Prepare the switch
+Connect the same Stripe account first. Its mode determines the import's mode.
+The connector generates an account label; FirstPromoter requires its actual
+Account ID as well as its API key. Credentials are encrypted on the server,
+never returned in status responses, and deleted when processing finishes.
+
+| Source | Credentials and documented behavior |
+| --- | --- |
+| [Rewardful](https://developers.rewardful.com/rest-api/overview) | Company API secret using Basic authentication. Campaigns expose commission, duration, cookie and hold settings. Confirm first/last-click attribution when the API omits it. |
+| [FirstPromoter](https://docs.firstpromoter.com/api-reference-v2/api-admin/authentication) | Bearer API key plus Account ID. Campaign memberships and referral ownership are preserved. Missing reward settings need a matching destination program; missing commission currency or payout evidence blocks automatic balance import. |
+| [Tolt](https://docs.tolt.com/api-reference/authentication) | Secret Bearer API key for v2. Groups map to programs. Simple percentage flows copy automatically; overlapping flows, overrides, product limits and other unsupported conditions need review. |
+| [Dub](https://dub.co/docs/api-reference/introduction) | Workspace Bearer API key with read access. Its public API omits reward definitions, so confirm a matching destination program. Keep hosted short links active or arrange redirects before retiring Dub. |
+
+Discovery writes no affiliate memberships or money. Confirm any missing source
+settings, pause commission processing and payouts on the old platform, then
+switch. Cutover is set on the server at that click. The source is refreshed;
+changed records or totals require renewed approval before financial writes.
+Destination terms are checked again during import.
+
+Unpaid amounts use integer minor units, kept separate by currency. Known
+pending amounts become held opening balances, outside payable funds. In-flight
+or uncertain payouts require reconciliation. Held balances do not mature
+automatically. In **Opening balance corrections**, enter reconciliation evidence
+and confirm the amount is due and will not be paid by the source, then select
+**Release held balance**. Release appends offsetting held and due entries;
+refunds against pre-cutover opening balances need an explicit correction.
+
+Customers with supported terms and an explicit Stripe ID are verified against
+the connected account. Eligible customers enter the existing billing catch-up
+worker; unresolved profiles remain available for review. Application UIDs and
+email addresses do not establish Stripe identity. Existing Stripe subscriptions
+keep billing normally. Owners and admins receive an email after processing,
+including when records still need attention. Failed imports can be retried or
+hidden, and hidden imports can be restored.
+
+The agent button copies instructions for the same MCP workflow. Configure
+source credentials in the MCP process's local environment, not in chat.
+Follow the [setup skill](../skills/day-one-partner-setup/SKILL.md) to replace
+tracking and verify a referred payment in the company's application.
+
+## Prepare an export-based switch
 
 Choose the destination program and check its commission rule. Imported
 customers will use this rule for future eligible payments. Separate programs
@@ -154,7 +191,8 @@ id,promoter_id,amount_minor,currency
 balance_1,partner_1,12345,USD
 ```
 
-Every imported opening balance appears as due immediately. Prepare only final
+Every opening balance from an export appears as due immediately unless its JSON
+record explicitly sets `held: true`. Prepare only final
 approved, unpaid and currently payable amounts. Exclude pending or held money,
 paid amounts and money committed to in-flight payouts. The importer does not
 validate these source states or retain historical commission/sale references.
