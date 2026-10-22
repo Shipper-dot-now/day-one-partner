@@ -2401,6 +2401,93 @@
           "stripeAccountId",
           "requiresReview"
         ]
+      },
+      "ImportedCustomerReview": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "affiliateId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stripeCustomerId": {
+            "type": "string",
+            "pattern": "^cus_[A-Za-z0-9]+$"
+          },
+          "billingEvidence": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "history": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "knowledge": {
+                    "type": "string",
+                    "enum": ["unknown"]
+                  }
+                },
+                "required": ["knowledge"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "knowledge": {
+                    "type": "string",
+                    "enum": ["known"]
+                  },
+                  "commissionedPayments": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  },
+                  "firstPaidAt": {
+                    "type": ["string", "null"],
+                    "format": "date-time"
+                  },
+                  "evidence": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "knowledge",
+                  "commissionedPayments",
+                  "firstPaidAt",
+                  "evidence"
+                ]
+              }
+            ]
+          },
+          "termsConfirmed": {
+            "type": "boolean",
+            "enum": [true]
+          }
+        },
+        "required": [
+          "revision",
+          "affiliateId",
+          "stripeCustomerId",
+          "billingEvidence",
+          "history",
+          "termsConfirmed"
+        ]
+      },
+      "ImportedCustomerActivation": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": ["revision"]
       }
     },
     "parameters": {}
@@ -7441,6 +7528,200 @@
         "responses": {
           "200": {
             "description": "Imported customer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportedCustomer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Customer import conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Customer imports unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/migrations/customers/{customerId}/review": {
+      "post": {
+        "summary": "Verify a reviewed billing crosswalk, referrer and history",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "customerId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportedCustomerReview"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Reviewed customer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportedCustomer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Customer import conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Customer imports unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/migrations/customers/{customerId}/activate": {
+      "post": {
+        "summary": "Approve customer attribution and queue Stripe catch-up",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "customerId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportedCustomerActivation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Customer activation queued",
             "content": {
               "application/json": {
                 "schema": {

@@ -62,9 +62,10 @@ export function MigrationPreview({
                   onChange={(event) => field.handleChange(event.target.checked)}
                 />
                 <span>
-                  I checked these records, matched the Stripe account and mode,
-                  and stopped payouts and commission processing in the old
-                  platform at the cutover time.
+                  {item.configuration.customerImportMode === "profiles" &&
+                  !summary.balances
+                    ? "I checked the source records, account label and destination program. Customer billing and commission attribution still need separate review."
+                    : "I checked these records, matched the Stripe account and mode, and stopped payouts and commission processing in the old platform at the cutover time."}
                 </span>
               </label>
             )}

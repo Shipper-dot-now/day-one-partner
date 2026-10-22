@@ -1,6 +1,6 @@
 "use client";
-import { dataOrThrow } from "@dop/api-client";
-import { useQuery } from "@tanstack/react-query";
+import { dataOrThrow, type Schemas } from "@dop/api-client";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { explain } from "./queries";
 
@@ -21,5 +21,41 @@ export function useImportedCustomers(workspaceId: string, cursor?: string) {
       ),
     refetchInterval: (query) =>
       query.state.data?.counts.queued ? 2000 : false,
+  });
+}
+
+export function useCustomerReview(workspaceId: string, customerId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas["ImportedCustomerReview"]) =>
+      explain(
+        dataOrThrow(
+          api.POST(
+            "/v1/workspaces/{workspaceId}/migrations/customers/{customerId}/review",
+            { params: { path: { workspaceId, customerId } }, body },
+          ),
+        ),
+      ),
+    onSettled: () =>
+      client.invalidateQueries({ queryKey: customersKey(workspaceId) }),
+  });
+}
+export function useCustomerActivation(workspaceId: string, customerId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (revision: number) =>
+      explain(
+        dataOrThrow(
+          api.POST(
+            "/v1/workspaces/{workspaceId}/migrations/customers/{customerId}/activate",
+            {
+              params: { path: { workspaceId, customerId } },
+              body: { revision },
+            },
+          ),
+        ),
+      ),
+    onSettled: () =>
+      client.invalidateQueries({ queryKey: customersKey(workspaceId) }),
   });
 }

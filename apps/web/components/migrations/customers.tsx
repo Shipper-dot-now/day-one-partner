@@ -3,7 +3,9 @@ import type { Schemas } from "@dop/api-client";
 import { useState } from "react";
 import { QueryReadError } from "@/components/query-read-error";
 import { Button } from "@/components/ui/button";
+import { CustomerIssuesDownload } from "./customer-issues";
 import { useImportedCustomers } from "./customer-queries";
+import { CustomerReview } from "./customer-review";
 
 export function ImportedCustomers({ workspaceId }: { workspaceId: string }) {
   const [cursors, setCursors] = useState<string[]>([]);
@@ -37,8 +39,13 @@ export function ImportedCustomers({ workspaceId }: { workspaceId: string }) {
           processing starts after separate activation.
         </p>
       </div>
+      <CustomerIssuesDownload workspaceId={workspaceId} />
       {customers.map((customer) => (
-        <CustomerCard key={customer.id} customer={customer} />
+        <CustomerCard
+          key={customer.id}
+          workspaceId={workspaceId}
+          customer={customer}
+        />
       ))}
       <div className="flex flex-wrap gap-3">
         <Button
@@ -61,10 +68,20 @@ export function ImportedCustomers({ workspaceId }: { workspaceId: string }) {
     </section>
   );
 }
-function CustomerCard({ customer }: { customer: Schemas["ImportedCustomer"] }) {
+function CustomerCard({
+  customer,
+  workspaceId,
+}: {
+  customer: Schemas["ImportedCustomer"];
+  workspaceId: string;
+}) {
   const { profile } = customer;
+  const [open, setOpen] = useState(false);
   return (
-    <details className="rounded-xl border bg-card p-5">
+    <details
+      className="rounded-xl border bg-card p-5"
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
       <summary className="cursor-pointer break-words text-sm font-medium">
         {profile.email ?? profile.uid ?? profile.id} ·{" "}
         {profile.state ?? "Unknown state"} · {customer.activationStatus}
@@ -95,6 +112,13 @@ function CustomerCard({ customer }: { customer: Schemas["ImportedCustomer"] }) {
               <li key={issue}>{issue}</li>
             ))}
           </ul>
+        )}
+        {open && (
+          <CustomerReview
+            key={customer.revision}
+            workspaceId={workspaceId}
+            customer={customer}
+          />
         )}
       </div>
     </details>
