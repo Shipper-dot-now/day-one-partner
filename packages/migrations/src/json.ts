@@ -20,6 +20,7 @@ export const ImportPromoter = z
     email: z.email().trim().toLowerCase(),
     name: z.string().trim().min(1).max(200),
     status: z.enum(["pending", "approved", "rejected", "suspended"]),
+    sourceCampaign: id.optional(),
     codes: z.array(code).min(1).max(20),
     links: z
       .array(

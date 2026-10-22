@@ -12,7 +12,10 @@
     "./customers": "./src/customers.ts",
     "./balances": "./src/balances.ts",
     "./source-promoters": "./src/source-promoters.ts",
-    "./background": "./src/background.ts"
+    "./background": "./src/background.ts",
+    "./customer-records": "./src/customer-records.ts",
+    "./customer-contracts": "./src/customer-contracts.ts",
+    "./customer-status": "./src/customer-status.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

@@ -16,6 +16,7 @@ import { healthRoutes } from "./routes/health.ts";
 import { joinRoutes } from "./routes/join.ts";
 import { migrationAiProviderRoutes } from "./routes/migration-ai-providers.ts";
 import { migrationColumnRoutes } from "./routes/migration-columns.ts";
+import { migrationCustomerRoutes } from "./routes/migration-customers.ts";
 import { migrationHistoryRoutes } from "./routes/migration-history.ts";
 import { migrationImportRoutes } from "./routes/migration-imports.ts";
 import { migrationMappingRoutes } from "./routes/migration-mapping.ts";
@@ -88,6 +89,7 @@ export function createApp(deps: AppDeps) {
   app.route("/", migrationColumnRoutes(deps));
   app.route("/", migrationUploadRoutes(deps));
   app.route("/", migrationImportRoutes(deps));
+  app.route("/", migrationCustomerRoutes(deps));
   app.route("/", stripeWebhookRoutes(deps));
   app.route("/", billingWebhookRoutes(deps));
   app.route("/", trackingRoutes(deps));

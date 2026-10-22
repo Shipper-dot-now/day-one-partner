@@ -4597,6 +4597,175 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/workspaces/{workspaceId}/migrations/customers": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Imported customer records and outstanding review counts */
+    get: {
+      parameters: {
+        query?: {
+          cursor?: string;
+        };
+        header?: never;
+        path: {
+          workspaceId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Imported customers */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["ImportedCustomerList"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such workspace */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Customer import conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Customer imports unavailable */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/workspaces/{workspaceId}/migrations/customers/{customerId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** An imported customer and its activation requirements */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          workspaceId: string;
+          customerId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Imported customer */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["ImportedCustomer"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such workspace */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Customer import conflict */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Customer imports unavailable */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5058,6 +5227,7 @@ export interface components {
       name: string;
       /** @enum {string} */
       status: "pending" | "approved" | "rejected" | "suspended";
+      sourceCampaign?: string;
       codes: string[];
       /** @default [] */
       links: string[];
@@ -5260,6 +5430,8 @@ export interface components {
       livemode: boolean;
       /** Format: date-time */
       cutoverAt: string;
+      /** @enum {string} */
+      customerImportMode?: "profiles" | "prepared";
       mapping: {
         promoters?: {
           [key: string]: string;
@@ -5294,6 +5466,71 @@ export interface components {
     };
     MigrationImportVisibility: {
       dismissed: boolean;
+    };
+    ImportedCustomerList: {
+      customers: components["schemas"]["ImportedCustomer"][];
+      /** Format: uuid */
+      nextCursor: string | null;
+      counts: {
+        total: number;
+        active: number;
+        queued: number;
+        unresolvedReferrer: number;
+        unverifiedBilling: number;
+      };
+    };
+    ImportedCustomer: {
+      /** Format: uuid */
+      id: string;
+      source: string;
+      sourceAccount: string;
+      /** Format: uuid */
+      programId: string;
+      livemode: boolean;
+      /** Format: date-time */
+      cutoverAt: string;
+      profile: components["schemas"]["ImportedCustomerProfile"];
+      /** Format: uuid */
+      affiliateId: string | null;
+      stripeCustomerId: string | null;
+      billingEvidence: string | null;
+      historyKnown: boolean;
+      commissionedPayments: number | null;
+      /** Format: date-time */
+      firstPaidAt: string | null;
+      historyEvidence: string | null;
+      termsConfirmed: boolean;
+      /** @enum {string} */
+      activationStatus: "inactive" | "queued" | "active" | "failed";
+      activationError: string | null;
+      revision: number;
+      issues: string[];
+    };
+    ImportedCustomerProfile: {
+      /** @enum {string} */
+      recordType: "source_customer";
+      id: string;
+      /** Format: email */
+      email: string | null;
+      uid: string | null;
+      name: string | null;
+      promoterId: string | null;
+      /** Format: email */
+      promoterEmail: string | null;
+      refToken: string | null;
+      campaign: string | null;
+      state: string | null;
+      /** Format: date-time */
+      referredAt: string | null;
+      /** Format: date-time */
+      customerSince: string | null;
+      /** Format: date-time */
+      cancelledAt: string | null;
+      /** Format: date-time */
+      expiresAt: string | null;
+      stripeCustomerId: string | null;
+      stripeAccountId: string | null;
+      requiresReview: boolean;
     };
   };
   responses: never;

@@ -1,4 +1,4 @@
-import { affiliates, referralCodes, user } from "@dop/db";
+import { affiliates, migrationRecords, referralCodes, user } from "@dop/db";
 import { and, eq } from "drizzle-orm";
 import type { ImportPromoter } from "./json.ts";
 import {
@@ -12,8 +12,27 @@ export async function importPromoter(
   ctx: ImportContext,
   row: ImportPromoter,
 ): Promise<boolean> {
-  if (await existingRecord(ctx, { kind: "promoter", id: row.id, value: row }))
+  const existing = await existingRecord(ctx, {
+    kind: "promoter",
+    id: row.id,
+    value: row,
+  });
+  if (existing) {
+    if (row.sourceCampaign)
+      await ctx.tx
+        .update(migrationRecords)
+        .set({ sourceCampaign: row.sourceCampaign })
+        .where(
+          and(
+            eq(migrationRecords.workspaceId, ctx.workspaceId),
+            eq(migrationRecords.source, ctx.input.source),
+            eq(migrationRecords.sourceAccount, ctx.input.sourceAccount),
+            eq(migrationRecords.kind, "promoter"),
+            eq(migrationRecords.externalId, row.id),
+          ),
+        );
     return false;
+  }
   // Importing never verifies an email or grants a workspace/team role.
   await ctx.tx
     .insert(user)
@@ -61,6 +80,7 @@ export async function importPromoter(
     value: row,
     targetId: affiliate.id,
     links: row.links,
+    sourceCampaign: row.sourceCampaign,
   });
   return true;
 }

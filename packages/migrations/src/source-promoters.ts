@@ -72,6 +72,14 @@ export function normalizePromoter(
     id: text(get("id", ["promoter_id", "affiliate_id", "partner_id", "ID"])),
     email,
     name,
+    sourceCampaign: text(
+      get("sourceCampaign", [
+        "default_campaign",
+        "campaign_id",
+        "campaign.id",
+        "Campaign ID",
+      ]),
+    ),
     status:
       statuses[
         text(get("status", ["state", "State", "default_campaign_state"])) ?? ""

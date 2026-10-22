@@ -8,7 +8,10 @@ import { HTTPException } from "hono/http-exception";
 import { requireWorkspace } from "../auth/middleware.ts";
 import type { AppDeps, WorkspaceEnv } from "../context.ts";
 
-export function migrationApp(deps: AppDeps, kind: "uploads" | "imports") {
+export function migrationApp(
+  deps: AppDeps,
+  kind: "uploads" | "imports" | "customers",
+) {
   const app = new OpenAPIHono<WorkspaceEnv>();
   const path = `/v1/workspaces/:workspaceId/migrations/${kind}`;
   const guard = requireWorkspace(deps.db, ["owner", "admin"]);

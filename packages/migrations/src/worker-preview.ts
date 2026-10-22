@@ -9,8 +9,7 @@ import {
 import { and, asc, eq, gte } from "drizzle-orm";
 import { firstPromoterParameter } from "./firstpromoter-links.ts";
 import type { MigrationInput } from "./json.ts";
-import { normalizeExportRow } from "./normalize.ts";
-import { preflightRow } from "./preflight.ts";
+import { prepareBackgroundRow } from "./prepare-background-row.ts";
 import { countRow } from "./progress.ts";
 import { MigrationConflict } from "./records.ts";
 
@@ -42,21 +41,22 @@ export async function previewBatch(
   const summary = structuredClone(item.summary);
   for (const row of page) {
     signal.throwIfAborted();
-    const normalized = normalizeExportRow({
+    const rawInput = {
       source: item.configuration.source,
       kind: row.kind,
       mapping: item.configuration.mapping[row.kind] ?? {},
       row: row.data,
       index: row.position,
-    });
-    const skipped = await preflightRow(
+    };
+    const { normalized, skipped } = await prepareBackgroundRow(
       {
         tx,
         workspaceId: item.workspaceId,
         importId: item.id,
         input: configurationInput(item),
       },
-      normalized,
+      rawInput,
+      item.configuration.customerImportMode === "profiles",
     );
     try {
       await tx.insert(migrationImportRows).values({

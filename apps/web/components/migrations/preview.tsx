@@ -37,6 +37,13 @@ export function MigrationPreview({
         {summary.balances} opening balances. {summary.skipped} records already
         imported.
       </p>
+      {item.configuration.customerImportMode === "profiles" &&
+        summary.customers > 0 && (
+          <p className="text-sm">
+            Customers will be saved for review. Billing verification and
+            commission activation are separate steps.
+          </p>
+        )}
       {summary.totals.map((total) => (
         <p key={total.currency}>
           {total.currency}: {total.amount} minor units to add.

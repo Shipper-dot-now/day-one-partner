@@ -1437,6 +1437,11 @@
             "type": "string",
             "enum": ["pending", "approved", "rejected", "suspended"]
           },
+          "sourceCampaign": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
           "codes": {
             "type": "array",
             "items": {
@@ -2066,6 +2071,10 @@
             "type": "string",
             "format": "date-time"
           },
+          "customerImportMode": {
+            "type": "string",
+            "enum": ["profiles", "prepared"]
+          },
           "mapping": {
             "type": "object",
             "properties": {
@@ -2165,6 +2174,233 @@
           }
         },
         "required": ["dismissed"]
+      },
+      "ImportedCustomerList": {
+        "type": "object",
+        "properties": {
+          "customers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportedCustomer"
+            }
+          },
+          "nextCursor": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "counts": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "number"
+              },
+              "active": {
+                "type": "number"
+              },
+              "queued": {
+                "type": "number"
+              },
+              "unresolvedReferrer": {
+                "type": "number"
+              },
+              "unverifiedBilling": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "total",
+              "active",
+              "queued",
+              "unresolvedReferrer",
+              "unverifiedBilling"
+            ]
+          }
+        },
+        "required": ["customers", "nextCursor", "counts"]
+      },
+      "ImportedCustomer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "type": "string"
+          },
+          "sourceAccount": {
+            "type": "string"
+          },
+          "programId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "livemode": {
+            "type": "boolean"
+          },
+          "cutoverAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/ImportedCustomerProfile"
+          },
+          "affiliateId": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "stripeCustomerId": {
+            "type": ["string", "null"]
+          },
+          "billingEvidence": {
+            "type": ["string", "null"]
+          },
+          "historyKnown": {
+            "type": "boolean"
+          },
+          "commissionedPayments": {
+            "type": ["number", "null"]
+          },
+          "firstPaidAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "historyEvidence": {
+            "type": ["string", "null"]
+          },
+          "termsConfirmed": {
+            "type": "boolean"
+          },
+          "activationStatus": {
+            "type": "string",
+            "enum": ["inactive", "queued", "active", "failed"]
+          },
+          "activationError": {
+            "type": ["string", "null"]
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "sourceAccount",
+          "programId",
+          "livemode",
+          "cutoverAt",
+          "profile",
+          "affiliateId",
+          "stripeCustomerId",
+          "billingEvidence",
+          "historyKnown",
+          "commissionedPayments",
+          "firstPaidAt",
+          "historyEvidence",
+          "termsConfirmed",
+          "activationStatus",
+          "activationError",
+          "revision",
+          "issues"
+        ]
+      },
+      "ImportedCustomerProfile": {
+        "type": "object",
+        "properties": {
+          "recordType": {
+            "type": "string",
+            "enum": ["source_customer"]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "email": {
+            "type": ["string", "null"],
+            "format": "email"
+          },
+          "uid": {
+            "type": ["string", "null"],
+            "maxLength": 500
+          },
+          "name": {
+            "type": ["string", "null"],
+            "maxLength": 500
+          },
+          "promoterId": {
+            "type": ["string", "null"],
+            "maxLength": 500
+          },
+          "promoterEmail": {
+            "type": ["string", "null"],
+            "format": "email"
+          },
+          "refToken": {
+            "type": ["string", "null"],
+            "maxLength": 500
+          },
+          "campaign": {
+            "type": ["string", "null"],
+            "maxLength": 500
+          },
+          "state": {
+            "type": ["string", "null"],
+            "maxLength": 500
+          },
+          "referredAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "customerSince": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "cancelledAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "stripeCustomerId": {
+            "type": ["string", "null"],
+            "pattern": "^cus_[A-Za-z0-9]+$"
+          },
+          "stripeAccountId": {
+            "type": ["string", "null"],
+            "maxLength": 500
+          },
+          "requiresReview": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "recordType",
+          "id",
+          "email",
+          "uid",
+          "name",
+          "promoterId",
+          "promoterEmail",
+          "refToken",
+          "campaign",
+          "state",
+          "referredAt",
+          "customerSince",
+          "cancelledAt",
+          "expiresAt",
+          "stripeCustomerId",
+          "stripeAccountId",
+          "requiresReview"
+        ]
       }
     },
     "parameters": {}
@@ -7081,6 +7317,180 @@
           },
           "500": {
             "description": "Background import unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/migrations/customers": {
+      "get": {
+        "summary": "Imported customer records and outstanding review counts",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Imported customers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportedCustomerList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Customer import conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Customer imports unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/migrations/customers/{customerId}": {
+      "get": {
+        "summary": "An imported customer and its activation requirements",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "customerId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Imported customer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportedCustomer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Customer import conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Customer imports unavailable",
             "content": {
               "application/json": {
                 "schema": {

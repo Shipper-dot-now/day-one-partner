@@ -15,6 +15,7 @@ export type MigrationPromoterData = {
   status: "pending" | "approved" | "rejected" | "suspended";
   codes: string[];
   links: string[];
+  sourceCampaign?: string | undefined;
 };
 export type MigrationCustomerData = {
   id: string;
@@ -30,8 +31,29 @@ export type MigrationBalanceData = {
   amount: string;
   currency: string;
 };
+export type MigrationSourceCustomerData = {
+  recordType: "source_customer";
+  original: MigrationRawRow;
+  id: string;
+  email: string | null;
+  uid: string | null;
+  name: string | null;
+  promoterId: string | null;
+  promoterEmail: string | null;
+  refToken: string | null;
+  campaign: string | null;
+  state: string | null;
+  referredAt: string | null;
+  customerSince: string | null;
+  cancelledAt: string | null;
+  expiresAt: string | null;
+  stripeCustomerId: string | null;
+  stripeAccountId: string | null;
+  requiresReview: boolean;
+};
 export type MigrationRowData =
   | MigrationPromoterData
+  | MigrationSourceCustomerData
   | MigrationCustomerData
   | MigrationBalanceData;
 export type MigrationConfiguration = {
@@ -40,6 +62,7 @@ export type MigrationConfiguration = {
   programId: string;
   livemode: boolean;
   cutoverAt: string;
+  customerImportMode?: "profiles" | "prepared" | undefined;
   mapping: Partial<Record<MigrationKind, Record<string, string> | undefined>>;
 };
 export type MigrationProgressSummary = {

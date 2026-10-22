@@ -28,6 +28,7 @@ export const migrationRecords = pgTable(
     fingerprint: text().notNull(),
     createdByUserId: text().references(() => user.id, { onDelete: "restrict" }),
     note: text(),
+    sourceCampaign: text(),
     legacyLinks: text().array().notNull().default([]),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },

@@ -35,6 +35,7 @@ export function useMigrationPreview(workspaceId: string) {
                 livemode: values.mode === "live",
                 cutoverAt: values.cutoverAt,
                 mapping,
+                customerImportMode: "profiles",
               },
               uploads: {
                 ...(values.promoters ? { promoters: values.promoters } : {}),

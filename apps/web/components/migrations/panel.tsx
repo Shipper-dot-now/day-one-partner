@@ -4,6 +4,7 @@ import { QueryReadError } from "@/components/query-read-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCanManage } from "@/components/workspace/queries";
 import { BackgroundImports } from "./background-imports";
+import { ImportedCustomers } from "./customers";
 import { MigrationHistory } from "./history";
 import { MigrationForm } from "./migration-form";
 export function MigrationPanel({ workspaceId }: { workspaceId: string }) {
@@ -31,6 +32,7 @@ export function MigrationPanel({ workspaceId }: { workspaceId: string }) {
         programs={programs.data}
       />
       <BackgroundImports workspaceId={workspaceId} programs={programs.data} />
+      <ImportedCustomers workspaceId={workspaceId} />
       <MigrationHistory workspaceId={workspaceId} />
     </>
   );

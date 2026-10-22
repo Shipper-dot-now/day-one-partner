@@ -14,6 +14,7 @@ export type {
   MigrationRawRow,
   MigrationRowData,
   MigrationSource,
+  MigrationSourceCustomerData,
 } from "./migration-types.ts";
 export { lockWorkspaceMoney } from "./money-lock.ts";
 export { isReady, type Payable, payables } from "./payables.ts";
@@ -53,6 +54,10 @@ export {
   reconciliationRuns,
 } from "./schema/commissions.ts";
 export { type ProviderEvent, providerEvents } from "./schema/events.ts";
+export {
+  type ImportedCustomer,
+  importedCustomers,
+} from "./schema/imported-customers.ts";
 export { authTables, schema } from "./schema/index.ts";
 export {
   type MigrationImport,

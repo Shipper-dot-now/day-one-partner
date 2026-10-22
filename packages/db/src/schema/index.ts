@@ -4,6 +4,7 @@ import * as auth from "./auth.ts";
 import * as billing from "./billing.ts";
 import * as commissions from "./commissions.ts";
 import * as events from "./events.ts";
+import { importedCustomers } from "./imported-customers.ts";
 import {
   migrationImportKeys,
   migrationImportRows,
@@ -29,6 +30,7 @@ export const schema = {
   ...billing,
   ...commissions,
   ...events,
+  importedCustomers,
   ...migrations,
   migrationUploads,
   migrationUploadChunks,
