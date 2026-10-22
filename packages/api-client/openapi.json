@@ -338,6 +338,30 @@
           }
         }
       },
+      "AffiliatePage": {
+        "type": "object",
+        "properties": {
+          "affiliates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Affiliate"
+            }
+          },
+          "nextBefore": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pending": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": ["affiliates", "nextBefore", "total", "pending"]
+      },
       "Affiliate": {
         "type": "object",
         "properties": {
@@ -384,6 +408,45 @@
           "decidedAt"
         ]
       },
+      "PromotionCodeAssignment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "affiliateId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stripePromotionCodeId": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "livemode": {
+            "type": "boolean"
+          },
+          "assignedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "disabledAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "affiliateId",
+          "stripePromotionCodeId",
+          "code",
+          "livemode",
+          "assignedAt",
+          "disabledAt"
+        ]
+      },
       "PromoPost": {
         "type": "object",
         "properties": {
@@ -425,6 +488,9 @@
           "totals": {
             "$ref": "#/components/schemas/StatsTotals"
           },
+          "money": {
+            "$ref": "#/components/schemas/StatsMoney"
+          },
           "daily": {
             "type": "array",
             "items": {
@@ -438,7 +504,7 @@
             }
           }
         },
-        "required": ["range", "totals", "daily", "topAffiliates"]
+        "required": ["range", "totals", "money", "daily", "topAffiliates"]
       },
       "StatsRange": {
         "type": "object",
@@ -471,6 +537,24 @@
           }
         },
         "required": ["clicks", "referredCustomers", "conversionRate"]
+      },
+      "StatsMoney": {
+        "type": "object",
+        "properties": {
+          "sales": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Money"
+            }
+          },
+          "commissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Money"
+            }
+          }
+        },
+        "required": ["sales", "commissions"]
       },
       "StatsDay": {
         "type": "object",
@@ -682,6 +766,114 @@
           }
         },
         "required": ["currency", "pending", "due", "held", "paid"]
+      },
+      "CommissionDetail": {
+        "type": "object",
+        "properties": {
+          "commission": {
+            "$ref": "#/components/schemas/Commission"
+          },
+          "base": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CommissionRule"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "review": {
+            "type": ["object", "null"],
+            "properties": {
+              "decision": {
+                "type": "string",
+                "enum": ["approved", "rejected"]
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "by": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "name"]
+              }
+            },
+            "required": ["decision", "at", "by"]
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommissionEntry"
+            }
+          }
+        },
+        "required": ["commission", "base", "rule", "review", "entries"]
+      },
+      "CommissionEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "earned",
+              "refund",
+              "refund_reversed",
+              "dispute",
+              "dispute_reinstated",
+              "rejected",
+              "opening_balance",
+              "payout"
+            ]
+          },
+          "amount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "stripeAmount": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stripeObjectId": {
+            "type": ["string", "null"]
+          },
+          "stripeEventId": {
+            "type": ["string", "null"]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "amount",
+          "stripeAmount",
+          "stripeObjectId",
+          "stripeEventId",
+          "createdAt"
+        ]
       },
       "ReconciliationRun": {
         "type": "object",
@@ -2660,6 +2852,45 @@
             "required": true,
             "name": "programId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "default": ""
+            },
+            "required": false,
+            "name": "search",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["pending", "approved", "rejected", "suspended"]
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "before",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
           }
         ],
         "responses": {
@@ -2668,16 +2899,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "affiliates": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/Affiliate"
-                      }
-                    }
-                  },
-                  "required": ["affiliates"]
+                  "$ref": "#/components/schemas/AffiliatePage"
                 }
               }
             }
@@ -2791,6 +3013,244 @@
           },
           "409": {
             "description": "The decision doesn't fit the affiliate's status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/affiliates/{affiliateId}/promotion-codes": {
+      "get": {
+        "summary": "An affiliate's assigned Stripe promotion codes",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "affiliateId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Assigned codes in the connected mode",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "assignments": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PromotionCodeAssignment"
+                      }
+                    }
+                  },
+                  "required": ["assignments"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Assign an existing Stripe promotion code",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "affiliateId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "promotionCodeId": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "pattern": "^promo_[A-Za-z0-9]+$"
+                  }
+                },
+                "required": ["promotionCodeId"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Code assigned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromotionCodeAssignment"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Code cannot be assigned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/affiliates/{affiliateId}/promotion-codes/{assignmentId}": {
+      "delete": {
+        "summary": "Stop new attribution from a promotion code",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "affiliateId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "assignmentId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Assignment disabled; existing customers keep their attribution"
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
             "content": {
               "application/json": {
                 "schema": {
@@ -3562,6 +4022,73 @@
           },
           "409": {
             "description": "The commission isn't held for review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/commissions/{commissionId}": {
+      "get": {
+        "summary": "The earned rule, sale and adjustment history of a commission",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "commissionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Commission details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommissionDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
             "content": {
               "application/json": {
                 "schema": {

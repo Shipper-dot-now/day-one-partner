@@ -13,6 +13,7 @@ import {
 import { affiliates, programs, referralCodes } from "./affiliates.ts";
 import { organization } from "./auth.ts";
 import { providerEvents } from "./events.ts";
+import { promotionCodeAssignments } from "./promotion-codes.ts";
 
 /**
  * A visit through an affiliate's link, recorded by the tracking script. Its
@@ -85,8 +86,12 @@ export const referrals = pgTable(
         "customer_metadata",
         "subscription_metadata",
         "import",
+        "promotion_code",
       ],
     }).notNull(),
+    promotionCodeAssignmentId: uuid().references(
+      () => promotionCodeAssignments.id,
+    ),
     /** The Stripe event that created the referral, for auditing. */
     providerEventId: uuid().references(() => providerEvents.id, {
       onDelete: "set null",

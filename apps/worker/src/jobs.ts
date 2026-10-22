@@ -53,7 +53,12 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
       for (const job of batch) {
         const { eventId } = jobs.stripeEvent.payload.parse(job.data);
         const outcome = await processStripeEvent(
-          { db: deps.db, logger: deps.logger, hashIp: deps.hashIp },
+          {
+            db: deps.db,
+            logger: deps.logger,
+            hashIp: deps.hashIp,
+            stripeFor: deps.stripeFor,
+          },
           eventId,
         );
         deps.logger.info(

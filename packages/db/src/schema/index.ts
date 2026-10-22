@@ -17,6 +17,7 @@ import {
 import * as migrations from "./migrations.ts";
 import * as payouts from "./payouts.ts";
 import * as promo from "./promo.ts";
+import * as promotionCodes from "./promotion-codes.ts";
 import * as stripe from "./stripe.ts";
 import * as tracking from "./tracking.ts";
 
@@ -37,6 +38,7 @@ export const schema = {
   migrationImportKeys,
   ...payouts,
   ...promo,
+  ...promotionCodes,
   ...stripe,
   ...tracking,
 };

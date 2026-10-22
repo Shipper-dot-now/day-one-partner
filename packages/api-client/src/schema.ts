@@ -686,7 +686,12 @@ export interface paths {
     /** A program's affiliates and applicants */
     get: {
       parameters: {
-        query?: never;
+        query?: {
+          search?: string;
+          status?: "pending" | "approved" | "rejected" | "suspended";
+          before?: string;
+          limit?: number;
+        };
         header?: never;
         path: {
           workspaceId: string;
@@ -702,9 +707,7 @@ export interface paths {
             [name: string]: unknown;
           };
           content: {
-            "application/json": {
-              affiliates: components["schemas"]["Affiliate"][];
-            };
+            "application/json": components["schemas"]["AffiliatePage"];
           };
         };
         /** @description Not signed in */
@@ -819,6 +822,204 @@ export interface paths {
       };
     };
     delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/workspaces/{workspaceId}/affiliates/{affiliateId}/promotion-codes": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** An affiliate's assigned Stripe promotion codes */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          workspaceId: string;
+          affiliateId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Assigned codes in the connected mode */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              assignments: components["schemas"]["PromotionCodeAssignment"][];
+            };
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such workspace */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    put?: never;
+    /** Assign an existing Stripe promotion code */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          workspaceId: string;
+          affiliateId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            promotionCodeId: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Code assigned */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["PromotionCodeAssignment"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such workspace */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Code cannot be assigned */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/workspaces/{workspaceId}/affiliates/{affiliateId}/promotion-codes/{assignmentId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Stop new attribution from a promotion code */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          workspaceId: string;
+          affiliateId: string;
+          assignmentId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Assignment disabled; existing customers keep their attribution */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such workspace */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
     options?: never;
     head?: never;
     patch?: never;
@@ -1473,6 +1674,72 @@ export interface paths {
         };
       };
     };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/workspaces/{workspaceId}/commissions/{commissionId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The earned rule, sale and adjustment history of a commission */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          workspaceId: string;
+          commissionId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Commission details */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["CommissionDetail"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such workspace */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -4447,6 +4714,13 @@ export interface components {
       holdDays?: number;
       commission?: components["schemas"]["CommissionRule"];
     };
+    AffiliatePage: {
+      affiliates: components["schemas"]["Affiliate"][];
+      /** Format: uuid */
+      nextBefore: string | null;
+      total: number;
+      pending: number;
+    };
     Affiliate: {
       /** Format: uuid */
       id: string;
@@ -4461,6 +4735,19 @@ export interface components {
       /** Format: date-time */
       decidedAt: string | null;
     };
+    PromotionCodeAssignment: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      affiliateId: string;
+      stripePromotionCodeId: string;
+      code: string;
+      livemode: boolean;
+      /** Format: date-time */
+      assignedAt: string;
+      /** Format: date-time */
+      disabledAt: string | null;
+    };
     PromoPost: {
       /** Format: uuid */
       id: string;
@@ -4474,6 +4761,7 @@ export interface components {
     ProgramStats: {
       range: components["schemas"]["StatsRange"];
       totals: components["schemas"]["StatsTotals"];
+      money: components["schemas"]["StatsMoney"];
       daily: components["schemas"]["StatsDay"][];
       topAffiliates: components["schemas"]["AffiliateStats"][];
     };
@@ -4487,6 +4775,10 @@ export interface components {
       referredCustomers: number;
       /** @description Referred customers per click; null before the first click. Can exceed 1 when sales come through a bare code, which records no click. */
       conversionRate: number | null;
+    };
+    StatsMoney: {
+      sales: components["schemas"]["Money"][];
+      commissions: components["schemas"]["Money"][];
     };
     StatsDay: {
       /** @description YYYY-MM-DD in the requested time zone */
@@ -4564,6 +4856,42 @@ export interface components {
       due: string;
       held: string;
       paid: string;
+    };
+    CommissionDetail: {
+      commission: components["schemas"]["Commission"];
+      base: components["schemas"]["Money"];
+      rule: components["schemas"]["CommissionRule"] | null;
+      review: {
+        /** @enum {string} */
+        decision: "approved" | "rejected";
+        /** Format: date-time */
+        at: string;
+        by: {
+          id: string;
+          name: string;
+        } | null;
+      } | null;
+      entries: components["schemas"]["CommissionEntry"][];
+    };
+    CommissionEntry: {
+      /** Format: uuid */
+      id: string;
+      /** @enum {string} */
+      kind:
+        | "earned"
+        | "refund"
+        | "refund_reversed"
+        | "dispute"
+        | "dispute_reinstated"
+        | "rejected"
+        | "opening_balance"
+        | "payout";
+      amount: components["schemas"]["Money"];
+      stripeAmount: components["schemas"]["Money"] | null;
+      stripeObjectId: string | null;
+      stripeEventId: string | null;
+      /** Format: date-time */
+      createdAt: string;
     };
     ReconciliationRun: {
       /** @enum {string} */

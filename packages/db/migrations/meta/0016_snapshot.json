@@ -1,6 +1,6 @@
 {
-  "id": "73939ad7-8f26-4b28-bead-9bbc8d845e5a",
-  "prevId": "be281cc2-337e-4c7a-9fe8-14fa75798296",
+  "id": "be281cc2-337e-4c7a-9fe8-14fa75798296",
+  "prevId": "8b10d27e-6c14-44a7-88b6-5628412989ed",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3003,99 +3003,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.migration_upload_rows": {
-      "name": "migration_upload_rows",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
-        },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "upload_id": {
-          "name": "upload_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "position": {
-          "name": "position",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "data": {
-          "name": "data",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "migration_upload_rows_position": {
-          "name": "migration_upload_rows_position",
-          "columns": [
-            {
-              "expression": "upload_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "position",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "migration_upload_rows_workspace_id_organization_id_fk": {
-          "name": "migration_upload_rows_workspace_id_organization_id_fk",
-          "tableFrom": "migration_upload_rows",
-          "tableTo": "organization",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "migration_upload_rows_upload_id_migration_uploads_id_fk": {
-          "name": "migration_upload_rows_upload_id_migration_uploads_id_fk",
-          "tableFrom": "migration_upload_rows",
-          "tableTo": "migration_uploads",
-          "columnsFrom": [
-            "upload_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.migration_uploads": {
       "name": "migration_uploads",
       "schema": "",
@@ -3140,12 +3047,6 @@
         "filename": {
           "name": "filename",
           "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "size": {
-          "name": "size",
-          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },

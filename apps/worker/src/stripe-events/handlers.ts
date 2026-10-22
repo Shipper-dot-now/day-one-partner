@@ -2,6 +2,7 @@ import { revokeConnection } from "@dop/stripe";
 import {
   attributeCheckout,
   attributeCustomer,
+  attributeInvoice,
   attributeSubscription,
 } from "../attribution/handlers.ts";
 import {
@@ -37,7 +38,7 @@ export const stripeEventHandlers: Readonly<Record<string, EventHandler>> = {
   "customer.subscription.created": attributeSubscription,
 
   // What referred payments earn, and what refunds and disputes take back.
-  "invoice.paid": onInvoicePaid,
+  "invoice.paid": all(attributeInvoice, onInvoicePaid),
   "invoice_payment.paid": onInvoicePaymentPaid,
   "refund.created": onTakeBack,
   "refund.updated": onTakeBack,

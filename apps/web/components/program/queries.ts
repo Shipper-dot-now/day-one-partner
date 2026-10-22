@@ -1,7 +1,7 @@
 "use client";
 
-import { dataOrThrow } from "@dop/api-client";
-import { useQuery } from "@tanstack/react-query";
+import { dataOrThrow, type Schemas } from "@dop/api-client";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
 export const programKeys = {
@@ -27,18 +27,38 @@ export function usePrograms(workspaceId: string) {
   });
 }
 
-export function useAffiliates(workspaceId: string, programId: string) {
-  return useQuery({
-    queryKey: programKeys.affiliates(programId),
-    queryFn: async ({ signal }) =>
-      (
-        await dataOrThrow(
-          api.GET(
-            "/v1/workspaces/{workspaceId}/programs/{programId}/affiliates",
-            { params: { path: { workspaceId, programId } }, signal },
-          ),
-        )
-      ).affiliates,
+export type AffiliateFilter = {
+  search: string;
+  status: Schemas["Affiliate"]["status"] | "all";
+};
+
+export function useAffiliates(
+  workspaceId: string,
+  programId: string,
+  filter: AffiliateFilter,
+) {
+  return useInfiniteQuery({
+    queryKey: [...programKeys.affiliates(programId), workspaceId, filter],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam, signal }) =>
+      dataOrThrow(
+        api.GET(
+          "/v1/workspaces/{workspaceId}/programs/{programId}/affiliates",
+          {
+            params: {
+              path: { workspaceId, programId },
+              query: {
+                search: filter.search,
+                ...(filter.status === "all" ? {} : { status: filter.status }),
+                ...(pageParam ? { before: pageParam } : {}),
+                limit: 50,
+              },
+            },
+            signal,
+          },
+        ),
+      ),
+    getNextPageParam: (page) => page.nextBefore,
   });
 }
 

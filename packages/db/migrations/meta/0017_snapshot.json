@@ -1,6 +1,6 @@
 {
-  "id": "a4f131a7-edaf-48d7-8626-069cf1684014",
-  "prevId": "73939ad7-8f26-4b28-bead-9bbc8d845e5a",
+  "id": "73939ad7-8f26-4b28-bead-9bbc8d845e5a",
+  "prevId": "be281cc2-337e-4c7a-9fe8-14fa75798296",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2838,12 +2838,6 @@
         "queue_job_id": {
           "name": "queue_job_id",
           "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "dismissed_at": {
-          "name": "dismissed_at",
-          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
