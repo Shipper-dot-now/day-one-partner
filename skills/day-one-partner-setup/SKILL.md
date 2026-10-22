@@ -1,6 +1,6 @@
 ---
 name: day-one-partner-setup
-description: Integrate Day One Partner referral tracking and Stripe attribution into a company's existing website or application. Use when adding the tracking script, passing referrals to Stripe, or verifying a Day One Partner setup.
+description: Integrate Day One Partner referral tracking and Stripe attribution into a company's existing website or application, including existing referred customers during a platform migration. Use when adding the tracking script, passing referrals to Stripe, or verifying a Day One Partner setup.
 ---
 
 # Set up Day One Partner
@@ -250,3 +250,43 @@ Report changed files, checks run, observed Stripe fields, and any manual step
 still required. Separate observed attribution from checks that could not run.
 Check attributed customers as well as eligible commissions. A successful
 checkout redirect alone does not prove that attribution reached Day One Partner.
+
+## Continue existing customer referrals after migration
+
+Customer import preserves source records before activating commission attribution.
+FirstPromoter CSV records carry promoter email, campaign and application UID;
+Rewardful referral JSON carries the affiliate and referred customer's Stripe ID.
+An application UID is not a Stripe customer ID. Never use the affiliate's own
+Stripe customer ID as the referred customer's billing identity.
+
+Use `list_imported_customers` when the configured MCP session has owner/admin
+access. Follow `nextCursor` until null; counts cover the workspace, while each
+page contains at most 50 records. The tool is read-only. Review and activation
+use the dashboard or the same authenticated workspace API:
+
+- `GET /v1/workspaces/{workspaceId}/migrations/customers` lists records and issues.
+- `POST .../customers/{customerId}/review` verifies an explicit billing crosswalk,
+  original referrer, campaign terms and history evidence against the connected
+  Stripe account and mode. Include the current `revision`.
+- `POST .../customers/{customerId}/activate` with that reviewed revision queues
+  resumable Stripe catch-up and commission activation.
+
+Resolve application UIDs through the company's trusted database or server-owned
+Stripe metadata and document the crosswalk. Email may help find candidates;
+it cannot establish billing identity on its own. Keep customer data and reports
+out of chat and version control. AI column mapping cannot invent financial facts.
+
+Unknown history remains unknown. Once-only and month-limited rewards need
+verified qualifying commission history; compatible lifetime continuation can
+use unknown history. Conversion dates and Stripe invoice counts do not prove
+which payments earned commission in the old platform. Unsupported source states,
+expiry and splits remain inactive for review. Match the original campaign's
+terms before activation; existing destination attribution cannot be overwritten.
+
+Existing Stripe subscriptions keep their customer, payment method and billing
+schedule. Do not create replacement subscriptions or charge customers as part
+of affiliate migration. Activation catches up eligible post-cutover invoices and
+one-off Checkout payments, reconciles refunds/disputes, then enables future
+events. Catch-up earnings remain held until reconciliation completes. Verify a
+renewal credits the original referrer once, a pre-cutover payment earns nothing
+new, and a refund reverses the correct commission before completing the switch.

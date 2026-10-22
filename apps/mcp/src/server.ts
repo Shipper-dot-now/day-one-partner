@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { ApiError, createApiClient, dataOrThrow } from "@dop/api-client";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { registerCustomerTool } from "./customer-tool.ts";
 import type { McpConfig } from "./env.ts";
 
 const guideUri = "day-one-partner://setup/guide";
@@ -89,6 +90,7 @@ function registerApiTools({
         }),
       ),
   });
+  registerCustomerTool(server, client, config.DOP_WORKSPACE_ID);
   const params = { path: { workspaceId: config.DOP_WORKSPACE_ID } };
   server.registerTool(
     "list_programs",

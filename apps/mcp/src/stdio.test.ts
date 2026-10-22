@@ -61,7 +61,12 @@ it("calls workspace endpoints through a real stdio process and HTTP socket", asy
     },
     async (client) => {
       expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual(
-        ["get_setup_guide", "list_programs", "get_setup_status"],
+        [
+          "get_setup_guide",
+          "list_imported_customers",
+          "list_programs",
+          "get_setup_status",
+        ],
       );
       const programs = await client.callTool({ name: "list_programs" });
       expect(programs.isError).not.toBe(true);
