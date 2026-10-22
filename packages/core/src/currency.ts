@@ -60,3 +60,20 @@ export function toDecimalString(m: Money): string {
   if (digits === 0) return `${sign}${units}`;
   return `${sign}${units.slice(0, -digits)}.${units.slice(-digits)}`;
 }
+
+/**
+ * The amount as text for emails and other plain-text places ("$1,234.50"),
+ * formatted from the exact decimal string, never a float.
+ */
+export function formatMoney(m: Money, locale = "en-US"): string {
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency: m.currency,
+  }).format(toDecimalString(m) as `${number}`);
+}
+
+/** Several currencies in one phrase: "$120.00 and €40.00". */
+export function formatAmounts(amounts: Money[], locale = "en-US"): string {
+  const parts = amounts.map((m) => formatMoney(m, locale));
+  return new Intl.ListFormat(locale, { type: "conjunction" }).format(parts);
+}

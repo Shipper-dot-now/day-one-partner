@@ -10,6 +10,7 @@ const entryLabels: Record<Schemas["CommissionEntry"]["kind"], string> = {
   dispute_reinstated: "Disputed funds reinstated",
   rejected: "Commission rejected",
   opening_balance: "Opening balance",
+  payout: "Payout",
 };
 const date = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",

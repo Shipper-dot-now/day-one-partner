@@ -1,5 +1,5 @@
-import type { Executor } from "@dop/db";
 import { sql } from "drizzle-orm";
+import type { Executor } from "./client.ts";
 
 /**
  * Applies one workspace's money changes one at a time, until the

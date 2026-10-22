@@ -147,6 +147,7 @@ describe("commission details", () => {
         workspaceId: c.workspaceId,
         affiliateId: commission.affiliateId,
         commissionId: commission.id,
+        livemode: false,
         kind,
         amount,
         currency: "USD",

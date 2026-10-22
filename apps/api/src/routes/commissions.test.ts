@@ -146,8 +146,8 @@ describe("commissions", () => {
       Totals,
     );
     expect(totals).toEqual([
-      { currency: "EUR", pending: "0", due: "7000", held: "0" },
-      { currency: "USD", pending: "500", due: "1000", held: "300" },
+      { currency: "EUR", pending: "0", due: "7000", held: "0", paid: "0" },
+      { currency: "USD", pending: "500", due: "1000", held: "300", paid: "0" },
     ]);
 
     // The database's status sums match the statuses the list reports.
@@ -248,7 +248,7 @@ describe("affiliate earnings and the daily check", () => {
       z.object({ memberships: z.array(MembershipJson) }),
     );
     expect(mine.memberships[0]?.earnings).toEqual([
-      { currency: "USD", pending: "0", due: "980", held: "0" },
+      { currency: "USD", pending: "0", due: "980", held: "0", paid: "0" },
     ]);
   });
 

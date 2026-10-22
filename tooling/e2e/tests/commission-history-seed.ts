@@ -47,6 +47,7 @@ export async function seedCommissionHistory(
       workspaceId,
       affiliateId: commission.affiliateId,
       commissionId: commission.id,
+      livemode: false,
       kind: "refund",
       amount: -450n,
       currency: "USD",

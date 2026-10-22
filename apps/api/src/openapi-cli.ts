@@ -59,6 +59,7 @@ const app = createApp({
       oauth,
     }),
   },
+  billing: null,
 });
 
 const spec: unknown = await (await app.request("/openapi.json")).json();

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { minorUnitDigits, parseMoney, toDecimalString } from "./currency.ts";
+import {
+  formatAmounts,
+  formatMoney,
+  minorUnitDigits,
+  parseMoney,
+  toDecimalString,
+} from "./currency.ts";
 import { money } from "./money.ts";
 
 describe("minorUnitDigits", () => {
@@ -53,5 +59,23 @@ describe("toDecimalString", () => {
       const original = money(amount, "USD");
       expect(parseMoney(toDecimalString(original), "USD")).toEqual(original);
     }
+  });
+});
+
+describe("formatMoney", () => {
+  it("formats exactly from minor units", () => {
+    expect(formatMoney(money(123_450n, "USD"))).toBe("$1,234.50");
+    expect(formatMoney(money(500n, "JPY"))).toBe("¥500");
+    expect(formatMoney(money(-980n, "EUR"))).toBe("-€9.80");
+    expect(formatMoney(money(12_345_678_901_234_567n, "USD"))).toBe(
+      "$123,456,789,012,345.67",
+    );
+  });
+
+  it("joins several currencies into one phrase", () => {
+    expect(formatAmounts([money(12_000n, "USD"), money(4_000n, "EUR")])).toBe(
+      "$120.00 and €40.00",
+    );
+    expect(formatAmounts([money(100n, "USD")])).toBe("$1.00");
   });
 });

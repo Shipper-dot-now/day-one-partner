@@ -34,6 +34,10 @@ Worked out from the facts, never moved along by a job:
 | rejected | the company rejected it |
 | reversed | refunds or disputes took it all back |
 
+Totals add a **paid** figure, and **due** there is what's owed now: the
+ledger after payouts, refunds and opening balances, not just the sum of due
+commissions.
+
 ## The ledger
 
 Every change to what an affiliate is owed is an entry with a signed amount
@@ -48,10 +52,16 @@ entries:
 - `refund_reversed`, `dispute_reinstated`: money put back when a refund
   fails or the company wins a dispute.
 - `rejected`: what was left of a commission the company rejected.
+- `payout`: money the company marked as paid (see `docs/payouts.md`).
+- `opening_balance`: what a promoter was owed before joining us.
+
+Each entry records whether it's test-mode or live money; the two are
+separate balances.
 
 A refund after a payout leaves a negative balance, which comes off the next
 payout. Each workspace's money changes are applied one at a time (an
-advisory lock), and arriving out of order is handled: a refund stored before
+advisory lock, `lockWorkspaceMoney` from `@dop/db`, taken by the worker and
+by the API's review and payout actions), and arriving out of order is handled: a refund stored before
 its payment's commission is applied once the commission exists.
 
 ## Fraud check

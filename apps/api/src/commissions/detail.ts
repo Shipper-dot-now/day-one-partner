@@ -37,6 +37,7 @@ function entriesFor(db: Executor, input: Input) {
     .where(
       and(
         eq(ledgerEntries.workspaceId, input.workspaceId),
+        eq(ledgerEntries.livemode, input.livemode),
         eq(ledgerEntries.commissionId, input.commissionId),
       ),
     )

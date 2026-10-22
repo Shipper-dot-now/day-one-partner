@@ -1,4 +1,9 @@
-import { type Email, emailSchema, type RenderedEmail } from "./message.ts";
+import {
+  type Email,
+  EXPIRING_KINDS,
+  emailSchema,
+  type RenderedEmail,
+} from "./message.ts";
 import { type EmailCopy, emailCopy } from "./templates.ts";
 
 function escapeHtml(value: string): string {
@@ -49,14 +54,13 @@ ${expiry ? `<p style="margin:24px 0 0;font-size:13px;line-height:1.6;color:#626b
 export function renderEmail(input: Email): RenderedEmail {
   const email = emailSchema.parse(input);
   const copy = emailCopy(email.template);
-  const expiry =
-    email.template.kind === "affiliate-approved"
-      ? null
-      : `${new Date(email.expiresAt).toLocaleString("en-GB", {
-          timeZone: "UTC",
-          dateStyle: "medium",
-          timeStyle: "short",
-        })} UTC`;
+  const expiry = !EXPIRING_KINDS.has(email.template.kind)
+    ? null
+    : `${new Date(email.expiresAt).toLocaleString("en-GB", {
+        timeZone: "UTC",
+        dateStyle: "medium",
+        timeStyle: "short",
+      })} UTC`;
   return {
     to: email.to,
     subject: copy.subject,

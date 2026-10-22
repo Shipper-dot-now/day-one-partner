@@ -1,0 +1,94 @@
+import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
+import { requireWorkspace } from "../auth/middleware.ts";
+import { openPortal, startCheckout } from "../billing/checkout.ts";
+import { BillingJson } from "../billing/json.ts";
+import { billingStatus } from "../billing/status.ts";
+import type { AppDeps, AppEnv } from "../context.ts";
+import { errorResponse, workspaceErrors } from "../lib/openapi.ts";
+
+const WorkspaceParams = z.object({ workspaceId: z.string().min(1) });
+const json = <T extends z.ZodType>(schema: T) => ({
+  "application/json": { schema },
+});
+const Redirect = z.object({ url: z.url() });
+
+/** The workspace's plan with us: usage, subscribing and managing it. */
+export function billingRoutes(deps: AppDeps) {
+  const { db, stripe, billing } = deps;
+  const anyone = requireWorkspace(db, ["owner", "admin", "member"]);
+  const owners = requireWorkspace(db, ["owner"]);
+
+  const status = createRoute({
+    method: "get",
+    path: "/v1/workspaces/{workspaceId}/billing",
+    summary: "The workspace's plan and this month's usage",
+    middleware: [anyone] as const,
+    request: { params: WorkspaceParams },
+    responses: {
+      200: { description: "Billing status", content: json(BillingJson) },
+      ...workspaceErrors,
+    },
+  });
+
+  const checkout = createRoute({
+    method: "post",
+    path: "/v1/workspaces/{workspaceId}/billing/checkout",
+    summary: "Start subscribing the workspace; returns Stripe Checkout",
+    middleware: [owners] as const,
+    request: { params: WorkspaceParams },
+    responses: {
+      200: { description: "Where to send the owner", content: json(Redirect) },
+      ...workspaceErrors,
+      409: errorResponse("Billing is off on this install"),
+    },
+  });
+
+  const portal = createRoute({
+    method: "post",
+    path: "/v1/workspaces/{workspaceId}/billing/portal",
+    summary: "Open Stripe's billing portal for the workspace",
+    middleware: [owners] as const,
+    request: { params: WorkspaceParams },
+    responses: {
+      200: { description: "Where to send the owner", content: json(Redirect) },
+      ...workspaceErrors,
+      409: errorResponse("Billing is off, or the workspace never subscribed"),
+    },
+  });
+
+  const returnUrl = (workspaceId: string) =>
+    new URL(`/workspaces/${workspaceId}/settings/billing`, deps.urls.web).href;
+
+  return new OpenAPIHono<AppEnv>()
+    .openapi(status, async (c) => {
+      const result = await billingStatus(db, billing, {
+        workspaceId: c.get("workspace").id,
+        livemode: stripe.livemode,
+        now: new Date(),
+      });
+      return c.json(result, 200);
+    })
+    .openapi(checkout, async (c) => {
+      if (!billing) return c.json({ error: "billing_off" }, 409);
+      const workspaceId = c.get("workspace").id;
+      const url = await startCheckout(db, stripe.client, {
+        workspaceId,
+        livemode: stripe.livemode,
+        email: c.get("session").user.email,
+        priceId: billing.config.priceId,
+        returnUrl: returnUrl(workspaceId),
+      });
+      return c.json({ url }, 200);
+    })
+    .openapi(portal, async (c) => {
+      if (!billing) return c.json({ error: "billing_off" }, 409);
+      const workspaceId = c.get("workspace").id;
+      const url = await openPortal(db, stripe.client, {
+        workspaceId,
+        livemode: stripe.livemode,
+        returnUrl: returnUrl(workspaceId),
+      });
+      if (!url) return c.json({ error: "not_subscribed" }, 409);
+      return c.json({ url }, 200);
+    });
+}

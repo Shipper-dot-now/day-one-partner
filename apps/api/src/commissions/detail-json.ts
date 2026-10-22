@@ -15,6 +15,7 @@ export const CommissionEntryJson = z
       "dispute_reinstated",
       "rejected",
       "opening_balance",
+      "payout",
     ]),
     amount: MoneyJson,
     stripeAmount: z.union([MoneyJson, z.null()]),

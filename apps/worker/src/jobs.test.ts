@@ -5,7 +5,7 @@ import { resetDatabase } from "@dop/db/testing";
 import type { EmailTransport } from "@dop/email";
 import { createLogger } from "@dop/logger";
 import { createBoss, declareQueues, jobs, type PgBoss } from "@dop/queue";
-import { createTokenCipher } from "@dop/stripe";
+import { createStripeClient, createTokenCipher } from "@dop/stripe";
 import { eq } from "drizzle-orm";
 import {
   afterAll,
@@ -38,6 +38,10 @@ beforeAll(async () => {
     emailTransport: { send: sendEmail },
     hashIp: createIpHasher("test-secret"),
     stripeFor: () => Promise.reject(new Error("not used in this test")),
+    webUrl: "http://localhost:3000",
+    livemode: false,
+    billing: null,
+    billingStripe: createStripeClient("sk_test_unused"),
   });
 });
 beforeEach(async () => {

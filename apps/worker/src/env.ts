@@ -1,3 +1,4 @@
+import { billingEnv } from "@dop/stripe";
 import { z } from "zod";
 
 const optionalValue = z.preprocess(
@@ -20,6 +21,8 @@ const envSchema = z
     TOKEN_ENCRYPTION_KEY: z.string().min(1),
     /** Refreshes Stripe App tokens for the daily check; the API's value. */
     STRIPE_SECRET_KEY: z.string().regex(/^(sk|rk)_(test|live)_/),
+    /** The dashboard's origin, for links in notification emails; the API's value. */
+    WEB_URL: z.url(),
     EMAIL_TRANSPORT: z.enum(["encharge", "preview"]).default("encharge"),
     ENCHARGE_API_KEY: optionalValue,
     EMAIL_FROM_ADDRESS: z.preprocess(
@@ -27,6 +30,8 @@ const envSchema = z
       z.email().optional(),
     ),
     EMAIL_FROM_NAME: z.string().min(1).default("Day One Partner"),
+    /** Our billing of workspaces; off unless BILLING_PRICE_ID is set. */
+    ...billingEnv,
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "production" && env.EMAIL_TRANSPORT === "preview") {

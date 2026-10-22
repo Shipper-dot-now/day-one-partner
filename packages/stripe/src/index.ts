@@ -1,4 +1,19 @@
 export {
+  addUsageFee,
+  type BillingSubscription,
+  createBillingCheckout,
+  createBillingCustomer,
+  createBillingPortal,
+  readBillingCheckout,
+  readBillingSubscription,
+} from "./billing.ts";
+export {
+  type BillingConfig,
+  type BillingEnv,
+  billingConfig,
+  billingEnv,
+} from "./billing-config.ts";
+export {
   createStripeClient,
   isLiveKey,
   STRIPE_API_VERSION,
@@ -33,6 +48,6 @@ export {
   readOneOffCheckout,
   readPaidInvoice,
 } from "./objects.ts";
-export { recordStripeEvent } from "./record-event.ts";
+export { recordBillingEvent, recordStripeEvent } from "./record-event.ts";
 export { checkRestrictedKey, type KeyCheck } from "./restricted-key.ts";
 export { createTokenCipher, type TokenCipher } from "./token-cipher.ts";
