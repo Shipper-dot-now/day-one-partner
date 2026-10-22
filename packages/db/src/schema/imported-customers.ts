@@ -10,7 +10,10 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { MigrationSourceCustomerData } from "../migration-types.ts";
+import type {
+  MigrationPaymentData,
+  MigrationSourceCustomerData,
+} from "../migration-types.ts";
 import { affiliates, programs } from "./affiliates.ts";
 import { organization, user } from "./auth.ts";
 import { referrals } from "./tracking.ts";
@@ -52,6 +55,22 @@ export const importedCustomers = pgTable(
       .notNull()
       .default("inactive"),
     activationError: text(),
+    catchupPhase: text({
+      enum: [
+        "invoices",
+        "checkouts",
+        "earn",
+        "refunds",
+        "disputes",
+        "events",
+        "complete",
+      ],
+    })
+      .notNull()
+      .default("invoices"),
+    catchupCursor: text(),
+    catchupStep: integer().notNull().default(0),
+    catchupWatermark: timestamp({ withTimezone: true }),
     activatedByUserId: text().references(() => user.id, {
       onDelete: "restrict",
     }),
@@ -73,3 +92,26 @@ export const importedCustomers = pgTable(
   ],
 );
 export type ImportedCustomer = typeof importedCustomers.$inferSelect;
+
+export const customerMigrationPayments = pgTable(
+  "customer_migration_payments",
+  {
+    id: uuid().primaryKey().default(sql`uuidv7()`),
+    workspaceId: text()
+      .notNull()
+      .references(() => organization.id, { onDelete: "restrict" }),
+    customerId: uuid()
+      .notNull()
+      .references(() => importedCustomers.id, { onDelete: "restrict" }),
+    externalId: text().notNull(),
+    paidAt: timestamp({ withTimezone: true }).notNull(),
+    payment: jsonb().$type<MigrationPaymentData>().notNull(),
+    processedAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("customer_migration_payments_source_key").on(
+      table.customerId,
+      table.externalId,
+    ),
+  ],
+);

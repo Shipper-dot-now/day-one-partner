@@ -74,3 +74,15 @@ export type MigrationProgressSummary = {
   totals: { currency: string; amount: string }[];
   trackingParameters?: string[] | undefined;
 };
+
+export type MigrationPaymentData = {
+  invoiceId: string | null;
+  paymentIntentId: string | null;
+  customerId: string;
+  customerEmail: string | null;
+  currency: string;
+  paid: string;
+  total: string;
+  totalExcludingTax: string;
+  paidAt: string;
+};

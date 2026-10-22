@@ -5,6 +5,7 @@ import { jobs, type PgBoss } from "@dop/queue";
 import { registerBillingJobs } from "./billing/jobs.ts";
 import type { BillingDeps } from "./billing/usage.ts";
 import { registerEmailJob } from "./email.ts";
+import { registerCustomerActivationJobs } from "./migrations/customer-activation.ts";
 import { registerMigrationJobs } from "./migrations/jobs.ts";
 import {
   type NotificationDeps,
@@ -46,6 +47,7 @@ export const PAYOUT_REMINDERS_CRON = "0 9 * * *";
 export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
   await registerEmailJob(boss, deps);
   await registerMigrationJobs(boss, deps);
+  await registerCustomerActivationJobs(boss, deps);
   await boss.work(
     jobs.stripeEvent.name,
     { localConcurrency: 5 },

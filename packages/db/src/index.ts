@@ -9,6 +9,7 @@ export type {
   MigrationCustomerData,
   MigrationJsonValue,
   MigrationKind,
+  MigrationPaymentData,
   MigrationProgressSummary,
   MigrationPromoterData,
   MigrationRawRow,
@@ -55,6 +56,7 @@ export {
 } from "./schema/commissions.ts";
 export { type ProviderEvent, providerEvents } from "./schema/events.ts";
 export {
+  customerMigrationPayments,
   type ImportedCustomer,
   importedCustomers,
 } from "./schema/imported-customers.ts";

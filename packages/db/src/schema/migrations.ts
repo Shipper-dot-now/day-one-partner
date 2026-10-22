@@ -21,7 +21,13 @@ export const migrationRecords = pgTable(
     sourceAccount: text().notNull(),
     livemode: boolean().notNull(),
     kind: text({
-      enum: ["promoter", "customer", "balance", "balance_reversal"],
+      enum: [
+        "promoter",
+        "customer",
+        "balance",
+        "balance_reversal",
+        "customer_review",
+      ],
     }).notNull(),
     externalId: text().notNull(),
     targetId: text().notNull(),

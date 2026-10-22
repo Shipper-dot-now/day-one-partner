@@ -98,6 +98,7 @@ export const referrals = pgTable(
     }),
     importedCutoverAt: timestamp({ withTimezone: true }),
     importedFirstPaidAt: timestamp({ withTimezone: true }),
+    importedActivationReady: boolean().notNull().default(true),
     importedHistoryKnown: boolean().notNull().default(true),
     importedCommissioned: integer().notNull().default(0),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),

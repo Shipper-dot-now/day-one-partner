@@ -40,6 +40,8 @@ export type EarnInput = {
   payment: Payment;
   providerEventId: string | null;
   hashIp: (ip: string) => string;
+  /** Only the activation worker may earn while its verified catch-up is pending. */
+  migrationReferralId?: string;
 };
 
 export type EarnOutcome =
@@ -133,8 +135,15 @@ export async function earnCommission(
     return "affiliate_inactive";
   }
 
+  if (
+    !referral.importedActivationReady &&
+    input.migrationReferralId !== referral.id
+  )
+    return "not_commissionable";
   const { payment } = input;
   const rule = commissionRuleOf(owner.program);
+  if (!referral.importedHistoryKnown && rule.duration.type !== "lifetime")
+    return "not_commissionable";
   const base = commissionableAmount({
     paid: money(payment.paid, payment.currency),
     total: payment.total,
@@ -154,6 +163,8 @@ export async function earnCommission(
     clickId: referral.clickId,
     hashIp: input.hashIp,
   });
+  const pendingCatchup =
+    !referral.importedActivationReady && review.review === "clear";
   const [commission] = await db
     .insert(commissions)
     .values({
@@ -173,8 +184,8 @@ export async function earnCommission(
       rule: ruleSnapshot(rule),
       paidAt: payment.paidAt,
       dueAt: dueAt(payment.paidAt, owner.program.holdDays),
-      review: review.review,
-      reviewReason: review.reason,
+      review: pendingCatchup ? "held" : review.review,
+      reviewReason: pendingCatchup ? "migration_catchup" : review.reason,
       providerEventId: input.providerEventId,
     })
     .onConflictDoNothing()

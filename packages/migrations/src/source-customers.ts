@@ -35,13 +35,16 @@ export function normalizeSourceCustomer(input: {
   row: MigrationRawRow;
   index: number;
 }) {
-  const get = (field: string, aliases: string[] = []) =>
-    text(
-      value(
-        input.row,
-        input.mapping[field] ? [input.mapping[field]] : [field, ...aliases],
-      ),
-    ) || null;
+  const get = (field: string, aliases: string[] = []) => {
+    const paths = input.mapping[field]
+      ? [input.mapping[field]]
+      : [field, ...aliases];
+    for (const path of paths) {
+      const result = text(value(input.row, [path]));
+      if (result) return result;
+    }
+    return null;
+  };
   const parsedDate = (field: string, aliases: string[]) => {
     const raw = get(field, aliases)?.replace(
       /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) UTC$/,
