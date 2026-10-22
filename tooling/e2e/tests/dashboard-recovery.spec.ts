@@ -70,7 +70,7 @@ for (const status of [500, 403]) {
     await page.getByLabel("Your website").fill("https://recovery.example");
     await page.getByRole("button", { name: "Create program" }).click();
     await expect(page.getByText("Program created")).toBeVisible();
-    const endpoint = `**/v1/workspaces/${id}/programs/*/affiliates`;
+    const endpoint = `**/v1/workspaces/${id}/programs/*/affiliates?*`;
     await page.route(endpoint, (route) =>
       route.fulfill({ status, json: { error: "Unavailable" } }),
     );

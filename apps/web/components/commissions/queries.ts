@@ -68,3 +68,16 @@ export function useReconciliation(workspaceId: string) {
       ).run,
   });
 }
+
+export function useCommissionDetail(workspaceId: string, commissionId: string) {
+  return useQuery({
+    queryKey: [...commissionKeys.all(workspaceId), "detail", commissionId],
+    queryFn: ({ signal }) =>
+      dataOrThrow(
+        api.GET("/v1/workspaces/{workspaceId}/commissions/{commissionId}", {
+          params: { path: { workspaceId, commissionId } },
+          signal,
+        }),
+      ),
+  });
+}

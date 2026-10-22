@@ -10,6 +10,7 @@ import { affiliateRoutes } from "./routes/affiliates.ts";
 import { authProviderRoutes } from "./routes/auth-providers.ts";
 import { billingRoutes } from "./routes/billing.ts";
 import { billingWebhookRoutes } from "./routes/billing-webhook.ts";
+import { commissionDetailRoutes } from "./routes/commission-detail.ts";
 import { commissionRoutes } from "./routes/commissions.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { joinRoutes } from "./routes/join.ts";
@@ -64,6 +65,7 @@ export function createApp(deps: AppDeps) {
   app.route("/", statsRoutes(deps));
   app.route("/", setupCheckRoutes(deps));
   app.route("/", commissionRoutes(deps));
+  app.route("/", commissionDetailRoutes(deps));
   app.route("/", reconciliationRoutes(deps));
   app.route("/", payoutRoutes(deps));
   app.route("/", payoutBatchRoutes(deps));

@@ -338,6 +338,30 @@
           }
         }
       },
+      "AffiliatePage": {
+        "type": "object",
+        "properties": {
+          "affiliates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Affiliate"
+            }
+          },
+          "nextBefore": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pending": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": ["affiliates", "nextBefore", "total", "pending"]
+      },
       "Affiliate": {
         "type": "object",
         "properties": {
@@ -742,6 +766,114 @@
           }
         },
         "required": ["currency", "pending", "due", "held", "paid"]
+      },
+      "CommissionDetail": {
+        "type": "object",
+        "properties": {
+          "commission": {
+            "$ref": "#/components/schemas/Commission"
+          },
+          "base": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CommissionRule"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "review": {
+            "type": ["object", "null"],
+            "properties": {
+              "decision": {
+                "type": "string",
+                "enum": ["approved", "rejected"]
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "by": {
+                "type": ["object", "null"],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "name"]
+              }
+            },
+            "required": ["decision", "at", "by"]
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommissionEntry"
+            }
+          }
+        },
+        "required": ["commission", "base", "rule", "review", "entries"]
+      },
+      "CommissionEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "earned",
+              "refund",
+              "refund_reversed",
+              "dispute",
+              "dispute_reinstated",
+              "rejected",
+              "opening_balance",
+              "payout"
+            ]
+          },
+          "amount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "stripeAmount": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stripeObjectId": {
+            "type": ["string", "null"]
+          },
+          "stripeEventId": {
+            "type": ["string", "null"]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "amount",
+          "stripeAmount",
+          "stripeObjectId",
+          "stripeEventId",
+          "createdAt"
+        ]
       },
       "ReconciliationRun": {
         "type": "object",
@@ -1852,6 +1984,45 @@
             "required": true,
             "name": "programId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "default": ""
+            },
+            "required": false,
+            "name": "search",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["pending", "approved", "rejected", "suspended"]
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "before",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
           }
         ],
         "responses": {
@@ -1860,16 +2031,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "affiliates": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/Affiliate"
-                      }
-                    }
-                  },
-                  "required": ["affiliates"]
+                  "$ref": "#/components/schemas/AffiliatePage"
                 }
               }
             }
@@ -2992,6 +3154,73 @@
           },
           "409": {
             "description": "The commission isn't held for review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/commissions/{commissionId}": {
+      "get": {
+        "summary": "The earned rule, sale and adjustment history of a commission",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "commissionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Commission details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommissionDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
             "content": {
               "application/json": {
                 "schema": {

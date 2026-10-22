@@ -93,6 +93,7 @@ export function CommissionsPanel({ workspaceId }: { workspaceId: string }) {
             <CommissionRow
               key={commission.id}
               commission={commission}
+              workspaceId={workspaceId}
               canReview={canReview}
               busy={review.isPending}
               onReview={(decision) =>

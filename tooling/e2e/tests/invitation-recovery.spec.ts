@@ -31,7 +31,8 @@ async function expireInvitation(id: string) {
 function invitationRow(page: Page, email: string) {
   return page
     .getByRole("listitem")
-    .filter({ has: page.getByText(email, { exact: true }) });
+    .filter({ has: page.getByText(email, { exact: true }) })
+    .filter({ has: page.getByText(/^(Pending|Expired)$/) });
 }
 
 test("owner can retry a failed resend, prevents duplicate actions, then cancels", async ({
@@ -132,6 +133,14 @@ test("expired invitation gets a renewed link, preserves admin access and removes
       invitee.getByRole("button", { name: "Send invite" }),
     ).toBeVisible();
     await page.reload();
+    await expect(
+      page
+        .getByRole("listitem")
+        .filter({
+          has: page.getByText(original.email, { exact: true }),
+        })
+        .filter({ has: page.getByText("Renewed Admin", { exact: true }) }),
+    ).toBeVisible();
     await expect(row).toBeHidden();
   } finally {
     await context.close();
