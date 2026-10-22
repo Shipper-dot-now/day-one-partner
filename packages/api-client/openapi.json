@@ -425,6 +425,9 @@
           "totals": {
             "$ref": "#/components/schemas/StatsTotals"
           },
+          "money": {
+            "$ref": "#/components/schemas/StatsMoney"
+          },
           "daily": {
             "type": "array",
             "items": {
@@ -438,7 +441,7 @@
             }
           }
         },
-        "required": ["range", "totals", "daily", "topAffiliates"]
+        "required": ["range", "totals", "money", "daily", "topAffiliates"]
       },
       "StatsRange": {
         "type": "object",
@@ -471,6 +474,24 @@
           }
         },
         "required": ["clicks", "referredCustomers", "conversionRate"]
+      },
+      "StatsMoney": {
+        "type": "object",
+        "properties": {
+          "sales": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Money"
+            }
+          },
+          "commissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Money"
+            }
+          }
+        },
+        "required": ["sales", "commissions"]
       },
       "StatsDay": {
         "type": "object",

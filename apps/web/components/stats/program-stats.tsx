@@ -11,6 +11,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { DailyChart } from "./daily-chart";
 import { formatDay } from "./format";
+import { MoneyTiles } from "./money-tiles";
 import { type StatsDays, useProgramStats } from "./queries";
 import { RangeTabs } from "./range-tabs";
 import { StatTiles } from "./stat-tiles";
@@ -40,6 +41,7 @@ export function ProgramStats({ workspaceId }: { workspaceId: string }) {
       {data && (
         <>
           <StatTiles totals={data.totals} />
+          <MoneyTiles money={data.money} />
           <Card>
             <CardHeader>
               <CardTitle>Per day</CardTitle>
