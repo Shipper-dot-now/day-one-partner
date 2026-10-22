@@ -70,22 +70,24 @@ test("a visit through an affiliate link is recorded and handed to Stripe", async
 
   // The company's own site, with our script and a Stripe Payment Link.
   const site = await companySite(workspaceId);
-  const visitorContext = await browser.newContext();
-  const visitor = await visitorContext.newPage();
-  await visitor.goto(`${site.url}/pricing?via=ada-lovelace`);
+  for (const parameter of ["via", "ref", "fpr", "deal"]) {
+    const visitorContext = await browser.newContext();
+    const visitor = await visitorContext.newPage();
+    await visitor.goto(`${site.url}/pricing?${parameter}=ada-lovelace`);
 
-  const buy = visitor.locator("#buy");
-  await expect(buy).toHaveAttribute(
-    "href",
-    /^https:\/\/buy\.stripe\.com\/test_abc\?client_reference_id=[0-9a-f-]{36}$/,
-  );
-  const clickId = await visitor.evaluate(() =>
-    (
-      window as unknown as { DayOnePartner: { referral(): string } }
-    ).DayOnePartner.referral(),
-  );
-  expect((await buy.getAttribute("href"))?.endsWith(clickId)).toBe(true);
-  await visitorContext.close();
+    const buy = visitor.locator("#buy");
+    await expect(buy).toHaveAttribute(
+      "href",
+      /^https:\/\/buy\.stripe\.com\/test_abc\?client_reference_id=[0-9a-f-]{36}$/,
+    );
+    const clickId = await visitor.evaluate(() =>
+      (
+        window as unknown as { DayOnePartner: { referral(): string } }
+      ).DayOnePartner.referral(),
+    );
+    expect((await buy.getAttribute("href"))?.endsWith(clickId)).toBe(true);
+    await visitorContext.close();
+  }
   await site.close();
 });
 

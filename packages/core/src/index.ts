@@ -57,6 +57,7 @@ export {
 } from "./promo-post.ts";
 export {
   normalizeReferralCode,
+  normalizeTrackingCode,
   type PageLink,
   pageReferralLink,
   referralLink,

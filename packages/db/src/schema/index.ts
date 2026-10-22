@@ -1,8 +1,20 @@
 import * as affiliates from "./affiliates.ts";
+import * as aiCredentials from "./ai-credentials.ts";
 import * as auth from "./auth.ts";
 import * as billing from "./billing.ts";
 import * as commissions from "./commissions.ts";
 import * as events from "./events.ts";
+import {
+  migrationImportKeys,
+  migrationImportRows,
+  migrationImports,
+} from "./migration-imports.ts";
+import {
+  migrationUploadChunks,
+  migrationUploadRows,
+  migrationUploads,
+} from "./migration-uploads.ts";
+import * as migrations from "./migrations.ts";
 import * as payouts from "./payouts.ts";
 import * as promo from "./promo.ts";
 import * as promotionCodes from "./promotion-codes.ts";
@@ -12,10 +24,18 @@ import * as tracking from "./tracking.ts";
 /** Every table, for the Drizzle client's relational queries. */
 export const schema = {
   ...affiliates,
+  aiCredentials: aiCredentials.aiCredentials,
   ...auth,
   ...billing,
   ...commissions,
   ...events,
+  ...migrations,
+  migrationUploads,
+  migrationUploadChunks,
+  migrationUploadRows,
+  migrationImports,
+  migrationImportRows,
+  migrationImportKeys,
   ...payouts,
   ...promo,
   ...promotionCodes,

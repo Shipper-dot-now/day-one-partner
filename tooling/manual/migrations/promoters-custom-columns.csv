@@ -1,0 +1,2 @@
+external_partner_id,email_address,display_name,approval_state,partner_code,old_referral_url
+manual_partner_1,migration-demo@example.test,Migration Demo,approved,migration-demo,https://company.example/?via=migration-demo

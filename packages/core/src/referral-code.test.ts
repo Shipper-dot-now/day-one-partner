@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   normalizeReferralCode,
+  normalizeTrackingCode,
   pageReferralLink,
   referralLink,
   suggestReferralCode,
@@ -108,6 +109,21 @@ describe("pageReferralLink", () => {
     "refuses %j",
     (target) => {
       expect(link(target)).toEqual({ ok: false, reason: "invalid_url" });
+    },
+  );
+});
+
+describe("normalizeTrackingCode", () => {
+  it.each(["a", "-ada", "_ada", "x".repeat(32)])(
+    "accepts existing legacy code %j",
+    (code) => {
+      expect(normalizeTrackingCode(code.toUpperCase())).toBe(code);
+    },
+  );
+  it.each(["", "ada lovelace", "ada.l", "x".repeat(33), "über"])(
+    "rejects unsafe code %j",
+    (code) => {
+      expect(normalizeTrackingCode(code)).toBeNull();
     },
   );
 });

@@ -1,4 +1,4 @@
-import { clickToKeep, isLikelyBot, normalizeReferralCode } from "@dop/core";
+import { clickToKeep, isLikelyBot, normalizeTrackingCode } from "@dop/core";
 import {
   affiliates,
   clicks,
@@ -65,7 +65,7 @@ export async function recordClick(
   db: Database,
   { input, hashIp }: { input: ClickInput; hashIp: (ip: string) => string },
 ): Promise<ClickResult> {
-  const code = normalizeReferralCode(input.code);
+  const code = normalizeTrackingCode(input.code);
   if (!code || isLikelyBot(input.userAgent)) return null;
   const found = await approvedCode(db, input.workspaceKey, code);
   if (!found) return null;

@@ -1,0 +1,34 @@
+{
+  "name": "@dop/migrations",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./json": "./src/json.ts",
+    "./normalize": "./src/normalize.ts",
+    "./records": "./src/records.ts",
+    "./run": "./src/run.ts",
+    "./promoters": "./src/promoters.ts",
+    "./customers": "./src/customers.ts",
+    "./balances": "./src/balances.ts",
+    "./source-promoters": "./src/source-promoters.ts",
+    "./background": "./src/background.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@dop/core": "workspace:*",
+    "@dop/db": "workspace:*",
+    "@dop/queue": "workspace:*",
+    "@hono/zod-openapi": "^1.6.0",
+    "@streamparser/json": "^0.0.26",
+    "csv-parse": "^7.0.3",
+    "drizzle-orm": "^0.45.4",
+    "zod": "^4.6.0"
+  },
+  "devDependencies": {
+    "vitest": "^5.0.4"
+  }
+}

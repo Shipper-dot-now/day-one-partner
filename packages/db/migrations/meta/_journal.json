@@ -92,6 +92,55 @@
       "when": 1792590546914,
       "tag": "0012_lazy_frank_castle",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1792602931301,
+      "tag": "0013_cold_bullseye",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1792602949483,
+      "tag": "0014_legacy_branch_upgrade",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1792613170804,
+      "tag": "0015_round_the_liberteens",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1792618508552,
+      "tag": "0016_illegal_jack_power",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1792619589052,
+      "tag": "0017_slippery_darkstar",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1792621417482,
+      "tag": "0018_wakeful_power_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1792651741864,
+      "tag": "0019_serious_red_wolf",
+      "breakpoints": true
     }
   ]
 }
