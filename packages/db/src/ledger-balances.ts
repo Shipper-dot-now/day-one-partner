@@ -68,9 +68,11 @@ export async function ledgerBalances(
       affiliateId: ledgerEntries.affiliateId,
       currency: ledgerEntries.currency,
       pending: sumWhere(sql`${statuses.status} = 'pending'`),
-      held: sumWhere(sql`${statuses.status} = 'held'`),
+      held: sumWhere(
+        sql`${statuses.status} = 'held' or ${ledgerEntries.openingBalanceHeld}`,
+      ),
       due: sumWhere(
-        sql`${statuses.status} is null or ${statuses.status} not in ('pending', 'held')`,
+        sql`not ${ledgerEntries.openingBalanceHeld} and (${statuses.status} is null or ${statuses.status} not in ('pending', 'held'))`,
       ),
       paid: sumWhere(sql`${ledgerEntries.kind} = 'payout'`),
     })

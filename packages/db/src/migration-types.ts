@@ -26,6 +26,7 @@ export type MigrationCustomerData = {
   commissionedPayments: number;
 };
 export type MigrationBalanceData = {
+  held?: boolean | undefined;
   id: string;
   promoterId: string;
   amount: string;

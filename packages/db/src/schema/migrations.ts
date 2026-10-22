@@ -22,6 +22,7 @@ export const migrationRecords = pgTable(
     livemode: boolean().notNull(),
     kind: text({
       enum: [
+        "program",
         "promoter",
         "customer",
         "balance",

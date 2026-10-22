@@ -1,6 +1,17 @@
 export type { Database, Executor, Transaction } from "./client.ts";
 export { createDb } from "./client.ts";
 export { statusSql } from "./commission-status-sql.ts";
+export type {
+  SourceCommission,
+  SourceConfiguration,
+  SourceCustomer,
+  SourceLink,
+  SourcePayout,
+  SourceProgram,
+  SourcePromoter,
+  SourceRecord,
+  SourceRule,
+} from "./connector-types.ts";
 export { isUniqueViolation } from "./errors.ts";
 export { type Balance, ledgerBalances } from "./ledger-balances.ts";
 export type {
@@ -61,6 +72,13 @@ export {
   importedCustomers,
 } from "./schema/imported-customers.ts";
 export { authTables, schema } from "./schema/index.ts";
+export {
+  type ConnectorTask,
+  type MigrationConnector,
+  type MigrationConnectorRecord,
+  migrationConnectorRecords,
+  migrationConnectors,
+} from "./schema/migration-connectors.ts";
 export {
   type MigrationImport,
   type MigrationImportRow,

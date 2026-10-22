@@ -108,7 +108,7 @@ export function normalizeSourceCustomer(input: {
     stripeCustomerId,
     stripeAccountId: get("stripeAccountId", ["stripe_account_id"]),
     requiresReview: Boolean(
-      input.row.split_details ||
+      hasSplit(input.row.split_details) ||
         input.row.is_expired === true ||
         input.row.is_expired === "true",
     ),
@@ -119,4 +119,10 @@ export function normalizeSourceCustomer(input: {
       `Row ${input.index + 1}: a source referral ID and valid customer fields are required. Check the column mapping.`,
     );
   return result.data;
+}
+
+function hasSplit(split: MigrationRawRow[string] | undefined) {
+  if (Array.isArray(split)) return split.length > 0;
+  if (split && typeof split === "object") return Object.keys(split).length > 0;
+  return Boolean(split);
 }

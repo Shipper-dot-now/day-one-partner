@@ -137,6 +137,8 @@ export const ledgerEntries = pgTable(
     }).notNull(),
     amount: bigint({ mode: "bigint" }).notNull(),
     currency: text().notNull(),
+    /** Imported liabilities awaiting approval stay outside payable funds. */
+    openingBalanceHeld: boolean().notNull().default(false),
     /**
      * For refunds and disputes: the Stripe amount behind the entry, signed
      * like the entry's effect on the refunded total. Keeps partial refunds
@@ -157,6 +159,10 @@ export const ledgerEntries = pgTable(
     ),
     index("ledger_entries_affiliate_idx").on(table.affiliateId, table.currency),
     index("ledger_entries_commission_idx").on(table.commissionId),
+    check(
+      "ledger_entries_opening_hold_check",
+      sql`not ${table.openingBalanceHeld} or (${table.kind} = 'opening_balance' and ${table.commissionId} is null)`,
+    ),
     check(
       "ledger_entries_payout_check",
       sql`(${table.kind} = 'payout') = (${table.payoutId} is not null)`,

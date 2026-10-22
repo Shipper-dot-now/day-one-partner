@@ -8,6 +8,7 @@ import {
   customerMigrationPayments,
   importedCustomers,
 } from "./imported-customers.ts";
+import * as connectors from "./migration-connectors.ts";
 import {
   migrationImportKeys,
   migrationImportRows,
@@ -36,6 +37,8 @@ export const schema = {
   importedCustomers,
   customerMigrationPayments,
   ...migrations,
+  migrationConnectors: connectors.migrationConnectors,
+  migrationConnectorRecords: connectors.migrationConnectorRecords,
   migrationUploads,
   migrationUploadChunks,
   migrationUploadRows,
