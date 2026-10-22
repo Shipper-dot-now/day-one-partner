@@ -6,7 +6,9 @@ import {
   stripeConnections,
 } from "@dop/db";
 import type { Logger } from "@dop/logger";
+import type { Stripe } from "@dop/stripe";
 import { and, eq } from "drizzle-orm";
+import { resolveEventDiscounts } from "../attribution/resolve-discounts.ts";
 import { type EventHandler, stripeEventHandlers } from "./handlers.ts";
 
 export type ProcessOutcome = "processed" | "already_processed" | "missing";
@@ -24,6 +26,7 @@ export async function processStripeEvent(
     now?: () => Date;
     handlers?: Readonly<Record<string, EventHandler>>;
     hashIp: (ip: string) => string;
+    stripeFor?: ((connectionId: string) => Promise<Stripe>) | undefined;
   },
   eventId: string,
 ): Promise<ProcessOutcome> {
@@ -35,6 +38,18 @@ export async function processStripeEvent(
   } = deps;
 
   try {
+    const [snapshot] = await db
+      .select()
+      .from(providerEvents)
+      .where(eq(providerEvents.id, eventId));
+    const resolvedPromotionCodeIds =
+      snapshot && !snapshot.processedAt
+        ? await resolveEventDiscounts({
+            db,
+            event: snapshot,
+            stripeFor: deps.stripeFor,
+          })
+        : [];
     return await db.transaction(async (tx) => {
       const [event] = await tx
         .select()
@@ -56,6 +71,7 @@ export async function processStripeEvent(
         db: tx,
         event,
         hashIp: deps.hashIp,
+        resolvedPromotionCodeIds,
         // A disconnected account's events are kept, but credit nothing.
         workspaceId: owner?.status === "active" ? owner.workspaceId : null,
         now: at,

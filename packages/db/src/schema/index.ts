@@ -5,6 +5,7 @@ import * as commissions from "./commissions.ts";
 import * as events from "./events.ts";
 import * as payouts from "./payouts.ts";
 import * as promo from "./promo.ts";
+import * as promotionCodes from "./promotion-codes.ts";
 import * as stripe from "./stripe.ts";
 import * as tracking from "./tracking.ts";
 
@@ -17,6 +18,7 @@ export const schema = {
   ...events,
   ...payouts,
   ...promo,
+  ...promotionCodes,
   ...stripe,
   ...tracking,
 };

@@ -115,6 +115,7 @@ export function AffiliateList({
             <AffiliateRow
               key={affiliate.id}
               affiliate={affiliate}
+              workspaceId={workspaceId}
               canManage={canManage}
               busy={decide.isPending}
               onDecide={(decision) =>
