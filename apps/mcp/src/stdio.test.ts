@@ -25,6 +25,7 @@ async function withServer(
       DOP_WEB_URL: "http://localhost:3000",
       DOP_WORKSPACE_ID: "workspace-one",
       DOP_SESSION_COOKIE: "session=test-secret",
+      DOP_REWARDFUL_API_KEY: "private-source-test-key",
     },
     cwd: "/tmp",
     stderr: "pipe",
@@ -64,6 +65,13 @@ it("calls workspace endpoints through a real stdio process and HTTP socket", asy
         [
           "get_setup_guide",
           "list_imported_customers",
+          "list_migration_connectors",
+          "get_migration_connector",
+          "connect_migration_source",
+          "switch_migration_source",
+          "map_migration_program",
+          "retry_migration_connector",
+          "confirm_migration_attribution",
           "list_programs",
           "get_setup_status",
         ],
@@ -135,4 +143,68 @@ it("refuses real HTTP redirects and redacts failed response bodies", async () =>
     "/v1/workspaces/workspace-one/programs",
     "/v1/workspaces/workspace-one/stripe",
   ]);
+});
+
+it("takes migration credentials from process configuration and requires explicit switch confirmation", async () => {
+  const calls: { url: string; body: Record<string, string | boolean> }[] = [];
+  await withServer(
+    (request, response) => {
+      let body = "";
+      request.setEncoding("utf8");
+      request.on("data", (chunk: string) => {
+        body += chunk;
+      });
+      request.on("end", () => {
+        calls.push({ url: request.url ?? "", body: JSON.parse(body) });
+        response.setHeader("content-type", "application/json");
+        response.end(
+          JSON.stringify({
+            id: "00000000-0000-4000-8000-000000000001",
+            status: "discovering",
+          }),
+        );
+      });
+    },
+    async (client) => {
+      const tools = (await client.listTools()).tools;
+      const connect = tools.find(
+        (tool) => tool.name === "connect_migration_source",
+      );
+      expect(JSON.stringify(connect?.inputSchema)).not.toContain("apiKey");
+      const connected = await client.callTool({
+        name: "connect_migration_source",
+        arguments: { source: "rewardful" },
+      });
+      expect(connected.isError).not.toBe(true);
+      expect(JSON.stringify(connected)).not.toContain(
+        "private-source-test-key",
+      );
+      const missing = await client.callTool({
+        name: "switch_migration_source",
+        arguments: {
+          connectorId: "00000000-0000-4000-8000-000000000001",
+          fingerprint: "reviewed",
+        },
+      });
+      expect(missing.isError).toBe(true);
+      expect(calls).toHaveLength(1);
+      const approved = await client.callTool({
+        name: "switch_migration_source",
+        arguments: {
+          connectorId: "00000000-0000-4000-8000-000000000001",
+          fingerprint: "reviewed",
+          confirmSourceStopped: true,
+        },
+      });
+      expect(approved.isError).not.toBe(true);
+    },
+  );
+  expect(calls[0]).toMatchObject({
+    url: "/v1/workspaces/workspace-one/migrations/connectors",
+    body: { source: "rewardful", apiKey: "private-source-test-key" },
+  });
+  expect(calls[1]?.body).toEqual({
+    fingerprint: "reviewed",
+    confirmSourceStopped: true,
+  });
 });

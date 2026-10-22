@@ -251,6 +251,37 @@ still required. Separate observed attribution from checks that could not run.
 Check attributed customers as well as eligible commissions. A successful
 checkout redirect alone does not prove that attribution reached Day One Partner.
 
+## Connect an existing affiliate platform
+
+Use `connect_migration_source` to discover Rewardful, FirstPromoter, Tolt or Dub.
+Configure the corresponding secret in the MCP process environment:
+`DOP_REWARDFUL_API_KEY`, `DOP_FIRSTPROMOTER_API_KEY`, `DOP_TOLT_API_KEY` or
+`DOP_DUB_API_KEY`. FirstPromoter also needs `DOP_FIRSTPROMOTER_ACCOUNT_ID`.
+Never request source keys in chat or commit them. An owner/admin session and
+an active Stripe connection are required. The dashboard offers the same flow.
+
+Poll `get_migration_connector`. Show the owner the discovered counts, currencies
+and unresolved settings. For Rewardful's missing first/last-click setting,
+ask the owner to check their source account, then use
+`confirm_migration_attribution`. Use `map_migration_program` only after the owner
+confirms an existing destination program matches source terms unavailable
+through the API. Complex flows and custom reward agreements require review.
+
+Get explicit approval of the current summary before `switch_migration_source`.
+Confirm old-platform commission processing and payouts have stopped; never
+stop Stripe subscriptions. Pass the exact fingerprint and source-stop
+confirmation. Changed source data requires a new summary and approval.
+Poll until processing finishes. Retry a failed job after resolving its issue;
+report unresolved records instead of declaring the whole switch complete.
+Known pending balances remain held, and in-flight payouts require reconciliation.
+
+Replace the source tracker and checkout handoff using this skill's integration
+steps. Preserve any deliberate application-level commission exclusions.
+Keep hosted short links active or configure redirects on domains the company
+controls. Verify attribution and one Stripe test payment before retiring the
+old integration. The MCP server cannot edit an application without repository
+access. CSV and JSON exports remain the fallback when source API access is missing.
+
 ## Continue existing customer referrals after migration
 
 Customer import preserves source records before activating commission attribution.
