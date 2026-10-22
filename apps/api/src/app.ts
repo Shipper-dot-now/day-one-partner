@@ -18,6 +18,7 @@ import { payoutProfileRoutes } from "./routes/payout-profile.ts";
 import { payoutRoutes } from "./routes/payouts.ts";
 import { postRoutes } from "./routes/posts.ts";
 import { programRoutes } from "./routes/programs.ts";
+import { promotionCodeRoutes } from "./routes/promotion-codes.ts";
 import { reconciliationRoutes } from "./routes/reconciliation.ts";
 import { setupCheckRoutes } from "./routes/setup-check.ts";
 import { statsRoutes } from "./routes/stats.ts";
@@ -58,6 +59,7 @@ export function createApp(deps: AppDeps) {
   app.route("/", stripeDisconnectRoutes(deps));
   app.route("/", programRoutes(deps));
   app.route("/", affiliateRoutes(deps));
+  app.route("/", promotionCodeRoutes(deps));
   app.route("/", postRoutes(deps));
   app.route("/", statsRoutes(deps));
   app.route("/", setupCheckRoutes(deps));

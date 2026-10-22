@@ -8,6 +8,10 @@ import {
   referrals,
 } from "@dop/db";
 import { and, eq } from "drizzle-orm";
+import {
+  type PromotionCreditInput,
+  promotionCredit,
+} from "./promotion-code.ts";
 
 type Credit = {
   affiliateId: string;
@@ -69,6 +73,7 @@ export type SaleInput = {
   stripePaymentIntentId: string | null;
   source: "checkout" | "customer_metadata" | "subscription_metadata";
   providerEventId: string;
+  promotion?: Omit<PromotionCreditInput, "workspaceId" | "livemode">;
 };
 
 export type AttributionOutcome =
@@ -86,12 +91,21 @@ export async function attributeSale(
   db: Executor,
   input: SaleInput,
 ): Promise<AttributionOutcome> {
-  if (!input.referral) return "no_referral";
+  if (!input.referral && !input.promotion) return "no_referral";
   if (!input.stripeCustomerId && !input.stripePaymentIntentId) {
     return "no_referral";
   }
   await lockWorkspaceMoney(db, input.workspaceId);
-  const credit = await creditFor(db, input.workspaceId, input.referral);
+  const link = await creditFor(db, input.workspaceId, input.referral);
+  const promotion =
+    !link && input.promotion
+      ? await promotionCredit(db, {
+          ...input.promotion,
+          workspaceId: input.workspaceId,
+          livemode: input.livemode,
+        })
+      : null;
+  const credit = link ?? promotion;
   if (!credit) return "unknown_referral";
 
   const inserted = await db
@@ -101,7 +115,7 @@ export async function attributeSale(
       livemode: input.livemode,
       stripeCustomerId: input.stripeCustomerId,
       stripePaymentIntentId: input.stripePaymentIntentId,
-      source: input.source,
+      source: promotion ? "promotion_code" : input.source,
       providerEventId: input.providerEventId,
       ...credit,
     })
