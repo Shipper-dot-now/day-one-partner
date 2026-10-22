@@ -10,6 +10,7 @@ import {
   ProgramStatsJson,
   StatsQueryJson,
 } from "../stats/json.ts";
+import { moneyTotals } from "../stats/money.ts";
 import {
   dailyCounts,
   type StatsQuery,
@@ -85,15 +86,14 @@ export function statsRoutes({ db, stripe }: AppDeps) {
   return new OpenAPIHono<AppEnv>()
     .openapi(program, async (c) => {
       const { programId, ...params } = c.req.valid("query");
-      const prepared = prepare(
-        { workspaceId: c.get("workspace").id, programId },
-        params,
-      );
-      const [body, top] = await Promise.all([
+      const scope = { workspaceId: c.get("workspace").id, programId };
+      const prepared = prepare(scope, params);
+      const [body, top, money] = await Promise.all([
         summary(prepared),
         topAffiliates(db, prepared.query),
+        moneyTotals(db, { ...prepared.query, scope }),
       ]);
-      return c.json({ ...body, topAffiliates: top }, 200);
+      return c.json({ ...body, money, topAffiliates: top }, 200);
     })
     .openapi(membership, async (c) => {
       const { affiliateId } = c.req.valid("param");

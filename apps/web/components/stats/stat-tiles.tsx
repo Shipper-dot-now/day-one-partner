@@ -2,7 +2,8 @@ import type { Schemas } from "@dop/api-client";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatCount, formatRate } from "./format";
 
-function Tile({
+/** One number with its label and a line explaining it. */
+export function Tile({
   label,
   value,
   hint,

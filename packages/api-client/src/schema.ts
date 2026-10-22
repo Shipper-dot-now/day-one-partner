@@ -2833,6 +2833,7 @@ export interface components {
     ProgramStats: {
       range: components["schemas"]["StatsRange"];
       totals: components["schemas"]["StatsTotals"];
+      money: components["schemas"]["StatsMoney"];
       daily: components["schemas"]["StatsDay"][];
       topAffiliates: components["schemas"]["AffiliateStats"][];
     };
@@ -2846,6 +2847,10 @@ export interface components {
       referredCustomers: number;
       /** @description Referred customers per click; null before the first click. Can exceed 1 when sales come through a bare code, which records no click. */
       conversionRate: number | null;
+    };
+    StatsMoney: {
+      sales: components["schemas"]["Money"][];
+      commissions: components["schemas"]["Money"][];
     };
     StatsDay: {
       /** @description YYYY-MM-DD in the requested time zone */
