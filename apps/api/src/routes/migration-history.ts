@@ -22,6 +22,7 @@ const History = z
         amount: z.string(),
         currency: z.string(),
         reversed: z.boolean(),
+        held: z.boolean(),
       }),
     ),
     links: z.array(z.object({ original: z.string(), destination: z.string() })),

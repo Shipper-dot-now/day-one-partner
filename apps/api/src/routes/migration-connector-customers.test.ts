@@ -1,0 +1,120 @@
+import { affiliates, importedCustomers, referrals } from "@dop/db";
+import { resetDatabase } from "@dop/db/testing";
+import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
+import {
+  connectorContext,
+  driveConnector,
+  rewardfulSource,
+  status,
+} from "../test/connector-source.ts";
+import { createTestApp, type TestApp } from "../test/harness.ts";
+import { asUser } from "../test/programs.ts";
+
+let t: TestApp;
+beforeAll(async () => {
+  t = await createTestApp();
+});
+beforeEach(() => resetDatabase(t.databaseUrl));
+afterAll(() => t.close());
+async function prepareSwitch(
+  ctx: Awaited<ReturnType<typeof connectorContext>>,
+) {
+  const terms = await t.app.request(
+    `${ctx.base}/connectors/${ctx.id}/terms`,
+    asUser(ctx.cookie, "POST", {
+      sourceProgramId: "campaign1",
+      attribution: "first_click",
+      confirmMatchingTerms: true,
+    }),
+  );
+  expect(terms.status).toBe(200);
+  await driveConnector(t, ctx.id, rewardfulSource());
+  const response = await t.app.request(
+    `${ctx.base}/connectors/${ctx.id}/switch`,
+    asUser(ctx.cookie, "POST", {
+      fingerprint: (await status(t, ctx)).fingerprint,
+      confirmSourceStopped: true,
+    }),
+  );
+  expect(response.status).toBe(202);
+}
+it("verifies source Stripe identity and queues customer catch-up with original commission history", async () => {
+  const ctx = await connectorContext(t);
+  const source = rewardfulSource({
+    customer: true,
+    stripeCustomerId: "cus_existing",
+  });
+  await driveConnector(t, ctx.id, source);
+  await prepareSwitch(ctx);
+  const verified: string[] = [];
+  await driveConnector(t, ctx.id, source, {
+    stopBeforeFinish: true,
+    verifyStripeCustomer: (_connectionId, id) => {
+      verified.push(id);
+      return Promise.resolve({ id, livemode: false, deleted: false });
+    },
+  });
+  expect(verified).toEqual(["cus_existing"]);
+  const [customer] = await t.deps.db.select().from(importedCustomers);
+  expect(customer).toMatchObject({
+    stripeCustomerId: "cus_existing",
+    historyKnown: true,
+    commissionedPayments: 1,
+    activationStatus: "queued",
+    termsConfirmed: true,
+  });
+  const [referral] = await t.deps.db.select().from(referrals);
+  expect(referral).toMatchObject({
+    stripeCustomerId: "cus_existing",
+    importedCommissioned: 1,
+    importedActivationReady: false,
+  });
+  // A queued customer remains in catch-up until existing invoice/refund processing finishes.
+  expect(customer?.activationStatus).not.toBe("active");
+});
+it("keeps wrong-mode Stripe customers preserved and inactive", async () => {
+  const ctx = await connectorContext(t);
+  const source = rewardfulSource({
+    customer: true,
+    stripeCustomerId: "cus_wrongMode",
+  });
+  await driveConnector(t, ctx.id, source);
+  await prepareSwitch(ctx);
+  await driveConnector(t, ctx.id, source, {
+    verifyStripeCustomer: (_connectionId, id) =>
+      Promise.resolve({ id, livemode: true, deleted: false }),
+  });
+  expect(await t.deps.db.select().from(importedCustomers)).toHaveLength(1);
+  expect(await t.deps.db.select().from(referrals)).toEqual([]);
+  expect((await status(t, ctx)).issues.map((i) => i.message)).toEqual(
+    expect.arrayContaining([
+      expect.stringContaining("Stripe account and mode"),
+    ]),
+  );
+});
+it("imports more than 500 promoters across source pages without a total-record cap", async () => {
+  const ctx = await connectorContext(t);
+  const base = rewardfulSource();
+  const source: typeof fetch = async (input, init) => {
+    const url = new URL(String(input));
+    if (!url.pathname.endsWith("/affiliates")) return await base(input, init);
+    const page = Number(url.searchParams.get("page") ?? "1");
+    const start = (page - 1) * 100;
+    const count = Math.max(0, Math.min(100, 601 - start));
+    return Response.json({
+      data: Array.from({ length: count }, (_, n) => ({
+        id: `p${start + n}`,
+        email: `p${start + n}@source.example`,
+        state: "active",
+        campaign: { id: "campaign1" },
+        links: [],
+      })),
+      pagination: { next_page: start + count < 601 ? page + 1 : null },
+    });
+  };
+  await driveConnector(t, ctx.id, source);
+  expect((await status(t, ctx)).counts.promoters).toBe(601);
+  await prepareSwitch(ctx);
+  await driveConnector(t, ctx.id, source);
+  expect(await t.deps.db.select().from(affiliates)).toHaveLength(601);
+}, 30000);

@@ -27,6 +27,7 @@ export const migrationRecords = pgTable(
         "customer",
         "balance",
         "balance_reversal",
+        "balance_release",
         "customer_review",
       ],
     }).notNull(),

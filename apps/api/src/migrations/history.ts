@@ -4,7 +4,7 @@ import {
   migrationRecords,
   migrationRuns,
 } from "@dop/db";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { migrationLinks } from "./history-links.ts";
 export async function migrationHistory(db: Database, workspaceId: string) {
   const runs = await db
@@ -32,15 +32,27 @@ export async function migrationHistory(db: Database, workspaceId: string) {
     .orderBy(desc(migrationRecords.createdAt))
     .limit(500);
   const reversals = await db
-    .select({ externalId: migrationRecords.externalId })
+    .select({
+      externalId: migrationRecords.externalId,
+      kind: migrationRecords.kind,
+    })
     .from(migrationRecords)
     .where(
       and(
         eq(migrationRecords.workspaceId, workspaceId),
-        eq(migrationRecords.kind, "balance_reversal"),
+        inArray(migrationRecords.kind, ["balance_reversal", "balance_release"]),
       ),
     );
-  const reversed = new Set(reversals.map((row) => row.externalId));
+  const reversed = new Set(
+    reversals
+      .filter((r) => r.kind === "balance_reversal")
+      .map((row) => row.externalId),
+  );
+  const released = new Set(
+    reversals
+      .filter((r) => r.kind === "balance_release")
+      .map((row) => row.externalId),
+  );
   return {
     runs: runs.map((row) => ({
       id: row.id,
@@ -54,6 +66,7 @@ export async function migrationHistory(db: Database, workspaceId: string) {
       source: record.source,
       sourceAccount: record.sourceAccount,
       amount: entry.amount.toString(),
+      held: entry.openingBalanceHeld && !released.has(record.id),
       currency: entry.currency,
       reversed: reversed.has(record.id),
     })),

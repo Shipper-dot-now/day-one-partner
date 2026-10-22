@@ -1,0 +1,122 @@
+import {
+  ConnectorCreate,
+  ConnectorList,
+  ConnectorProgramMapping,
+  ConnectorStatus,
+  ConnectorSwitch,
+  ConnectorTerms,
+  ConnectorVisibility,
+} from "@dop/migrations/connectors";
+import { createRoute, z } from "@hono/zod-openapi";
+import { errorResponse, workspaceErrors } from "../lib/openapi.ts";
+
+const base = "/v1/workspaces/{workspaceId}/migrations/connectors";
+const params = z.object({
+  workspaceId: z.string().min(1),
+  connectorId: z.uuid(),
+});
+const errors = {
+  ...workspaceErrors,
+  409: errorResponse("Source migration needs attention"),
+  413: errorResponse("Request too large"),
+  500: errorResponse("Source migration unavailable"),
+};
+const response = {
+  description: "Source migration progress",
+  content: { "application/json": { schema: ConnectorStatus } },
+};
+export const createConnectorRoute = createRoute({
+  method: "post",
+  path: base,
+  summary: "Connect a source API and discover migration data",
+  request: {
+    params: params.omit({ connectorId: true }),
+    body: {
+      required: true,
+      content: { "application/json": { schema: ConnectorCreate } },
+    },
+  },
+  responses: { 202: response, ...errors },
+});
+export const listConnectorRoute = createRoute({
+  method: "get",
+  path: base,
+  summary: "List source migrations",
+  request: {
+    params: params.omit({ connectorId: true }),
+    query: z.object({ includeDismissed: z.enum(["true", "false"]).optional() }),
+  },
+  responses: {
+    200: {
+      description: "Source migrations",
+      content: { "application/json": { schema: ConnectorList } },
+    },
+    ...errors,
+  },
+});
+export const getConnectorRoute = createRoute({
+  method: "get",
+  path: `${base}/{connectorId}`,
+  summary: "Read a source migration summary",
+  request: { params },
+  responses: { 200: response, ...errors },
+});
+export const switchConnectorRoute = createRoute({
+  method: "post",
+  path: `${base}/{connectorId}/switch`,
+  summary: "Approve a source migration and set its cutover",
+  request: {
+    params,
+    body: {
+      required: true,
+      content: { "application/json": { schema: ConnectorSwitch } },
+    },
+  },
+  responses: { 202: response, ...errors },
+});
+export const retryConnectorRoute = createRoute({
+  method: "post",
+  path: `${base}/{connectorId}/retry`,
+  summary: "Resume a source migration",
+  request: { params },
+  responses: { 202: response, ...errors },
+});
+export const mapConnectorRoute = createRoute({
+  method: "post",
+  path: `${base}/{connectorId}/programs`,
+  summary: "Confirm matching destination reward terms",
+  request: {
+    params,
+    body: {
+      required: true,
+      content: { "application/json": { schema: ConnectorProgramMapping } },
+    },
+  },
+  responses: { 200: response, ...errors },
+});
+export const dismissConnectorRoute = createRoute({
+  method: "post",
+  path: `${base}/{connectorId}/dismiss`,
+  summary: "Hide or restore a stopped source migration",
+  request: {
+    params,
+    body: {
+      required: true,
+      content: { "application/json": { schema: ConnectorVisibility } },
+    },
+  },
+  responses: { 200: response, ...errors },
+});
+export const termsConnectorRoute = createRoute({
+  method: "post",
+  path: `${base}/{connectorId}/terms`,
+  summary: "Confirm a source attribution setting unavailable through its API",
+  request: {
+    params,
+    body: {
+      required: true,
+      content: { "application/json": { schema: ConnectorTerms } },
+    },
+  },
+  responses: { 200: response, ...errors },
+});

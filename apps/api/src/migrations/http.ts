@@ -10,7 +10,7 @@ import type { AppDeps, WorkspaceEnv } from "../context.ts";
 
 export function migrationApp(
   deps: AppDeps,
-  kind: "uploads" | "imports" | "customers",
+  kind: "uploads" | "imports" | "customers" | "connectors",
 ) {
   const app = new OpenAPIHono<WorkspaceEnv>();
   const path = `/v1/workspaces/:workspaceId/migrations/${kind}`;
