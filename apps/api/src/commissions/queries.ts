@@ -1,20 +1,21 @@
-import { commissionStatus } from "@dop/core";
 import {
   affiliates,
   commissions,
   type Database,
+  ledgerBalances,
   ledgerEntries,
   reconciliationRuns,
   user,
 } from "@dop/db";
 import { type z, z as zod } from "@hono/zod-openapi";
 import { and, desc, eq, sql } from "drizzle-orm";
+import { totalsByCurrency } from "../ledger/totals.ts";
 import type {
   CommissionJson,
   CommissionTotalsJson,
   ReconciliationRunJson,
 } from "./json.ts";
-import { statusSql } from "./status-sql.ts";
+import { commissionToJson } from "./serialize.ts";
 
 /** Each commission's net: the sum of its ledger entries. */
 const nets = (db: Database) =>
@@ -26,11 +27,6 @@ const nets = (db: Database) =>
     .from(ledgerEntries)
     .groupBy(ledgerEntries.commissionId)
     .as("nets");
-
-const money = (amount: bigint | string, currency: string) => ({
-  amount: amount.toString(),
-  currency,
-});
 
 /**
  * Commissions after `before` in the list's order (newest payment first,
@@ -80,37 +76,24 @@ export async function listCommissions(
     .limit(input.limit);
   return rows.map(
     ({ commission: c, net: left, affiliateName, affiliateEmail }) => {
-      const remaining = BigInt(left ?? "0");
-      return {
-        id: c.id,
+      return commissionToJson({
+        commission: c,
+        net: BigInt(left ?? "0"),
         affiliate: {
           id: c.affiliateId,
           name: affiliateName,
           email: affiliateEmail,
         },
-        stripeCustomerId: c.stripeCustomerId,
-        stripeInvoiceId: c.stripeInvoiceId,
-        stripePaymentIntentId: c.stripePaymentIntentId,
-        sale: money(c.paidAmount, c.saleCurrency),
-        earned: money(c.amount, c.currency),
-        net: money(remaining, c.currency),
-        status: commissionStatus({
-          review: c.review,
-          net: remaining,
-          dueAt: c.dueAt,
-          now: input.now,
-        }),
-        reviewReason: c.reviewReason,
-        paidAt: c.paidAt.toISOString(),
-        dueAt: c.dueAt.toISOString(),
-      };
+        now: input.now,
+      });
     },
   );
 }
 
 /**
- * What's owed, by currency and status: pending (still refundable), due,
- * and held for review. Limited to one workspace, or one affiliate.
+ * What's owed, by currency: pending (still refundable), due (owed now, net
+ * of payouts), held for review, and paid out. Limited to one workspace, or
+ * one affiliate.
  */
 export async function commissionTotals(
   db: Database,
@@ -121,39 +104,13 @@ export async function commissionTotals(
     now: Date;
   },
 ): Promise<z.infer<typeof CommissionTotalsJson>[]> {
-  const net = nets(db);
-  const left = sql`coalesce(${net.net}, 0)`;
-  const status = statusSql(left, input.now);
-  const sumWhen = (wanted: string) =>
-    sql<string>`coalesce(sum(${left}) filter (where ${status} = ${wanted}), 0)`;
-  const rows = await db
-    .select({
-      currency: commissions.currency,
-      pending: sumWhen("pending"),
-      due: sumWhen("due"),
-      held: sumWhen("held"),
-    })
-    .from(commissions)
-    .leftJoin(net, eq(net.commissionId, commissions.id))
-    .where(
-      and(
-        eq(commissions.livemode, input.livemode),
-        input.workspaceId
-          ? eq(commissions.workspaceId, input.workspaceId)
-          : undefined,
-        input.affiliateId
-          ? eq(commissions.affiliateId, input.affiliateId)
-          : undefined,
-      ),
-    )
-    .groupBy(commissions.currency)
-    .orderBy(commissions.currency);
-  return rows.map((row) => ({
-    currency: row.currency,
-    pending: BigInt(row.pending).toString(),
-    due: BigInt(row.due).toString(),
-    held: BigInt(row.held).toString(),
-  }));
+  const balances = await ledgerBalances(db, {
+    livemode: input.livemode,
+    workspaceId: input.workspaceId,
+    affiliateIds: input.affiliateId ? [input.affiliateId] : undefined,
+    now: input.now,
+  });
+  return totalsByCurrency(balances);
 }
 
 const Counts = zod.record(zod.string(), zod.number());

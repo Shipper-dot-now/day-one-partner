@@ -2,6 +2,7 @@ import type { Database } from "@dop/db";
 import type { Logger } from "@dop/logger";
 import type { PgBoss } from "@dop/queue";
 import type {
+  BillingConfig,
   Stripe,
   StripeAppOAuth,
   StripeConnectionStore,
@@ -34,6 +35,8 @@ export type AppDeps = {
     oauth: StripeAppOAuth;
     connections: StripeConnectionStore;
   };
+  /** Our billing of workspaces through stripe.client; null when off. */
+  billing: { config: BillingConfig; webhookSecret: string } | null;
 };
 
 export type WorkspaceRole = "owner" | "admin" | "member";

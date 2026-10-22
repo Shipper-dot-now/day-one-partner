@@ -10,14 +10,15 @@ import {
   commissionRuleOf,
   commissions,
   type Executor,
+  lockWorkspaceMoney,
   programs,
+  promotionCodeAssignments,
   type Referral,
   referrals,
 } from "@dop/db";
 import { and, count, eq, min } from "drizzle-orm";
 import { reviewSale } from "./fraud.ts";
 import { addEntry } from "./ledger.ts";
-import { lockWorkspaceMoney } from "./lock.ts";
 
 /** A payment by a possibly-referred customer, from an invoice or Checkout. */
 export type Payment = {
@@ -80,6 +81,15 @@ async function referralFor(
       ),
     )
     .for("update");
+  if (referral?.promotionCodeAssignmentId) {
+    const [assignment] = await db
+      .select({ assignedAt: promotionCodeAssignments.assignedAt })
+      .from(promotionCodeAssignments)
+      .where(
+        eq(promotionCodeAssignments.id, referral.promotionCodeAssignmentId),
+      );
+    if (!assignment || payment.paidAt < assignment.assignedAt) return null;
+  }
   return referral ?? null;
 }
 
@@ -168,6 +178,7 @@ export async function earnCommission(
 
   await addEntry(db, {
     workspaceId: input.workspaceId,
+    livemode: commission.livemode,
     affiliateId: commission.affiliateId,
     commissionId: commission.id,
     kind: "earned",

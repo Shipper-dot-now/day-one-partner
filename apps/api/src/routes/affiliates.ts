@@ -2,9 +2,9 @@ import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { requireWorkspace } from "../auth/middleware.ts";
 import type { AppDeps, AppEnv } from "../context.ts";
 import { errorResponse, workspaceErrors } from "../lib/openapi.ts";
+import { listAffiliates } from "../programs/affiliate-list.ts";
 import { decideOnAffiliate } from "../programs/enrollment.ts";
-import { AffiliateJson } from "../programs/json.ts";
-import { listAffiliates } from "../programs/queries.ts";
+import { AffiliatePageJson } from "../programs/json.ts";
 
 const WorkspaceParams = z.object({ workspaceId: z.string().min(1) });
 
@@ -16,13 +16,23 @@ export function affiliateRoutes(deps: AppDeps) {
     path: "/v1/workspaces/{workspaceId}/programs/{programId}/affiliates",
     summary: "A program's affiliates and applicants",
     middleware: [requireWorkspace(db, ["owner", "admin", "member"])] as const,
-    request: { params: WorkspaceParams.extend({ programId: z.uuid() }) },
+    request: {
+      params: WorkspaceParams.extend({ programId: z.uuid() }),
+      query: z.object({
+        search: z.string().trim().max(200).default(""),
+        status: z
+          .enum(["pending", "approved", "rejected", "suspended"])
+          .optional(),
+        before: z.uuid().optional(),
+        limit: z.coerce.number().int().min(1).max(100).default(50),
+      }),
+    },
     responses: {
       200: {
         description: "Newest applications first",
         content: {
           "application/json": {
-            schema: z.object({ affiliates: z.array(AffiliateJson) }),
+            schema: AffiliatePageJson,
           },
         },
       },
@@ -57,11 +67,12 @@ export function affiliateRoutes(deps: AppDeps) {
 
   return new OpenAPIHono<AppEnv>()
     .openapi(list, async (c) => {
-      const affiliates = await listAffiliates(db, {
+      const page = await listAffiliates(db, {
+        ...c.req.valid("query"),
         workspaceId: c.get("workspace").id,
         programId: c.req.valid("param").programId,
       });
-      return c.json({ affiliates }, 200);
+      return c.json(page, 200);
     })
     .openapi(decide, async (c) => {
       const result = await decideOnAffiliate(

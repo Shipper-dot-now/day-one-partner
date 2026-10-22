@@ -3,21 +3,21 @@ import {
   affiliates,
   commissionRuleOf,
   type Database,
+  ledgerBalances,
   organization,
   programs,
   referralCodes,
-  user,
 } from "@dop/db";
 import type { z } from "@hono/zod-openapi";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
-import { commissionTotals } from "../commissions/queries.ts";
 import { visibleToOwner } from "../embed/invitations.ts";
+import { totalsByCurrency } from "../ledger/totals.ts";
 import { ruleToJson } from "./convert.ts";
-import type { AffiliateJson, MembershipJson } from "./json.ts";
+import type { MembershipJson } from "./json.ts";
 import { postsByProgram, postToJson } from "./posts.ts";
 
 /** Each affiliate's codes, oldest (their first link) first. */
-async function codesByAffiliate(
+export async function codesByAffiliate(
   db: Database,
   affiliateIds: string[],
 ): Promise<Map<string, string[]>> {
@@ -38,38 +38,6 @@ async function codesByAffiliate(
     ]);
   }
   return codes;
-}
-
-/** A program's affiliates, newest applications first. */
-export async function listAffiliates(
-  db: Database,
-  input: { workspaceId: string; programId: string },
-): Promise<z.infer<typeof AffiliateJson>[]> {
-  const rows = await db
-    .select({ affiliate: affiliates, name: user.name, email: user.email })
-    .from(affiliates)
-    .innerJoin(user, eq(user.id, affiliates.userId))
-    .where(
-      and(
-        eq(affiliates.workspaceId, input.workspaceId),
-        eq(affiliates.programId, input.programId),
-      ),
-    )
-    .orderBy(desc(affiliates.appliedAt));
-  const codes = await codesByAffiliate(
-    db,
-    rows.map((row) => row.affiliate.id),
-  );
-  return rows.map(({ affiliate, name, email }) => ({
-    id: affiliate.id,
-    name,
-    email,
-    status: affiliate.status,
-    applicationNote: affiliate.applicationNote,
-    codes: codes.get(affiliate.id) ?? [],
-    appliedAt: affiliate.appliedAt.toISOString(),
-    decidedAt: affiliate.decidedAt?.toISOString() ?? null,
-  }));
 }
 
 /**
@@ -113,22 +81,18 @@ export async function listMemberships(
   );
   const approved = (row: (typeof rows)[number]) =>
     row.affiliate.status === "approved";
-  const [earnings, posts] = await Promise.all([
-    Promise.all(
-      rows.map(({ affiliate }) =>
-        commissionTotals(db, {
-          affiliateId: affiliate.id,
-          livemode: filter.livemode,
-          now: filter.now,
-        }),
-      ),
-    ),
+  const [balances, posts] = await Promise.all([
+    ledgerBalances(db, {
+      affiliateIds: rows.map((row) => row.affiliate.id),
+      livemode: filter.livemode,
+      now: filter.now,
+    }),
     postsByProgram(
       db,
       rows.filter(approved).map((row) => row.program.id),
     ),
   ]);
-  return rows.map(({ affiliate, program, companyName }, i) => ({
+  return rows.map(({ affiliate, program, companyName }) => ({
     id: affiliate.id,
     status: affiliate.status,
     program: {
@@ -145,7 +109,9 @@ export async function listMemberships(
             url: referralLink(program.websiteUrl, code),
           }))
         : [],
-    earnings: earnings[i] ?? [],
+    earnings: totalsByCurrency(
+      balances.filter((balance) => balance.affiliateId === affiliate.id),
+    ),
     posts:
       affiliate.status === "approved"
         ? (posts.get(program.id) ?? []).map(postToJson)

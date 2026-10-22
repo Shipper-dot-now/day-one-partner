@@ -13,6 +13,7 @@ import {
   SlidersHorizontalIcon,
   UsersIcon,
   UsersRoundIcon,
+  WalletIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -38,6 +39,7 @@ const setup: NavItem[] = [
   { title: "Stripe", path: "/settings/stripe", icon: CreditCardIcon },
   { title: "Tracking", path: "/tracking", icon: CodeIcon },
   { title: "Team", path: "/team", icon: UsersIcon },
+  { title: "Billing", path: "/settings/billing", icon: WalletIcon },
   { title: "Settings", path: "/settings", icon: SettingsIcon },
 ];
 
@@ -46,12 +48,8 @@ const program: NavItem[] = [
   { title: "Affiliates", path: "/affiliates", icon: UsersRoundIcon },
   { title: "Commissions", path: "/commissions", icon: HandCoinsIcon },
   { title: "Refer-a-friend", path: "/refer-a-friend", icon: GiftIcon },
+  { title: "Payouts", path: "/payouts", icon: BanknoteIcon },
   { title: "Settings", path: "/program", icon: SlidersHorizontalIcon },
-];
-
-// Still to come, shown so the roadmap is visible from day one.
-const upcoming: NavItem[] = [
-  { title: "Payouts", path: "", icon: BanknoteIcon },
 ];
 
 function NavLinks({ items, base }: { items: NavItem[]; base: string }) {
@@ -90,20 +88,6 @@ export function AppSidebar({ workspaceId }: { workspaceId: string }) {
           <SidebarGroupLabel>Program</SidebarGroupLabel>
           <SidebarMenu>
             <NavLinks items={program} base={base} />
-            {upcoming.map((item) => (
-              <SidebarMenuItem key={item.title}>
-                <SidebarMenuButton
-                  tooltip={`${item.title} (coming soon)`}
-                  disabled
-                >
-                  <item.icon />
-                  <span>{item.title}</span>
-                  <span className="ml-auto text-muted-foreground text-xs">
-                    soon
-                  </span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ))}
           </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>

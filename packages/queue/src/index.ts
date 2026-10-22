@@ -31,6 +31,31 @@ export const jobs = {
     name: "reconcile",
     payload: z.object({ connectionId: z.uuid() }),
   },
+  /** Every 15 minutes: tell promoters about commissions they just earned. */
+  commissionEmails: {
+    name: "commission-emails",
+    payload: z.object({}),
+  },
+  /** Daily: remind companies that promoters are waiting to be paid. */
+  payoutReminders: {
+    name: "payout-reminders",
+    payload: z.object({}),
+  },
+  /** Act on one event from our own Stripe account (workspace billing). */
+  billingEvent: {
+    name: "billing-event",
+    payload: z.object({ eventId: z.uuid() }),
+  },
+  /** Hourly: measure each workspace's usage this month. */
+  billingUsage: {
+    name: "billing-usage",
+    payload: z.object({}),
+  },
+  /** Daily: add last month's usage fees to workspaces' invoices. */
+  billingCharges: {
+    name: "billing-charges",
+    payload: z.object({}),
+  },
 } as const;
 
 export type StripeEventJob = z.infer<typeof jobs.stripeEvent.payload>;
@@ -87,6 +112,29 @@ export async function declareQueues(boss: PgBoss): Promise<void> {
     retryLimit: 0,
   });
   await boss.createQueue(jobs.reconcile.name, {
+    policy: "exclusive",
+    retryLimit: 0,
+  });
+  // Notification sweeps pick up whatever an earlier run missed.
+  await boss.createQueue(jobs.commissionEmails.name, {
+    policy: "exclusive",
+    retryLimit: 0,
+  });
+  await boss.createQueue(jobs.payoutReminders.name, {
+    policy: "exclusive",
+    retryLimit: 0,
+  });
+  // Subscription changes must not be lost: retried like Stripe events.
+  await boss.createQueue(jobs.billingEvent.name, {
+    retryLimit: 150,
+    retryBackoff: true,
+    retryDelayMax: 600,
+  });
+  await boss.createQueue(jobs.billingUsage.name, {
+    policy: "exclusive",
+    retryLimit: 0,
+  });
+  await boss.createQueue(jobs.billingCharges.name, {
     policy: "exclusive",
     retryLimit: 0,
   });

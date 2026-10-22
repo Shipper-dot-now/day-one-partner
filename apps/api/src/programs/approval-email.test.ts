@@ -54,8 +54,10 @@ function decide(f: Fixture, affiliateId: string, decision = "approve") {
     asUser(f.owner, "POST", { decision }),
   );
 }
-function queued() {
-  return t.deps.boss.findJobs<Email>(jobs.email.name);
+/** Queued emails of one kind; approvals unless asked otherwise. */
+async function queued(kind: Email["template"]["kind"] = "affiliate-approved") {
+  const all = await t.deps.boss.findJobs<Email>(jobs.email.name);
+  return all.filter((job) => job.data.template.kind === kind);
 }
 
 it("queues one approval for concurrent auto applications and later retries", async () => {
@@ -137,4 +139,30 @@ it("rolls manual approval back when enqueue fails, then permits retry", async ()
   }
   expect((await decide(f, membership.id)).status).toBe(204);
   expect(await queued()).toHaveLength(1);
+});
+
+it("tells the owners and admins about a manual application, once", async () => {
+  const f = await fixture();
+  const responses = await Promise.all([apply(f), apply(f)]);
+  expect(responses.map((r) => r.status)).toEqual([200, 200]);
+  const messages = await queued("application-received");
+  expect(messages).toHaveLength(1);
+  const [owner] = await t.deps.db.query.user.findMany({
+    where: (u) => eq(u.name, "Test User"),
+  });
+  expect(messages[0]?.data).toMatchObject({
+    to: owner?.email,
+    template: {
+      kind: "application-received",
+      programName: f.program.name,
+      applicantName: "Ada",
+      actionUrl: `http://localhost:3000/workspaces/${f.workspaceId}/affiliates`,
+    },
+  });
+});
+
+it("doesn't tell anyone about applications that approve themselves", async () => {
+  const f = await fixture("auto");
+  await apply(f);
+  expect(await queued("application-received")).toHaveLength(0);
 });

@@ -82,6 +82,15 @@ export const AffiliateJson = z
   })
   .openapi("Affiliate");
 
+export const AffiliatePageJson = z
+  .object({
+    affiliates: z.array(AffiliateJson),
+    nextBefore: z.uuid().nullable(),
+    total: z.int().nonnegative(),
+    pending: z.int().nonnegative(),
+  })
+  .openapi("AffiliatePage");
+
 /** What the public sign-up page shows about a program. */
 export const PublicProgramJson = z
   .object({

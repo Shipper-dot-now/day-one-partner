@@ -3,6 +3,7 @@ import { createDatabaseProbe, createDb } from "@dop/db";
 import { createLogger, exitOnFatalErrors } from "@dop/logger";
 import { createBoss, declareQueues } from "@dop/queue";
 import {
+  billingConfig,
   createConnectionStore,
   createStripeAppOAuth,
   createStripeClient,
@@ -69,7 +70,15 @@ const app = createApp({
       oauth,
     }),
   },
+  billing: billingOf(env),
 });
+
+/** Billing is on with a price and its webhook secret; env.ts checks both. */
+function billingOf(settings: typeof env) {
+  const config = billingConfig(settings);
+  if (!config || !settings.BILLING_WEBHOOK_SECRET) return null;
+  return { config, webhookSecret: settings.BILLING_WEBHOOK_SECRET };
+}
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
   logger.info({ port: info.port }, "api listening");

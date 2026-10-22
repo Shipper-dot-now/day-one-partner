@@ -1,6 +1,10 @@
 export type { Database, Executor, Transaction } from "./client.ts";
 export { createDb } from "./client.ts";
+export { statusSql } from "./commission-status-sql.ts";
 export { isUniqueViolation } from "./errors.ts";
+export { type Balance, ledgerBalances } from "./ledger-balances.ts";
+export { lockWorkspaceMoney } from "./money-lock.ts";
+export { isReady, type Payable, payables } from "./payables.ts";
 export { createDatabaseProbe } from "./probe.ts";
 export { commissionColumns, commissionRuleOf } from "./program-rule.ts";
 export {
@@ -19,6 +23,14 @@ export {
   user,
 } from "./schema/auth.ts";
 export {
+  type BillingCharge,
+  type BillingUsage,
+  billingCharges,
+  billingUsage,
+  type WorkspaceBilling,
+  workspaceBilling,
+} from "./schema/billing.ts";
+export {
   type Commission,
   commissions,
   invoicePayments,
@@ -35,7 +47,21 @@ export {
 } from "./schema/embed.ts";
 export { type ProviderEvent, providerEvents } from "./schema/events.ts";
 export { authTables, schema } from "./schema/index.ts";
+export {
+  PAYOUT_METHODS,
+  type Payout,
+  type PayoutBatch,
+  type PayoutProfile,
+  payoutBatches,
+  payoutProfiles,
+  payoutReminders,
+  payouts,
+} from "./schema/payouts.ts";
 export { type ProgramPost, programPosts } from "./schema/promo.ts";
+export {
+  type PromotionCodeAssignment,
+  promotionCodeAssignments,
+} from "./schema/promotion-codes.ts";
 export { type StripeConnection, stripeConnections } from "./schema/stripe.ts";
 export {
   type Click,
@@ -44,3 +70,4 @@ export {
   referrals,
   scriptSightings,
 } from "./schema/tracking.ts";
+export { workspaceAdmins } from "./workspace-admins.ts";

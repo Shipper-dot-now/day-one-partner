@@ -1,6 +1,7 @@
 import { conversionRate, type Day, type DayCount } from "@dop/core";
 import { affiliates, clicks, type Database, referrals, user } from "@dop/db";
 import { and, count, eq, gte, inArray, type SQL, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 
 /** Whose numbers: a workspace (optionally one program), or one affiliate. */
 export type StatsScope =
@@ -22,6 +23,20 @@ function localDayOf(table: Table, timeZone: string): SQL<string> {
   return sql<string>`to_char(${table.createdAt} at time zone ${timeZone}, 'YYYY-MM-DD')`;
 }
 
+/**
+ * Whether a timestamp falls in the query's days. The timestamp bound is
+ * coarse but plain to compare (and indexable); the day bound is exact.
+ */
+export function inWindow(
+  column: AnyPgColumn,
+  query: StatsQuery,
+): SQL | undefined {
+  return and(
+    gte(column, query.since),
+    sql`to_char(${column} at time zone ${query.timeZone}, 'YYYY-MM-DD') >= ${query.from}`,
+  );
+}
+
 function scoped(table: Table, query: StatsQuery): SQL | undefined {
   const { scope } = query;
   const owner =
@@ -33,10 +48,7 @@ function scoped(table: Table, query: StatsQuery): SQL | undefined {
         );
   return and(
     owner,
-    // The timestamp bound is coarse but plain to compare (and indexable on
-    // clicks by workspace); the day bound is exact.
-    gte(table.createdAt, query.since),
-    sql`${localDayOf(table, query.timeZone)} >= ${query.from}`,
+    inWindow(table.createdAt, query),
     table === referrals ? eq(referrals.livemode, query.livemode) : undefined,
   );
 }

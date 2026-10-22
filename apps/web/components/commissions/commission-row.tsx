@@ -1,19 +1,14 @@
 "use client";
 
 import type { Schemas } from "@dop/api-client";
+import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/money";
 
-type Commission = Schemas["Commission"];
+import { statusLabels } from "./labels";
 
-const statusLabels: Record<Commission["status"], string> = {
-  pending: "Pending",
-  due: "Due",
-  held: "Held for review",
-  rejected: "Rejected",
-  reversed: "Refunded",
-};
+type Commission = Schemas["Commission"];
 
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
@@ -35,11 +30,13 @@ function Amount({ commission }: { commission: Commission }) {
 
 export function CommissionRow({
   commission,
+  workspaceId,
   canReview,
   busy,
   onReview,
 }: {
   commission: Commission;
+  workspaceId: string;
   canReview: boolean;
   busy: boolean;
   onReview: (decision: "approve" | "reject") => void;
@@ -59,6 +56,13 @@ export function CommissionRow({
           <p className="text-destructive">{commission.reviewReason}</p>
         )}
       </div>
+      <Link
+        className="underline underline-offset-4"
+        href={`/workspaces/${workspaceId}/commissions/${commission.id}`}
+        aria-label={`View commission details for ${commission.affiliate.name}`}
+      >
+        View details
+      </Link>
       <Amount commission={commission} />
       <Badge variant={commission.status === "due" ? "default" : "secondary"}>
         {statusLabels[commission.status]}

@@ -5,6 +5,7 @@ const base = {
   DATABASE_URL: "postgres://localhost/worker",
   TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
   STRIPE_SECRET_KEY: "sk_test_worker",
+  WEB_URL: "http://localhost:3000",
 };
 
 it("requires the encryption key when email preview mode is enabled", () => {

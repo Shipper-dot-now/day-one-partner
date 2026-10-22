@@ -74,6 +74,7 @@ export async function seedCommissions(
       if (!commission) throw new Error("no commission");
       await db.insert(ledgerEntries).values({
         workspaceId,
+        livemode: false,
         affiliateId: affiliate.id,
         commissionId: commission.id,
         kind: "earned",

@@ -27,8 +27,9 @@ handles other people's money, so correctness beats speed everywhere.
   code. Never use floats for money.
 - Ledger entries are append-only (a database trigger refuses UPDATE and
   DELETE). Corrections are new entries with their own idempotency key.
-  Commission and ledger writes take `lockWorkspaceMoney` and must work in any
-  event order; see `docs/commissions.md`.
+  Commission, ledger and payout writes take `lockWorkspaceMoney` (from
+  `@dop/db`) and must work in any event order; see `docs/commissions.md`.
+  Each entry carries `livemode`: test and live money are separate balances.
 - Every provider event is stored raw and processed idempotently, keyed by the
   provider's event ID. Enqueue jobs inside the transaction that writes their
   data (`transactionDb(tx)`), never after it.
