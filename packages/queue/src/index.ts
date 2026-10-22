@@ -5,6 +5,14 @@ import { z } from "zod";
 
 /** Every background job type, with the payload it carries. */
 export const jobs = {
+  migrationConnector: {
+    name: "migration-connector",
+    payload: z.object({
+      connectorId: z.uuid(),
+      step: z.number().int().nonnegative(),
+      sourceRetries: z.number().int().nonnegative().default(0),
+    }),
+  },
   migrationCustomerActivation: {
     name: "migration-customer-activation",
     payload: z.object({
@@ -171,6 +179,10 @@ async function declareMigrationQueues(boss: PgBoss) {
   await boss.createQueue(jobs.migrationUpload.name, {
     ...options,
     expireInSeconds: 86_400,
+  });
+  await boss.createQueue(jobs.migrationConnector.name, {
+    ...options,
+    expireInSeconds: 300,
   });
   await boss.createQueue(jobs.migrationCustomerActivation.name, {
     ...options,

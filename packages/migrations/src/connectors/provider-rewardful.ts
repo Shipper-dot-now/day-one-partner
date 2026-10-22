@@ -4,6 +4,7 @@ import { normalizeSourceCustomer } from "../source-customers.ts";
 import {
   date,
   optionalDate,
+  percentageBasisPoints,
   safeSourceRows,
   sourceId,
   sourceRecords,
@@ -67,6 +68,13 @@ function program(row: MigrationRawRow): SourceProgram {
     );
   if (r.max_commissions && r.max_commission_period_months)
     issues.push("This campaign combines commission-count and duration limits.");
+  if (
+    r.reward_type === "percent" &&
+    percentageBasisPoints(r.commission_percent) === null
+  )
+    issues.push(
+      "This campaign percentage cannot be represented exactly by a supported reward rule.",
+    );
   if (!["percent", "amount"].includes(r.reward_type))
     issues.push("This campaign has a reward type that needs review.");
   return {
@@ -83,10 +91,7 @@ function campaignRule(
   issues: string[],
 ): SourceProgram["rule"] {
   const duration = campaignDuration(r);
-  const basisPoints =
-    r.commission_percent === null || r.commission_percent === undefined
-      ? null
-      : Math.round(r.commission_percent * 100);
+  const basisPoints = percentageBasisPoints(r.commission_percent);
   const amount = r.commission_amount_cents?.toString() ?? null;
   if (issues.some((issue) => !issue.startsWith("Rewardful does not expose")))
     return null;
@@ -177,7 +182,8 @@ function payoutRecord(row: MigrationRawRow): SourcePayout {
       commissions: z.array(z.object({ id: sourceId })),
     })
     .parse(row);
-  let status: SourcePayout["status"] = "unpaid";
+  let status: SourcePayout["status"] = "unknown";
+  if (["pending", "due"].includes(r.state)) status = "unpaid";
   if (r.state === "processing") status = "processing";
   if (r.paid_at || r.state === "paid") status = "paid";
   return {
@@ -212,7 +218,15 @@ function rewardfulRecord(
       kind: "customer",
       id: profile.id,
       programId: ref.affiliate.campaign.id,
-      profile: { ...profile, campaign: ref.affiliate.campaign.id },
+      profile: {
+        ...profile,
+        campaign: ref.affiliate.campaign.id,
+        expiresAt:
+          profile.stripeCustomerId &&
+          ["lead", "conversion"].includes(profile.state ?? "")
+            ? null
+            : profile.expiresAt,
+      },
       issues: [],
     },
   ];

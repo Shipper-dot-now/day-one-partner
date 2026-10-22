@@ -179,3 +179,37 @@ it("keeps commissions reserved by a Tolt payout out of payable imports", async (
     currency: "USD",
   });
 });
+
+it("preserves invalid FirstPromoter commission rows for review instead of aborting a page", async () => {
+  const page = await firstpromoterAdapter.readPage({
+    task: { resource: "commissions", cursor: null },
+    request: request([{ id: "broken", amount: "unreadable" }]),
+  });
+  expect(page.records[0]).toMatchObject({
+    kind: "configuration",
+    original: { id: "broken", amount: "unreadable" },
+  });
+  expect(page.records[0]?.issues).toHaveLength(1);
+});
+it("treats unrecognized Rewardful payout states as unsafe for opening balances", async () => {
+  const page = await rewardfulAdapter.readPage({
+    task: { resource: "payouts", cursor: null },
+    request: request({
+      data: [
+        {
+          id: "payout1",
+          state: "new-provider-status",
+          paid_at: null,
+          affiliate: { id: "affiliate1" },
+          commissions: [{ id: "commission1" }],
+        },
+      ],
+      pagination: { next_page: null },
+    }),
+  });
+  expect(page.records[0]).toMatchObject({
+    kind: "payout",
+    status: "unknown",
+    commissionIds: ["commission1"],
+  });
+});

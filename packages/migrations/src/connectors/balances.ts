@@ -1,0 +1,133 @@
+import {
+  type Database,
+  lockWorkspaceMoney,
+  type MigrationConnector,
+  migrationConnectorRecords,
+} from "@dop/db";
+import type { PgBoss } from "@dop/queue";
+import { and, eq, sql } from "drizzle-orm";
+import { importBalance } from "../balances.ts";
+import { MigrationConflict } from "../records.ts";
+import { importContext, membershipId } from "./context.ts";
+import { checkAuthority, enqueueConnector, findConnector } from "./store.ts";
+
+export async function commitConnectorBalances(
+  deps: { db: Database; boss: PgBoss },
+  item: MigrationConnector,
+) {
+  await deps.db.transaction(async (tx) => {
+    await lockWorkspaceMoney(tx, item.workspaceId);
+    const current = await findConnector(tx, item);
+    if (current.step !== item.step) return;
+    await checkAuthority(tx, current);
+    const scope = and(
+      eq(migrationConnectorRecords.connectorId, item.id),
+      eq(migrationConnectorRecords.kind, "commission"),
+      eq(migrationConnectorRecords.processed, false),
+    );
+    const [first] = await tx
+      .select()
+      .from(migrationConnectorRecords)
+      .where(scope)
+      .limit(1);
+    if (first?.data.kind !== "commission") {
+      await enqueueConnector({ tx, boss: deps.boss }, current, {
+        phase: "activate",
+        cursor: null,
+      });
+      return;
+    }
+    const promoter = first.data.promoterId;
+    const group = and(
+      scope,
+      eq(migrationConnectorRecords.programKey, first.programKey),
+      sql`${migrationConnectorRecords.data}->>'promoterId' = ${promoter}`,
+    );
+    const [unsafe] = await tx
+      .select({ id: migrationConnectorRecords.id })
+      .from(migrationConnectorRecords)
+      .where(
+        and(
+          group,
+          sql`(${migrationConnectorRecords.data}->>'status' = 'unknown' or cardinality(${migrationConnectorRecords.issues}) > 0)`,
+        ),
+      )
+      .limit(1);
+    if (unsafe) {
+      await tx
+        .update(migrationConnectorRecords)
+        .set({
+          processed: true,
+          issues: [
+            "This referrer's unpaid or pending commissions need reconciliation before any opening balance can be imported. They remain preserved here and are not payable in Day One Partner.",
+          ],
+        })
+        .where(group);
+    } else
+      await importGroup({
+        tx,
+        item,
+        group,
+        promoter,
+        programKey: first.programKey,
+      });
+    await enqueueConnector({ tx, boss: deps.boss }, current);
+  });
+}
+async function importGroup(input: {
+  tx: Parameters<Parameters<Database["transaction"]>[0]>[0];
+  item: MigrationConnector;
+  group: ReturnType<typeof and>;
+  promoter: string;
+  programKey: string;
+}) {
+  const { tx, item, group } = input;
+  const totals = await tx
+    .select({
+      status: sql<
+        "payable" | "held"
+      >`${migrationConnectorRecords.data}->>'status'`,
+      currency: sql<string>`${migrationConnectorRecords.data}->>'currency'`,
+      amount: sql<string>`sum((${migrationConnectorRecords.data}->>'amount')::numeric)`,
+    })
+    .from(migrationConnectorRecords)
+    .where(
+      and(
+        group,
+        sql`${migrationConnectorRecords.data}->>'status' in ('payable','held') and ${migrationConnectorRecords.data}->>'amount' ~ '^[0-9]+$' and ${migrationConnectorRecords.data}->>'currency' ~ '^[A-Z]{3}$' and coalesce(${migrationConnectorRecords.data}->>'createdAt', ${migrationConnectorRecords.data}->>'paidAt')::timestamptz <= ${item.cutoverAt?.toISOString()}`,
+      ),
+    )
+    .groupBy(
+      sql`${migrationConnectorRecords.data}->>'currency'`,
+      sql`${migrationConnectorRecords.data}->>'status'`,
+    );
+  try {
+    await tx.transaction(async (savepoint) => {
+      const ctx = await importContext(savepoint, item, input.programKey);
+      for (const total of totals) {
+        if (BigInt(total.amount) > 9223372036854775807n)
+          throw new MigrationConflict(
+            "This opening balance exceeds the supported ledger amount. Reconcile it before importing.",
+          );
+        if (BigInt(total.amount) > 0n)
+          await importBalance(ctx, {
+            id: `connector:${input.programKey}:${input.promoter}:${total.currency}:${total.status}`,
+            ...(total.status === "held" ? { held: true } : {}),
+            promoterId: membershipId(input.programKey, input.promoter),
+            amount: total.amount,
+            currency: total.currency,
+          });
+      }
+    });
+    await tx
+      .update(migrationConnectorRecords)
+      .set({ processed: true })
+      .where(group);
+  } catch (error) {
+    if (!(error instanceof MigrationConflict)) throw error;
+    await tx
+      .update(migrationConnectorRecords)
+      .set({ processed: true, issues: [error.message] })
+      .where(group);
+  }
+}

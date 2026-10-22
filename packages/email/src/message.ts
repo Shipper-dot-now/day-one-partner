@@ -13,6 +13,12 @@ export const emailSchema = z.object({
   to: z.email(),
   expiresAt: z.iso.datetime(),
   template: z.discriminatedUnion("kind", [
+    z.object({
+      kind: z.literal("migration-finished"),
+      source: z.string(),
+      needsReview: z.boolean(),
+      actionUrl,
+    }),
     z.object({ kind: z.literal("verification"), name: z.string(), actionUrl }),
     z.object({
       kind: z.literal("affiliate-approved"),

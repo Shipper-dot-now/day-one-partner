@@ -1,0 +1,102 @@
+import { z } from "@hono/zod-openapi";
+import { MigrationSource } from "../json.ts";
+
+export const ConnectorCreate = z
+  .object({
+    id: z.uuid(),
+    source: MigrationSource,
+    apiKey: z.string().trim().min(1).max(4096),
+    accountId: z.string().trim().min(1).max(200).optional(),
+  })
+  .refine(
+    (v) => v.source !== "firstpromoter" || Boolean(v.accountId),
+    "FirstPromoter requires the Account ID shown beside its API keys.",
+  )
+  .openapi("MigrationConnectorCreate");
+const Rule = z.object({
+  commissionType: z.enum(["percentage", "flat"]),
+  basisPoints: z.number().int().nullable(),
+  amount: z.string().nullable(),
+  currency: z.string().nullable(),
+  duration: z.enum(["once", "months", "lifetime"]),
+  months: z.number().int().nullable(),
+  cookieDays: z.number().int(),
+  holdDays: z.number().int(),
+  attribution: z.enum(["first_click", "last_click"]).nullable(),
+});
+export const ConnectorProgram = z.object({
+  id: z.string(),
+  name: z.string(),
+  destinationProgramId: z.uuid().nullable(),
+  rule: Rule.nullable(),
+  issues: z.array(z.string()),
+});
+export const ConnectorStatus = z
+  .object({
+    id: z.uuid(),
+    source: MigrationSource,
+    status: z.enum([
+      "discovering",
+      "ready",
+      "switching",
+      "completed",
+      "attention",
+      "failed",
+      "cancelled",
+    ]),
+    phase: z.string(),
+    sourceAccount: z.string().nullable(),
+    fingerprint: z.string().nullable(),
+    counts: z.object({
+      programs: z.number().int(),
+      promoters: z.number().int(),
+      customers: z.number().int(),
+      commissions: z.number().int(),
+      imported: z.number().int(),
+    }),
+    totals: z.array(
+      z.object({ currency: z.string(), amount: z.string(), held: z.string() }),
+    ),
+    issueCount: z.number().int(),
+    issues: z.array(
+      z.object({
+        id: z.uuid(),
+        kind: z.string(),
+        externalId: z.string(),
+        message: z.string(),
+      }),
+    ),
+    programs: z.array(ConnectorProgram),
+    cutoverAt: z.iso.datetime().nullable(),
+    error: z.string().nullable(),
+    createdAt: z.iso.datetime(),
+    dismissedAt: z.iso.datetime().nullable(),
+  })
+  .openapi("MigrationConnectorStatus");
+export const ConnectorList = z
+  .object({ connectors: z.array(ConnectorStatus), hasDismissed: z.boolean() })
+  .openapi("MigrationConnectorList");
+export const ConnectorSwitch = z
+  .object({
+    fingerprint: z.string().min(1),
+    confirmSourceStopped: z.literal(true),
+  })
+  .openapi("MigrationConnectorSwitch");
+export const ConnectorProgramMapping = z
+  .object({
+    sourceProgramId: z.string().min(1).max(200),
+    destinationProgramId: z.uuid(),
+    confirmMatchingTerms: z.literal(true),
+  })
+  .openapi("MigrationConnectorProgramMapping");
+export const ConnectorVisibility = z
+  .object({ dismissed: z.boolean() })
+  .openapi("MigrationConnectorVisibility");
+
+export const ConnectorTerms = z
+  .object({
+    sourceProgramId: z.string().min(1),
+    attribution: z.enum(["first_click", "last_click"]),
+    confirmMatchingTerms: z.literal(true),
+  })
+  .openapi("MigrationConnectorTerms");

@@ -17,7 +17,8 @@
     "./customer-contracts": "./src/customer-contracts.ts",
     "./customer-status": "./src/customer-status.ts",
     "./customer-activation": "./src/customer-activation.ts",
-    "./source-customers": "./src/source-customers.ts"
+    "./source-customers": "./src/source-customers.ts",
+    "./connectors": "./src/connectors/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

@@ -53,6 +53,7 @@ export const ImportCustomer = z
   .openapi("ImportCustomer");
 export const ImportBalance = z
   .object({
+    held: z.boolean().optional(),
     id,
     promoterId: id,
     amount: z

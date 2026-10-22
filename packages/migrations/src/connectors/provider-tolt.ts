@@ -216,6 +216,15 @@ function commissions(row: MigrationRawRow): SourceRecord[] {
   ];
 }
 async function readPage({ task, request }: SourcePageInput) {
+  if (task.resource === "link") {
+    const { body } = await request(
+      `/links/${encodeURIComponent(task.parentId ?? "")}`,
+    );
+    const row = z
+      .object({ data: z.record(z.string(), z.json()) })
+      .parse(body).data;
+    return { records: sourceRecords("links", row, links), next: null };
+  }
   const query: Record<string, string> = {
     limit: "100",
     sort: "created_at",
@@ -234,7 +243,16 @@ async function readPage({ task, request }: SourcePageInput) {
     page.has_more && page.next_cursor
       ? { ...task, cursor: page.next_cursor }
       : null;
+  const tasks =
+    task.resource === "customers"
+      ? page.data.flatMap((row) =>
+          typeof row.link_id === "string"
+            ? [{ resource: "link", parentId: row.link_id, cursor: null }]
+            : [],
+        )
+      : [];
   return {
+    tasks,
     records: page.data.flatMap((row) =>
       sourceRecords(task.resource, row, (record) =>
         recordsFor(task.resource, record),

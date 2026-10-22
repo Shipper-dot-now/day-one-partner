@@ -37,6 +37,7 @@ export const migrationConnectors = pgTable(
     sourceAccount: text(),
     encryptedCredentials: text(),
     stripeConnectionId: uuid().notNull(),
+    stripeAccountId: text(),
     livemode: boolean().notNull(),
     status: text({
       enum: [

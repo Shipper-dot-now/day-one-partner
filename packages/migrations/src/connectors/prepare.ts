@@ -1,0 +1,110 @@
+import {
+  type Database,
+  type Executor,
+  type MigrationConnector,
+  type MigrationConnectorRecord,
+  migrationConnectorRecords,
+  migrationConnectors,
+} from "@dop/db";
+import type { PgBoss } from "@dop/queue";
+import { and, asc, eq, gt } from "drizzle-orm";
+import { fingerprint } from "../records.ts";
+import {
+  checkAuthority,
+  connectorWhere,
+  enqueueConnector,
+  findConnector,
+} from "./store.ts";
+import { deriveToltProgram } from "./tolt-programs.ts";
+export async function prepareConnector(
+  deps: { db: Database; boss: PgBoss },
+  item: MigrationConnector,
+) {
+  await deps.db.transaction(async (tx) => {
+    const current = await findConnector(tx, item);
+    if (current.step !== item.step) return;
+    await checkAuthority(tx, current);
+    const rows = await tx
+      .select()
+      .from(migrationConnectorRecords)
+      .where(
+        and(
+          eq(migrationConnectorRecords.connectorId, item.id),
+          item.cursor
+            ? gt(migrationConnectorRecords.id, item.cursor)
+            : undefined,
+        ),
+      )
+      .orderBy(asc(migrationConnectorRecords.id))
+      .limit(100);
+    if (rows.length) {
+      let hash = initialHash(item);
+      hash = await hashRows(tx, item, rows, hash);
+      await enqueueConnector({ tx, boss: deps.boss }, current, {
+        fingerprint: hash,
+        cursor: rows.at(-1)?.id ?? null,
+      });
+      return;
+    }
+    if (item.cutoverAt && item.fingerprint === item.approvedFingerprint) {
+      await enqueueConnector({ tx, boss: deps.boss }, current, {
+        phase: "programs",
+        cursor: null,
+      });
+      return;
+    }
+    await tx
+      .update(migrationConnectors)
+      .set({
+        status: "ready",
+        phase: "discover",
+        cutoverAt: null,
+        approvedByUserId: null,
+        cursor: null,
+        error: item.approvedFingerprint
+          ? "Source data changed since the summary. Review the updated totals and switch again."
+          : null,
+        updatedAt: new Date(),
+      })
+      .where(connectorWhere(item));
+  });
+}
+
+function initialHash(item: MigrationConnector) {
+  return (
+    item.fingerprint ??
+    fingerprint({
+      source: item.source,
+      sourceAccount: item.sourceAccount,
+      livemode: item.livemode,
+    })
+  );
+}
+
+async function hashRows(
+  tx: Executor,
+  item: MigrationConnector,
+  rows: MigrationConnectorRecord[],
+  initial: string,
+) {
+  let hash = initial;
+  for (const row of rows) {
+    if (row.data.kind === "program") {
+      row.data = await deriveToltProgram(tx, item, row.data);
+      await tx
+        .update(migrationConnectorRecords)
+        .set({
+          data: row.data,
+          issues: row.destinationId ? [] : row.data.issues,
+        })
+        .where(eq(migrationConnectorRecords.id, row.id));
+    }
+    hash = fingerprint({
+      previous: hash,
+      data: row.data,
+      destination: row.destinationId,
+    });
+  }
+
+  return hash;
+}

@@ -1,0 +1,100 @@
+import {
+  type Database,
+  type Executor,
+  type MigrationConnector,
+  member,
+  migrationConnectors,
+  stripeConnections,
+} from "@dop/db";
+import { jobs, type PgBoss, transactionDb } from "@dop/queue";
+import { and, eq } from "drizzle-orm";
+import { MigrationConflict } from "../records.ts";
+import { MigrationNotFound } from "../upload-store.ts";
+export type ConnectorDeps = { db: Database; boss: PgBoss };
+export type ConnectorScope = {
+  workspaceId: string;
+  userId: string;
+  id: string;
+};
+export async function findConnector(
+  db: Executor,
+  scope: { workspaceId: string; id: string },
+) {
+  const [item] = await db
+    .select()
+    .from(migrationConnectors)
+    .where(
+      and(
+        eq(migrationConnectors.workspaceId, scope.workspaceId),
+        eq(migrationConnectors.id, scope.id),
+      ),
+    )
+    .for("update");
+  if (!item)
+    throw new MigrationNotFound(
+      "Source connection not found in this workspace.",
+    );
+  return item;
+}
+export function connectorWhere(
+  item: Pick<MigrationConnector, "id" | "workspaceId">,
+) {
+  return and(
+    eq(migrationConnectors.id, item.id),
+    eq(migrationConnectors.workspaceId, item.workspaceId),
+  );
+}
+export async function checkAuthority(tx: Executor, item: MigrationConnector) {
+  const [membership] = await tx
+    .select({ role: member.role })
+    .from(member)
+    .where(
+      and(
+        eq(member.organizationId, item.workspaceId),
+        eq(member.userId, item.approvedByUserId ?? item.requestedByUserId),
+      ),
+    );
+  if (
+    !membership?.role
+      .split(",")
+      .some((role) => ["owner", "admin"].includes(role))
+  )
+    throw new MigrationConflict(
+      "A workspace owner or admin must resume this migration.",
+    );
+  const [connection] = await tx
+    .select()
+    .from(stripeConnections)
+    .where(
+      and(
+        eq(stripeConnections.id, item.stripeConnectionId),
+        eq(stripeConnections.workspaceId, item.workspaceId),
+        eq(stripeConnections.livemode, item.livemode),
+        eq(stripeConnections.stripeAccountId, item.stripeAccountId ?? ""),
+        eq(stripeConnections.status, "active"),
+      ),
+    );
+  if (!connection)
+    throw new MigrationConflict(
+      "Reconnect the same Stripe account before continuing this migration.",
+    );
+  return connection;
+}
+export async function enqueueConnector(
+  deps: { tx: Executor; boss: PgBoss },
+  item: MigrationConnector,
+  patch: Partial<MigrationConnector> = {},
+  delaySeconds = 1,
+) {
+  const step = item.step + 1;
+  const queueJobId = await deps.boss.send(
+    jobs.migrationConnector.name,
+    { connectorId: item.id, step },
+    { db: transactionDb(deps.tx), startAfter: delaySeconds },
+  );
+  if (!queueJobId) throw new Error("Could not queue source migration");
+  await deps.tx
+    .update(migrationConnectors)
+    .set({ ...patch, step, queueJobId, updatedAt: new Date() })
+    .where(connectorWhere(item));
+}

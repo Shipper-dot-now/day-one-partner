@@ -48,3 +48,13 @@ export function sourceRecords(
     ];
   }
 }
+
+export function percentageBasisPoints(
+  value: number | string | null | undefined,
+): number | null {
+  const rate = String(value);
+  if (!/^\d+(\.\d{1,2})?$/.test(rate)) return null;
+  const [whole = "0", fraction = ""] = rate.split(".");
+  const points = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"));
+  return points >= 1n && points <= 10000n ? Number(points) : null;
+}
