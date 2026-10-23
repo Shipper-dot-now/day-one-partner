@@ -9,6 +9,7 @@ JSON imports remain under **No API access? Upload exports**.
 ## Connect a source
 
 Connect the same Stripe account first. Its mode determines the import's mode.
+The connection form shows this prerequisite before asking for source credentials.
 The connector generates an account label; FirstPromoter requires its actual
 Account ID as well as its API key. Credentials are encrypted on the server,
 never returned in status responses, and deleted when processing finishes.
@@ -16,7 +17,7 @@ never returned in status responses, and deleted when processing finishes.
 | Source | Credentials and documented behavior |
 | --- | --- |
 | [Rewardful](https://developers.rewardful.com/rest-api/overview) | Company API secret using Basic authentication. Campaigns expose commission, duration, cookie and hold settings. Confirm first/last-click attribution when the API omits it. |
-| [FirstPromoter](https://docs.firstpromoter.com/api-reference-v2/api-admin/authentication) | Bearer API key plus Account ID. Campaign memberships and referral ownership are preserved. Missing reward settings need a matching destination program; missing commission currency or payout evidence blocks automatic balance import. |
+| [FirstPromoter](https://docs.firstpromoter.com/api-reference-v2/api-admin/authentication) | A v2 Bearer API key plus Account ID; key creation requires Super Admin or Admin Plus access. Campaigns, rewards and payout snapshots are read alongside memberships, links and referrals. Missing hold or attribution evidence requires a matching destination program. Known unsupported reward schedules block switching; missing commission currency or payout evidence blocks automatic balance import. |
 | [Tolt](https://docs.tolt.com/api-reference/authentication) | Secret Bearer API key for v2. Groups map to programs. Simple percentage flows copy automatically; overlapping flows, overrides, product limits and other unsupported conditions need review. |
 | [Dub](https://dub.co/docs/api-reference/introduction) | Workspace Bearer API key with read access. Its public API omits reward definitions, so confirm a matching destination program. Keep hosted short links active or arrange redirects before retiring Dub. |
 
@@ -28,6 +29,13 @@ Destination terms are checked again during import. Reconnecting reuses the
 account identity when source programs overlap. A native referrer already
 imported under another account label requires reconciliation before a new
 membership or opening balance is created.
+
+FirstPromoter campaign rewards can depend on payment count, customer age,
+products, billing intervals or multiple reward steps. These configurations
+cannot be replaced with a flat destination rule through manual confirmation.
+Changed reward evidence clears the previous program mapping and requires review.
+Payout snapshots alone do not identify the commissions they contain. The
+connector preserves that evidence without treating unknown balances as payable.
 
 Unpaid amounts use integer minor units, kept separate by currency. Known
 pending amounts become held opening balances, outside payable funds. In-flight
@@ -44,6 +52,12 @@ email addresses do not establish Stripe identity. Existing Stripe subscriptions
 keep billing normally. Owners and admins receive an email after processing,
 including when records still need attention. Failed imports can be retried or
 hidden, and hidden imports can be restored.
+
+The summary separates discovered customers from imported, active, queued and
+pending-review customers. It also identifies commission records excluded from
+known totals because their amount, currency or status is unresolved. Finishing
+the data import does not verify website tracking; the result links to Tracking
+for that remaining step.
 
 The agent button copies instructions for the same MCP workflow. Configure
 source credentials in the MCP process's local environment, not in chat.
@@ -115,7 +129,8 @@ Native Rewardful CSV exports support capitalized headers such as `ID`, `State`,
 `First Name`, `Tokens` and `Links`. Multiple native tokens and links use commas
 inside the CSV cell. FirstPromoter promoter exports support `default_campaign_state`,
 `default_referral_link` and the JSON `all_referral_links` cell. Those links must
-belong to the default campaign and have an unambiguous `ref`, `via`, `fpr` or `deal`
+belong to the default campaign and have an unambiguous `ref`, `via`, `fpr`,
+`fp_ref`, `deal`, `_from`, `_by` or `_go`
 code. Up to 100 original URLs are retained. If the source omits a name, its email
 is used as the initial display name. Select the matching source platform;
 native FirstPromoter and Rewardful layouts identify source mismatches. Separate

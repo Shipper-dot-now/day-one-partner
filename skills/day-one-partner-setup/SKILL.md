@@ -257,6 +257,7 @@ Use `connect_migration_source` to discover Rewardful, FirstPromoter, Tolt or Dub
 Configure the corresponding secret in the MCP process environment:
 `DOP_REWARDFUL_API_KEY`, `DOP_FIRSTPROMOTER_API_KEY`, `DOP_TOLT_API_KEY` or
 `DOP_DUB_API_KEY`. FirstPromoter also needs `DOP_FIRSTPROMOTER_ACCOUNT_ID`.
+Use a FirstPromoter v2 key created by a Super Admin or Admin Plus team member.
 Never request source keys in chat or commit them. An owner/admin session and
 an active Stripe connection are required. The dashboard offers the same flow.
 
@@ -266,6 +267,12 @@ ask the owner to check their source account, then use
 `confirm_migration_attribution`. Use `map_migration_program` only after the owner
 confirms an existing destination program matches source terms unavailable
 through the API. Complex flows and custom reward agreements require review.
+Never map a campaign whose `blockingReasons` list is nonempty. Its source
+reward schedule cannot be represented by the destination program. Changed
+FirstPromoter reward evidence clears an earlier mapping and needs fresh review.
+Distinguish discovered customers from imported, active and pending-review
+customers. Commission records with unresolved money evidence are excluded from
+known totals; an unavailable balance is not a verified zero.
 
 Get explicit approval of the current summary before `switch_migration_source`.
 Confirm old-platform commission processing and payouts have stopped; never
