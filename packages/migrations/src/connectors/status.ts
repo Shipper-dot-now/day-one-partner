@@ -8,6 +8,7 @@ import type { PgBoss } from "@dop/queue";
 import { and, asc, count, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { ConnectorStatus } from "./contracts.ts";
 import { findConnector } from "./store.ts";
+import { connectorReviewCounts } from "./summary-counts.ts";
 
 export async function connectorStatus(
   db: Database,
@@ -66,6 +67,7 @@ export async function connectorStatus(
       customers: total("customer"),
       commissions: total("commission"),
       imported: groups.reduce((n, g) => n + g.imported, 0),
+      ...(await connectorReviewCounts(db, item)),
     },
     totals: amounts,
     issueCount: issueCount?.total ?? 0,
@@ -86,6 +88,7 @@ export async function connectorStatus(
               destinationProgramId: r.destinationId,
               rule: r.data.rule,
               issues: r.issues,
+              blockingReasons: r.data.blockingReasons ?? [],
             },
           ]
         : [],

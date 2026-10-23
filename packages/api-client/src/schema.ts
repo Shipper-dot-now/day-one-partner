@@ -6593,6 +6593,11 @@ export interface components {
         customers: number;
         commissions: number;
         imported: number;
+        importedCustomers: number;
+        activeCustomers: number;
+        queuedCustomers: number;
+        pendingReviewCustomers: number;
+        unverifiedCommissions: number;
       };
       totals: {
         currency: string;
@@ -6627,6 +6632,7 @@ export interface components {
           attribution: "first_click" | "last_click" | null;
         } | null;
         issues: string[];
+        blockingReasons: string[];
       }[];
       /** Format: date-time */
       cutoverAt: string | null;

@@ -34,6 +34,7 @@ export const ConnectorProgram = z.object({
   destinationProgramId: z.uuid().nullable(),
   rule: Rule.nullable(),
   issues: z.array(z.string()),
+  blockingReasons: z.array(z.string()),
 });
 export const ConnectorStatus = z
   .object({
@@ -57,6 +58,11 @@ export const ConnectorStatus = z
       customers: z.number().int(),
       commissions: z.number().int(),
       imported: z.number().int(),
+      importedCustomers: z.number().int(),
+      activeCustomers: z.number().int(),
+      queuedCustomers: z.number().int(),
+      pendingReviewCustomers: z.number().int(),
+      unverifiedCommissions: z.number().int(),
     }),
     totals: z.array(
       z.object({ currency: z.string(), amount: z.string(), held: z.string() }),

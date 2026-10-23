@@ -2555,6 +2555,21 @@
               },
               "imported": {
                 "type": "integer"
+              },
+              "importedCustomers": {
+                "type": "integer"
+              },
+              "activeCustomers": {
+                "type": "integer"
+              },
+              "queuedCustomers": {
+                "type": "integer"
+              },
+              "pendingReviewCustomers": {
+                "type": "integer"
+              },
+              "unverifiedCommissions": {
+                "type": "integer"
               }
             },
             "required": [
@@ -2562,7 +2577,12 @@
               "promoters",
               "customers",
               "commissions",
-              "imported"
+              "imported",
+              "importedCustomers",
+              "activeCustomers",
+              "queuedCustomers",
+              "pendingReviewCustomers",
+              "unverifiedCommissions"
             ]
           },
           "totals": {
@@ -2674,6 +2694,12 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "blockingReasons": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
                 }
               },
               "required": [
@@ -2681,7 +2707,8 @@
                 "name",
                 "destinationProgramId",
                 "rule",
-                "issues"
+                "issues",
+                "blockingReasons"
               ]
             }
           },
