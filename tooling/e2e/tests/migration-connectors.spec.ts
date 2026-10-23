@@ -31,6 +31,9 @@ test("connects a source, reviews copied terms and switches through the real API 
       "",
     );
     await expect(
+      page.getByRole("heading", { name: /Ready to switch/ }),
+    ).toBeVisible({ timeout: 60_000 });
+    await expect(
       page.getByText("1 promoter, 1 customer", { exact: true }),
     ).toBeVisible();
     await expect(page.getByLabel("Source click attribution")).toBeVisible();
@@ -45,7 +48,7 @@ test("connects a source, reviews copied terms and switches through the real API 
       page.getByRole("heading", { name: /Ready to switch/ }),
     ).toBeVisible();
     await expect(
-      page.getByText("$123.45 unpaid", { exact: true }),
+      page.getByText("$123.45 known unpaid commissions", { exact: true }),
     ).toBeVisible();
     await page.screenshot({
       path: info.outputPath("connector-summary.png"),
@@ -83,10 +86,41 @@ test("connects a source, reviews copied terms and switches through the real API 
   }
 });
 
+test("shows the Stripe prerequisite before requesting source credentials", async ({
+  page,
+}, info) => {
+  const workspaceId = await signUpWithWorkspace(page, {
+    email: uniqueEmail("connector-prerequisite"),
+    company: "Migration prerequisite rehearsal",
+  });
+  await page.goto(`/workspaces/${workspaceId}/migrations`);
+  const connectStripe = page.getByRole("link", {
+    name: "Connect Stripe",
+    exact: true,
+  });
+  await expect(connectStripe).toHaveAttribute(
+    "href",
+    `/workspaces/${workspaceId}/settings/stripe`,
+  );
+  await expect(
+    page.getByLabel("API secret", { exact: true }),
+  ).not.toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Connect and review" }),
+  ).not.toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Let your agent do it" }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("connector-prerequisite.png"),
+    fullPage: true,
+  });
+});
+
 async function inspectConnectorForm(page: Page, info: TestInfo) {
   await expect(
     page.getByRole("heading", {
-      name: "Bring your affiliate program with you",
+      name: "Connect your current platform",
     }),
   ).toBeVisible();
   await expect(page.getByLabel("Import account label")).not.toBeVisible();

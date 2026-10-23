@@ -1,10 +1,13 @@
 "use client";
 import { revalidateLogic } from "@tanstack/react-form";
+import Link from "next/link";
 import { z } from "zod";
 import { FormError } from "@/components/form/form-parts";
 import { submitWith } from "@/components/form/submit";
 import { useAppForm } from "@/components/form/use-app-form";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useStripeConnection } from "@/components/workspace/queries";
 import { ConnectorAgent } from "./connector-agent";
 import { useConnectorCreate } from "./connector-queries";
 import { sourceOptions } from "./values";
@@ -30,7 +33,7 @@ const credentials = {
   },
   firstpromoter: {
     label: "API key",
-    help: "In FirstPromoter, open Settings → Integrations → Manage API Keys. Copy the API key and Account ID.",
+    help: "Create a v2 API key in Settings → Integrations → Manage API Keys. You need Super Admin or Admin Plus access. Copy the Account ID shown with the key.",
     url: "https://docs.firstpromoter.com/api-reference-v2/api-admin/authentication",
   },
   tolt: {
@@ -45,6 +48,7 @@ const credentials = {
   },
 };
 export function ConnectorForm({ workspaceId }: { workspaceId: string }) {
+  const stripe = useStripeConnection(workspaceId);
   const mutation = useConnectorCreate(workspaceId);
   const form = useAppForm({
     defaultValues: {
@@ -80,67 +84,93 @@ export function ConnectorForm({ workspaceId }: { workspaceId: string }) {
       aria-label="Connect migration source"
     >
       <div>
-        <h2 className="font-semibold">Bring your affiliate program with you</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Connect your current platform. We’ll find your promoters, customers
-          and unpaid commissions for you to review before switching.
-        </p>
+        <h2 className="font-semibold">Connect your current platform</h2>
       </div>
-      <form.AppForm>
-        <form.Form className="space-y-5" autoComplete="off">
-          <form.AppField name="source">
-            {(field) => (
-              <field.SelectField
-                label="Current platform"
-                options={sourceOptions}
-              />
-            )}
-          </form.AppField>
-          <form.Subscribe selector={(state) => state.values.source}>
-            {(source) => (
-              <>
-                <form.AppField name="apiKey">
-                  {(field) => (
-                    <field.TextField
-                      type="password"
-                      autoComplete="new-password"
-                      label={credentials[source].label}
-                      description={credentials[source].help}
-                    />
-                  )}
-                </form.AppField>
-                {source === "firstpromoter" && (
-                  <form.AppField name="accountId">
+      {stripe.isPending && <Skeleton className="h-16" />}
+      {stripe.isError && (
+        <p className="text-sm text-destructive" role="alert">
+          Couldn’t check your Stripe connection. Reload this page before
+          connecting a source.
+        </p>
+      )}
+      {stripe.data?.connection?.status === "active" && (
+        <p className="text-sm text-muted-foreground">
+          Stripe account {stripe.data.connection.stripeAccountId} ·{" "}
+          {stripe.data.connection.livemode ? "Live mode" : "Test mode"}
+        </p>
+      )}
+      {stripe.data?.connection?.status !== "active" &&
+        !stripe.isPending &&
+        !stripe.isError && (
+          <div className="space-y-2 rounded-lg border p-4">
+            <p className="text-sm">
+              Connect Stripe before importing source records.
+            </p>
+            <Link
+              href={`/workspaces/${workspaceId}/settings/stripe`}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              Connect Stripe
+            </Link>
+          </div>
+        )}
+      <ConnectorAgent />
+      {stripe.data?.connection?.status === "active" && (
+        <form.AppForm>
+          <form.Form className="space-y-5" autoComplete="off">
+            <form.AppField name="source">
+              {(field) => (
+                <field.SelectField
+                  label="Current platform"
+                  options={sourceOptions}
+                />
+              )}
+            </form.AppField>
+            <form.Subscribe selector={(state) => state.values.source}>
+              {(source) => (
+                <>
+                  <form.AppField name="apiKey">
                     {(field) => (
                       <field.TextField
-                        label="FirstPromoter Account ID"
-                        autoComplete="off"
+                        type="password"
+                        autoComplete="new-password"
+                        label={credentials[source].label}
+                        description={credentials[source].help}
                       />
                     )}
                   </form.AppField>
-                )}
-                <a
-                  href={credentials[source].url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-sm underline underline-offset-4"
-                >
-                  Where to find credentials
-                </a>
-              </>
-            )}
-          </form.Subscribe>
-          <FormError error={mutation.error} />
-          <p className="text-xs text-muted-foreground">
-            Credentials are encrypted on the server and deleted after
-            processing. Connecting only reads your source account.
-          </p>
-          <Button type="submit" disabled={mutation.isPending}>
-            {mutation.isPending ? "Connecting…" : "Connect and review"}
-          </Button>
-        </form.Form>
-      </form.AppForm>
-      <ConnectorAgent />
+                  {source === "firstpromoter" && (
+                    <form.AppField name="accountId">
+                      {(field) => (
+                        <field.TextField
+                          label="FirstPromoter Account ID"
+                          autoComplete="off"
+                        />
+                      )}
+                    </form.AppField>
+                  )}
+                  <a
+                    href={credentials[source].url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-sm underline underline-offset-4"
+                  >
+                    Where to find credentials
+                  </a>
+                </>
+              )}
+            </form.Subscribe>
+            <FormError error={mutation.error} />
+            <p className="text-xs text-muted-foreground">
+              Credentials are encrypted on the server and deleted after
+              processing. Connecting only reads your source account.
+            </p>
+            <Button type="submit" disabled={mutation.isPending}>
+              {mutation.isPending ? "Connecting…" : "Connect and review"}
+            </Button>
+          </form.Form>
+        </form.AppForm>
+      )}
     </section>
   );
 }

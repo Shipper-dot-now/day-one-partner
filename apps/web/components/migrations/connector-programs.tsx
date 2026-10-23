@@ -34,26 +34,48 @@ export function ConnectorPrograms({
         These rules need your confirmation before we can import. Compare the
         original source terms with an existing Day One Partner program.
       </p>
-      {missing.map((program) =>
-        program.rule?.attribution === null ? (
-          <ConnectorTermsForm
-            key={program.id}
-            workspaceId={workspaceId}
-            connectorId={connector.id}
-            program={program}
-          />
-        ) : (
-          <ProgramMapping
-            key={program.id}
-            workspaceId={workspaceId}
-            connectorId={connector.id}
-            source={program}
-            programs={programs}
-          />
-        ),
-      )}
+      {missing.map((program) => (
+        <ProgramReview
+          key={program.id}
+          workspaceId={workspaceId}
+          connectorId={connector.id}
+          source={program}
+          programs={programs}
+        />
+      ))}
     </div>
   );
+}
+function ProgramReview(props: {
+  workspaceId: string;
+  connectorId: string;
+  source: Connector["programs"][number];
+  programs: Schemas["Program"][];
+}) {
+  const { source, workspaceId, connectorId } = props;
+  if (source.blockingReasons.length)
+    return (
+      <section className="space-y-3 rounded-lg border p-4">
+        <h4 className="text-sm font-medium">{source.name}</h4>
+        <p className="text-sm">
+          This campaign cannot be switched with its current reward terms.
+        </p>
+        {source.blockingReasons.map((reason) => (
+          <p key={reason} className="text-sm">
+            {reason}
+          </p>
+        ))}
+      </section>
+    );
+  if (source.rule?.attribution === null)
+    return (
+      <ConnectorTermsForm
+        workspaceId={workspaceId}
+        connectorId={connectorId}
+        program={source}
+      />
+    );
+  return <ProgramMapping {...props} />;
 }
 function ProgramMapping({
   workspaceId,

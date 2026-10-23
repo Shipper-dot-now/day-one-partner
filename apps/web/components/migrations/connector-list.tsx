@@ -134,12 +134,25 @@ function ConnectorCard({
           </p>
         </details>
       )}
-      {item.status === "completed" && (
-        <p className="text-sm">
-          Verify your tracking script and a referred Stripe payment before
-          retiring the old integration. Existing subscriptions keep their
-          billing schedule.
-        </p>
+      {["completed", "attention"].includes(item.status) && (
+        <div className="space-y-2 text-sm">
+          <p>
+            Import processing has finished. Tracking has not been verified. Set
+            it up and test a referred payment on the{" "}
+            <a
+              href={`/workspaces/${workspaceId}/tracking`}
+              className="underline underline-offset-4"
+            >
+              Tracking page
+            </a>{" "}
+            before retiring the old integration. Existing subscriptions keep
+            their billing schedule.
+          </p>
+          <p className="text-muted-foreground">
+            Workspace owners and admins will receive an email when processing
+            finishes.
+          </p>
+        </div>
       )}
       <ConnectorControls workspaceId={workspaceId} item={item} />
     </section>
@@ -155,12 +168,25 @@ function ConnectorSummary({ item }: { item: Connector }) {
       </p>
       {item.totals.map((total) => (
         <p key={total.currency} className="text-sm">
-          {formatMoney(total)} unpaid
+          {formatMoney(total)} known unpaid commissions
           {BigInt(total.held) > 0n
             ? `, plus ${formatMoney({ amount: total.held, currency: total.currency })} held for review`
             : ""}
         </p>
       ))}
+      <p className="text-sm">
+        {item.counts.importedCustomers.toLocaleString()} customers imported:{" "}
+        {item.counts.activeCustomers.toLocaleString()} active,{" "}
+        {item.counts.queuedCustomers.toLocaleString()} queued,{" "}
+        {item.counts.pendingReviewCustomers.toLocaleString()} need review
+      </p>
+      {item.counts.unverifiedCommissions > 0 && (
+        <p className="text-sm text-muted-foreground">
+          {item.counts.unverifiedCommissions.toLocaleString()} commission
+          records have an unknown amount, currency or status and are not
+          included in the known totals.
+        </p>
+      )}
       {working && (
         <p className="text-sm text-muted-foreground">
           {item.counts.imported.toLocaleString()} records processed. Work
