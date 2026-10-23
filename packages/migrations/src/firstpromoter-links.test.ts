@@ -60,4 +60,18 @@ describe("FirstPromoter referral links", () => {
       }),
     ).toThrow("one unambiguous supported referral code");
   });
+
+  it("uses the default campaign parameter on additional links with unrelated query values", () => {
+    const url = "https://merchant.example/pricing?ref=unrelated&deal=ada";
+    expect(
+      firstPromoterLinks({
+        default_campaign: "main",
+        default_referral_link: "https://merchant.example/?deal=ada",
+        all_referral_links: JSON.stringify([{ campaign: "main", url }]),
+      }),
+    ).toEqual({
+      urls: ["https://merchant.example/?deal=ada", url],
+      codes: ["ada"],
+    });
+  });
 });
