@@ -10,6 +10,7 @@ import type { z } from "zod";
 import { MigrationConflict } from "../records.ts";
 import type { ConnectorCreate, ConnectorProgramMapping } from "./contracts.ts";
 import { destinationFingerprint } from "./destination.ts";
+import { requireSupportedPrograms } from "./program-support.ts";
 import { sourceAdapter } from "./registry.ts";
 import { connectorStatus } from "./status.ts";
 import {
@@ -98,6 +99,7 @@ export async function switchConnector(
         "Review this connection's current summary before switching.",
       );
     await checkAuthority(tx, { ...item, approvedByUserId: scope.userId });
+    await requireSupportedPrograms(tx, item);
     const missing = await tx
       .select({ id: migrationConnectorRecords.id })
       .from(migrationConnectorRecords)
@@ -141,6 +143,7 @@ export async function mapConnectorProgram(
       throw new MigrationConflict(
         "Wait for source discovery to finish before confirming terms.",
       );
+    await requireSupportedPrograms(tx, item, input.sourceProgramId);
     const [program] = await tx
       .select()
       .from(programs)

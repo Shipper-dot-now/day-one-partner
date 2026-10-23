@@ -37,6 +37,13 @@ export async function stageSourceRecord(
   const changed = prior && prior.sourceFingerprint !== sourceFingerprint;
   if (
     data.kind === "program" &&
+    prior?.data.kind === "program" &&
+    prior.data.termsFingerprint &&
+    !changed
+  )
+    data = { ...data, termsFingerprint: prior.data.termsFingerprint };
+  if (
+    data.kind === "program" &&
     data.rule &&
     prior?.confirmedAttribution &&
     !changed

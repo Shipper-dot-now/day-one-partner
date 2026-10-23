@@ -23,6 +23,8 @@ export type SourceProgram = {
   original?: MigrationRawRow;
   rule: SourceRule | null;
   issues: string[];
+  blockingReasons?: string[];
+  termsFingerprint?: string;
 };
 export type SourcePromoter = {
   kind: "promoter";

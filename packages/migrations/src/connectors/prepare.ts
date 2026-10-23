@@ -9,6 +9,7 @@ import {
 import type { PgBoss } from "@dop/queue";
 import { and, asc, eq, gt } from "drizzle-orm";
 import { fingerprint } from "../records.ts";
+import { deriveFirstpromoterProgram } from "./firstpromoter-programs.ts";
 import {
   checkAuthority,
   connectorWhere,
@@ -90,12 +91,20 @@ async function hashRows(
   let hash = initial;
   for (const row of rows) {
     if (row.data.kind === "program") {
+      const previousTerms = row.data.termsFingerprint;
       row.data = await deriveToltProgram(tx, item, row.data);
+      row.data = await deriveFirstpromoterProgram(tx, item, row.data);
+      if (row.data.termsFingerprint !== previousTerms) {
+        row.destinationId = null;
+        row.destinationFingerprint = null;
+      }
       await tx
         .update(migrationConnectorRecords)
         .set({
           data: row.data,
           issues: row.destinationId ? [] : row.data.issues,
+          destinationId: row.destinationId,
+          destinationFingerprint: row.destinationFingerprint,
         })
         .where(eq(migrationConnectorRecords.id, row.id));
     }

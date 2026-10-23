@@ -11,6 +11,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { fingerprint, MigrationConflict } from "../records.ts";
 import { destinationFingerprint } from "./destination.ts";
+import { requireSupportedProgram } from "./program-support.ts";
 
 const ruleSchema = z.object({
   commissionType: z.enum(["percentage", "flat"]),
@@ -57,6 +58,7 @@ export async function importSourceProgram(
   row: MigrationConnectorRecord,
 ) {
   if (row.data.kind !== "program") return;
+  requireSupportedProgram(row.data);
   if (!item.sourceAccount)
     throw new MigrationConflict("Source account identity is unavailable.");
   const key = and(
