@@ -28,6 +28,7 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
+import { FinishSetup } from "./finish-setup";
 import { UserMenu } from "./user-menu";
 import { WorkspaceSwitcher } from "./workspace-switcher";
 
@@ -91,6 +92,7 @@ export function AppSidebar({ workspaceId }: { workspaceId: string }) {
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter>
+        <FinishSetup workspaceId={workspaceId} />
         <UserMenu />
       </SidebarFooter>
       <SidebarRail />

@@ -89,8 +89,9 @@ export function PayoutDetailsCard() {
           <h2>Where to pay you</h2>
         </CardTitle>
         <CardDescription>
-          Every company you promote pays you here. Payouts already on their way
-          keep the details they were made with.
+          No rush: add these any time before your first payout. Every company
+          you promote pays you here, and payouts already on their way keep the
+          details they were made with.
         </CardDescription>
       </CardHeader>
       <CardContent>
