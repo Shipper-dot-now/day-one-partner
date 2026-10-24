@@ -2,80 +2,87 @@
 
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import Link from "next/link";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { useSetupCheck, useStripeConnection, useWorkspace } from "./queries";
+import { type SetupStep, useSetupSteps } from "./setup-steps";
 
-type Step = { title: string; description: string; href: string; done: boolean };
-
-function StepRow({ step, number }: { step: Step; number: number }) {
+function StepRow({
+  step,
+  number,
+  onSkip,
+  onUndo,
+}: {
+  step: SetupStep;
+  number: number;
+  onSkip: () => void;
+  onUndo: () => void;
+}) {
+  const settled = step.done || step.skipped;
   return (
-    <Link
-      href={step.href}
-      className="group flex items-center gap-4 rounded-lg p-4 transition-colors hover:bg-muted/60"
-    >
-      <span
-        className={cn(
-          "flex size-9 shrink-0 items-center justify-center rounded-full font-semibold text-sm tabular-nums",
-          step.done
-            ? "bg-primary text-primary-foreground"
-            : "bg-muted text-foreground",
-        )}
+    <li className="flex items-center gap-2 pr-2">
+      <Link
+        href={step.href}
+        className="group flex min-w-0 flex-1 items-center gap-4 rounded-lg p-4 transition-colors hover:bg-muted/60"
       >
-        {step.done ? <CheckIcon className="size-4" /> : number}
-      </span>
-      <span className="flex-1 space-y-0.5">
         <span
           className={cn(
-            "block font-medium",
-            step.done && "text-muted-foreground line-through",
+            "flex size-9 shrink-0 items-center justify-center rounded-full font-semibold text-sm tabular-nums",
+            step.done
+              ? "bg-primary text-primary-foreground"
+              : "bg-muted text-foreground",
           )}
         >
-          {step.title}
+          {step.done ? <CheckIcon className="size-4" /> : number}
         </span>
-        <span className="block text-muted-foreground text-sm">
-          {step.description}
+        <span className="min-w-0 flex-1 space-y-0.5">
+          <span
+            className={cn(
+              "block font-medium",
+              settled && "text-muted-foreground",
+              step.done && "line-through",
+            )}
+          >
+            {step.title}
+          </span>
+          <span className="block text-muted-foreground text-sm">
+            {step.description}
+          </span>
         </span>
-      </span>
-      <ChevronRightIcon className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-    </Link>
+        {step.skipped && <Badge variant="secondary">Skipped</Badge>}
+        <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+      </Link>
+      {!step.done &&
+        (step.skipped ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={`Undo skipping ${step.title}`}
+            onClick={onUndo}
+          >
+            Undo
+          </Button>
+        ) : (
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={`Skip ${step.title}`}
+            onClick={onSkip}
+          >
+            Skip
+          </Button>
+        ))}
+    </li>
   );
 }
 
-/** The three things a company does before launching its program. */
+/** Sign-up to first tracked sale, in five steps people can skip. */
 export function SetupChecklist({ workspaceId }: { workspaceId: string }) {
-  const connection = useStripeConnection(workspaceId).data?.connection;
-  const { data: workspace } = useWorkspace(workspaceId);
-  const tracking = useSetupCheck(workspaceId).data?.checks.find(
-    (check) => check.id === "tracking_script",
-  );
-  const base = `/workspaces/${workspaceId}`;
-  const teamInvited =
-    (workspace?.members.length ?? 0) > 1 ||
-    (workspace?.invitations.some((i) => i.status === "pending") ?? false);
-
-  const steps: Step[] = [
-    {
-      title: "Connect Stripe",
-      description: "So every sale and refund is tracked automatically.",
-      href: `${base}/settings/stripe`,
-      done: connection?.status === "active",
-    },
-    {
-      title: "Add the tracking script to your site",
-      description:
-        "One line in your site's <head> remembers who referred each visitor.",
-      href: `${base}/tracking`,
-      done: tracking !== undefined && tracking.status !== "fail",
-    },
-    {
-      title: "Invite your team",
-      description: "Bring in teammates to manage the program with you.",
-      href: `${base}/team`,
-      done: teamInvited,
-    },
-  ];
-  const completed = steps.filter((step) => step.done).length;
+  const setup = useSetupSteps(workspaceId);
+  if (setup.loading) return <Skeleton className="h-96 w-full" />;
+  const { steps, done } = setup;
 
   return (
     <Card>
@@ -83,22 +90,36 @@ export function SetupChecklist({ workspaceId }: { workspaceId: string }) {
         <div className="space-y-2 px-4 pt-2">
           <p className="text-muted-foreground text-sm">
             <span className="font-semibold text-2xl text-foreground tabular-nums tracking-tight">
-              {completed}/{steps.length}
+              {done}/{steps.length}
             </span>{" "}
             done
+            {setup.complete && done < steps.length && " · the rest skipped"}
           </p>
-          <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+          <div
+            className="h-1.5 overflow-hidden rounded-full bg-muted"
+            role="progressbar"
+            aria-label="Setup progress"
+            aria-valuemin={0}
+            aria-valuemax={steps.length}
+            aria-valuenow={done}
+          >
             <div
               className="h-full rounded-full bg-primary transition-all"
-              style={{ width: `${(completed / steps.length) * 100}%` }}
+              style={{ width: `${(done / steps.length) * 100}%` }}
             />
           </div>
         </div>
-        <div className="divide-y">
+        <ol className="divide-y">
           {steps.map((step, index) => (
-            <StepRow key={step.title} step={step} number={index + 1} />
+            <StepRow
+              key={step.id}
+              step={step}
+              number={index + 1}
+              onSkip={() => setup.skip(step.id)}
+              onUndo={() => setup.unskip(step.id)}
+            />
           ))}
-        </div>
+        </ol>
       </CardContent>
     </Card>
   );

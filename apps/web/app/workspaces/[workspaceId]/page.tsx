@@ -11,7 +11,7 @@ export default function OverviewPage() {
     <>
       <PageHeader
         title="Get your program ready"
-        description="Three steps before your first affiliate can start earning. Affiliates, commissions and payouts arrive next."
+        description="Five steps to your first tracked sale. Skip any of them and come back whenever you like."
       />
       <div className="flex flex-col gap-6">
         <SetupChecklist workspaceId={workspaceId} />

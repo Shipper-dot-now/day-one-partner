@@ -2,7 +2,6 @@
 
 import { ChevronsUpDownIcon, LogOutIcon, UserRoundIcon } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -19,6 +18,7 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { authClient } from "@/lib/auth-client";
+import { signOut } from "@/lib/sign-out";
 import { ThemeMenu } from "./theme-menu";
 
 const initials = (name: string) =>
@@ -31,14 +31,8 @@ const initials = (name: string) =>
 
 export function UserMenu() {
   const { data: session } = authClient.useSession();
-  const router = useRouter();
   if (!session) return null;
   const { name, email } = session.user;
-
-  async function signOut() {
-    await authClient.signOut();
-    router.replace("/sign-in");
-  }
 
   return (
     <SidebarMenu>
