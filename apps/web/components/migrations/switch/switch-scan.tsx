@@ -82,7 +82,7 @@ function Found({ connector }: { connector: Connector }) {
       We found {connector.counts.promoters.toLocaleString()}{" "}
       {connector.counts.promoters === 1 ? "affiliate" : "affiliates"},{" "}
       {connector.counts.customers.toLocaleString()}{" "}
-      {connector.counts.customers === 1 ? "customer" : "customers"}
+      {connector.counts.customers === 1 ? "referral" : "referrals"}
     </>
   );
 }
@@ -92,10 +92,7 @@ function Counts({ connector }: { connector: Connector }) {
     <div role="status" aria-live="polite">
       <dl className="grid grid-cols-1 divide-y rounded-xl border bg-card sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         <Count label="Affiliates" value={connector.counts.promoters} />
-        <Count
-          label="Customers they referred"
-          value={connector.counts.customers}
-        />
+        <Count label="Referrals" value={connector.counts.customers} />
         <div className="min-w-0 px-4 py-3">
           <dt className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
             Owed to affiliates

@@ -42,7 +42,7 @@ test("connects a source, reviews copied terms and switches through the real API 
         .getByLabel("Source click attribution"),
     ).not.toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "We found 1 affiliate, 1 customer" }),
+      page.getByRole("heading", { name: "We found 1 affiliate, 1 referral" }),
     ).toBeVisible();
     await expect(
       page.getByText("$123.45 known unpaid commissions.", { exact: true }),
@@ -173,7 +173,7 @@ async function pasteSourceKey(page: Page) {
   await sourceKey.focus();
   await page.keyboard.press("ControlOrMeta+V");
   await expect(
-    page.getByRole("heading", { name: "We found 1 affiliate, 1 customer" }),
+    page.getByRole("heading", { name: "We found 1 affiliate, 1 referral" }),
   ).toBeVisible({ timeout: 60_000 });
   await expect(sourceKey).not.toBeVisible();
   await expect(

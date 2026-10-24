@@ -66,7 +66,7 @@ export function SwitchDone({
               <dt>Source records found</dt>
               <dd>
                 {connector.counts.promoters.toLocaleString()} affiliates ·{" "}
-                {connector.counts.customers.toLocaleString()} customers
+                {connector.counts.customers.toLocaleString()} referrals
               </dd>
             </div>
           </dl>
