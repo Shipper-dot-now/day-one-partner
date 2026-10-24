@@ -3,7 +3,7 @@ import { firstPromoterLinks } from "../firstpromoter-links.ts";
 import { normalizeSourceCustomer } from "../source-customers.ts";
 import { firstpromoterCommissions } from "./provider-firstpromoter-commissions.ts";
 import { firstpromoterLinkPage } from "./provider-firstpromoter-links.ts";
-import { firstpromoterMetadataRecords } from "./provider-firstpromoter-metadata.ts";
+import { firstpromoterMetadataPage } from "./provider-firstpromoter-metadata.ts";
 import {
   optionalDate,
   safeSourceRows,
@@ -100,13 +100,8 @@ function promoters(body: unknown): SourceRecord[] {
 async function readPage({ task, request }: SourcePageInput) {
   if (task.resource === "links")
     return firstpromoterLinkPage({ task, request });
-  if (["campaigns", "rewards", "payouts"].includes(task.resource)) {
-    const { body } = await request(`/${task.resource}`);
-    return {
-      records: firstpromoterMetadataRecords(task.resource, body),
-      next: null,
-    };
-  }
+  if (["campaigns", "rewards", "payouts"].includes(task.resource))
+    return firstpromoterMetadataPage({ task, request });
   const { body } = await request(`/${task.resource}`, {
     page: task.cursor ?? "1",
     per_page: "50",

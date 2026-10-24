@@ -1,7 +1,47 @@
 import type { MigrationRawRow, SourceProgram } from "@dop/db";
 import { z } from "zod";
+import { MigrationConflict } from "../records.ts";
 import { safeSourceRows, sourceId, sourceRecords } from "./provider-shared.ts";
-import type { SourceRecord } from "./types.ts";
+import type { SourcePageInput, SourceRecord, SourceTask } from "./types.ts";
+
+export async function firstpromoterMetadataPage({
+  task,
+  request,
+}: SourcePageInput) {
+  const paginated = task.resource !== "rewards";
+  const { body, headers } = await request(
+    `/${task.resource}`,
+    paginated ? { page: task.cursor ?? "1", per_page: "50" } : undefined,
+  );
+  return {
+    records: firstpromoterMetadataRecords(task.resource, body),
+    next: paginated
+      ? nextMetadataTask(task, headers, safeSourceRows(body).length)
+      : null,
+  };
+}
+
+function nextMetadataTask(task: SourceTask, headers: Headers, length: number) {
+  const link = headers.get("link");
+  const nextLink = link?.match(/<([^>]+)>;\s*rel="?next"?/);
+  if (nextLink?.[1]) {
+    const cursor = URL.parse(
+      nextLink[1],
+      "https://api.firstpromoter.com",
+    )?.searchParams.get("page");
+    if (
+      !cursor ||
+      !/^[1-9]\d*$/.test(cursor) ||
+      BigInt(cursor) <= BigInt(task.cursor ?? "1")
+    )
+      throw new MigrationConflict(
+        "The source API repeated its pagination cursor. Check the source account or use exports.",
+      );
+    return { ...task, cursor };
+  }
+  if (link !== null || !length) return null;
+  return { ...task, cursor: String(BigInt(task.cursor ?? "1") + 1n) };
+}
 
 const campaign = z.object({
   id: sourceId,

@@ -23,7 +23,7 @@ it("imports campaign destination and cookie metadata without inventing rules", a
       },
     ]),
   });
-  expect(page.next).toBeNull();
+  expect(page.next).toMatchObject({ resource: "campaigns", cursor: "2" });
   expect(page.records[0]).toMatchObject({
     kind: "program",
     id: "8",
