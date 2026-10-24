@@ -48,6 +48,7 @@ const app = createApp({
   stateSigner: createStateSigner(UNUSED_SECRET),
   cipher,
   hashIp: createIpHasher(UNUSED_SECRET),
+  credentialCipher: createTokenCipher(Buffer.alloc(32).toString("base64")),
   urls: { web: "http://localhost:3000" },
   stripe: {
     client: createStripeClient("sk_test_openapi_generation_only"),

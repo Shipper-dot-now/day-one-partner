@@ -3,6 +3,18 @@ export { createDb } from "./client.ts";
 export { statusSql } from "./commission-status-sql.ts";
 export { isUniqueViolation } from "./errors.ts";
 export { type Balance, ledgerBalances } from "./ledger-balances.ts";
+export type {
+  MigrationBalanceData,
+  MigrationConfiguration,
+  MigrationCustomerData,
+  MigrationJsonValue,
+  MigrationKind,
+  MigrationProgressSummary,
+  MigrationPromoterData,
+  MigrationRawRow,
+  MigrationRowData,
+  MigrationSource,
+} from "./migration-types.ts";
 export { lockWorkspaceMoney } from "./money-lock.ts";
 export { isReady, type Payable, payables } from "./payables.ts";
 export { createDatabaseProbe } from "./probe.ts";
@@ -15,6 +27,7 @@ export {
   type ReferralCode,
   referralCodes,
 } from "./schema/affiliates.ts";
+export { AI_PROVIDERS, aiCredentials } from "./schema/ai-credentials.ts";
 export {
   invitation,
   member,
@@ -47,6 +60,20 @@ export {
 } from "./schema/embed.ts";
 export { type ProviderEvent, providerEvents } from "./schema/events.ts";
 export { authTables, schema } from "./schema/index.ts";
+export {
+  type MigrationImport,
+  type MigrationImportRow,
+  migrationImportKeys,
+  migrationImportRows,
+  migrationImports,
+} from "./schema/migration-imports.ts";
+export {
+  type MigrationUpload,
+  migrationUploadChunks,
+  migrationUploadRows,
+  migrationUploads,
+} from "./schema/migration-uploads.ts";
+export { migrationRecords, migrationRuns } from "./schema/migrations.ts";
 export {
   PAYOUT_METHODS,
   type Payout,

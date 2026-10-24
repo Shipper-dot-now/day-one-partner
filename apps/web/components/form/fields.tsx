@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { type ComponentProps, useId } from "react";
 import {
   Field,
@@ -102,24 +103,30 @@ export function SelectField<T extends string>({
   return (
     <Field data-invalid={invalid} className={className}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <select
-        id={id}
-        name={field.name}
-        value={field.state.value}
-        onChange={(event) => {
-          const option = options.find((o) => o.value === event.target.value);
-          if (option) field.handleChange(option.value);
-        }}
-        onBlur={field.handleBlur}
-        aria-invalid={invalid}
-        className="h-8 rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive"
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+      <div className="relative min-w-0">
+        <select
+          id={id}
+          name={field.name}
+          value={field.state.value}
+          onChange={(event) => {
+            const option = options.find((o) => o.value === event.target.value);
+            if (option) field.handleChange(option.value);
+          }}
+          onBlur={field.handleBlur}
+          aria-invalid={invalid}
+          className="h-8 w-full min-w-0 appearance-none rounded-lg border border-input bg-background pl-2.5 pr-9 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive"
+        >
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden="true"
+        />
+      </div>
       {description && <FieldDescription>{description}</FieldDescription>}
       {invalid && <FieldError errors={errors} />}
     </Field>

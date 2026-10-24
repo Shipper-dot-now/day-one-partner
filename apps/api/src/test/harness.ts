@@ -90,6 +90,7 @@ export async function createTestApp(
     stateSigner: createStateSigner(SECRET),
     cipher,
     hashIp: createIpHasher(SECRET),
+    credentialCipher: cipher,
     urls: { web: WEB_URL },
     stripe: {
       client: options.ourStripe ?? createStripeClient("sk_test_harness"),

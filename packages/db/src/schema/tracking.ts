@@ -3,6 +3,7 @@ import {
   boolean,
   check,
   index,
+  integer,
   pgTable,
   text,
   timestamp,
@@ -84,6 +85,7 @@ export const referrals = pgTable(
         "checkout",
         "customer_metadata",
         "subscription_metadata",
+        "import",
         "promotion_code",
       ],
     }).notNull(),
@@ -94,6 +96,9 @@ export const referrals = pgTable(
     providerEventId: uuid().references(() => providerEvents.id, {
       onDelete: "set null",
     }),
+    importedCutoverAt: timestamp({ withTimezone: true }),
+    importedFirstPaidAt: timestamp({ withTimezone: true }),
+    importedCommissioned: integer().notNull().default(0),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

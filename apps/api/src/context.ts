@@ -24,6 +24,7 @@ export type AppDeps = {
   cipher: TokenCipher;
   /** Keyed hash for visitors' IPs; see createIpHasher in @dop/core. */
   hashIp: (ip: string) => string;
+  credentialCipher: TokenCipher;
   urls: { web: string };
   stripe: {
     client: Stripe;

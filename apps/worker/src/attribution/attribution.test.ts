@@ -1,5 +1,5 @@
 import { createIpHasher } from "@dop/core";
-import { createDb, providerEvents, referrals } from "@dop/db";
+import { createDb, providerEvents, referralCodes, referrals } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { createLogger } from "@dop/logger";
 import { revokeConnection } from "@dop/stripe";
@@ -75,16 +75,25 @@ describe("crediting sales to affiliates", () => {
     ]);
   });
 
-  it("accepts the bare code when the script couldn't record a click", async () => {
-    const { affiliate } = await seedProgram(db);
-    await process(
-      "checkout.session.completed",
-      checkout({ client_reference_id: "ADA" }),
-    );
-    expect(await db.select().from(referrals)).toEqual([
-      expect.objectContaining({ affiliateId: affiliate.id, clickId: null }),
-    ]);
-  });
+  it.each(["ADA", "A", "-ADA", "_ADA"])(
+    "accepts registered fallback code %s when the script couldn't record a click",
+    async (code) => {
+      const { affiliate, workspaceId } = await seedProgram(db);
+      if (code !== "ADA")
+        await db.insert(referralCodes).values({
+          workspaceId,
+          affiliateId: affiliate.id,
+          code: code.toLowerCase(),
+        });
+      await process(
+        "checkout.session.completed",
+        checkout({ client_reference_id: code }),
+      );
+      expect(await db.select().from(referrals)).toEqual([
+        expect.objectContaining({ affiliateId: affiliate.id, clickId: null }),
+      ]);
+    },
+  );
 
   it("credits customers the company tagged with metadata", async () => {
     const { click } = await seedProgram(db);

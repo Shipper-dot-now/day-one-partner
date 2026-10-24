@@ -35,6 +35,7 @@ type BrowserOptions = {
   links?: string[];
   stripeElements?: number;
   dataKey?: string;
+  dataReferralParam?: string;
   loading?: boolean;
   /** Answers the click request; absent means the page can't reach us. */
   fetch?: (url: string, init: RequestInit) => Promise<Response>;
@@ -63,6 +64,8 @@ export function browser(url: string, options: BrowserOptions = {}) {
   const scriptTag = new FakeElement();
   scriptTag.src = "https://dash.example/t.js";
   if (dataKey) scriptTag.setAttribute("data-key", dataKey);
+  if (options.dataReferralParam)
+    scriptTag.setAttribute("data-referral-param", options.dataReferralParam);
   const domListeners: (() => void)[] = [];
   const events: CustomEvent[] = [];
 

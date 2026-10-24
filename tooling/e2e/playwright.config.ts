@@ -46,6 +46,14 @@ export default defineConfig({
       stdout: "pipe",
     },
     {
+      name: "migration-worker",
+      command: "node migration-worker.ts",
+      env: apiEnv,
+      url: "http://127.0.0.1:3202",
+      reuseExistingServer: !CI,
+      stdout: "pipe",
+    },
+    {
       // CI tests the production build (built with API_INTERNAL_URL pointing
       // here); locally a dev server saves a build per run.
       name: "web",

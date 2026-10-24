@@ -13,6 +13,12 @@ export function normalizeReferralCode(input: string): string | null {
   return CODE.test(code) ? code : null;
 }
 
+/** Legacy source codes may be one character or start with a hyphen/underscore. */
+export function normalizeTrackingCode(input: string): string | null {
+  const code = input.trim().toLowerCase();
+  return /^[a-z0-9_-]{1,32}$/.test(code) ? code : null;
+}
+
 /** A readable first suggestion from the affiliate's name, e.g. "ada-lovelace". */
 export function suggestReferralCode(name: string): string {
   const base = slugify(name, 24);

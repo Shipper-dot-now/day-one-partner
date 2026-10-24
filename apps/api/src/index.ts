@@ -57,6 +57,7 @@ const app = createApp({
   stateSigner: createStateSigner(env.BETTER_AUTH_SECRET),
   cipher,
   hashIp: createIpHasher(env.TOKEN_ENCRYPTION_KEY),
+  credentialCipher: createTokenCipher(env.TOKEN_ENCRYPTION_KEY),
   urls: { web: env.WEB_URL },
   stripe: {
     client: createStripeClient(env.STRIPE_SECRET_KEY),

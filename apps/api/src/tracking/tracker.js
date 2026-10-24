@@ -21,7 +21,7 @@
 // private to the script, which browsers load as a classic script.
 {
   const STORAGE_KEY = "dop_ref";
-  const PARAMS = ["ref", "via"];
+  const PARAMS = ["ref", "via", "fpr", "deal"];
   // Used only when the click can't be recorded; the program decides otherwise.
   const FALLBACK_LIFETIME_MS = 60 * 24 * 60 * 60 * 1000;
   const CLICK_TIMEOUT_MS = 3000;
@@ -34,7 +34,10 @@
   /** The affiliate code in the page's ?ref= or ?via=, if any. */
   const readParam = () => {
     const query = new URLSearchParams(window.location.search);
-    for (const name of PARAMS) {
+    const preferred = document.currentScript?.getAttribute(
+      "data-referral-param",
+    );
+    for (const name of preferred ? [preferred, "via"] : PARAMS) {
       const value = query.get(name);
       if (value && VALID_CODE.test(value)) return value;
     }

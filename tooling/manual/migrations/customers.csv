@@ -1,0 +1,2 @@
+id,promoter_id,stripe_customer_id,referred_at,first_paid_at,commissioned_payments
+manual_customer_1,manual_partner_1,cus_migrationdemo,2025-01-01T00:00:00Z,2025-02-01T00:00:00Z,2

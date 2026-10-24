@@ -37,6 +37,7 @@ type NavItem = { title: string; path: string; icon: LucideIcon };
 const setup: NavItem[] = [
   { title: "Overview", path: "", icon: HouseIcon },
   { title: "Stripe", path: "/settings/stripe", icon: CreditCardIcon },
+  { title: "Import", path: "/migrations", icon: UsersRoundIcon },
   { title: "Tracking", path: "/tracking", icon: CodeIcon },
   { title: "Team", path: "/team", icon: UsersIcon },
   { title: "Billing", path: "/settings/billing", icon: WalletIcon },

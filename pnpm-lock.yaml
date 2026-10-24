@@ -139,6 +139,9 @@ importers:
       '@dop/logger':
         specifier: workspace:*
         version: link:../../packages/logger
+      '@dop/migrations':
+        specifier: workspace:*
+        version: link:../../packages/migrations
       '@dop/queue':
         specifier: workspace:*
         version: link:../../packages/queue
@@ -154,6 +157,9 @@ importers:
       better-auth:
         specifier: ^1.7.10
         version: 1.7.10(@opentelemetry/api@1.9.1)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.9.1)(kysely@0.29.6)(pg@8.23.1)(postgres@3.4.9))(next@16.4.0(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@24.19.2)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(pg@8.23.1)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(vitest@5.0.4(@opentelemetry/api@1.9.1)(@types/node@24.19.2)(vite@8.3.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))
+      csv-parse:
+        specifier: ^7.0.3
+        version: 7.0.3
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@opentelemetry/api@1.9.1)(kysely@0.29.6)(pg@8.23.1)(postgres@3.4.9)
@@ -298,6 +304,9 @@ importers:
       '@dop/logger':
         specifier: workspace:*
         version: link:../../packages/logger
+      '@dop/migrations':
+        specifier: workspace:*
+        version: link:../../packages/migrations
       '@dop/queue':
         specifier: workspace:*
         version: link:../../packages/queue
@@ -372,6 +381,37 @@ importers:
         specifier: ^10.4.0
         version: 10.4.0
 
+  packages/migrations:
+    dependencies:
+      '@dop/core':
+        specifier: workspace:*
+        version: link:../core
+      '@dop/db':
+        specifier: workspace:*
+        version: link:../db
+      '@dop/queue':
+        specifier: workspace:*
+        version: link:../queue
+      '@hono/zod-openapi':
+        specifier: ^1.6.0
+        version: 1.6.3(hono@4.13.13)(zod@4.6.7)
+      '@streamparser/json':
+        specifier: ^0.0.26
+        version: 0.0.26
+      csv-parse:
+        specifier: ^7.0.3
+        version: 7.0.3
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@opentelemetry/api@1.9.1)(kysely@0.29.6)(pg@8.23.1)(postgres@3.4.9)
+      zod:
+        specifier: ^4.6.0
+        version: 4.6.7
+    devDependencies:
+      vitest:
+        specifier: ^5.0.4
+        version: 5.0.4(@opentelemetry/api@1.9.1)(@types/node@24.19.2)(vite@8.3.4(@types/node@24.19.2))
+
   packages/queue:
     dependencies:
       '@dop/email':
@@ -426,9 +466,18 @@ importers:
       '@dop/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@dop/logger':
+        specifier: workspace:*
+        version: link:../../packages/logger
+      '@dop/queue':
+        specifier: workspace:*
+        version: link:../../packages/queue
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@opentelemetry/api@1.9.1)(kysely@0.29.6)(pg@8.23.1)(postgres@3.4.9)
+      zod:
+        specifier: ^4.6.0
+        version: 4.6.7
     devDependencies:
       '@playwright/test':
         specifier: 1.64.1
@@ -1722,6 +1771,9 @@ packages:
   '@standard-schema/utils@0.3.0':
     resolution: {integrity: sha512-e7Mew686owMaPJVNNLs55PUvgz371nKgwsc4vxE49zsODpJEnxgxRo2y/OKrqueavXgZNMDVj3DdHFlaSAeU8g==}
 
+  '@streamparser/json@0.0.26':
+    resolution: {integrity: sha512-46597LNFI+MFdUnzX2QJWwmdTRdq0XVD+vVNJTtGVzIrnCuhG9pFo1OAzbNBqci8UJgk/X5KJZ6LcV+y7PTuDQ==}
+
   '@swc/helpers@0.5.23':
     resolution: {integrity: sha512-5lSsMOTXURePglDfvuAQUqkGek9Hg2kksOYay2m0+XR++b2NWYL/4sWyuvVBIs8oKnJaxkdi9whaL/sqN13afw==}
 
@@ -2410,6 +2462,9 @@ packages:
 
   csstype@3.2.3:
     resolution: {integrity: sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==}
+
+  csv-parse@7.0.3:
+    resolution: {integrity: sha512-YFd3QM/yo17vH91L1IOZuvl09zM0zEEtdfTcOCKWcMdM++MNaQSyp09slXyFCLaPXvHstQFx/xC8myiFHSMUvw==}
 
   d3-array@3.2.4:
     resolution: {integrity: sha512-tdQAmyA18i4J7wprpYq8ClcxZy3SC31QMeByyCFyRt7BVHdREQZ5lpzoe5mFEYZUWe+oq8HBvk9JjpibyEV4Jg==}
@@ -5305,6 +5360,8 @@ snapshots:
 
   '@standard-schema/utils@0.3.0': {}
 
+  '@streamparser/json@0.0.26': {}
+
   '@swc/helpers@0.5.23':
     dependencies:
       tslib: 2.8.1
@@ -5870,6 +5927,8 @@ snapshots:
   cssesc@3.0.0: {}
 
   csstype@3.2.3: {}
+
+  csv-parse@7.0.3: {}
 
   d3-array@3.2.4:
     dependencies:

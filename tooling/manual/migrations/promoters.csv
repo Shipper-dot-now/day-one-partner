@@ -1,0 +1,2 @@
+id,email,name,status,codes,links
+manual_partner_1,migration-demo@example.test,Migration Demo,approved,migration-demo,https://company.example/?via=migration-demo

@@ -1,4 +1,4 @@
-import { normalizeReferralCode } from "./referral-code.ts";
+import { normalizeTrackingCode } from "./referral-code.ts";
 
 /**
  * Crawlers, link previews and headless browsers that load pages without a
@@ -29,7 +29,7 @@ export function parseReferralToken(
   const trimmed = value?.trim().toLowerCase();
   if (!trimmed) return null;
   if (CLICK_ID.test(trimmed)) return { kind: "click", clickId: trimmed };
-  const code = normalizeReferralCode(trimmed);
+  const code = normalizeTrackingCode(trimmed);
   return code ? { kind: "code", code } : null;
 }
 
