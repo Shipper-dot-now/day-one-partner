@@ -460,6 +460,9 @@ importers:
 
   tooling/e2e:
     dependencies:
+      '@dop/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
       '@dop/db':
         specifier: workspace:*
         version: link:../../packages/db

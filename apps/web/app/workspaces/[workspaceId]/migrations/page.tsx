@@ -7,8 +7,8 @@ export default function MigrationsPage() {
   return (
     <>
       <PageHeader
-        title="Switch to Day One Partner"
-        description="Import your existing affiliate records and review them before switching."
+        title="Switch to Day 1 Partner"
+        description="Bring your promoters, referral links, customers and unpaid balances."
       />
       <MigrationPanel workspaceId={workspaceId} />
     </>

@@ -11,7 +11,11 @@ export const connectorKey = (workspaceId: string) => [
   "migration-connectors",
   workspaceId,
 ];
-export function useConnectors(workspaceId: string, includeDismissed: boolean) {
+export function useConnectors(
+  workspaceId: string,
+  includeDismissed: boolean,
+  watchExternalChanges = false,
+) {
   return useQuery({
     queryKey: [...connectorKey(workspaceId), includeDismissed],
     queryFn: ({ signal }) =>
@@ -31,7 +35,7 @@ export function useConnectors(workspaceId: string, includeDismissed: boolean) {
         ["discovering", "switching"].includes(item.status),
       )
         ? 2000
-        : false,
+        : externalPollInterval(watchExternalChanges, query.state.error),
   });
 }
 export function useConnectorCreate(workspaceId: string) {
@@ -161,4 +165,8 @@ export function useConnectorCompletion(
       }),
     ]);
   }, [client, completed, workspaceId]);
+}
+
+function externalPollInterval(enabled: boolean, error: Error | null) {
+  return enabled && !error ? 5000 : false;
 }

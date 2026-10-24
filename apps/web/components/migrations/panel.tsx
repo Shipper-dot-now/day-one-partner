@@ -5,10 +5,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useCanManage } from "@/components/workspace/queries";
 import { BackgroundImports } from "./background-imports";
 import { ConnectorList } from "./connector-list";
-import { ConnectorStart } from "./connector-start";
 import { ImportedCustomers } from "./customers";
 import { MigrationHistory } from "./history";
 import { MigrationForm } from "./migration-form";
+import { SwitchFlow } from "./switch/switch-flow";
 export function MigrationPanel({ workspaceId }: { workspaceId: string }) {
   const programs = usePrograms(workspaceId);
   const canManage = useCanManage(workspaceId);
@@ -26,8 +26,11 @@ export function MigrationPanel({ workspaceId }: { workspaceId: string }) {
   if (programs.isPending) return <Skeleton className="h-80" />;
   return (
     <div className="space-y-6">
-      <ConnectorStart key={workspaceId} workspaceId={workspaceId} />
-      <ConnectorList workspaceId={workspaceId} programs={programs.data} />
+      <SwitchFlow
+        key={workspaceId}
+        workspaceId={workspaceId}
+        programs={programs.data}
+      />
       <details className="rounded-xl border p-5">
         <summary className="cursor-pointer text-sm font-medium">
           No API access? Upload exports
@@ -52,9 +55,10 @@ export function MigrationPanel({ workspaceId }: { workspaceId: string }) {
       </details>
       <details className="rounded-xl border p-5">
         <summary className="cursor-pointer text-sm font-medium">
-          Customer review and import history
+          Import details, customer review and history
         </summary>
         <div className="mt-6 space-y-6">
+          <ConnectorList workspaceId={workspaceId} programs={programs.data} />
           <ImportedCustomers workspaceId={workspaceId} />
           <MigrationHistory workspaceId={workspaceId} />
         </div>

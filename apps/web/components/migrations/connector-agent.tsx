@@ -2,12 +2,12 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
-const instructions = `Help me migrate my affiliate program to Day One Partner. Read the day-one-partner-setup skill or call get_setup_guide on the Day One Partner MCP server. Check the workspace and Stripe connection, then connect the source and review its counts, balances and issues. Never ask me to put credentials in chat. Show me the summary and get my approval before switching. Only switch after I confirm source commissions and payouts have stopped. Keep unresolved customers inactive. If you can access my app, follow the setup skill for tracking, then report what still needs review.`;
+export const agentInstructions = `Help me migrate my affiliate program to Day One Partner. Read the day-one-partner-setup skill or call get_setup_guide on the Day One Partner MCP server. Check the workspace and Stripe connection, then connect the source and review its counts, balances and issues. Never ask me to put credentials in chat. Show me the summary and get my approval before switching. Only switch after I confirm source commissions and payouts have stopped. Keep unresolved customers inactive. If you can access my app, follow the setup skill for tracking, then report what still needs review.`;
 export function ConnectorAgent() {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   async function copy() {
     try {
-      await navigator.clipboard.writeText(instructions);
+      await navigator.clipboard.writeText(agentInstructions);
       setState("copied");
     } catch {
       setState("failed");
@@ -51,7 +51,7 @@ export function ConnectorAgent() {
             className="mt-2 min-h-36 w-full rounded-lg border p-3 text-sm"
             aria-label="Agent migration instructions"
             readOnly
-            value={instructions}
+            value={agentInstructions}
           />
         </details>
       )}
