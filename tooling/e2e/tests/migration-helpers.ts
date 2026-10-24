@@ -10,6 +10,6 @@ export async function openMigrationExports(
     .click();
   if (review)
     await page
-      .getByText("Customer review and import history", { exact: true })
+      .getByText("Import details, customer review and history", { exact: true })
       .click();
 }

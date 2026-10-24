@@ -69,7 +69,7 @@ test("native customer import keeps leads and unresolved referrals visible for re
   await verifyBillingReview(page);
   await page.reload();
   await page
-    .getByText("Customer review and import history", { exact: true })
+    .getByText("Import details, customer review and history", { exact: true })
     .click();
   await expect(
     customers.getByText("2 source records", { exact: false }),

@@ -11,7 +11,7 @@ test("releases a reconciled held opening balance and reverses it through the das
   await importHeldBalance(page, workspaceId);
   await page.goto(`/workspaces/${workspaceId}/migrations`);
   await page
-    .getByText("Customer review and import history", { exact: true })
+    .getByText("Import details, customer review and history", { exact: true })
     .click();
   await page.getByText("Opening balance corrections", { exact: true }).click();
   await expect(

@@ -214,7 +214,7 @@ async function createMigrationProgram(
 
 async function correctOpeningBalance(page: Page) {
   await page
-    .getByText("Customer review and import history", { exact: true })
+    .getByText("Import details, customer review and history", { exact: true })
     .click();
   await page.getByText("Opening balance corrections", { exact: true }).click();
   await page
