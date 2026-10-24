@@ -6,8 +6,8 @@ import {
 import type { PgBoss } from "@dop/queue";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { fingerprint, MigrationConflict } from "../records.ts";
-import { sourceAdapter } from "./registry.ts";
+import { MigrationConflict } from "../records.ts";
+import { readDiscoveryPages } from "./discovery-pages.ts";
 import { sourceAccountForSnapshot } from "./source-account.ts";
 import { stageSourceRecord } from "./stage.ts";
 import { checkAuthority, enqueueConnector, findConnector } from "./store.ts";
@@ -33,8 +33,9 @@ export async function discoverPage(
   const credentials: SourceCredentials = z
     .object({ apiKey: z.string(), accountId: z.string().optional() })
     .parse(JSON.parse(deps.decrypt(item.encryptedCredentials)));
-  const page = await sourceAdapter(item.source).readPage({
-    task,
+  const page = await readDiscoveryPages({
+    source: item.source,
+    tasks: item.tasks,
     request: sourceRequest({
       source: item.source,
       credentials,
@@ -42,27 +43,15 @@ export async function discoverPage(
       ...(deps.fetch ? { fetch: deps.fetch } : {}),
     }),
   });
-  if (page.next && JSON.stringify(page.next) === JSON.stringify(task))
-    throw new MigrationConflict(
-      "The source API repeated its pagination cursor. Check the source account or use exports.",
-    );
-  if (page.next && page.records.length) {
-    const hash = fingerprint(page.records);
-    if (task.context?.previousPageHash === hash)
-      throw new MigrationConflict(
-        "The source repeated a page instead of advancing. Check source API pagination before retrying.",
-      );
-    page.next.context = { ...page.next.context, previousPageHash: hash };
-  }
   await deps.db.transaction(async (tx) => {
     const current = await findConnector(tx, item);
     if (current.step !== item.step || signal.aborted) return;
     await checkAuthority(tx, current);
     for (const data of page.records) await stageSourceRecord(tx, item, data);
     const tasks = [
-      ...(page.tasks ?? []),
-      ...(page.next ? [page.next] : []),
-      ...current.tasks.slice(1),
+      ...page.before,
+      ...current.tasks.slice(page.consumed),
+      ...page.after,
     ];
     await enqueueConnector({ tx, boss: deps.boss }, current, {
       tasks,
