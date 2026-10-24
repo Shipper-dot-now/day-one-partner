@@ -24,7 +24,10 @@ export async function connectorStatus(
   const groups = await db
     .select({
       kind: migrationConnectorRecords.kind,
-      total: count(),
+      total: sql<number>`count(distinct case
+        when ${migrationConnectorRecords.kind} = 'promoter'
+          then ${migrationConnectorRecords.data}->>'id'
+        else ${migrationConnectorRecords.id}::text end)`.mapWith(Number),
       imported: count(
         sql`case when ${migrationConnectorRecords.processed} then 1 end`,
       ),
