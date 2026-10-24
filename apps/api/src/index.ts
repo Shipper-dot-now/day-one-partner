@@ -34,6 +34,7 @@ const oauth = createStripeAppOAuth({
   secretKey: env.STRIPE_SECRET_KEY,
   installUrl: env.STRIPE_APP_INSTALL_URL,
 });
+const cipher = createTokenCipher(env.TOKEN_ENCRYPTION_KEY);
 
 const app = createApp({
   logger,
@@ -54,6 +55,7 @@ const app = createApp({
     mailer: createMailer(boss),
   }),
   stateSigner: createStateSigner(env.BETTER_AUTH_SECRET),
+  cipher,
   hashIp: createIpHasher(env.TOKEN_ENCRYPTION_KEY),
   credentialCipher: createTokenCipher(env.TOKEN_ENCRYPTION_KEY),
   urls: { web: env.WEB_URL },
@@ -65,7 +67,7 @@ const app = createApp({
     oauth,
     connections: createConnectionStore({
       db: database.db,
-      cipher: createTokenCipher(env.TOKEN_ENCRYPTION_KEY),
+      cipher,
       oauth,
     }),
   },

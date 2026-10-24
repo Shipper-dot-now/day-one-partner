@@ -141,6 +141,13 @@
       "when": 1792651741864,
       "tag": "0019_serious_red_wolf",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1792854649985,
+      "tag": "0020_embed",
+      "breakpoints": true
     }
   ]
 }

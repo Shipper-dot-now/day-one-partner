@@ -4,6 +4,7 @@ import { DownloadIcon } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 /** Dark on white whatever the theme: scanners need the contrast. */
 const OPTIONS = { margin: 2, color: { dark: "#000000", light: "#ffffff" } };
@@ -21,7 +22,16 @@ function save(href: string, fileName: string) {
 }
 
 /** A QR code for `url`, with PNG and SVG downloads named after `fileName`. */
-export function QrCode({ url, fileName }: { url: string; fileName: string }) {
+export function QrCode({
+  url,
+  fileName,
+  compact = false,
+}: {
+  url: string;
+  fileName: string;
+  /** Smaller, with the downloads underneath: for tight spaces. */
+  compact?: boolean;
+}) {
   const [shown, setShown] = useState<Shown>({ state: "loading" });
 
   useEffect(() => {
@@ -52,8 +62,9 @@ export function QrCode({ url, fileName }: { url: string; fileName: string }) {
       </p>
     );
   }
+  const size = compact ? "size-28" : "size-40";
   if (shown.state === "loading") {
-    return <div className="size-40 rounded-md bg-muted" />;
+    return <div className={cn(size, "rounded-md bg-muted")} />;
   }
 
   async function savePng(target: string) {
@@ -65,12 +76,17 @@ export function QrCode({ url, fileName }: { url: string; fileName: string }) {
   }
 
   return (
-    <div className="flex flex-wrap items-end gap-4">
+    <div
+      className={cn(
+        "flex gap-4",
+        compact ? "flex-col items-center gap-2" : "flex-wrap items-end",
+      )}
+    >
       {/* biome-ignore lint/performance/noImgElement: a generated data URL, nothing for next/image to optimise. */}
       <img
         src={shown.svg}
         alt={`QR code for ${shown.url}`}
-        className="size-40 rounded-md border"
+        className={cn(size, "rounded-md border")}
       />
       <div className="flex gap-2">
         <Button

@@ -10,6 +10,7 @@ import {
 } from "@dop/db";
 import type { z } from "@hono/zod-openapi";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { visibleToOwner } from "../embed/invitations.ts";
 import { totalsByCurrency } from "../ledger/totals.ts";
 import { ruleToJson } from "./convert.ts";
 import type { MembershipJson } from "./json.ts";
@@ -48,6 +49,11 @@ export async function listMemberships(
   filter: {
     userId: string;
     affiliateId?: string;
+    /**
+     * Also memberships a company's app created on an existing account that
+     * its owner hasn't accepted yet; only the embed page itself shows them.
+     */
+    includeAwaitingConsent?: boolean;
     livemode: boolean;
     now: Date;
   },
@@ -65,6 +71,7 @@ export async function listMemberships(
       and(
         eq(affiliates.userId, filter.userId),
         filter.affiliateId ? eq(affiliates.id, filter.affiliateId) : undefined,
+        filter.includeAwaitingConsent ? undefined : visibleToOwner(db),
       ),
     )
     .orderBy(desc(affiliates.appliedAt));

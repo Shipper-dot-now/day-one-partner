@@ -20,6 +20,8 @@ export type AppDeps = {
   auth: Auth;
   boss: PgBoss;
   stateSigner: StateSigner;
+  /** Encrypts secrets we must read back, such as embed secrets. */
+  cipher: TokenCipher;
   /** Keyed hash for visitors' IPs; see createIpHasher in @dop/core. */
   hashIp: (ip: string) => string;
   credentialCipher: TokenCipher;

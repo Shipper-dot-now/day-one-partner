@@ -408,6 +408,222 @@
           "decidedAt"
         ]
       },
+      "EmbedSettings": {
+        "type": "object",
+        "properties": {
+          "embedUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "secretCreatedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          }
+        },
+        "required": ["embedUrl", "secretCreatedAt"]
+      },
+      "EmbedPass": {
+        "type": "object",
+        "properties": {
+          "pass": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["pass", "expiresAt"]
+      },
+      "Membership": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "approved", "rejected", "suspended"]
+          },
+          "program": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "companyName": {
+                "type": "string"
+              },
+              "websiteUrl": {
+                "type": "string",
+                "format": "uri"
+              },
+              "commission": {
+                "$ref": "#/components/schemas/CommissionRule"
+              }
+            },
+            "required": [
+              "name",
+              "slug",
+              "companyName",
+              "websiteUrl",
+              "commission"
+            ]
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              },
+              "required": ["code", "url"]
+            }
+          },
+          "earnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommissionTotals"
+            }
+          },
+          "posts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PromoPost"
+            }
+          }
+        },
+        "required": ["id", "status", "program", "links", "earnings", "posts"]
+      },
+      "CommissionTotals": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "pending": {
+            "type": "string"
+          },
+          "due": {
+            "type": "string"
+          },
+          "held": {
+            "type": "string"
+          },
+          "paid": {
+            "type": "string"
+          }
+        },
+        "required": ["currency", "pending", "due", "held", "paid"]
+      },
+      "PromoPost": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "title", "body"]
+      },
+      "EmbedInvitation": {
+        "type": "object",
+        "properties": {
+          "affiliateId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "companyName": {
+            "type": "string"
+          },
+          "programName": {
+            "type": "string"
+          }
+        },
+        "required": ["affiliateId", "companyName", "programName"]
+      },
+      "MembershipStats": {
+        "type": "object",
+        "properties": {
+          "range": {
+            "$ref": "#/components/schemas/StatsRange"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/StatsTotals"
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatsDay"
+            }
+          }
+        },
+        "required": ["range", "totals", "daily"]
+      },
+      "StatsRange": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "tz": {
+            "type": "string"
+          }
+        },
+        "required": ["from", "to", "tz"]
+      },
+      "StatsTotals": {
+        "type": "object",
+        "properties": {
+          "clicks": {
+            "type": "integer"
+          },
+          "referredCustomers": {
+            "type": "integer"
+          },
+          "conversionRate": {
+            "type": ["number", "null"],
+            "minimum": 0,
+            "description": "Referred customers per click; null before the first click. Can exceed 1 when sales come through a bare code, which records no click."
+          }
+        },
+        "required": ["clicks", "referredCustomers", "conversionRate"]
+      },
+      "StatsDay": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "description": "YYYY-MM-DD in the requested time zone"
+          },
+          "clicks": {
+            "type": "integer"
+          },
+          "referredCustomers": {
+            "type": "integer"
+          }
+        },
+        "required": ["day", "clicks", "referredCustomers"]
+      },
       "PromotionCodeAssignment": {
         "type": "object",
         "properties": {
@@ -446,22 +662,6 @@
           "assignedAt",
           "disabledAt"
         ]
-      },
-      "PromoPost": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "title": {
-            "type": "string"
-          },
-          "body": {
-            "type": "string"
-          }
-        },
-        "required": ["id", "title", "body"]
       },
       "PromoPostInput": {
         "type": "object",
@@ -506,38 +706,6 @@
         },
         "required": ["range", "totals", "money", "daily", "topAffiliates"]
       },
-      "StatsRange": {
-        "type": "object",
-        "properties": {
-          "from": {
-            "type": "string"
-          },
-          "to": {
-            "type": "string"
-          },
-          "tz": {
-            "type": "string"
-          }
-        },
-        "required": ["from", "to", "tz"]
-      },
-      "StatsTotals": {
-        "type": "object",
-        "properties": {
-          "clicks": {
-            "type": "integer"
-          },
-          "referredCustomers": {
-            "type": "integer"
-          },
-          "conversionRate": {
-            "type": ["number", "null"],
-            "minimum": 0,
-            "description": "Referred customers per click; null before the first click. Can exceed 1 when sales come through a bare code, which records no click."
-          }
-        },
-        "required": ["clicks", "referredCustomers", "conversionRate"]
-      },
       "StatsMoney": {
         "type": "object",
         "properties": {
@@ -555,22 +723,6 @@
           }
         },
         "required": ["sales", "commissions"]
-      },
-      "StatsDay": {
-        "type": "object",
-        "properties": {
-          "day": {
-            "type": "string",
-            "description": "YYYY-MM-DD in the requested time zone"
-          },
-          "clicks": {
-            "type": "integer"
-          },
-          "referredCustomers": {
-            "type": "integer"
-          }
-        },
-        "required": ["day", "clicks", "referredCustomers"]
       },
       "AffiliateStats": {
         "type": "object",
@@ -601,24 +753,6 @@
           "referredCustomers",
           "conversionRate"
         ]
-      },
-      "MembershipStats": {
-        "type": "object",
-        "properties": {
-          "range": {
-            "$ref": "#/components/schemas/StatsRange"
-          },
-          "totals": {
-            "$ref": "#/components/schemas/StatsTotals"
-          },
-          "daily": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/StatsDay"
-            }
-          }
-        },
-        "required": ["range", "totals", "daily"]
       },
       "SetupReport": {
         "type": "object",
@@ -745,27 +879,6 @@
           "paidAt",
           "dueAt"
         ]
-      },
-      "CommissionTotals": {
-        "type": "object",
-        "properties": {
-          "currency": {
-            "type": "string"
-          },
-          "pending": {
-            "type": "string"
-          },
-          "due": {
-            "type": "string"
-          },
-          "held": {
-            "type": "string"
-          },
-          "paid": {
-            "type": "string"
-          }
-        },
-        "required": ["currency", "pending", "due", "held", "paid"]
       },
       "CommissionDetail": {
         "type": "object",
@@ -1227,76 +1340,6 @@
           "approval",
           "commission"
         ]
-      },
-      "Membership": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "status": {
-            "type": "string",
-            "enum": ["pending", "approved", "rejected", "suspended"]
-          },
-          "program": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string"
-              },
-              "slug": {
-                "type": "string"
-              },
-              "companyName": {
-                "type": "string"
-              },
-              "websiteUrl": {
-                "type": "string",
-                "format": "uri"
-              },
-              "commission": {
-                "$ref": "#/components/schemas/CommissionRule"
-              }
-            },
-            "required": [
-              "name",
-              "slug",
-              "companyName",
-              "websiteUrl",
-              "commission"
-            ]
-          },
-          "links": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "code": {
-                  "type": "string"
-                },
-                "url": {
-                  "type": "string",
-                  "format": "uri"
-                }
-              },
-              "required": ["code", "url"]
-            }
-          },
-          "earnings": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CommissionTotals"
-            }
-          },
-          "posts": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PromoPost"
-            }
-          }
-        },
-        "required": ["id", "status", "program", "links", "earnings", "posts"]
       },
       "MigrationSummary": {
         "type": "object",
@@ -3013,6 +3056,384 @@
           },
           "409": {
             "description": "The decision doesn't fit the affiliate's status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/programs/{programId}/embed": {
+      "get": {
+        "summary": "The program's refer-a-friend embed settings",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "programId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbedSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such program",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/programs/{programId}/embed/secret": {
+      "post": {
+        "summary": "Create or replace the secret the company signs tokens with",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "programId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The new secret, shown this once",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "secret": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["secret"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such program",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/embed/{slug}/session": {
+      "post": {
+        "summary": "Trade a company-signed customer token for an embed pass",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "slug",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  }
+                },
+                "required": ["token"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A pass for the customer's membership",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbedPass"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is invalid, expired or too long-lived",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such program, or embedding isn't set up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/embed/membership": {
+      "get": {
+        "summary": "The embedded customer's links, posts and earnings",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "authorization",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Their membership",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Membership"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired pass",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/embed-invitations": {
+      "get": {
+        "summary": "Programs waiting for the signed-in user to accept",
+        "responses": {
+          "200": {
+            "description": "Waiting invitations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "invitations": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/EmbedInvitation"
+                      }
+                    }
+                  },
+                  "required": ["invitations"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/embed-invitations/{affiliateId}/accept": {
+      "post": {
+        "summary": "Accept a program a company's app added you to",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "affiliateId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Accepted; it now shows in the portal"
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such invitation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/embed/stats": {
+      "get": {
+        "summary": "The embedded customer's own stats",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["7", "30", "90"],
+              "default": "30"
+            },
+            "required": false,
+            "name": "days",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "default": "UTC"
+            },
+            "required": false,
+            "name": "tz",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "authorization",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stats",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembershipStats"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired pass",
             "content": {
               "application/json": {
                 "schema": {

@@ -1,7 +1,8 @@
-import { commissionRuleOf } from "@dop/db";
+import { commissionRuleOf, type Program } from "@dop/db";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { requireUser } from "../auth/middleware.ts";
 import type { AppDeps, AppEnv } from "../context.ts";
+import { acceptInvitation } from "../embed/invitations.ts";
 import { errorResponse } from "../lib/openapi.ts";
 import { ruleToJson } from "../programs/convert.ts";
 import { applyToProgram } from "../programs/enrollment.ts";
@@ -11,6 +12,38 @@ import { findPublicProgram } from "../programs/store.ts";
 
 const SlugParams = z.object({ slug: z.string().min(1).max(64) });
 const notFound = errorResponse("No such program");
+
+/** Enrolls the user (or finds their membership) and returns it. */
+async function joinProgram(
+  deps: AppDeps,
+  input: {
+    program: Program;
+    user: { id: string; name: string };
+    note: string | null;
+  },
+) {
+  const { db } = deps;
+  const now = new Date();
+  const affiliate = await applyToProgram(
+    db,
+    { ...input, now },
+    { boss: deps.boss, webUrl: deps.urls.web },
+  );
+  // Applying is a yes to any link a company's app made to this account.
+  await acceptInvitation(db, {
+    userId: input.user.id,
+    affiliateId: affiliate.id,
+    now,
+  });
+  const [membership] = await listMemberships(db, {
+    userId: input.user.id,
+    affiliateId: affiliate.id,
+    livemode: deps.stripe.livemode,
+    now,
+  });
+  if (!membership) throw new Error("New membership missing");
+  return membership;
+}
 
 /** The public sign-up page's endpoints, and an affiliate's own programs. */
 export function joinRoutes(deps: AppDeps) {
@@ -95,23 +128,11 @@ export function joinRoutes(deps: AppDeps) {
       const found = await findPublicProgram(db, c.req.valid("param").slug);
       if (!found) return c.json({ error: "program_not_found" }, 404);
       const { user } = c.get("session");
-      const affiliate = await applyToProgram(
-        db,
-        {
-          program: found.program,
-          user: { id: user.id, name: user.name },
-          note: c.req.valid("json").note || null,
-          now: new Date(),
-        },
-        { boss: deps.boss, webUrl: deps.urls.web },
-      );
-      const [membership] = await listMemberships(db, {
-        userId: user.id,
-        affiliateId: affiliate.id,
-        livemode: deps.stripe.livemode,
-        now: new Date(),
+      const membership = await joinProgram(deps, {
+        program: found.program,
+        user: { id: user.id, name: user.name },
+        note: c.req.valid("json").note || null,
       });
-      if (!membership) throw new Error("New membership missing");
       return c.json(membership, 200);
     })
     .openapi(memberships, async (c) => {

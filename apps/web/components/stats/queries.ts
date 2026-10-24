@@ -27,6 +27,26 @@ export function useProgramStats(workspaceId: string, days: StatsDays) {
   });
 }
 
+/** An embedded customer's own stats, with the page's pass. */
+export function useEmbedStats(pass: string, days: StatsDays) {
+  const tz = viewerTimeZone();
+  return useQuery({
+    queryKey: ["embed-stats", pass, days, tz],
+    retry: false,
+    queryFn: ({ signal }) =>
+      dataOrThrow(
+        api.GET("/v1/embed/stats", {
+          params: {
+            header: { authorization: `Bearer ${pass}` },
+            query: { days, tz },
+          },
+          signal,
+        }),
+      ),
+    placeholderData: keepPreviousData,
+  });
+}
+
 export function useMembershipStats(affiliateId: string, days: StatsDays) {
   const tz = viewerTimeZone();
   return useQuery({
