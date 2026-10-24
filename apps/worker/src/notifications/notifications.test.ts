@@ -28,7 +28,9 @@ const url = inject("databaseUrl");
 const { db, close } = createDb(url, { maxConnections: 3 });
 let boss: PgBoss;
 const DAY = 86_400_000;
-const now = new Date("2026-10-21T12:00:00Z");
+// The real time: emails expire a few days after `now`, and the queue
+// refuses any whose expiry has already passed on the real clock.
+const now = new Date();
 
 beforeAll(async () => {
   boss = createBoss(url, "producer");
