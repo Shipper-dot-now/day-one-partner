@@ -46,6 +46,22 @@ export const providerEvents = pgTable(
       .on(table.receivedAt)
       .where(sql`${table.processedAt} is null`),
     index("provider_events_workspace_idx").on(table.workspaceId),
+    // A customer's or payment's earlier events, found when a referral or a
+    // refund arrives late (see commissions/handlers.ts in the worker):
+    // without these, each lookup reads the workspace's whole history.
+    index("provider_events_customer_idx")
+      .on(
+        table.workspaceId,
+        table.type,
+        sql`(${table.payload} -> 'data' -> 'object' ->> 'customer')`,
+      )
+      .where(sql`${table.workspaceId} is not null`),
+    index("provider_events_payment_intent_idx")
+      .on(
+        table.workspaceId,
+        sql`(${table.payload} -> 'data' -> 'object' ->> 'payment_intent')`,
+      )
+      .where(sql`${table.workspaceId} is not null`),
   ],
 );
 

@@ -8,7 +8,26 @@ const api = createApiClient({
 
 /** Websites change rarely; don't ask the API on every page load. */
 const CACHE_MS = 60_000;
+/** Programs remembered at once: random slugs can't grow it without bound. */
+const CACHE_MAX = 1_000;
 const cache = new Map<string, { origins: string[]; until: number }>();
+
+function remember(slug: string, origins: string[]) {
+  if (cache.size >= CACHE_MAX) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(slug, { origins, until: Date.now() + CACHE_MS });
+}
+
+/** The program slug in /embed/<slug>/…; empty if the path is malformed. */
+function slugOf(pathname: string): string {
+  try {
+    return decodeURIComponent(pathname.split("/")[2] ?? "");
+  } catch {
+    return "";
+  }
+}
 
 /**
  * Where the company's site and app live: the website's domain without
@@ -38,7 +57,7 @@ async function framingOrigins(slug: string): Promise<string[]> {
       params: { path: { slug } },
     });
     const origins = data ? siteOrigins(data.websiteUrl) : [];
-    cache.set(slug, { origins, until: Date.now() + CACHE_MS });
+    remember(slug, origins);
     return origins;
   } catch {
     // API unreachable: refuse framing now, but don't remember the failure.
@@ -52,7 +71,7 @@ async function framingOrigins(slug: string): Promise<string[]> {
  * address carries the customer's token.
  */
 export async function embedResponse(pathname: string): Promise<NextResponse> {
-  const slug = decodeURIComponent(pathname.split("/")[2] ?? "");
+  const slug = slugOf(pathname);
   const ancestors = slug ? await framingOrigins(slug) : [];
   const response = NextResponse.next();
   response.headers.set(

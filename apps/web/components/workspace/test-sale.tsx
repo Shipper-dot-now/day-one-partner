@@ -14,6 +14,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { useLivemode } from "@/components/workspace/queries";
 import { cn } from "@/lib/utils";
 
 function CommissionStatus({ workspaceId }: { workspaceId: string }) {
@@ -54,20 +55,36 @@ function CommissionStatus({ workspaceId }: { workspaceId: string }) {
   );
 }
 
+/** The purchase step: a test card in test mode, a refunded real one live. */
+function Purchase({ live }: { live: boolean }) {
+  return live ? (
+    <li>
+      Buy your cheapest plan with a real card, then refund it in Stripe. The
+      refund takes the commission back.
+    </li>
+  ) : (
+    <li>
+      Buy anything with the test card <code>4242 4242 4242 4242</code>, any
+      future date and any CVC.
+    </li>
+  );
+}
+
 /**
- * The proof it works: join your own program, buy through your link with a
- * Stripe test card, and watch the commission arrive. Our self-referral check
- * holds it for review, which is expected here.
+ * The proof it works: join your own program, buy through your link, and
+ * watch the commission arrive. Our self-referral check holds it for
+ * review, which is expected here.
  */
 export function TestSale({ workspaceId }: { workspaceId: string }) {
   const program = usePrograms(workspaceId).data?.[0];
+  const live = useLivemode(workspaceId) === true;
   return (
     <Card id="test-sale" className="scroll-mt-20">
       <CardHeader>
         <CardTitle>Make a test sale</CardTitle>
         <CardDescription>
           See a commission appear before any real promoter joins. Connect Stripe
-          in test mode first.
+          first.
         </CardDescription>
         <CardAction>
           <Button
@@ -108,10 +125,7 @@ export function TestSale({ workspaceId }: { workspaceId: string }) {
             <li>Approve yourself on Affiliates.</li>
           )}
           <li>Copy your promoter link and open it.</li>
-          <li>
-            Buy anything with the test card <code>4242 4242 4242 4242</code>,
-            any future date and any CVC.
-          </li>
+          <Purchase live={live} />
         </ol>
         <p className="text-muted-foreground text-xs">
           Buying through your own link looks like a self-referral, so the

@@ -7,12 +7,15 @@ import { useFormContext } from "./context";
 
 /**
  * The `<form>` element: validation is the schema's job, not the browser's,
- * so every form reports errors the same way.
+ * so every form reports errors the same way. It posts, so a submit before
+ * the page has loaded can't put what was typed, passwords included, into
+ * the address bar and browser history.
  */
 export function Form(props: Omit<ComponentProps<"form">, "onSubmit">) {
   const form = useFormContext();
   return (
     <form
+      method="post"
       noValidate
       {...props}
       onSubmit={(event) => {

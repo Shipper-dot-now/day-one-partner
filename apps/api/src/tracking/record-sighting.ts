@@ -1,10 +1,16 @@
 import { type Database, organization, scriptSightings } from "@dop/db";
-import { and, count, eq, lt } from "drizzle-orm";
+import { and, asc, count, eq, lt } from "drizzle-orm";
 
 /** Anyone can call this, so one workspace can't grow an endless host list. */
 const MAX_HOSTS_PER_WORKSPACE = 50;
 /** Repeat reports within this window don't write. */
 const REFRESH_MS = 5 * 60 * 1000;
+/**
+ * A host not seen for this long can make way for a new one at the cap, so
+ * hosts made up by someone calling us directly age out and can't keep the
+ * real site off the list for good.
+ */
+const STALE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** The host of a browser's Origin header, for web pages only. */
 export function originHost(origin: string | undefined): string | null {
@@ -46,7 +52,21 @@ export async function recordSighting(
         eq(scriptSightings.host, host),
       ),
     );
-  if (!existing && (known?.hosts ?? 0) >= MAX_HOSTS_PER_WORKSPACE) return;
+  if (!existing && (known?.hosts ?? 0) >= MAX_HOSTS_PER_WORKSPACE) {
+    const [stalest] = await db
+      .select({ id: scriptSightings.id })
+      .from(scriptSightings)
+      .where(
+        and(
+          eq(scriptSightings.workspaceId, workspace.id),
+          lt(scriptSightings.lastSeenAt, new Date(now.getTime() - STALE_MS)),
+        ),
+      )
+      .orderBy(asc(scriptSightings.lastSeenAt))
+      .limit(1);
+    if (!stalest) return;
+    await db.delete(scriptSightings).where(eq(scriptSightings.id, stalest.id));
+  }
 
   await db
     .insert(scriptSightings)

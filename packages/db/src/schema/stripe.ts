@@ -36,7 +36,7 @@ export const stripeConnections = pgTable(
       .default("active"),
     /** Why a revoked connection ended; null while active. */
     revocationReason: text({
-      enum: ["disconnected", "uninstalled", "key_rejected"],
+      enum: ["disconnected", "uninstalled", "key_rejected", "token_rejected"],
     }),
     // Stripe App installs.
     accessTokenCiphertext: text(),

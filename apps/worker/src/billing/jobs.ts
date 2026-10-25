@@ -2,12 +2,18 @@ import type { Logger } from "@dop/logger";
 import { jobs, type PgBoss } from "@dop/queue";
 import { chargeUsageFees } from "./charges.ts";
 import { processBillingEvent } from "./events.ts";
-import { type BillingDeps, refreshUsage } from "./usage.ts";
+import { movePrices } from "./prices.ts";
+import { type BillingDeps, recountUsage, refreshUsage } from "./usage.ts";
 
-/** Usage is refreshed every hour, a few minutes past it. */
-export const BILLING_USAGE_CRON = "5 * * * *";
+/**
+ * Every workspace is measured once a day (UTC); in between, each one is
+ * recounted a few minutes after anything changes its revenue.
+ */
+export const BILLING_USAGE_CRON = "10 2 * * *";
 /** Last month's usage fees go on invoices once a day (UTC). */
 export const BILLING_CHARGES_CRON = "0 4 * * *";
+/** Subscribers are moved to a new price within the hour. */
+export const BILLING_PRICES_CRON = "20 * * * *";
 
 /** Our own billing of workspaces: events, usage and monthly fees. */
 export async function registerBillingJobs(
@@ -23,12 +29,23 @@ export async function registerBillingJobs(
   });
   await boss.work(jobs.billingUsage.name, async () => {
     const measured = await refreshUsage(deps, new Date());
-    deps.logger.debug(measured, "billing usage");
+    deps.logger.info(measured, "billing usage");
+  });
+  await boss.work(jobs.usageRecount.name, async (batch) => {
+    for (const job of batch) {
+      const { workspaceId } = jobs.usageRecount.payload.parse(job.data);
+      await recountUsage(deps, { workspaceId, now: new Date() });
+    }
   });
   await boss.work(jobs.billingCharges.name, async () => {
     const charged = await chargeUsageFees(deps, new Date());
     deps.logger.info(charged, "billing charges");
   });
+  await boss.work(jobs.billingPrices.name, async () => {
+    const outcome = await movePrices(deps, new Date());
+    deps.logger.info(outcome, "billing prices");
+  });
   await boss.schedule(jobs.billingUsage.name, BILLING_USAGE_CRON);
   await boss.schedule(jobs.billingCharges.name, BILLING_CHARGES_CRON);
+  await boss.schedule(jobs.billingPrices.name, BILLING_PRICES_CRON);
 }

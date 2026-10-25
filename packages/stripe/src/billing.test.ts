@@ -14,13 +14,18 @@ describe("readBillingSubscription", () => {
         id: "sub_1",
         customer: "cus_1",
         status: "active",
-        items: { data: [{ current_period_end: 1_793_000_000 }] },
+        items: {
+          data: [
+            { current_period_end: 1_793_000_000, price: { id: "price_1" } },
+          ],
+        },
       }),
     ).toEqual({
       subscriptionId: "sub_1",
       customerId: "cus_1",
       status: "active",
       currentPeriodEnd: new Date(1_793_000_000 * 1000),
+      priceId: "price_1",
     });
   });
 

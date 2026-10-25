@@ -6,6 +6,7 @@ import {
   stripeConnections,
 } from "@dop/db";
 import type { Logger } from "@dop/logger";
+import { type PgBoss, queueUsageRecount, transactionDb } from "@dop/queue";
 import type { Stripe } from "@dop/stripe";
 import { and, eq } from "drizzle-orm";
 import { resolveEventDiscounts } from "../attribution/resolve-discounts.ts";
@@ -28,6 +29,8 @@ export async function processStripeEvent(
     handlers?: Readonly<Record<string, EventHandler>>;
     hashIp: (ip: string) => string;
     stripeFor?: ((connectionId: string) => Promise<Stripe>) | undefined;
+    /** Queues a usage recount for billing; without it, none is queued. */
+    boss?: PgBoss;
   },
   eventId: string,
 ): Promise<ProcessOutcome> {
@@ -87,6 +90,13 @@ export async function processStripeEvent(
         workspaceId: owner?.status === "active" ? owner.workspaceId : null,
         now: at,
       });
+      // Payments, refunds and disputes change what the workspace is billed
+      // on: measure it again soon, queued with the change itself.
+      if (owner?.status === "active" && handlers[event.type] && deps.boss) {
+        await queueUsageRecount(deps.boss, owner.workspaceId, {
+          db: transactionDb(tx),
+        });
+      }
       await tx
         .update(providerEvents)
         .set({
@@ -99,15 +109,35 @@ export async function processStripeEvent(
     });
   } catch (error) {
     // Kept for whoever investigates; the queue retries the job with backoff.
+    // The workspace is recorded too, so its "Check my setup" counts it.
+    const workspaceId = await workspaceOfEvent(db, eventId).catch(() => null);
     await db
       .update(providerEvents)
       .set({
         lastError: error instanceof Error ? error.message : String(error),
+        ...(workspaceId && { workspaceId }),
       })
       .where(eq(providerEvents.id, eventId));
     logger.error({ err: error, eventId }, "stripe event processing failed");
     throw error;
   }
+}
+
+/** The workspace whose Stripe account sent an event, if we know it. */
+async function workspaceOfEvent(
+  db: Executor,
+  eventId: string,
+): Promise<string | null> {
+  const [event] = await db
+    .select({
+      accountId: providerEvents.providerAccountId,
+      livemode: providerEvents.livemode,
+    })
+    .from(providerEvents)
+    .where(eq(providerEvents.id, eventId));
+  if (!event?.accountId) return null;
+  const owner = await connectionFor(db, event.accountId, event.livemode);
+  return owner?.workspaceId ?? null;
 }
 
 /** The connection an account belongs (or belonged) to, if any. */

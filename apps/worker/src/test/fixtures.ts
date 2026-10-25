@@ -82,7 +82,12 @@ export async function storeEvent(
       providerAccountId: ACCOUNT,
       livemode: false,
       type,
-      payload: { type, data: { object } },
+      // Like Stripe's, the event is as old as the object it reports.
+      payload: {
+        type,
+        ...(typeof object.created === "number" && { created: object.created }),
+        data: { object },
+      },
     })
     .returning();
   if (!row) throw new Error("no event row");

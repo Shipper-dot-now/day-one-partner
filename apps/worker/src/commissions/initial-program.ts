@@ -32,7 +32,11 @@ export async function initialRateTarget(input: {
     );
   const credit =
     existing ??
-    (await creditFor(db, workspaceId, referral)) ??
+    (await creditFor(db, {
+      workspaceId,
+      value: referral,
+      at: promotion.eventCreatedAt,
+    })) ??
     (await promotionCredit(db, { ...promotion, workspaceId }));
   if (!credit) return null;
   const [program] = await db

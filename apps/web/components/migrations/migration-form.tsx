@@ -22,15 +22,23 @@ import {
 export function MigrationForm({
   workspaceId,
   programs,
+  source,
+  livemode,
 }: {
   workspaceId: string;
   programs: Schemas["Program"][];
+  /** The tool the company said it's switching from, if known. */
+  source?: MigrationValues["source"] | undefined;
+  /** Live installs import live balances by default. */
+  livemode: boolean;
 }) {
   const preview = useMigrationPreview(workspaceId);
   const [files, setFiles] = useState<UploadedExports>({});
   const [busy, setBusy] = useState<Partial<Record<ExportKind, boolean>>>({});
   const [defaults] = useState(() => ({
     ...initialValues,
+    source: source ?? initialValues.source,
+    mode: livemode ? ("live" as const) : ("test" as const),
     programId: programs[0]?.id ?? "",
     cutoverAt: new Date(Math.floor(Date.now() / 1000) * 1000).toISOString(),
   }));

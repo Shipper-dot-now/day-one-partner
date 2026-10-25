@@ -90,6 +90,10 @@ const revocations: Record<
     detail:
       "It was probably deleted or rolled in Stripe. Paste a new key to resume tracking.",
   },
+  token_rejected: {
+    title: "Stripe stopped accepting the app's access",
+    detail: "New sales aren't being tracked. Connect again to resume.",
+  },
 };
 
 function Revoked({ connection }: { connection: StripeConnection }) {

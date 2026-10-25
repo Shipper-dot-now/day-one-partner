@@ -6,6 +6,7 @@ import { z } from "zod";
 import { FormError } from "@/components/form/form-parts";
 import { submitWith } from "@/components/form/submit";
 import { useAppForm } from "@/components/form/use-app-form";
+import { QueryReadError } from "@/components/query-read-error";
 import {
   Card,
   CardContent,
@@ -79,6 +80,27 @@ function DetailsForm({
   );
 }
 
+/**
+ * The form once the saved details are known: if they can't be loaded, an
+ * empty form would look like none were ever saved.
+ */
+function ProfileBody({
+  profile,
+}: {
+  profile: ReturnType<typeof usePayoutProfile>;
+}) {
+  if (profile.isError)
+    return (
+      <QueryReadError
+        subject="your payout details"
+        retry={() => void profile.refetch()}
+        hint="Try again in a moment."
+      />
+    );
+  if (profile.isPending) return <Skeleton className="h-48 w-full" />;
+  return <DetailsForm profile={profile.data ?? null} />;
+}
+
 /** Where the promoter wants every company to pay them. */
 export function PayoutDetailsCard() {
   const profile = usePayoutProfile();
@@ -95,11 +117,7 @@ export function PayoutDetailsCard() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {profile.isPending ? (
-          <Skeleton className="h-48 w-full" />
-        ) : (
-          <DetailsForm profile={profile.data ?? null} />
-        )}
+        <ProfileBody profile={profile} />
       </CardContent>
     </Card>
   );

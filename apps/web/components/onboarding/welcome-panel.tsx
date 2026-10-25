@@ -1,8 +1,8 @@
 import { CheckIcon } from "lucide-react";
 
 const reasons = [
-  "Free until your promoters bring in $5,000 a month. No card needed.",
-  "Built for Stripe, and you can try everything in test mode first.",
+  "Free until your promoters bring in $10,000 a month. No card needed.",
+  "Built for Stripe: connect in a few clicks and see one sale work end to end.",
   "Set it up yourself, with your developer, or with your AI tool.",
   "Switching? Your promoters, their links and unpaid balances come with you.",
 ];
@@ -29,7 +29,7 @@ export function WelcomePanel() {
         ))}
       </ul>
       <p className="text-muted-foreground text-xs">
-        At that size, Rewardful and FirstPromoter cost $49–$99 a month (October
+        At that size, Rewardful and FirstPromoter cost $99 a month (October
         2026).
       </p>
     </section>

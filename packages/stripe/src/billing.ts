@@ -21,7 +21,12 @@ export async function createBillingCustomer(
   return customer.id;
 }
 
-/** A hosted Checkout page that subscribes the workspace to our price. */
+/**
+ * A hosted Checkout page that subscribes the workspace to our price. Every
+ * subscription renews on the 1st (UTC), with the first part-month
+ * prorated, so a billing period is exactly the calendar month our usage is
+ * measured in and terms change between periods, never inside one.
+ */
 export async function createBillingCheckout(
   stripe: Stripe,
   input: {
@@ -30,6 +35,8 @@ export async function createBillingCheckout(
     priceId: string;
     successUrl: string;
     cancelUrl: string;
+    /** The start of next month (UTC). */
+    renewsFrom: Date;
   },
 ): Promise<string> {
   const session = await stripe.checkout.sessions.create({
@@ -37,7 +44,10 @@ export async function createBillingCheckout(
     customer: input.customerId,
     client_reference_id: input.workspaceId,
     line_items: [{ price: input.priceId, quantity: 1 }],
-    subscription_data: { metadata: { workspaceId: input.workspaceId } },
+    subscription_data: {
+      metadata: { workspaceId: input.workspaceId },
+      billing_cycle_anchor: Math.floor(input.renewsFrom.getTime() / 1000),
+    },
     success_url: input.successUrl,
     cancel_url: input.cancelUrl,
   });
@@ -104,6 +114,8 @@ export type BillingSubscription = {
   customerId: string;
   status: string;
   currentPeriodEnd: Date | null;
+  /** The price of its (single) item; null if Stripe left items out. */
+  priceId: string | null;
 };
 
 const Subscription = z.object({
@@ -116,7 +128,10 @@ const Subscription = z.object({
   items: z
     .object({
       data: z.array(
-        z.object({ current_period_end: z.number().int().nullish() }),
+        z.object({
+          current_period_end: z.number().int().nullish(),
+          price: z.object({ id: z.string() }).nullish(),
+        }),
       ),
     })
     .nullish(),
@@ -135,6 +150,7 @@ export function readBillingSubscription(object: unknown): BillingSubscription {
     customerId: subscription.customer,
     status: subscription.status,
     currentPeriodEnd: end === null ? null : new Date(end * 1000),
+    priceId: subscription.items?.data[0]?.price?.id ?? null,
   };
 }
 

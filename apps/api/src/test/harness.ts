@@ -45,6 +45,8 @@ export async function createTestApp(
     /** Our own Stripe account (billing); a real client is never reached. */
     ourStripe?: Stripe;
     billing?: AppDeps["billing"];
+    staffEmails?: string[];
+    proxySecret?: string;
   } = {},
 ) {
   const url = inject("databaseUrl");
@@ -101,6 +103,8 @@ export async function createTestApp(
       connections: createConnectionStore({ db: database.db, cipher, oauth }),
     },
     billing: options.billing ?? null,
+    staffEmails: new Set(options.staffEmails ?? []),
+    proxySecret: options.proxySecret ?? null,
   };
 
   return {

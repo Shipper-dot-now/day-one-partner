@@ -50,7 +50,13 @@ export function createAuth({ db, secret, webUrl, mailer, google }: AuthDeps) {
     baseURL: webUrl,
     basePath: "/api/auth",
     trustedOrigins: [webUrl],
-    database: drizzleAdapter(db, { provider: "pg", schema: authTables }),
+    // Multi-step changes (accepting an invitation, removing a member) must
+    // land whole or not at all.
+    database: drizzleAdapter(db, {
+      provider: "pg",
+      schema: authTables,
+      transaction: true,
+    }),
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 10,
@@ -64,9 +70,15 @@ export function createAuth({ db, secret, webUrl, mailer, google }: AuthDeps) {
     account: { encryptOAuthTokens: true },
     user: { changeEmail: { enabled: false } },
     hooks: { before: validateProfileUpdate },
-    // Better Auth skips its origin and callback-URL checks when
-    // NODE_ENV=test; keep them on so tests exercise what production runs.
-    advanced: { disableOriginCheck: false },
+    advanced: {
+      // Better Auth skips its origin and callback-URL checks when
+      // NODE_ENV=test; keep them on so tests exercise what production runs.
+      disableOriginCheck: false,
+      // Rate limits and sessions' IPs use only the visitor IP the dashboard
+      // vouched for (middleware/client-ip.ts), never a forwarded header a
+      // caller could write.
+      ipAddress: { ipAddressHeaders: ["x-dop-client-ip"] },
+    },
     // A failed Google sign-in lands back on our sign-in page with ?error=,
     // not on Better Auth's bare error page.
     onAPIError: { errorURL: `${webUrl}/sign-in` },
@@ -79,6 +91,9 @@ export function createAuth({ db, secret, webUrl, mailer, google }: AuthDeps) {
       requiredEmailDelivery,
       organization({
         creatorRole: "owner",
+        // A workspace holds money records that must outlive it; deleting one
+        // would half-fail on them and orphan the rest. Not offered.
+        disableOrganizationDeletion: true,
         invitationExpiresIn: INVITATION_SECONDS,
         sendInvitationEmail: invitationEmail(mailer, webUrl),
       }),

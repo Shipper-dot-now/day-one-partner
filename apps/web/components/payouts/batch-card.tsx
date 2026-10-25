@@ -1,8 +1,8 @@
 "use client";
 
 import type { Schemas } from "@dop/api-client";
+import { ConfirmAction } from "@/components/confirm-action";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardAction,
@@ -15,7 +15,7 @@ import { formatMoney } from "@/lib/money";
 import { BatchDownloads } from "./batch-downloads";
 import { methodLabels, payoutStatusLabels } from "./labels";
 import { MarkPaidDialog } from "./mark-paid-dialog";
-import { useCancelPayout } from "./queries";
+import { useCancelPayout, useReturnPayout } from "./queries";
 
 type Batch = Schemas["PayoutBatch"];
 type Payout = Schemas["Payout"];
@@ -34,7 +34,9 @@ function PayoutRow({
   canManage: boolean;
 }) {
   const cancel = useCancelPayout(workspaceId);
+  const returned = useReturnPayout(workspaceId);
   const pending = payout.status === "pending";
+  const amount = formatMoney(payout.amount);
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 text-sm">
       <div className="min-w-0 flex-1">
@@ -64,15 +66,31 @@ function PayoutRow({
             payouts={[payout]}
             label="Mark paid"
           />
-          <Button
-            size="sm"
+          <ConfirmAction
+            label="Cancel"
             variant="ghost"
-            disabled={cancel.isPending}
-            onClick={() => cancel.mutate(payout.id)}
-          >
-            Cancel
-          </Button>
+            title={`Cancel the ${amount} payout to ${payout.affiliate.name}?`}
+            description="Only if you won't send it. Nothing was taken off their balance, so it's owed again and goes in your next payout."
+            confirmLabel="Cancel payout"
+            pending={cancel.isPending}
+            onConfirm={(close) =>
+              cancel.mutate(payout.id, { onSuccess: close })
+            }
+          />
         </div>
+      )}
+      {canManage && payout.status === "paid" && (
+        <ConfirmAction
+          label="Mark returned"
+          variant="ghost"
+          title={`Did the ${amount} to ${payout.affiliate.name} come back?`}
+          description="For a payment PayPal returned unclaimed, or Wise rejected. The amount goes back on their balance and into your next payout. Check their payout details first."
+          confirmLabel="Mark returned"
+          pending={returned.isPending}
+          onConfirm={(close) =>
+            returned.mutate(payout.id, { onSuccess: close })
+          }
+        />
       )}
     </li>
   );

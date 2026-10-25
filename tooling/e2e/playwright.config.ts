@@ -6,6 +6,8 @@ const API_PORT = 3201;
 const WEB_PORT = 3200;
 const WEB_URL = `http://localhost:${WEB_PORT}`;
 const CI = Boolean(process.env.CI);
+/** Shared by the dashboard's proxy and the API, as in production. */
+const PROXY_SECRET = "e2e-proxy-secret-at-least-32-characters";
 
 /** The API as it runs in production, against Stripe test-mode values. */
 const apiEnv = {
@@ -21,6 +23,7 @@ const apiEnv = {
   STRIPE_APP_INSTALL_URL: "https://marketplace.stripe.com/oauth/v2/e2e",
   GOOGLE_CLIENT_ID: "e2e-google-client.apps.googleusercontent.com",
   GOOGLE_CLIENT_SECRET: "e2e-google-secret",
+  PROXY_SECRET,
 };
 
 export default defineConfig({
@@ -61,7 +64,7 @@ export default defineConfig({
         ? `pnpm exec next start --port ${WEB_PORT}`
         : `pnpm exec next dev --port ${WEB_PORT}`,
       cwd: "../../apps/web",
-      env: { API_INTERNAL_URL: `http://localhost:${API_PORT}` },
+      env: { API_INTERNAL_URL: `http://localhost:${API_PORT}`, PROXY_SECRET },
       url: `${WEB_URL}/sign-in`,
       reuseExistingServer: !CI,
       timeout: 120_000,

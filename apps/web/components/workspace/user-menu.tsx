@@ -1,6 +1,12 @@
 "use client";
 
-import { ChevronsUpDownIcon, LogOutIcon, UserRoundIcon } from "lucide-react";
+import {
+  ChevronsUpDownIcon,
+  LogOutIcon,
+  MegaphoneIcon,
+  ReceiptIcon,
+  UserRoundIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -19,6 +25,8 @@ import {
 } from "@/components/ui/sidebar";
 import { authClient } from "@/lib/auth-client";
 import { signOut } from "@/lib/sign-out";
+import { useMemberships } from "../program/queries";
+import { useIsStaff } from "../staff/queries";
 import { ThemeMenu } from "./theme-menu";
 
 const initials = (name: string) =>
@@ -31,6 +39,9 @@ const initials = (name: string) =>
 
 export function UserMenu() {
   const { data: session } = authClient.useSession();
+  const staff = useIsStaff();
+  // Someone who runs a workspace and also promotes others' products.
+  const promotes = (useMemberships().data?.length ?? 0) > 0;
   if (!session) return null;
   const { name, email } = session.user;
 
@@ -64,6 +75,18 @@ export function UserMenu() {
                 <UserRoundIcon />
                 Account settings
               </DropdownMenuItem>
+              {promotes && (
+                <DropdownMenuItem render={<Link href="/portal" />}>
+                  <MegaphoneIcon />
+                  Your promoter portal
+                </DropdownMenuItem>
+              )}
+              {staff && (
+                <DropdownMenuItem render={<Link href="/staff/billing" />}>
+                  <ReceiptIcon />
+                  Billing terms
+                </DropdownMenuItem>
+              )}
               <ThemeMenu />
               <DropdownMenuItem onClick={() => void signOut()}>
                 <LogOutIcon />

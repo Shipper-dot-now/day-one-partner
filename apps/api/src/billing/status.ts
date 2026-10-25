@@ -1,5 +1,13 @@
-import { billingMonth, isOverLimit, money, monthlyFee } from "@dop/core";
 import {
+  type BillingTerms,
+  billingMonth,
+  isOverLimit,
+  money,
+  monthlyFee,
+} from "@dop/core";
+import {
+  affiliateRevenue,
+  billingTermsFor,
   billingUsage,
   type Database,
   type WorkspaceBilling,
@@ -9,14 +17,28 @@ import { z } from "@hono/zod-openapi";
 import { and, eq } from "drizzle-orm";
 import type { AppDeps } from "../context.ts";
 import type { BillingJson } from "./json.ts";
+import { percent } from "./terms-json.ts";
 
 type Billing = NonNullable<AppDeps["billing"]>;
 
 const OtherCurrencies = z.record(z.string(), z.string());
 
-/** Basis points as a percentage, exactly: 150 → "1.50". */
-const percent = (basisPoints: number) =>
-  `${Math.floor(basisPoints / 100)}.${String(basisPoints % 100).padStart(2, "0")}`;
+/**
+ * The terms this month is billed on: those our staff saved for it, else
+ * the env's defaults. Null while billing is off.
+ */
+export async function termsNow(
+  db: Database,
+  billing: Billing | null,
+  input: { livemode: boolean; now: Date },
+): Promise<BillingTerms | null> {
+  if (!billing) return null;
+  return await billingTermsFor(db, {
+    livemode: input.livemode,
+    month: billingMonth(input.now),
+    defaults: billing.defaults,
+  });
+}
 
 /** The workspace's billing row with our Stripe account, if it has one. */
 export async function billingRowOf(
@@ -44,26 +66,73 @@ const OFF: z.infer<typeof BillingJson> = {
   subscription: null,
 };
 
-/** Where the workspace stands this month, from the worker's last measure. */
-export async function billingStatus(
+type MonthUsage = {
+  month: string;
+  usd: bigint;
+  other: { amount: string; currency: string }[];
+  computedAt: Date;
+};
+
+/**
+ * This month's usage. Referred revenue is added up from what's recorded,
+ * right now, so a sale shows as soon as it's saved. All revenue reads weeks
+ * of raw Stripe events, too heavy for every page view, so it comes from the
+ * worker's last count (refreshed after each change).
+ */
+async function usageNow(
   db: Database,
-  billing: Billing | null,
-  input: { workspaceId: string; livemode: boolean; now: Date },
-): Promise<z.infer<typeof BillingJson>> {
-  if (!billing) return OFF;
-  const { plan, basis } = billing.config;
-  const [usage] = await db
+  input: {
+    workspaceId: string;
+    livemode: boolean;
+    now: Date;
+    basis: BillingTerms["basis"];
+  },
+): Promise<MonthUsage | null> {
+  const month = billingMonth(input.now);
+  if (input.basis === "affiliate_revenue") {
+    const revenue = await affiliateRevenue(db, { ...input, month });
+    return {
+      month,
+      usd: revenue.get("USD") ?? 0n,
+      other: [...revenue]
+        .filter(([currency, amount]) => currency !== "USD" && amount > 0n)
+        .map(([currency, amount]) => ({ amount: amount.toString(), currency })),
+      computedAt: input.now,
+    };
+  }
+  const [stored] = await db
     .select()
     .from(billingUsage)
     .where(
       and(
         eq(billingUsage.workspaceId, input.workspaceId),
         eq(billingUsage.livemode, input.livemode),
-        eq(billingUsage.month, billingMonth(input.now)),
+        eq(billingUsage.month, month),
       ),
     );
+  if (!stored) return null;
+  return {
+    month,
+    usd: stored.amount,
+    other: Object.entries(OtherCurrencies.parse(stored.otherCurrencies)).map(
+      ([currency, amount]) => ({ amount, currency }),
+    ),
+    computedAt: stored.computedAt,
+  };
+}
+
+/** Where the workspace stands this month. */
+export async function billingStatus(
+  db: Database,
+  billing: Billing | null,
+  input: { workspaceId: string; livemode: boolean; now: Date },
+): Promise<z.infer<typeof BillingJson>> {
+  const terms = await termsNow(db, billing, input);
+  if (!terms) return OFF;
+  const { plan, basis } = terms;
+  const usage = await usageNow(db, { ...input, basis });
   const row = await billingRowOf(db, input);
-  const used = money(usage?.amount ?? 0n, "USD");
+  const used = money(usage?.usd ?? 0n, "USD");
   const json = (m: ReturnType<typeof money>) => ({
     amount: m.amount.toString(),
     currency: m.currency,
@@ -81,9 +150,7 @@ export async function billingStatus(
       ? {
           month: usage.month,
           amount: json(used),
-          otherCurrencies: Object.entries(
-            OtherCurrencies.parse(usage.otherCurrencies),
-          ).map(([currency, amount]) => ({ amount, currency })),
+          otherCurrencies: usage.other,
           computedAt: usage.computedAt.toISOString(),
         }
       : null,

@@ -84,6 +84,7 @@ describe("promotion code attribution", () => {
     await deliver(db, "customer.subscription.created", {
       id: "sub_1",
       customer: "cus_1",
+      created: invoice().created,
       discounts: [{ promotion_code: { id: "promo_ada" } }],
     });
     await deliver(db, "invoice.paid", invoice());

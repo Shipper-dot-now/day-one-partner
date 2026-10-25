@@ -1,5 +1,5 @@
 {
-  "id": "2131b1f6-09fe-4186-b8b8-28f59cfe0998",
+  "id": "bd7c02b6-02ce-42b7-b9ce-731d74ae298f",
   "prevId": "509fe159-6213-4d76-b27d-470176036590",
   "version": "7",
   "dialect": "postgresql",
@@ -286,18 +286,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "commission_initial_basis_points": {
-          "name": "commission_initial_basis_points",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "commission_initial_payments": {
-          "name": "commission_initial_payments",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -371,10 +359,6 @@
         "programs_commission_duration_check": {
           "name": "programs_commission_duration_check",
           "value": "(\"programs\".\"commission_duration\" = 'months') = (\"programs\".\"commission_months\" is not null)\n        and coalesce(\"programs\".\"commission_months\" between 1 and 120, true)"
-        },
-        "programs_commission_initial_check": {
-          "name": "programs_commission_initial_check",
-          "value": "(\"programs\".\"commission_initial_basis_points\" is null and \"programs\".\"commission_initial_payments\" is null)\n        or (\"programs\".\"commission_type\" = 'percentage'\n          and \"programs\".\"commission_duration\" <> 'once'\n          and \"programs\".\"commission_initial_basis_points\" is not null\n          and \"programs\".\"commission_initial_payments\" is not null\n          and \"programs\".\"commission_initial_basis_points\" between 1 and 10000\n          and \"programs\".\"commission_initial_payments\" between 1 and 10000)"
         },
         "programs_days_check": {
           "name": "programs_days_check",
@@ -1359,6 +1343,130 @@
       },
       "isRLSEnabled": false
     },
+    "public.billing_terms": {
+      "name": "billing_terms",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "livemode": {
+          "name": "livemode",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "starts_month": {
+          "name": "starts_month",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "free_up_to": {
+          "name": "free_up_to",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rate_basis_points": {
+          "name": "rate_basis_points",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "basis": {
+          "name": "basis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "price_id": {
+          "name": "price_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "billing_terms_mode_idx": {
+          "name": "billing_terms_mode_idx",
+          "columns": [
+            {
+              "expression": "livemode",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "starts_month",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "billing_terms_created_by_user_id_fk": {
+          "name": "billing_terms_created_by_user_id_fk",
+          "tableFrom": "billing_terms",
+          "tableTo": "user",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "billing_terms_month_check": {
+          "name": "billing_terms_month_check",
+          "value": "\"billing_terms\".\"starts_month\" ~ '^\\d{4}-\\d{2}$'"
+        },
+        "billing_terms_free_check": {
+          "name": "billing_terms_free_check",
+          "value": "\"billing_terms\".\"free_up_to\" >= 0"
+        },
+        "billing_terms_rate_check": {
+          "name": "billing_terms_rate_check",
+          "value": "(\"billing_terms\".\"model\" = 'flat' and \"billing_terms\".\"rate_basis_points\" is null) or (\"billing_terms\".\"model\" = 'percentage' and \"billing_terms\".\"rate_basis_points\" between 1 and 10000)"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.billing_usage": {
       "name": "billing_usage",
       "schema": "",
@@ -1486,6 +1594,12 @@
         },
         "stripe_subscription_id": {
           "name": "stripe_subscription_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stripe_price_id": {
+          "name": "stripe_price_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false

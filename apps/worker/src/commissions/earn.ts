@@ -52,7 +52,15 @@ export type EarnOutcome =
   | "already_earned"
   | "no_referral"
   | "affiliate_inactive"
-  | "not_commissionable";
+  | "not_commissionable"
+  | "before_referral";
+
+/**
+ * Stripe can record a subscription's first invoice a little before the
+ * checkout that referred it; payments this close to the referral still
+ * earn.
+ */
+const REFERRAL_SKEW_MS = 60 * 60 * 1000;
 
 /** How a payment names its customer: the Stripe customer, else the payment. */
 function paymentSubject(payment: Payment) {
@@ -112,6 +120,26 @@ async function historyOf(
   };
 }
 
+/** Payments the referral doesn't cover: imported history, or pre-referral. */
+function outsideReferral(
+  referral: Referral,
+  payment: Payment,
+): EarnOutcome | null {
+  if (
+    referral.importedCutoverAt &&
+    payment.paidAt <= referral.importedCutoverAt
+  )
+    return "not_commissionable";
+  // A customer who paid for months before being referred earns the
+  // affiliate nothing for those months.
+  if (
+    referral.referredAt &&
+    payment.paidAt.getTime() < referral.referredAt.getTime() - REFERRAL_SKEW_MS
+  )
+    return "before_referral";
+  return null;
+}
+
 /**
  * Earns the commission on a referred customer's payment, once: works out
  * the amount from the program's rule and the customer's history, holds it
@@ -124,11 +152,8 @@ export async function earnCommission(
   await lockWorkspaceMoney(db, input.workspaceId);
   const referral = await referralFor(db, input);
   if (!referral) return "no_referral";
-  if (
-    referral.importedCutoverAt &&
-    input.payment.paidAt <= referral.importedCutoverAt
-  )
-    return "not_commissionable";
+  const outside = outsideReferral(referral, input.payment);
+  if (outside) return outside;
   const [owner] = await db
     .select({ affiliate: affiliates, program: programs })
     .from(affiliates)

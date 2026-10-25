@@ -2,6 +2,7 @@
 
 import type { Schemas } from "@dop/api-client";
 import Link from "next/link";
+import { ConfirmAction } from "@/components/confirm-action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/money";
@@ -72,14 +73,17 @@ export function CommissionRow({
           <Button size="sm" disabled={busy} onClick={() => onReview("approve")}>
             Approve
           </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy}
-            onClick={() => onReview("reject")}
-          >
-            Reject
-          </Button>
+          <ConfirmAction
+            label="Reject"
+            title={`Reject ${commission.affiliate.name}'s commission?`}
+            description="They won't be paid it, and this can't be undone. Approve it instead if the sale is genuine."
+            confirmLabel="Reject commission"
+            pending={busy}
+            onConfirm={(close) => {
+              close();
+              onReview("reject");
+            }}
+          />
         </div>
       )}
     </li>

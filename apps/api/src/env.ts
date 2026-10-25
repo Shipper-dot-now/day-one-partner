@@ -24,7 +24,11 @@ const envSchema = z
      * The dashboard's origin. Browsers reach this API through it, so it is the
      * public address for auth cookies, email links and OAuth redirects.
      */
-    WEB_URL: z.url(),
+    WEB_URL: z
+      .url()
+      // Just the origin: a stray trailing slash would break trusted origins
+      // and double up in links.
+      .transform((url) => new URL(url).origin),
     /** Signs sessions and OAuth state. 32+ random characters. */
     BETTER_AUTH_SECRET: z.string().min(32),
     /** 32 random bytes, base64: encrypts Stripe tokens at rest. */
@@ -45,13 +49,46 @@ const envSchema = z
     GOOGLE_CLIENT_ID: optionalValue,
     GOOGLE_CLIENT_SECRET: optionalValue,
 
-    /** Our billing of workspaces; off unless BILLING_PRICE_ID is set. */
+    /**
+     * Our billing of workspaces: the default terms. Staff can save newer
+     * terms from the dashboard; billing needs BILLING_WEBHOOK_SECRET either
+     * way.
+     */
     ...billingEnv,
     /** Signing secret of the webhook endpoint for our own account's events. */
     BILLING_WEBHOOK_SECRET: z.preprocess(
       (value) => (value === "" ? undefined : value),
       z.string().startsWith("whsec_").optional(),
     ),
+    /**
+     * Shared with the dashboard (its PROXY_SECRET), which passes on each
+     * visitor's IP: rate limits and click tracking trust that IP only with
+     * this secret. Required in production.
+     */
+    PROXY_SECRET: z.preprocess(
+      (value) => (value === "" ? undefined : value),
+      z.string().min(32, "Use 32+ random characters").optional(),
+    ),
+    /**
+     * Day One Partner staff, comma-separated emails: they can change the
+     * billing terms. Their accounts must have a verified email.
+     */
+    STAFF_EMAILS: z
+      .string()
+      .default("")
+      .transform((value) =>
+        value
+          .split(",")
+          .map((email) => email.trim().toLowerCase())
+          .filter(Boolean),
+      )
+      .pipe(z.array(z.email("STAFF_EMAILS lists email addresses")))
+      .transform((emails) => new Set(emails)),
+  })
+  .refine((env) => env.NODE_ENV !== "production" || env.PROXY_SECRET, {
+    message:
+      "Set PROXY_SECRET (the same value as the dashboard's) in production, or sign-in rate limits can't tell visitors apart",
+    path: ["PROXY_SECRET"],
   })
   .refine((env) => !env.BILLING_PRICE_ID || env.BILLING_WEBHOOK_SECRET, {
     message: "Set BILLING_WEBHOOK_SECRET when billing is on",

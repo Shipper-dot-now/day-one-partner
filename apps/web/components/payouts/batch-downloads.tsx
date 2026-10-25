@@ -13,11 +13,15 @@ const formats: { format: PayoutFileFormat; label: string }[] = [
   { format: "csv", label: "CSV" },
 ];
 
-/** A provider's file only appears if someone in it chose that provider. */
+/**
+ * A provider's file appears while someone in it still waits to be paid that
+ * way: it pays only them, so it can't pay anyone twice. The CSV is the
+ * record of the whole batch.
+ */
 function formatsFor(batch: Schemas["PayoutBatch"], currency: string) {
   const methods = new Set(
     batch.payouts
-      .filter((p) => p.amount.currency === currency && p.status !== "cancelled")
+      .filter((p) => p.amount.currency === currency && p.status === "pending")
       .map((p) => p.method),
   );
   return formats.filter(

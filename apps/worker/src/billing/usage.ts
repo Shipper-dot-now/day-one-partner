@@ -5,6 +5,8 @@ import {
   type UsageBasis,
 } from "@dop/core";
 import {
+  affiliateRevenue,
+  billingTermsFor,
   billingUsage,
   type Database,
   type Executor,
@@ -12,13 +14,15 @@ import {
 } from "@dop/db";
 import type { BillingConfig, Stripe } from "@dop/stripe";
 import { eq } from "drizzle-orm";
-import { affiliateRevenue } from "./affiliate-revenue.ts";
 import { totalRevenue } from "./total-revenue.ts";
 
 export type BillingDeps = {
   db: Database;
   livemode: boolean;
-  /** Null when billing is off. */
+  /**
+   * The install's default terms from its env, null when it sets no price.
+   * Terms our staff saved win from the month they start.
+   */
   billing: BillingConfig | null;
   /** Our own Stripe account, which bills workspaces. */
   billingStripe: Stripe;
@@ -91,32 +95,83 @@ export async function storeUsage(
 }
 
 /**
- * Refreshes this month's usage for every workspace with Stripe connected,
- * and last month's too for the first three days, while late events land.
+ * The months whose usage needs counting in the background: this month, and
+ * last month too for the first three days, while late events land. Only
+ * those measured on all revenue: referred revenue is added up live
+ * whenever it's shown, and when a month is billed. Empty while billing is
+ * off.
+ */
+async function openMonths(
+  deps: BillingDeps,
+  now: Date,
+): Promise<{ month: BillingMonth; basis: UsageBasis }[]> {
+  const thisMonth = billingMonth(now);
+  const candidates =
+    now.getUTCDate() <= 3 ? [previousMonth(thisMonth), thisMonth] : [thisMonth];
+  const months: { month: BillingMonth; basis: UsageBasis }[] = [];
+  for (const month of candidates) {
+    const terms = await billingTermsFor(deps.db, {
+      livemode: deps.livemode,
+      month,
+      defaults: deps.billing,
+    });
+    if (terms?.basis === "total_revenue") {
+      months.push({ month, basis: terms.basis });
+    }
+  }
+  return months;
+}
+
+async function measureWorkspace(
+  deps: BillingDeps,
+  input: {
+    workspaceId: string;
+    months: { month: BillingMonth; basis: UsageBasis }[];
+    now: Date;
+  },
+): Promise<void> {
+  for (const { month, basis } of input.months) {
+    await storeUsage(deps.db, {
+      workspaceId: input.workspaceId,
+      livemode: deps.livemode,
+      month,
+      basis,
+      now: input.now,
+    });
+  }
+}
+
+/**
+ * Measures one workspace again, after a payment, refund, dispute or review
+ * changed its revenue (see queueUsageRecount). This is what keeps the
+ * Billing page current; nothing is measured for workspaces with no news.
+ */
+export async function recountUsage(
+  deps: BillingDeps,
+  input: { workspaceId: string; now: Date },
+): Promise<{ months: number }> {
+  const months = await openMonths(deps, input.now);
+  await measureWorkspace(deps, { ...input, months });
+  return { months: months.length };
+}
+
+/**
+ * Measures every workspace with Stripe connected, once a day: a safety net
+ * behind the recounts that follow each change, catching anything that
+ * changes revenue without telling us (an import, a fix to old data).
  */
 export async function refreshUsage(
   deps: BillingDeps,
   now: Date,
 ): Promise<{ workspaces: number }> {
-  const { billing } = deps;
-  if (!billing) return { workspaces: 0 };
-  const thisMonth = billingMonth(now);
-  const months =
-    now.getUTCDate() <= 3 ? [previousMonth(thisMonth), thisMonth] : [thisMonth];
+  const months = await openMonths(deps, now);
+  if (months.length === 0) return { workspaces: 0 };
   const workspaces = await deps.db
     .selectDistinct({ id: stripeConnections.workspaceId })
     .from(stripeConnections)
     .where(eq(stripeConnections.livemode, deps.livemode));
   for (const { id } of workspaces) {
-    for (const month of months) {
-      await storeUsage(deps.db, {
-        workspaceId: id,
-        livemode: deps.livemode,
-        month,
-        basis: billing.basis,
-        now,
-      });
-    }
+    await measureWorkspace(deps, { workspaceId: id, months, now });
   }
   return { workspaces: workspaces.length };
 }

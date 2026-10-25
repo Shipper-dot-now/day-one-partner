@@ -8,6 +8,7 @@ import { z } from "zod";
 import { FormError } from "@/components/form/form-parts";
 import { submitWith } from "@/components/form/submit";
 import { useAppForm } from "@/components/form/use-app-form";
+import { QueryReadError } from "@/components/query-read-error";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -90,8 +91,16 @@ function SignedOut({ slug }: { slug: string }) {
 }
 
 function SignedIn({ slug }: { slug: string }) {
-  const { data: memberships, isPending } = useMemberships();
-  if (isPending || !memberships) return <Skeleton className="h-24 w-full" />;
+  const { data: memberships, isError, refetch } = useMemberships();
+  if (isError)
+    return (
+      <QueryReadError
+        subject="your programs"
+        retry={() => void refetch()}
+        hint="Try again in a moment."
+      />
+    );
+  if (!memberships) return <Skeleton className="h-24 w-full" />;
   const mine = memberships.find((m) => m.program.slug === slug);
   if (!mine) return <ApplyForm slug={slug} />;
   return (
@@ -145,6 +154,16 @@ export function JoinPanel({ slug }: { slug: string }) {
       </Card>
     );
   }
+  if (program.isError)
+    return (
+      <div className="w-full max-w-lg">
+        <QueryReadError
+          subject="this program"
+          retry={() => void program.refetch()}
+          hint="Try again in a moment."
+        />
+      </div>
+    );
   if (!program.data || isPending)
     return <Skeleton className="h-72 w-full max-w-lg" />;
   return (

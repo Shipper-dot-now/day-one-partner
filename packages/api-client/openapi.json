@@ -38,7 +38,13 @@
           },
           "revocationReason": {
             "type": ["string", "null"],
-            "enum": ["disconnected", "uninstalled", "key_rejected", null]
+            "enum": [
+              "disconnected",
+              "uninstalled",
+              "key_rejected",
+              "token_rejected",
+              null
+            ]
           },
           "connectedAt": {
             "type": "string",
@@ -968,7 +974,8 @@
               "dispute_reinstated",
               "rejected",
               "opening_balance",
-              "payout"
+              "payout",
+              "payout_returned"
             ]
           },
           "amount": {
@@ -1177,13 +1184,17 @@
           },
           "status": {
             "type": "string",
-            "enum": ["pending", "paid", "cancelled"]
+            "enum": ["pending", "paid", "cancelled", "returned"]
           },
           "paidAt": {
             "type": ["string", "null"],
             "format": "date-time"
           },
           "cancelledAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "returnedAt": {
             "type": ["string", "null"],
             "format": "date-time"
           }
@@ -1197,7 +1208,8 @@
           "recipientName",
           "status",
           "paidAt",
-          "cancelledAt"
+          "cancelledAt",
+          "returnedAt"
         ]
       },
       "ReceivedPayout": {
@@ -1327,6 +1339,133 @@
           "overLimit",
           "estimatedFee",
           "subscription"
+        ]
+      },
+      "StaffBilling": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "livemode": {
+            "type": "boolean"
+          },
+          "thisMonth": {
+            "type": "string"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BillingTerms"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "defaults": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BillingTerms"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "saved": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillingTerms"
+            }
+          }
+        },
+        "required": [
+          "enabled",
+          "livemode",
+          "thisMonth",
+          "current",
+          "defaults",
+          "saved"
+        ]
+      },
+      "BillingTerms": {
+        "type": "object",
+        "properties": {
+          "startsMonth": {
+            "type": ["string", "null"]
+          },
+          "model": {
+            "type": "string",
+            "enum": ["flat", "percentage"]
+          },
+          "freeUpTo": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "ratePercent": {
+            "type": ["string", "null"]
+          },
+          "basis": {
+            "type": "string",
+            "enum": ["affiliate_revenue", "total_revenue"]
+          },
+          "priceId": {
+            "type": "string"
+          },
+          "savedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "savedBy": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": [
+          "startsMonth",
+          "model",
+          "freeUpTo",
+          "ratePercent",
+          "basis",
+          "priceId",
+          "savedAt",
+          "savedBy"
+        ]
+      },
+      "SaveBillingTerms": {
+        "type": "object",
+        "properties": {
+          "startsMonth": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "model": {
+            "type": "string",
+            "enum": ["flat", "percentage"]
+          },
+          "freeUpToUsd": {
+            "type": "string",
+            "pattern": "^\\d{1,9}(\\.\\d{1,2})?$"
+          },
+          "ratePercent": {
+            "type": ["string", "null"],
+            "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+          },
+          "basis": {
+            "type": "string",
+            "enum": ["affiliate_revenue", "total_revenue"]
+          },
+          "priceId": {
+            "type": "string",
+            "pattern": "^price_\\w+$"
+          }
+        },
+        "required": [
+          "startsMonth",
+          "model",
+          "freeUpToUsd",
+          "ratePercent",
+          "basis",
+          "priceId"
         ]
       },
       "PublicProgram": {
@@ -5074,6 +5213,76 @@
         }
       }
     },
+    "/v1/workspaces/{workspaceId}/payouts/{payoutId}/returned": {
+      "post": {
+        "summary": "Record that a paid payout came back; its amount is owed again",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "payoutId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Recorded; the money is payable again"
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The payout isn't marked paid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/me/payout-profile": {
       "get": {
         "summary": "Where the signed-in promoter wants to be paid",
@@ -5329,7 +5538,7 @@
             }
           },
           "409": {
-            "description": "Billing is off on this install",
+            "description": "Billing is off on this install, or the workspace is already subscribed",
             "content": {
               "application/json": {
                 "schema": {
@@ -5405,6 +5614,141 @@
           },
           "409": {
             "description": "Billing is off, or the workspace never subscribed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/staff": {
+      "get": {
+        "summary": "Whether the signed-in user is Day One Partner staff",
+        "responses": {
+          "200": {
+            "description": "Staff or not",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "staff": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["staff"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/staff/billing-terms": {
+      "get": {
+        "summary": "The billing terms: current, defaults and every saved version",
+        "responses": {
+          "200": {
+            "description": "Billing terms",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffBilling"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not Day One Partner staff",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Save billing terms from a month on",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveBillingTerms"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffBilling"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not Day One Partner staff",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Billing needs BILLING_WEBHOOK_SECRET first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The terms can't apply as entered",
             "content": {
               "application/json": {
                 "schema": {
