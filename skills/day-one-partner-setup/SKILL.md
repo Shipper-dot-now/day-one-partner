@@ -262,8 +262,8 @@ Never request source keys in chat or commit them. An owner/admin session and
 an active Stripe connection are required. The dashboard offers the same flow.
 
 Poll `get_migration_connector`. Show the owner the discovered counts, currencies
-and unresolved settings. For Rewardful's missing first/last-click setting,
-ask the owner to check their source account, then use
+and unresolved settings. Source attribution is preserved when supplied; otherwise
+the preview uses Day One Partner's last-click default. Advanced corrections use
 `confirm_migration_attribution`. Use `map_migration_program` only after the owner
 confirms an existing destination program matches source terms unavailable
 through the API. Complex flows and custom reward agreements require review.
@@ -275,12 +275,19 @@ customers. Commission records with unresolved money evidence are excluded from
 known totals; an unavailable balance is not a verified zero.
 
 Get explicit approval of the current summary before `switch_migration_source`.
-Confirm old-platform commission processing and payouts have stopped; never
-stop Stripe subscriptions. Pass the exact fingerprint and source-stop
-confirmation. Changed source data requires a new summary and approval.
+Pass the exact fingerprint. Payouts stay held until the owner confirms source
+commission processing and payouts are off after import. Never stop Stripe
+subscriptions. Changed source data requires a new summary and approval.
 Poll until processing finishes. Retry a failed job after resolving its issue;
 report unresolved records instead of declaring the whole switch complete.
 Known pending balances remain held, and in-flight payouts require reconciliation.
+After processing, help the owner turn off source commission processing and
+payouts. Only after their explicit confirmation, call
+`confirm_migration_source_stopped` with `confirmed: true`. This confirmation is
+stored on the server and survives page reloads. All sources in the workspace
+and Stripe mode must be confirmed before payouts can proceed. It does not
+release balances held for missing financial evidence. If programs or tracking
+are not ready, keep the source integration running while those issues are resolved.
 
 Replace the source tracker and checkout handoff using this skill's integration
 steps. Preserve any deliberate application-level commission exclusions.

@@ -17,13 +17,15 @@ never returned in status responses, and deleted when processing finishes.
 | Source | Credentials and documented behavior |
 | --- | --- |
 | [Rewardful](https://developers.rewardful.com/rest-api/overview) | Company API secret using Basic authentication. Campaigns expose commission, duration, cookie and hold settings. Confirm first/last-click attribution when the API omits it. |
-| [FirstPromoter](https://docs.firstpromoter.com/api-reference-v2/api-admin/authentication) | A v2 Bearer API key plus Account ID; key creation requires Super Admin or Admin Plus access. Campaigns, rewards and payout snapshots are read alongside memberships, links and referrals. Missing hold or attribution evidence requires a matching destination program. Known unsupported reward schedules block switching; missing commission currency or payout evidence blocks automatic balance import. |
+| [FirstPromoter](https://docs.firstpromoter.com/api-reference-v2/api-admin/authentication) | A v2 Bearer API key plus Account ID; key creation requires Super Admin or Admin Plus access. Campaigns, rewards and payout snapshots are read alongside memberships, links and referrals. Unsupported schedules and missing hold evidence stay available for review without stopping the import. Missing commission currency or payout evidence blocks automatic balance import. |
 | [Tolt](https://docs.tolt.com/api-reference/authentication) | Secret Bearer API key for v2. Groups map to programs. Simple percentage flows copy automatically; overlapping flows, overrides, product limits and other unsupported conditions need review. |
 | [Dub](https://dub.co/docs/api-reference/introduction) | Workspace Bearer API key with read access. Its public API omits reward definitions, so confirm a matching destination program. Keep hosted short links active or arrange redirects before retiring Dub. |
 
-Discovery writes no affiliate memberships or money. Confirm any missing source
-settings, pause commission processing and payouts on the old platform, then
-switch. Cutover is set on the server at that click. The source is refreshed;
+Discovery writes no affiliate memberships or money. The primary screen shows
+counts, a live affiliate preview and one switch button. Missing attribution uses
+the last-click default shown in the summary; explicit source settings and
+previous owner choices are preserved. Advanced corrections stay under Import
+details. Cutover is set on the server at the switch click. The source is refreshed;
 changed records or totals require renewed approval before financial writes.
 Destination terms are checked again during import. Reconnecting reuses the
 account identity when source programs overlap. A native referrer already
@@ -34,8 +36,18 @@ FirstPromoter campaign rewards can depend on payment count, customer age,
 products, billing intervals or multiple reward steps. These configurations
 cannot be replaced with a flat destination rule through manual confirmation.
 Changed reward evidence clears the previous program mapping and requires review.
-Payout snapshots alone do not identify the commissions they contain. The
+Unsupported records remain paused for review while supported records import.
+No substitute commission rule is invented. Payout snapshots alone do not identify the commissions they contain. The
 connector preserves that evidence without treating unknown balances as payable.
+
+After import, finish tracking and turn off source commission processing and
+payouts. The completion screen saves **Done, payouts are off** to the server.
+Until then, payout creation and settlement are held for that workspace and
+Stripe mode. Every pending source must be confirmed; hiding an import does not
+clear its hold. Existing subscriptions keep billing normally. Legacy pre-switch
+confirmation flags do not bypass this final step. This confirmation does not
+release balances held for missing financial evidence. Keep source tracking
+running if destination programs still need review.
 
 Unpaid amounts use integer minor units, kept separate by currency. Known
 pending amounts become held opening balances, outside payable funds. In-flight

@@ -71,6 +71,7 @@ it("calls workspace endpoints through a real stdio process and HTTP socket", asy
           "switch_migration_source",
           "map_migration_program",
           "retry_migration_connector",
+          "confirm_migration_source_stopped",
           "confirm_migration_attribution",
           "list_programs",
           "get_setup_status",
@@ -186,8 +187,8 @@ it("takes migration credentials from process configuration and requires explicit
           fingerprint: "reviewed",
         },
       });
-      expect(missing.isError).toBe(true);
-      expect(calls).toHaveLength(1);
+      expect(missing.isError).not.toBe(true);
+      expect(calls).toHaveLength(2);
       const approved = await client.callTool({
         name: "switch_migration_source",
         arguments: {
@@ -197,14 +198,27 @@ it("takes migration credentials from process configuration and requires explicit
         },
       });
       expect(approved.isError).not.toBe(true);
+      const stopped = await client.callTool({
+        name: "confirm_migration_source_stopped",
+        arguments: {
+          connectorId: "00000000-0000-4000-8000-000000000001",
+          confirmed: true,
+        },
+      });
+      expect(stopped.isError).not.toBe(true);
     },
   );
   expect(calls[0]).toMatchObject({
     url: "/v1/workspaces/workspace-one/migrations/connectors",
     body: { source: "rewardful", apiKey: "private-source-test-key" },
   });
-  expect(calls[1]?.body).toEqual({
+  expect(calls[1]?.body).toEqual({ fingerprint: "reviewed" });
+  expect(calls[2]?.body).toEqual({
     fingerprint: "reviewed",
     confirmSourceStopped: true,
+  });
+  expect(calls[3]).toMatchObject({
+    url: "/v1/workspaces/workspace-one/migrations/connectors/00000000-0000-4000-8000-000000000001/source-stopped",
+    body: { confirmed: true },
   });
 });

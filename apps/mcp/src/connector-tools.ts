@@ -120,26 +120,60 @@ function registerWriteTools(
     "switch_migration_source",
     {
       description:
-        "Import the exact reviewed source snapshot. Obtain explicit user approval of counts and money first, and confirm they paused old-platform commissions and payouts. The server refreshes data and requires renewed approval if it changed.",
+        "Import the reviewed source snapshot after the owner approves its summary. Payouts stay held until source commissions and payouts are confirmed off after import. Unsupported records stay paused. Source changes require a new summary.",
       inputSchema: {
         connectorId: z.uuid(),
         fingerprint: z.string().min(1),
-        confirmSourceStopped: z.literal(true),
+        confirmSourceStopped: z.literal(true).optional(),
       },
       annotations: write,
     },
-    ({ connectorId, ...body }) =>
+    ({ connectorId, fingerprint, confirmSourceStopped }) =>
       result(() =>
         dataOrThrow(
           client.POST(
             "/v1/workspaces/{workspaceId}/migrations/connectors/{connectorId}/switch",
-            { params: { path: { ...path, connectorId } }, body },
+            {
+              params: { path: { ...path, connectorId } },
+              body: {
+                fingerprint,
+                ...(confirmSourceStopped ? { confirmSourceStopped } : {}),
+              },
+            },
           ),
         ),
       ),
   );
   registerRecoveryTools(server, client, config);
+  registerSourceStoppedTool(server, client, config.DOP_WORKSPACE_ID);
   registerAttributionTool(server, client, config.DOP_WORKSPACE_ID);
+}
+function registerSourceStoppedTool(
+  server: McpServer,
+  client: ReturnType<typeof createApiClient>,
+  workspaceId: string,
+) {
+  server.registerTool(
+    "confirm_migration_source_stopped",
+    {
+      description:
+        "Record the owner's explicit confirmation that source commission processing and payouts are off after import. Clears this source's payout hold. Other source holds and unverified balances remain held.",
+      inputSchema: { connectorId: z.uuid(), confirmed: z.literal(true) },
+      annotations: write,
+    },
+    ({ connectorId, confirmed }) =>
+      result(() =>
+        dataOrThrow(
+          client.POST(
+            "/v1/workspaces/{workspaceId}/migrations/connectors/{connectorId}/source-stopped",
+            {
+              params: { path: { workspaceId, connectorId } },
+              body: { confirmed },
+            },
+          ),
+        ),
+      ),
+  );
 }
 function registerRecoveryTools(
   server: McpServer,
