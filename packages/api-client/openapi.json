@@ -246,7 +246,7 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 10000,
-                "description": "Successful commissionable payments receiving the initial rate; independent of webhook delivery and commission approval."
+                "description": "Successful positive customer payments receiving the initial rate, including refunded and reward-ineligible sales; independent of webhook delivery and commission approval."
               }
             },
             "required": ["basisPoints", "payments"]
