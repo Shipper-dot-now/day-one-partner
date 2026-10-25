@@ -18,6 +18,9 @@ export type ProgramFormValues = {
   months: string;
   cookieDays: string;
   holdDays: string;
+  initialRate: "none" | "payments";
+  initialPercent: string;
+  initialPayments: string;
 };
 
 export const emptyProgram: ProgramFormValues = {
@@ -34,6 +37,9 @@ export const emptyProgram: ProgramFormValues = {
   months: "12",
   cookieDays: "60",
   holdDays: "30",
+  initialRate: "none",
+  initialPercent: "50",
+  initialPayments: "1",
 };
 
 function flatMoney(values: ProgramFormValues) {
@@ -78,9 +84,13 @@ export const programFormSchema = z
     months: z.string(),
     cookieDays: wholeDays(1),
     holdDays: wholeDays(0),
+    initialRate: z.enum(["none", "payments"]),
+    initialPercent: z.string(),
+    initialPayments: z.string(),
   })
   .superRefine((values, ctx) => {
     const bps = percentToBasisPoints(values.percent);
+    validateInitialRate(values, ctx);
     if (values.rewardType === "percentage" && (!bps || bps > 10_000)) {
       ctx.addIssue({
         code: "custom",
@@ -108,6 +118,34 @@ export const programFormSchema = z
     }
   });
 
+function validateInitialRate(values: ProgramFormValues, ctx: z.RefinementCtx) {
+  if (values.initialRate === "none") return;
+  if (values.rewardType !== "percentage" || values.duration === "once") {
+    ctx.addIssue({
+      code: "custom",
+      path: ["initialRate"],
+      message:
+        "Choose recurring percentage commissions to use an initial rate.",
+    });
+  }
+  const bps = percentToBasisPoints(values.initialPercent);
+  if (!bps || bps > 10_000) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["initialPercent"],
+      message: "Between 0.01 and 100.",
+    });
+  }
+  const count = Number(values.initialPayments);
+  if (!/^\d+$/.test(values.initialPayments) || count < 1 || count > 10_000) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["initialPayments"],
+      message: "Between 1 and 10000 successful payments.",
+    });
+  }
+}
+
 function commissionOf(values: ProgramFormValues): Schemas["CommissionRule"] {
   const flat = flatMoney(values);
   const reward: Schemas["CommissionRule"]["reward"] =
@@ -124,7 +162,18 @@ function commissionOf(values: ProgramFormValues): Schemas["CommissionRule"] {
     values.duration === "months"
       ? { type: "months", months: Number(values.months) }
       : { type: values.duration };
-  return { reward, duration };
+  return {
+    reward,
+    duration,
+    ...(values.initialRate === "payments"
+      ? {
+          initialReward: {
+            basisPoints: percentToBasisPoints(values.initialPercent) ?? 0,
+            payments: Number(values.initialPayments),
+          },
+        }
+      : {}),
+  };
 }
 
 /** The API's request body for validated form values. */
@@ -168,6 +217,13 @@ export function programFormValues(
     months: duration.type === "months" ? String(duration.months) : "12",
     cookieDays: String(program.cookieDays),
     holdDays: String(program.holdDays),
+    initialRate: program.commission.initialReward ? "payments" : "none",
+    initialPercent: program.commission.initialReward
+      ? basisPointsToPercent(program.commission.initialReward.basisPoints)
+      : emptyProgram.initialPercent,
+    initialPayments: program.commission.initialReward
+      ? String(program.commission.initialReward.payments)
+      : emptyProgram.initialPayments,
   };
 }
 

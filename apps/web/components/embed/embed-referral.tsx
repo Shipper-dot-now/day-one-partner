@@ -39,7 +39,9 @@ export function ReferralHero({
       <h1 className="font-semibold text-2xl tracking-tight sm:text-3xl">
         Earn{" "}
         <span className="text-primary">
-          {headline(program.commission.reward)}
+          {program.commission.initialReward
+            ? `${program.commission.initialReward.basisPoints / 100}% initially`
+            : headline(program.commission.reward)}
         </span>{" "}
         for every friend who joins {program.companyName}
       </h1>
