@@ -2626,6 +2626,79 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/workspaces/{workspaceId}/payouts/{payoutId}/returned": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Record that a paid payout came back; its amount is owed again */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          workspaceId: string;
+          payoutId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Recorded; the money is payable again */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such workspace */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The payout isn't marked paid */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/me/payout-profile": {
     parameters: {
       query?: never;
@@ -2889,7 +2962,7 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
-        /** @description Billing is off on this install */
+        /** @description Billing is off on this install, or the workspace is already subscribed */
         409: {
           headers: {
             [name: string]: unknown;
@@ -2968,6 +3041,167 @@ export interface paths {
         };
         /** @description Billing is off, or the workspace never subscribed */
         409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/me/staff": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Whether the signed-in user is Day One Partner staff */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Staff or not */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              staff: boolean;
+            };
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/staff/billing-terms": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The billing terms: current, defaults and every saved version */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Billing terms */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["StaffBilling"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Not Day One Partner staff */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    put?: never;
+    /** Save billing terms from a month on */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["SaveBillingTerms"];
+        };
+      };
+      responses: {
+        /** @description Saved */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["StaffBilling"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Not Day One Partner staff */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Billing needs BILLING_WEBHOOK_SECRET first */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The terms can't apply as entered */
+        422: {
           headers: {
             [name: string]: unknown;
           };
@@ -5006,7 +5240,12 @@ export interface components {
       /** @enum {string} */
       status: "active" | "revoked";
       /** @enum {string|null} */
-      revocationReason: "disconnected" | "uninstalled" | "key_rejected" | null;
+      revocationReason:
+        | "disconnected"
+        | "uninstalled"
+        | "key_rejected"
+        | "token_rejected"
+        | null;
       /** Format: date-time */
       connectedAt: string;
     };
@@ -5317,7 +5556,8 @@ export interface components {
         | "dispute_reinstated"
         | "rejected"
         | "opening_balance"
-        | "payout";
+        | "payout"
+        | "payout_returned";
       amount: components["schemas"]["Money"];
       stripeAmount: components["schemas"]["Money"] | null;
       stripeObjectId: string | null;
@@ -5382,11 +5622,13 @@ export interface components {
       recipientEmail: string;
       recipientName: string;
       /** @enum {string} */
-      status: "pending" | "paid" | "cancelled";
+      status: "pending" | "paid" | "cancelled" | "returned";
       /** Format: date-time */
       paidAt: string | null;
       /** Format: date-time */
       cancelledAt: string | null;
+      /** Format: date-time */
+      returnedAt: string | null;
     };
     ReceivedPayout: {
       /** Format: uuid */
@@ -5422,6 +5664,37 @@ export interface components {
         /** Format: date-time */
         currentPeriodEnd: string | null;
       } | null;
+    };
+    StaffBilling: {
+      enabled: boolean;
+      livemode: boolean;
+      thisMonth: string;
+      current: components["schemas"]["BillingTerms"] | null;
+      defaults: components["schemas"]["BillingTerms"] | null;
+      saved: components["schemas"]["BillingTerms"][];
+    };
+    BillingTerms: {
+      startsMonth: string | null;
+      /** @enum {string} */
+      model: "flat" | "percentage";
+      freeUpTo: components["schemas"]["Money"];
+      ratePercent: string | null;
+      /** @enum {string} */
+      basis: "affiliate_revenue" | "total_revenue";
+      priceId: string;
+      /** Format: date-time */
+      savedAt: string | null;
+      savedBy: string | null;
+    };
+    SaveBillingTerms: {
+      startsMonth: string;
+      /** @enum {string} */
+      model: "flat" | "percentage";
+      freeUpToUsd: string;
+      ratePercent: string | null;
+      /** @enum {string} */
+      basis: "affiliate_revenue" | "total_revenue";
+      priceId: string;
     };
     PublicProgram: {
       name: string;

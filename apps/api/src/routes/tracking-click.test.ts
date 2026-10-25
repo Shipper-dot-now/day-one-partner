@@ -9,12 +9,14 @@ import {
 } from "../test/harness.ts";
 import { asUser, newProgram } from "../test/programs.ts";
 
+/** The dashboard's proxy vouches for the visitor's IP with this. */
+const PROXY_SECRET = "proxy-secret-for-tests";
 const BROWSER =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 Safari/605.1.15";
 
 let t: TestApp;
 beforeAll(async () => {
-  t = await createTestApp();
+  t = await createTestApp({ proxySecret: PROXY_SECRET });
 });
 beforeEach(() => resetDatabase(t.databaseUrl));
 afterAll(() => t.close());
@@ -55,7 +57,8 @@ async function click(
       "Content-Type": "text/plain",
       Origin: "https://acme.example",
       "User-Agent": agent,
-      "X-Forwarded-For": `${ip}, 10.0.0.1`,
+      "X-Dop-Client-Ip": ip,
+      "X-Dop-Proxy-Secret": PROXY_SECRET,
     },
     body: JSON.stringify(body),
   });

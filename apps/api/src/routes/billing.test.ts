@@ -1,10 +1,13 @@
 import { billingMonth, money } from "@dop/core";
-import { billingUsage, providerEvents, workspaceBilling } from "@dop/db";
+import { providerEvents, workspaceBilling } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { jobs } from "@dop/queue";
 import { type FakeRequest, fakeStripe } from "@dop/stripe/testing";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { BillingJson } from "../billing/json.ts";
+import { commissionCompany } from "../test/commission-company.ts";
+import { seedCommission } from "../test/commissions.ts";
 import {
   addMember,
   createTestApp,
@@ -45,7 +48,7 @@ beforeAll(async () => {
   on = await createTestApp({
     ourStripe,
     billing: {
-      config: {
+      defaults: {
         priceId: "price_plan",
         plan: {
           model: "percentage",
@@ -94,22 +97,29 @@ describe("billing status", () => {
     expect(checkout.status).toBe(409);
   });
 
-  it("shows this month's usage against the free limit, and the fee so far", async () => {
-    const w = await workspace(on);
-    await on.deps.db.insert(billingUsage).values({
-      workspaceId: w.workspaceId,
-      livemode: false,
-      month: billingMonth(new Date()),
-      basis: "affiliate_revenue",
-      amount: 700_000n,
-      otherCurrencies: { EUR: "9000" },
-      computedAt: new Date(),
+  it("shows this month's sales the moment they're recorded, against the free limit", async () => {
+    const c = await commissionCompany(on);
+    const base = `${c.base}/billing`;
+    const status = () =>
+      parsed(on.app.request(base, asUser(c.cookie, "GET")), BillingJson);
+    expect((await status()).usage?.amount).toEqual({
+      amount: "0",
+      currency: "USD",
     });
-    const status = await parsed(
-      on.app.request(w.base, asUser(w.owner, "GET")),
-      BillingJson,
-    );
-    expect(status).toMatchObject({
+
+    // A $7,000 referred sale (20% commission) and a €90 one, paid today.
+    await seedCommission(on, {
+      workspaceId: c.workspaceId,
+      amount: 140_000n,
+      paidDaysAgo: 0,
+    });
+    await seedCommission(on, {
+      workspaceId: c.workspaceId,
+      amount: 1_800n,
+      paidDaysAgo: 0,
+      currency: "EUR",
+    });
+    expect(await status()).toMatchObject({
       enabled: true,
       plan: {
         model: "percentage",
@@ -118,6 +128,7 @@ describe("billing status", () => {
         basis: "affiliate_revenue",
       },
       usage: {
+        month: billingMonth(new Date()),
         amount: { amount: "700000", currency: "USD" },
         otherCurrencies: [{ amount: "9000", currency: "EUR" }],
       },
@@ -143,6 +154,36 @@ describe("subscribing", () => {
       workspaceId: w.workspaceId,
       stripeCustomerId: "cus_ours",
     });
+  });
+
+  it("starts the subscription's cycle on the 1st of next month", async () => {
+    const w = await workspace(on);
+    await on.app.request(`${w.base}/checkout`, asUser(w.owner, "POST"));
+    const created = requests.find((r) => r.path === "/v1/checkout/sessions");
+    const now = new Date();
+    expect(
+      Number(created?.body.get("subscription_data[billing_cycle_anchor]")),
+    ).toBe(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1) / 1000);
+  });
+
+  it("won't start a second subscription while one is live", async () => {
+    const w = await workspace(on);
+    const start = () =>
+      on.app.request(`${w.base}/checkout`, asUser(w.owner, "POST"));
+    await start();
+    await on.deps.db
+      .update(workspaceBilling)
+      .set({ stripeSubscriptionId: "sub_1", subscriptionStatus: "active" })
+      .where(eq(workspaceBilling.workspaceId, w.workspaceId));
+    const again = await start();
+    expect(again.status).toBe(409);
+    expect(await again.json()).toMatchObject({ error: "already_subscribed" });
+
+    await on.deps.db
+      .update(workspaceBilling)
+      .set({ subscriptionStatus: "canceled" })
+      .where(eq(workspaceBilling.workspaceId, w.workspaceId));
+    expect((await start()).status).toBe(200);
   });
 
   it("is for the owner only", async () => {

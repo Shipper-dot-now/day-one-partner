@@ -1,0 +1,5 @@
+ALTER TABLE "ledger_entries" DROP CONSTRAINT "ledger_entries_payout_check";--> statement-breakpoint
+ALTER TABLE "payouts" DROP CONSTRAINT "payouts_status_check";--> statement-breakpoint
+ALTER TABLE "payouts" ADD COLUMN "returned_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "ledger_entries" ADD CONSTRAINT "ledger_entries_payout_check" CHECK (("ledger_entries"."kind" in ('payout', 'payout_returned')) = ("ledger_entries"."payout_id" is not null));--> statement-breakpoint
+ALTER TABLE "payouts" ADD CONSTRAINT "payouts_status_check" CHECK (("payouts"."status" in ('paid', 'returned')) = ("payouts"."paid_at" is not null) and ("payouts"."status" = 'cancelled') = ("payouts"."cancelled_at" is not null) and ("payouts"."status" = 'returned') = ("payouts"."returned_at" is not null));

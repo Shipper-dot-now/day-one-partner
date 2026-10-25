@@ -2,6 +2,36 @@ import { getSessionCookie } from "better-auth/cookies";
 import { type NextRequest, NextResponse } from "next/server";
 import { embedResponse } from "@/lib/embed-headers";
 
+/** Read by the API's client-ip middleware; keep the names in step. */
+const CLIENT_IP_HEADER = "x-dop-client-ip";
+const PROXY_SECRET_HEADER = "x-dop-proxy-secret";
+/**
+ * The only API calls that use the visitor's IP: sign-in rate limits and
+ * sessions, click tracking, and the refer-a-friend embed. Everything else
+ * skips this step, so dashboard pages cost no extra function calls.
+ */
+const NEEDS_IP = ["/api/auth/", "/v1/track/", "/v1/embed/"];
+
+/**
+ * API calls go out through next.config.ts's rewrites. Vercel sets
+ * X-Forwarded-For to the visitor's real address (it replaces whatever the
+ * browser sent), so we pass that on with a secret the API checks: sign-in
+ * rate limits and click tracking then see real visitors, and nobody can
+ * claim an address by calling the API directly.
+ */
+function toApi(request: NextRequest): NextResponse {
+  const headers = new Headers(request.headers);
+  headers.delete(CLIENT_IP_HEADER);
+  headers.delete(PROXY_SECRET_HEADER);
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const secret = process.env.PROXY_SECRET;
+  if (ip && secret) {
+    headers.set(CLIENT_IP_HEADER, ip);
+    headers.set(PROXY_SECRET_HEADER, secret);
+  }
+  return NextResponse.next({ request: { headers } });
+}
+
 /**
  * Sends signed-out visitors of dashboard pages to sign-in before any page
  * code loads, so they never see a flash of an empty dashboard.
@@ -15,6 +45,9 @@ import { embedResponse } from "@/lib/embed-headers";
  */
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  if (NEEDS_IP.some((prefix) => pathname.startsWith(prefix))) {
+    return toApi(request);
+  }
   if (pathname.startsWith("/embed/")) return embedResponse(pathname);
   if (getSessionCookie(request)) return NextResponse.next();
   const signIn = new URL("/sign-in", request.url);
@@ -30,5 +63,8 @@ export const config = {
     "/workspaces/:path*",
     "/invitations/:path*",
     "/embed/:path*",
+    "/api/auth/:path*",
+    "/v1/track/:path*",
+    "/v1/embed/:path*",
   ],
 };

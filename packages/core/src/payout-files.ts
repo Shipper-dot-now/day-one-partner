@@ -25,6 +25,20 @@ export const PAYOUT_FILE_MAX_ROWS: Record<PayoutFileFormat, number> = {
 const PAYPAL_NOTE_MAX = 400;
 /** PayPal expects a decimal comma for these, quoted in the file. */
 const PAYPAL_COMMA_CURRENCIES = new Set(["EUR", "BRL"]);
+/** Currencies Stripe counts in hundredths but PayPal pays only whole. */
+const PAYPAL_WHOLE_CURRENCIES = new Set(["HUF", "TWD"]);
+
+/**
+ * What a payout can send by this method: all of it, except that PayPal
+ * pays forints and Taiwan dollars in whole units only, so the fraction
+ * waits on the promoter's balance for a later payout.
+ */
+export function payableAmount(method: string, due: Money): Money {
+  if (method !== "paypal" || !PAYPAL_WHOLE_CURRENCIES.has(due.currency)) {
+    return due;
+  }
+  return { amount: due.amount - (due.amount % 100n), currency: due.currency };
+}
 
 /**
  * Quotes a CSV field when it needs it (RFC 4180). Text a person typed is

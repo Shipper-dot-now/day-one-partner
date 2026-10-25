@@ -92,12 +92,14 @@ export const payouts = pgTable(
     method: text({ enum: PAYOUT_METHODS }).notNull(),
     recipientEmail: text().notNull(),
     recipientName: text().notNull(),
-    status: text({ enum: ["pending", "paid", "cancelled"] })
+    /** Returned: paid, then sent back (an unclaimed PayPal payment, say). */
+    status: text({ enum: ["pending", "paid", "cancelled", "returned"] })
       .notNull()
       .default("pending"),
     paidAt: timestamp({ withTimezone: true }),
     paidByUserId: text().references(() => user.id, { onDelete: "set null" }),
     cancelledAt: timestamp({ withTimezone: true }),
+    returnedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -115,7 +117,7 @@ export const payouts = pgTable(
     check("payouts_amount_check", sql`${table.amount} > 0`),
     check(
       "payouts_status_check",
-      sql`(${table.status} = 'paid') = (${table.paidAt} is not null) and (${table.status} = 'cancelled') = (${table.cancelledAt} is not null)`,
+      sql`(${table.status} in ('paid', 'returned')) = (${table.paidAt} is not null) and (${table.status} = 'cancelled') = (${table.cancelledAt} is not null) and (${table.status} = 'returned') = (${table.returnedAt} is not null)`,
     ),
   ],
 );

@@ -42,9 +42,10 @@ export const PayoutJson = z
     method: z.enum(PAYOUT_METHODS),
     recipientEmail: z.string(),
     recipientName: z.string(),
-    status: z.enum(["pending", "paid", "cancelled"]),
+    status: z.enum(["pending", "paid", "cancelled", "returned"]),
     paidAt: z.iso.datetime().nullable(),
     cancelledAt: z.iso.datetime().nullable(),
+    returnedAt: z.iso.datetime().nullable(),
   })
   .openapi("Payout");
 

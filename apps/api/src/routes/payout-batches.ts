@@ -4,6 +4,7 @@ import { requireWorkspace } from "../auth/middleware.ts";
 import type { AppDeps, AppEnv } from "../context.ts";
 import { errorResponse, workspaceErrors } from "../lib/openapi.ts";
 import { exportPayoutBatch } from "../payouts/export.ts";
+import { returnPayout } from "../payouts/returned.ts";
 import { cancelPayout, markPayoutsPaid } from "../payouts/settle.ts";
 
 const WorkspaceParams = z.object({ workspaceId: z.string().min(1) });
@@ -71,13 +72,25 @@ function contracts(managers: ReturnType<typeof requireWorkspace>) {
       409: errorResponse("The payout was already paid or cancelled"),
     },
   });
-  return { file, paid, cancel };
+  const returned = createRoute({
+    method: "post",
+    path: "/v1/workspaces/{workspaceId}/payouts/{payoutId}/returned",
+    summary: "Record that a paid payout came back; its amount is owed again",
+    middleware: [managers] as const,
+    request: { params: WorkspaceParams.extend({ payoutId: z.uuid() }) },
+    responses: {
+      204: { description: "Recorded; the money is payable again" },
+      ...workspaceErrors,
+      409: errorResponse("The payout isn't marked paid"),
+    },
+  });
+  return { file, paid, cancel, returned };
 }
 
 /** Paying a batch: download its files, then record what was sent. */
 export function payoutBatchRoutes(deps: AppDeps) {
   const { db, stripe } = deps;
-  const { file, paid, cancel } = contracts(
+  const { file, paid, cancel, returned } = contracts(
     requireWorkspace(db, ["owner", "admin"]),
   );
   const notifications = { boss: deps.boss, webUrl: deps.urls.web };
@@ -125,6 +138,17 @@ export function payoutBatchRoutes(deps: AppDeps) {
       if (result.ok) return c.body(null, 204);
       if (result.reason === "not_pending")
         return c.json({ error: "payout_not_pending" }, 409);
+      return c.json({ error: "payout_not_found" }, 404);
+    })
+    .openapi(returned, async (c) => {
+      const result = await returnPayout(db, {
+        ...scope(c.get("workspace").id),
+        payoutId: c.req.valid("param").payoutId,
+        now: new Date(),
+      });
+      if (result.ok) return c.body(null, 204);
+      if (result.reason === "not_paid")
+        return c.json({ error: "payout_not_paid" }, 409);
       return c.json({ error: "payout_not_found" }, 404);
     });
 }

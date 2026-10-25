@@ -18,6 +18,10 @@ describe("safeNext", () => {
     ["a backslash host", "/\\evil.example"],
     ["a javascript: URL", "javascript:alert(1)"],
     ["a relative path", "workspaces"],
+    ["a tab hiding a second slash", "/\t/evil.example"],
+    ["a newline hiding a second slash", "/\n/evil.example"],
+    ["an encoded-looking host", "/\u0000/evil.example"],
+    ["a backslash later on", "/workspaces\\..\\evil"],
   ])("falls back to / for %s", (_, next) => {
     expect(safeNext(next)).toBe("/");
   });

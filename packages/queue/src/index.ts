@@ -23,6 +23,11 @@ export const jobs = {
     name: "stripe-event",
     payload: z.object({ eventId: z.uuid() }),
   },
+  /** Daily: requeue provider events that ran out of retries. */
+  stuckEvents: {
+    name: "stuck-events",
+    payload: z.object({}),
+  },
   /** Every minute: queue a fetch for each restricted-key connection. */
   stripeKeySyncDue: {
     name: "stripe-key-sync-due",
@@ -58,14 +63,24 @@ export const jobs = {
     name: "billing-event",
     payload: z.object({ eventId: z.uuid() }),
   },
-  /** Hourly: measure each workspace's usage this month. */
+  /** Daily: measure every workspace's usage this month (a safety net). */
   billingUsage: {
     name: "billing-usage",
     payload: z.object({}),
   },
+  /** Re-measure one workspace's usage after something changed it. */
+  usageRecount: {
+    name: "usage-recount",
+    payload: z.object({ workspaceId: z.string().min(1) }),
+  },
   /** Daily: add last month's usage fees to workspaces' invoices. */
   billingCharges: {
     name: "billing-charges",
+    payload: z.object({}),
+  },
+  /** Hourly: move subscribers to the price of this month's terms. */
+  billingPrices: {
+    name: "billing-prices",
     payload: z.object({}),
   },
 } as const;
@@ -127,6 +142,12 @@ export async function declareQueues(boss: PgBoss): Promise<void> {
   await boss.createQueue(jobs.reconcile.name, {
     policy: "exclusive",
     retryLimit: 0,
+    // A big account's check outlives pg-boss's 15-minute default.
+    expireInSeconds: 60 * 60,
+  });
+  await boss.createQueue(jobs.stuckEvents.name, {
+    policy: "exclusive",
+    retryLimit: 0,
   });
   // Notification sweeps pick up whatever an earlier run missed.
   await boss.createQueue(jobs.commissionEmails.name, {
@@ -148,6 +169,16 @@ export async function declareQueues(boss: PgBoss): Promise<void> {
     retryLimit: 0,
   });
   await boss.createQueue(jobs.billingCharges.name, {
+    policy: "exclusive",
+    retryLimit: 0,
+  });
+  // One waiting recount per workspace: changes in a burst share it.
+  await boss.createQueue(jobs.usageRecount.name, {
+    policy: "stately",
+    retryLimit: 3,
+    retryDelay: 60,
+  });
+  await boss.createQueue(jobs.billingPrices.name, {
     policy: "exclusive",
     retryLimit: 0,
   });
@@ -183,6 +214,30 @@ export class EmailEnqueueError extends Error {
     super(message);
     this.name = "EmailEnqueueError";
   }
+}
+
+/** Long enough to gather a burst of sales into one recount. */
+const RECOUNT_AFTER_SECONDS = 5 * 60;
+
+/**
+ * Asks for a workspace's usage to be measured again soon, after a payment,
+ * refund, dispute or review changed it. While one recount waits, more
+ * requests join it. Pass transactionDb(tx) to queue it with the change.
+ */
+export async function queueUsageRecount(
+  boss: PgBoss,
+  workspaceId: string,
+  options: { db?: Db } = {},
+): Promise<void> {
+  await boss.send(
+    jobs.usageRecount.name,
+    { workspaceId },
+    {
+      ...options,
+      singletonKey: workspaceId,
+      startAfter: RECOUNT_AFTER_SECONDS,
+    },
+  );
 }
 
 /** Pass transactionDb(tx) when the caller also writes application data. */

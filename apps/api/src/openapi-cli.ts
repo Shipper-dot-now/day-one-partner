@@ -63,6 +63,8 @@ const app = createApp({
     }),
   },
   billing: null,
+  staffEmails: new Set(),
+  proxySecret: null,
 });
 
 const spec: unknown = await (await app.request("/openapi.json")).json();

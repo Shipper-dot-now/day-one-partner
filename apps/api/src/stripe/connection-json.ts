@@ -10,7 +10,7 @@ export const ConnectionJson = z
     status: z.enum(["active", "revoked"]),
     /** Why a revoked connection ended. */
     revocationReason: z
-      .enum(["disconnected", "uninstalled", "key_rejected"])
+      .enum(["disconnected", "uninstalled", "key_rejected", "token_rejected"])
       .nullable(),
     connectedAt: z.iso.datetime(),
   })

@@ -149,14 +149,27 @@ describe("total revenue", () => {
 });
 
 describe("refreshUsage", () => {
-  it("stores this month's usage for each connected workspace", async () => {
+  it("stores this month's all-revenue usage for each connected workspace", async () => {
     const seeded = await seedProgram(db);
     await saleCommission(db, seeded, { base: 100_000n, paidAt: october(2) });
-    const billing = {
+    const referred = {
       priceId: "price_1",
       plan: { model: "flat" as const, freeUpTo: money(500_000n, "USD") },
       basis: "affiliate_revenue" as const,
     };
+    // Referred revenue is added up live when shown: nothing to store.
+    expect(
+      await refreshUsage(
+        {
+          db,
+          livemode: false,
+          billing: referred,
+          billingStripe: createStripeClient("sk_test_unused"),
+        },
+        october(15),
+      ),
+    ).toEqual({ workspaces: 0 });
+    const billing = { ...referred, basis: "total_revenue" as const };
     const deps = {
       db,
       livemode: false,
@@ -165,7 +178,7 @@ describe("refreshUsage", () => {
     };
     expect(await refreshUsage(deps, october(15))).toEqual({ workspaces: 1 });
     const [row] = await db.select().from(billingUsage);
-    expect(row).toMatchObject({ month: "2026-10", amount: 100_000n });
+    expect(row).toMatchObject({ month: "2026-10", basis: "total_revenue" });
     expect(await refreshUsage({ ...deps, billing: null }, october(15))).toEqual(
       {
         workspaces: 0,

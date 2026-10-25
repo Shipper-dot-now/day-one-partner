@@ -2,6 +2,7 @@
 
 import { ChevronsUpDownIcon, PlusIcon } from "lucide-react";
 import Link from "next/link";
+import { useBilling } from "@/components/billing/queries";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,6 +19,9 @@ import {
 } from "@/components/ui/sidebar";
 import { useWorkspaces } from "./queries";
 
+/** Subscription states we're paid in; anything else is the free plan. */
+const PAYING = new Set(["active", "past_due", "trialing"]);
+
 function Initial({ name }: { name: string }) {
   return (
     <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-foreground font-semibold text-background text-sm">
@@ -30,6 +34,8 @@ export function WorkspaceSwitcher({ workspaceId }: { workspaceId: string }) {
   const { data: workspaces = [] } = useWorkspaces();
   const current = workspaces.find((w) => w.id === workspaceId);
   const name = current?.name ?? "Workspace";
+  const status = useBilling(workspaceId).data?.subscription?.status;
+  const plan = status && PAYING.has(status) ? "Paid plan" : "Free plan";
 
   return (
     <SidebarMenu>
@@ -40,7 +46,7 @@ export function WorkspaceSwitcher({ workspaceId }: { workspaceId: string }) {
             <span className="grid flex-1 text-left leading-tight">
               <span className="truncate font-medium">{name}</span>
               <span className="truncate text-muted-foreground text-xs">
-                Free plan
+                {plan}
               </span>
             </span>
             <ChevronsUpDownIcon className="ml-auto" />
