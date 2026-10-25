@@ -14,6 +14,8 @@ export type SourceRule = {
   cookieDays: number;
   holdDays: number;
   attribution: "first_click" | "last_click" | null;
+  /** A higher percentage for each customer's first N payments. */
+  initialReward?: { basisPoints: number; payments: number } | null;
 };
 export type SourceProgram = {
   kind: "program";

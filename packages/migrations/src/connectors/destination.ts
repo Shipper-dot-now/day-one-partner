@@ -8,6 +8,8 @@ export function destinationFingerprint(program: Program) {
     currency: program.commissionCurrency,
     duration: program.commissionDuration,
     months: program.commissionMonths,
+    initialBasisPoints: program.commissionInitialBasisPoints,
+    initialPayments: program.commissionInitialPayments,
     attribution: program.attribution,
     cookieDays: program.cookieDays,
     holdDays: program.holdDays,

@@ -7426,6 +7426,10 @@ export interface components {
           holdDays: number;
           /** @enum {string|null} */
           attribution: "first_click" | "last_click" | null;
+          initialReward?: {
+            basisPoints: number;
+            payments: number;
+          } | null;
         } | null;
         issues: string[];
         blockingReasons: string[];

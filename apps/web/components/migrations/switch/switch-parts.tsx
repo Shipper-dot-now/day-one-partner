@@ -33,10 +33,25 @@ export function StatusPill({
   );
 }
 
-/** The first program's rule as four plain facts, nothing to fill in. */
+/** Each program's rule as four plain facts, nothing to fill in. */
 export function TransferredTerms({ connector }: { connector: Connector }) {
-  const rule = connector.programs.find((program) => program.rule)?.rule;
-  if (!rule) return null;
+  const ruled = connector.programs.flatMap((program) =>
+    program.rule ? [{ name: program.name, rule: program.rule }] : [],
+  );
+  if (!ruled.length) return null;
+  return (
+    <div className="space-y-3">
+      {ruled.map(({ name, rule }) => (
+        <div key={name} className="space-y-1.5">
+          {ruled.length > 1 && <p className="text-sm font-medium">{name}</p>}
+          <RuleFacts rule={rule} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function RuleFacts({ rule }: { rule: Rule }) {
   const facts = [
     ["Commission", commission(rule)],
     ["For", duration(rule)],
@@ -60,7 +75,12 @@ export function TransferredTerms({ connector }: { connector: Connector }) {
 function commission(rule: Rule) {
   if (rule.commissionType === "percentage" && rule.basisPoints !== null) {
     const kind = rule.duration === "once" ? "" : " recurring";
-    return `${basisPointsToPercent(rule.basisPoints)}%${kind}`;
+    const recurring = `${basisPointsToPercent(rule.basisPoints)}%${kind}`;
+    const initial = rule.initialReward;
+    if (!initial) return recurring;
+    const first =
+      initial.payments === 1 ? "first sale" : `first ${initial.payments} sales`;
+    return `${basisPointsToPercent(initial.basisPoints)}% ${first}, then ${recurring}`;
   }
   return rule.amount && rule.currency
     ? formatMoney({

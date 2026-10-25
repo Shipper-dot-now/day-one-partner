@@ -27,6 +27,10 @@ const Rule = z.object({
   cookieDays: z.number().int(),
   holdDays: z.number().int(),
   attribution: z.enum(["first_click", "last_click"]).nullable(),
+  initialReward: z
+    .object({ basisPoints: z.number().int(), payments: z.number().int() })
+    .nullable()
+    .optional(),
 });
 export const ConnectorProgram = z.object({
   id: z.string(),

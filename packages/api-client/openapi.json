@@ -2878,6 +2878,18 @@
                     "attribution": {
                       "type": ["string", "null"],
                       "enum": ["first_click", "last_click", null]
+                    },
+                    "initialReward": {
+                      "type": ["object", "null"],
+                      "properties": {
+                        "basisPoints": {
+                          "type": "integer"
+                        },
+                        "payments": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": ["basisPoints", "payments"]
                     }
                   },
                   "required": [
