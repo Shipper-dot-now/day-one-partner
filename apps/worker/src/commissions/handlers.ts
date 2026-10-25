@@ -24,6 +24,7 @@ function earn(context: EventContext, workspaceId: string, payment: Payment) {
     payment,
     providerEventId: context.event.id,
     hashIp: context.hashIp,
+    initialPaymentHistory: context.initialPaymentHistory,
   });
 }
 
@@ -103,9 +104,14 @@ export async function earnPastInvoices(
       ),
     )
     .orderBy(asc(providerEvents.receivedAt));
-  for (const { payload } of earlier) {
-    const invoice = readPaidInvoice(Event.parse(payload).data.object);
-    if (invoice) await earnInvoice(context, workspaceId, invoice);
+  // In the order they were paid, not received: a program paying on the
+  // first payment only must pay on the real first one.
+  const invoices = earlier
+    .map(({ payload }) => readPaidInvoice(Event.parse(payload).data.object))
+    .filter((invoice) => invoice !== null)
+    .sort((a, b) => a.paidAt.getTime() - b.paidAt.getTime());
+  for (const invoice of invoices) {
+    await earnInvoice(context, workspaceId, invoice);
   }
 }
 

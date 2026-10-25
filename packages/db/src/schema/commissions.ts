@@ -133,6 +133,8 @@ export const ledgerEntries = pgTable(
         "rejected",
         "opening_balance",
         "payout",
+        // A paid payout that came back: its amount is owed again.
+        "payout_returned",
       ],
     }).notNull(),
     amount: bigint({ mode: "bigint" }).notNull(),
@@ -165,7 +167,7 @@ export const ledgerEntries = pgTable(
     ),
     check(
       "ledger_entries_payout_check",
-      sql`(${table.kind} = 'payout') = (${table.payoutId} is not null)`,
+      sql`(${table.kind} in ('payout', 'payout_returned')) = (${table.payoutId} is not null)`,
     ),
   ],
 );

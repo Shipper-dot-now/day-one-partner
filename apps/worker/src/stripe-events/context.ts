@@ -1,4 +1,5 @@
 import type { Executor, ProviderEvent } from "@dop/db";
+import type { InitialPaymentHistory } from "../commissions/initial-history.ts";
 
 export type EventContext = {
   /** The open transaction the event is being processed in. */
@@ -11,6 +12,7 @@ export type EventContext = {
   workspaceId: string | null;
   now: Date;
   resolvedPromotionCodeIds?: string[];
+  initialPaymentHistory?: InitialPaymentHistory | undefined;
   /** Hashes IPs the way click recording does, for the self-referral check. */
   hashIp: (ip: string) => string;
 };

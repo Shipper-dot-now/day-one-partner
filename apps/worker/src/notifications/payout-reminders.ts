@@ -31,7 +31,15 @@ export async function sendPayoutReminders(
     .where(eq(ledgerEntries.livemode, deps.livemode));
   let reminded = 0;
   for (const { id } of workspaces) {
-    if (await remind(deps, id, now)) reminded += 1;
+    // One workspace's failure waits for the next run, without the others.
+    const sent = await remind(deps, id, now).catch((error: unknown) => {
+      deps.logger?.error(
+        { err: error, workspaceId: id },
+        "payout reminder failed; tried again on the next run",
+      );
+      return false;
+    });
+    if (sent) reminded += 1;
   }
   return { reminded };
 }

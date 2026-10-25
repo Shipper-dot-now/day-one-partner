@@ -32,6 +32,7 @@ const oauth = createStripeAppOAuth({
   secretKey: "sk_test_openapi_generation_only",
   installUrl: "https://marketplace.stripe.com/oauth/v2/authorize",
 });
+const cipher = createTokenCipher(Buffer.alloc(32).toString("base64"));
 
 const app = createApp({
   logger: createLogger("api", "silent"),
@@ -45,6 +46,7 @@ const app = createApp({
     mailer: { send: () => Promise.resolve() },
   }),
   stateSigner: createStateSigner(UNUSED_SECRET),
+  cipher,
   hashIp: createIpHasher(UNUSED_SECRET),
   credentialCipher: createTokenCipher(Buffer.alloc(32).toString("base64")),
   urls: { web: "http://localhost:3000" },
@@ -56,11 +58,13 @@ const app = createApp({
     oauth,
     connections: createConnectionStore({
       db: database.db,
-      cipher: createTokenCipher(Buffer.alloc(32).toString("base64")),
+      cipher,
       oauth,
     }),
   },
   billing: null,
+  staffEmails: new Set(),
+  proxySecret: null,
 });
 
 const spec: unknown = await (await app.request("/openapi.json")).json();

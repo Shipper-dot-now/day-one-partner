@@ -4,6 +4,7 @@ import {
   clicks,
   type Executor,
   lockWorkspaceMoney,
+  programs,
   referralCodes,
   referrals,
 } from "@dop/db";
@@ -19,13 +20,21 @@ type Credit = {
   clickId: string | null;
 };
 
-/** The approved affiliate a referral value points to, in this workspace. */
-async function creditFor(
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Browsers keep a click a little past the cookie window; allow for it. */
+const CLICK_GRACE_MS = DAY_MS;
+
+/**
+ * The approved affiliate a referral value points to, in this workspace,
+ * and when the visitor clicked (null for a bare code). A click older than
+ * its program's cookie window at the time of the sale credits nobody, as
+ * the browser would have forgotten it.
+ */
+export async function creditFor(
   db: Executor,
-  workspaceId: string,
-  value: string | null,
-): Promise<Credit | null> {
-  const token = parseReferralToken(value);
+  input: { workspaceId: string; value: string | null; at: Date },
+): Promise<(Credit & { clickedAt: Date | null }) | null> {
+  const token = parseReferralToken(input.value);
   if (!token) return null;
   const approved = eq(affiliates.status, "approved");
 
@@ -35,17 +44,25 @@ async function creditFor(
         affiliateId: clicks.affiliateId,
         programId: clicks.programId,
         clickId: clicks.id,
+        clickedAt: clicks.createdAt,
+        cookieDays: programs.cookieDays,
       })
       .from(clicks)
       .innerJoin(affiliates, eq(affiliates.id, clicks.affiliateId))
+      .innerJoin(programs, eq(programs.id, clicks.programId))
       .where(
         and(
           eq(clicks.id, token.clickId),
-          eq(clicks.workspaceId, workspaceId),
+          eq(clicks.workspaceId, input.workspaceId),
           approved,
         ),
       );
-    return click ?? null;
+    if (!click) return null;
+    const { cookieDays, ...credit } = click;
+    const window = cookieDays * DAY_MS + CLICK_GRACE_MS;
+    return input.at.getTime() - click.clickedAt.getTime() > window
+      ? null
+      : credit;
   }
   const [code] = await db
     .select({
@@ -56,12 +73,12 @@ async function creditFor(
     .innerJoin(affiliates, eq(affiliates.id, referralCodes.affiliateId))
     .where(
       and(
-        eq(referralCodes.workspaceId, workspaceId),
+        eq(referralCodes.workspaceId, input.workspaceId),
         eq(referralCodes.code, token.code),
         approved,
       ),
     );
-  return code ? { ...code, clickId: null } : null;
+  return code ? { ...code, clickId: null, clickedAt: null } : null;
 }
 
 export type SaleInput = {
@@ -73,6 +90,8 @@ export type SaleInput = {
   stripePaymentIntentId: string | null;
   source: "checkout" | "customer_metadata" | "subscription_metadata";
   providerEventId: string;
+  /** When Stripe recorded the event carrying the referral. */
+  at: Date;
   promotion?: Omit<PromotionCreditInput, "workspaceId" | "livemode">;
 };
 
@@ -96,7 +115,11 @@ export async function attributeSale(
     return "no_referral";
   }
   await lockWorkspaceMoney(db, input.workspaceId);
-  const link = await creditFor(db, input.workspaceId, input.referral);
+  const link = await creditFor(db, {
+    workspaceId: input.workspaceId,
+    value: input.referral,
+    at: input.at,
+  });
   const promotion =
     !link && input.promotion
       ? await promotionCredit(db, {
@@ -105,8 +128,9 @@ export async function attributeSale(
           livemode: input.livemode,
         })
       : null;
-  const credit = link ?? promotion;
-  if (!credit) return "unknown_referral";
+  const found = link ?? (promotion ? { ...promotion, clickedAt: null } : null);
+  if (!found) return "unknown_referral";
+  const { clickedAt, ...credit } = found;
 
   const inserted = await db
     .insert(referrals)
@@ -117,6 +141,8 @@ export async function attributeSale(
       stripePaymentIntentId: input.stripePaymentIntentId,
       source: promotion ? "promotion_code" : input.source,
       providerEventId: input.providerEventId,
+      // A click comes before the sale; the earlier time guards clock skew.
+      referredAt: clickedAt && clickedAt < input.at ? clickedAt : input.at,
       ...credit,
     })
     .onConflictDoNothing()

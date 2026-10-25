@@ -20,6 +20,8 @@ export type AppDeps = {
   auth: Auth;
   boss: PgBoss;
   stateSigner: StateSigner;
+  /** Encrypts secrets we must read back, such as embed secrets. */
+  cipher: TokenCipher;
   /** Keyed hash for visitors' IPs; see createIpHasher in @dop/core. */
   hashIp: (ip: string) => string;
   credentialCipher: TokenCipher;
@@ -34,14 +36,29 @@ export type AppDeps = {
     oauth: StripeAppOAuth;
     connections: StripeConnectionStore;
   };
-  /** Our billing of workspaces through stripe.client; null when off. */
-  billing: { config: BillingConfig; webhookSecret: string } | null;
+  /**
+   * Our billing of workspaces through stripe.client, on once its webhook
+   * secret is set; null when off. A month is billed on the terms our staff
+   * saved for it (billing_terms), else on `defaults` from the env.
+   */
+  billing: { defaults: BillingConfig | null; webhookSecret: string } | null;
+  /** Day One Partner staff, by email: they set the billing terms. */
+  staffEmails: ReadonlySet<string>;
+  /**
+   * Shared with the dashboard's proxy, which passes on visitors' IPs; null
+   * where there's no proxy (local development), so no IP is trusted.
+   */
+  proxySecret: string | null;
 };
 
 export type WorkspaceRole = "owner" | "admin" | "member";
 
 export type AppEnv = {
-  Variables: RequestIdVariables & { session: AuthSession | null };
+  Variables: RequestIdVariables & {
+    session: AuthSession | null;
+    /** The visitor's IP when the dashboard vouched for it; see client-ip.ts. */
+    clientIp: string | null;
+  };
 };
 
 /** Context for routes any signed-in user may call, affiliates included. */

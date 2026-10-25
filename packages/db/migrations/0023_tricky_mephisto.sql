@@ -1,1 +1,0 @@
-ALTER TABLE "migration_connectors" ADD COLUMN "stripe_account_id" text;

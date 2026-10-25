@@ -60,6 +60,7 @@ async function revokeInstall({ db, event, now }: EventContext): Promise<void> {
     livemode: event.livemode,
     reason: "uninstalled",
     at: now,
+    method: "app",
   });
 }
 

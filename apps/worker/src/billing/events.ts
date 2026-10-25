@@ -50,7 +50,7 @@ export async function processBillingEvent(
         .for("update");
       if (!stored) return "missing";
       if (stored.processedAt) return "already_processed";
-      await apply(tx, Envelope.parse(stored.payload));
+      await apply(tx, Envelope.parse(stored.payload), deps.logger);
       await tx
         .update(providerEvents)
         .set({ processedAt: new Date(), lastError: null })
@@ -69,7 +69,11 @@ export async function processBillingEvent(
   }
 }
 
-async function apply(tx: Executor, event: Envelope): Promise<void> {
+async function apply(
+  tx: Executor,
+  event: Envelope,
+  logger: Logger,
+): Promise<void> {
   if (event.type === "checkout.session.completed") {
     const checkout = readBillingCheckout(event.data.object);
     if (!checkout) return;
@@ -89,12 +93,15 @@ async function apply(tx: Executor, event: Envelope): Promise<void> {
   if (!SUBSCRIPTION_EVENTS.has(event.type)) return;
   const subscription = readBillingSubscription(event.data.object);
   const at = new Date(event.created * 1000);
+  await flagSecondSubscription(tx, event.livemode, subscription, logger);
   await tx
     .update(workspaceBilling)
     .set({
       stripeSubscriptionId: subscription.subscriptionId,
       subscriptionStatus: subscription.status,
       currentPeriodEnd: subscription.currentPeriodEnd,
+      // An event without its items says nothing about the price.
+      ...(subscription.priceId && { stripePriceId: subscription.priceId }),
       subscriptionEventAt: at,
     })
     .where(
@@ -107,4 +114,43 @@ async function apply(tx: Executor, event: Envelope): Promise<void> {
         ),
       ),
     );
+}
+
+const LIVE_STATES = new Set(["active", "past_due", "trialing", "unpaid"]);
+
+/**
+ * Two checkouts opened side by side can both complete, leaving a workspace
+ * with two subscriptions. We follow one; the other would keep charging
+ * unseen, so it's reported for staff to cancel and refund in Stripe.
+ */
+async function flagSecondSubscription(
+  tx: Executor,
+  livemode: boolean,
+  subscription: ReturnType<typeof readBillingSubscription>,
+  logger: Logger,
+): Promise<void> {
+  if (!LIVE_STATES.has(subscription.status)) return;
+  const [row] = await tx
+    .select()
+    .from(workspaceBilling)
+    .where(
+      and(
+        eq(workspaceBilling.stripeCustomerId, subscription.customerId),
+        eq(workspaceBilling.livemode, livemode),
+      ),
+    );
+  if (
+    row?.stripeSubscriptionId &&
+    row.stripeSubscriptionId !== subscription.subscriptionId &&
+    LIVE_STATES.has(row.subscriptionStatus ?? "")
+  ) {
+    logger.error(
+      {
+        workspaceId: row.workspaceId,
+        followed: row.stripeSubscriptionId,
+        second: subscription.subscriptionId,
+      },
+      "workspace has a second live subscription: cancel and refund one in Stripe",
+    );
+  }
 }

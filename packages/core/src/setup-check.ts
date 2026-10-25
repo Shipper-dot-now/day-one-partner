@@ -44,7 +44,12 @@ export type SetupFacts = {
   stripe: {
     status: "active" | "revoked";
     method: "app" | "restricted_key";
-    revocationReason: "disconnected" | "uninstalled" | "key_rejected" | null;
+    revocationReason:
+      | "disconnected"
+      | "uninstalled"
+      | "key_rejected"
+      | "token_rejected"
+      | null;
     connectedAt: Date;
     eventsSyncedAt: Date | null;
   } | null;
@@ -170,6 +175,11 @@ const REVOKED: Record<
     detail:
       "Stripe stopped accepting your restricted key (it may have been rolled or deleted).",
     fix: "replace_key",
+  },
+  token_rejected: {
+    detail:
+      "Stripe stopped accepting the Day One Partner app's access, so new sales aren't being tracked.",
+    fix: "connect_stripe",
   },
 };
 

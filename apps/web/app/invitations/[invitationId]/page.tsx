@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Brand } from "@/components/brand";
 import { PageSkeleton, RequireSession } from "@/components/require-session";
@@ -15,6 +16,7 @@ import {
 } from "@/components/ui/card";
 import { queryKeys } from "@/components/workspace/queries";
 import { authClient, unwrap } from "@/lib/auth-client";
+import { signOut } from "@/lib/sign-out";
 
 function Invitation({ invitationId }: { invitationId: string }) {
   const router = useRouter();
@@ -38,12 +40,26 @@ function Invitation({ invitationId }: { invitationId: string }) {
   if (invitation.isPending) return <PageSkeleton />;
   if (!invitation.data) {
     return (
-      <Alert variant="destructive" className="max-w-md">
-        <AlertDescription>
-          This invitation isn&apos;t valid for your account. It may have
-          expired, been cancelled, or been sent to a different email address.
-        </AlertDescription>
-      </Alert>
+      <div className="flex max-w-md flex-col gap-4">
+        <Alert variant="destructive">
+          <AlertDescription>
+            This invitation isn&apos;t valid for your account. It may have
+            expired, been cancelled, or been sent to a different email address.
+          </AlertDescription>
+        </Alert>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => void signOut(`/invitations/${invitationId}`)}>
+            Sign in with another account
+          </Button>
+          <Button
+            variant="outline"
+            nativeButton={false}
+            render={<Link href="/" />}
+          >
+            Go home
+          </Button>
+        </div>
+      </div>
     );
   }
 

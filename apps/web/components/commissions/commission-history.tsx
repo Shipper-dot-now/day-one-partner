@@ -11,6 +11,7 @@ const entryLabels: Record<Schemas["CommissionEntry"]["kind"], string> = {
   rejected: "Commission rejected",
   opening_balance: "Opening balance",
   payout: "Payout",
+  payout_returned: "Payout returned",
 };
 const date = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",

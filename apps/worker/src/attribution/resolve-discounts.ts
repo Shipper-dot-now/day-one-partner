@@ -4,7 +4,11 @@ import {
   promotionCodeAssignments,
   stripeConnections,
 } from "@dop/db";
-import type { Stripe } from "@dop/stripe";
+import {
+  type Stripe,
+  StripeConnectionInactiveError,
+  stripeErrorKind,
+} from "@dop/stripe";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { promotionCodeIds } from "./promotion-code.ts";
@@ -21,6 +25,15 @@ const Snapshot = z.object({
     .nullish(),
 });
 const Event = z.object({ data: z.object({ object: Snapshot }) });
+
+/**
+ * The connection ended, or Stripe refuses its credentials outright. A key
+ * merely missing a permission still fails, so the event is retried once
+ * the company grants it.
+ */
+const lostAccess = (error: unknown) =>
+  error instanceof StripeConnectionInactiveError ||
+  stripeErrorKind(error) === "authentication";
 
 /** Resolve only discount IDs present in the original event, never current replacements. */
 export async function resolveEventDiscounts(input: {
@@ -65,13 +78,21 @@ export async function resolveEventDiscounts(input: {
     )
     .limit(1);
   if (!assignment) return [];
-  const stripe = await stripeFor(connection.id);
-  const expanded =
-    event.type === "invoice.paid"
-      ? await stripe.invoices.retrieve(object.id, { expand: ["discounts"] })
-      : await stripe.subscriptions.retrieve(object.id, {
-          expand: ["discounts"],
-        });
+  let expanded: { discounts: (string | { id: string })[] };
+  try {
+    const stripe = await stripeFor(connection.id);
+    expanded =
+      event.type === "invoice.paid"
+        ? await stripe.invoices.retrieve(object.id, { expand: ["discounts"] })
+        : await stripe.subscriptions.retrieve(object.id, {
+            expand: ["discounts"],
+          });
+  } catch (error) {
+    // Without working credentials the codes can't be looked up; the event
+    // still goes through instead of failing until it's dropped.
+    if (lostAccess(error)) return [];
+    throw error;
+  }
   const matching = expanded.discounts.filter(
     (value) => typeof value !== "string" && ids.includes(value.id),
   );

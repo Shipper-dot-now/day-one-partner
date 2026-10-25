@@ -10,11 +10,12 @@ import { isSource, type Source, sourceIds, sources } from "./sources";
 
 /**
  * Step 1. The platform comes from the site's "Transfer from …" button
- * (`?from=tolt`, carried through signup) and stays changeable in the title.
+ * (`?from=tolt`) or onboarding (`?source=tolt`), and stays changeable in the title.
  * Two ways side by side, the agent first.
  */
 export function SwitchStart({ workspaceId }: { workspaceId: string }) {
-  const from = useSearchParams().get("from");
+  const params = useSearchParams();
+  const from = params.get("from") ?? params.get("source");
   const [source, setSource] = useState<Source>(
     isSource(from) ? from : "rewardful",
   );

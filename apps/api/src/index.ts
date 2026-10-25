@@ -34,6 +34,7 @@ const oauth = createStripeAppOAuth({
   secretKey: env.STRIPE_SECRET_KEY,
   installUrl: env.STRIPE_APP_INSTALL_URL,
 });
+const cipher = createTokenCipher(env.TOKEN_ENCRYPTION_KEY);
 
 const app = createApp({
   logger,
@@ -54,6 +55,7 @@ const app = createApp({
     mailer: createMailer(boss),
   }),
   stateSigner: createStateSigner(env.BETTER_AUTH_SECRET),
+  cipher,
   hashIp: createIpHasher(env.TOKEN_ENCRYPTION_KEY),
   credentialCipher: createTokenCipher(env.TOKEN_ENCRYPTION_KEY),
   urls: { web: env.WEB_URL },
@@ -65,18 +67,25 @@ const app = createApp({
     oauth,
     connections: createConnectionStore({
       db: database.db,
-      cipher: createTokenCipher(env.TOKEN_ENCRYPTION_KEY),
+      cipher,
       oauth,
     }),
   },
   billing: billingOf(env),
+  staffEmails: env.STAFF_EMAILS,
+  proxySecret: env.PROXY_SECRET ?? null,
 });
 
-/** Billing is on with a price and its webhook secret; env.ts checks both. */
+/**
+ * Billing is on with its webhook secret: subscriptions can't be followed
+ * without it. env.ts asks for the secret whenever the env sets a price.
+ */
 function billingOf(settings: typeof env) {
-  const config = billingConfig(settings);
-  if (!config || !settings.BILLING_WEBHOOK_SECRET) return null;
-  return { config, webhookSecret: settings.BILLING_WEBHOOK_SECRET };
+  if (!settings.BILLING_WEBHOOK_SECRET) return null;
+  return {
+    defaults: billingConfig(settings),
+    webhookSecret: settings.BILLING_WEBHOOK_SECRET,
+  };
 }
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {

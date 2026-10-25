@@ -25,10 +25,21 @@ with, and records the payment once the company says it's sent.
      `Amount`). `amountCurrency` is `target`, so the promoter receives the
      exact amount. At most 1,000 rows and one source currency per batch.
    - **CSV**: everyone in the batch, for any bank or spreadsheet.
+
+   PayPal and Wise files hold only payouts still to pay, so downloading one
+   again after paying some can't pay anyone twice. The CSV keeps paid ones
+   as the batch's record. PayPal pays Hungarian forints and Taiwan dollars
+   in whole units only: such a payout takes the whole units, and the
+   fraction waits on the promoter's balance.
 5. **Mark paid**, for the whole batch or one payout at a time. Each payout
    becomes a `payout` ledger entry that takes its amount off the promoter's
    balance. A payout PayPal or Wise rejected can be **cancelled** instead;
    nothing was taken off, so the money is simply payable again.
+6. **Mark returned**, for a paid payout that came back (PayPal returned it
+   unclaimed, or Wise rejected it later). Its `payout` entry stays and a
+   `payout_returned` entry adds the amount back, so the promoter is owed it
+   again and the next batch includes them. Cancel, reject and return all
+   ask for confirmation first.
 
 Every file is checked before it's written: one currency only, and within the
 provider's row limit. Names promoters typed are kept from running as

@@ -1,3 +1,12 @@
+export {
+  affiliateRevenue,
+  type RevenueByCurrency,
+} from "./affiliate-revenue.ts";
+export {
+  billingTermsFor,
+  billingTermsRows,
+  termsVersionOf,
+} from "./billing-terms.ts";
 export type { Database, Executor, Transaction } from "./client.ts";
 export { createDb } from "./client.ts";
 export { statusSql } from "./commission-status-sql.ts";
@@ -51,8 +60,10 @@ export {
 } from "./schema/auth.ts";
 export {
   type BillingCharge,
+  type BillingTermsRow,
   type BillingUsage,
   billingCharges,
+  billingTerms,
   billingUsage,
   type WorkspaceBilling,
   workspaceBilling,
@@ -66,6 +77,12 @@ export {
   type ReconciliationRun,
   reconciliationRuns,
 } from "./schema/commissions.ts";
+export {
+  type EmbedIdentity,
+  embedIdentities,
+  type ProgramEmbedSecret,
+  programEmbedSecrets,
+} from "./schema/embed.ts";
 export { type ProviderEvent, providerEvents } from "./schema/events.ts";
 export {
   customerMigrationPayments,

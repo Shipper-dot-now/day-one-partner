@@ -827,6 +827,400 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/workspaces/{workspaceId}/programs/{programId}/embed": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The program's refer-a-friend embed settings */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          workspaceId: string;
+          programId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Settings */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["EmbedSettings"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such program */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/workspaces/{workspaceId}/programs/{programId}/embed/secret": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Create or replace the secret the company signs tokens with */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          workspaceId: string;
+          programId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description The new secret, shown this once */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              secret: string;
+            };
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such program */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/embed/{slug}/session": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Trade a company-signed customer token for an embed pass */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          slug: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            token: string;
+          };
+        };
+      };
+      responses: {
+        /** @description A pass for the customer's membership */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["EmbedPass"];
+          };
+        };
+        /** @description The token is invalid, expired or too long-lived */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such program, or embedding isn't set up */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/embed/membership": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The embedded customer's links, posts and earnings */
+    get: {
+      parameters: {
+        query?: never;
+        header?: {
+          authorization?: string;
+        };
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Their membership */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Membership"];
+          };
+        };
+        /** @description Missing or expired pass */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/me/embed-invitations": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Programs waiting for the signed-in user to accept */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Waiting invitations */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              invitations: components["schemas"]["EmbedInvitation"][];
+            };
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/me/embed-invitations/{affiliateId}/accept": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Accept a program a company's app added you to */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          affiliateId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Accepted; it now shows in the portal */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such invitation */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/embed/stats": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The embedded customer's own stats */
+    get: {
+      parameters: {
+        query?: {
+          days?: "7" | "30" | "90";
+          tz?: string;
+        };
+        header?: {
+          authorization?: string;
+        };
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Stats */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["MembershipStats"];
+          };
+        };
+        /** @description Missing or expired pass */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/workspaces/{workspaceId}/affiliates/{affiliateId}/promotion-codes": {
     parameters: {
       query?: never;
@@ -2241,6 +2635,79 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/workspaces/{workspaceId}/payouts/{payoutId}/returned": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Record that a paid payout came back; its amount is owed again */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          workspaceId: string;
+          payoutId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Recorded; the money is payable again */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such workspace */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The payout isn't marked paid */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/me/payout-profile": {
     parameters: {
       query?: never;
@@ -2504,7 +2971,7 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
-        /** @description Billing is off on this install */
+        /** @description Billing is off on this install, or the workspace is already subscribed */
         409: {
           headers: {
             [name: string]: unknown;
@@ -2583,6 +3050,167 @@ export interface paths {
         };
         /** @description Billing is off, or the workspace never subscribed */
         409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/me/staff": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Whether the signed-in user is Day One Partner staff */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Staff or not */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              staff: boolean;
+            };
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/staff/billing-terms": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The billing terms: current, defaults and every saved version */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Billing terms */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["StaffBilling"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Not Day One Partner staff */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    put?: never;
+    /** Save billing terms from a month on */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["SaveBillingTerms"];
+        };
+      };
+      responses: {
+        /** @description Saved */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["StaffBilling"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Not Day One Partner staff */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Billing needs BILLING_WEBHOOK_SECRET first */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The terms can't apply as entered */
+        422: {
           headers: {
             [name: string]: unknown;
           };
@@ -5894,7 +6522,12 @@ export interface components {
       /** @enum {string} */
       status: "active" | "revoked";
       /** @enum {string|null} */
-      revocationReason: "disconnected" | "uninstalled" | "key_rejected" | null;
+      revocationReason:
+        | "disconnected"
+        | "uninstalled"
+        | "key_rejected"
+        | "token_rejected"
+        | null;
       /** Format: date-time */
       connectedAt: string;
     };
@@ -5957,6 +6590,11 @@ export interface components {
             /** @enum {string} */
             type: "lifetime";
           };
+      initialReward?: {
+        basisPoints: number;
+        /** @description Successful positive customer payments receiving the initial rate, including refunded and reward-ineligible sales; independent of webhook delivery and commission approval. */
+        payments: number;
+      };
     };
     Money: {
       amount: string;
@@ -6017,6 +6655,79 @@ export interface components {
       /** Format: date-time */
       decidedAt: string | null;
     };
+    EmbedSettings: {
+      /** Format: uri */
+      embedUrl: string;
+      /** Format: date-time */
+      secretCreatedAt: string | null;
+    };
+    EmbedPass: {
+      pass: string;
+      /** Format: date-time */
+      expiresAt: string;
+    };
+    Membership: {
+      /** Format: uuid */
+      id: string;
+      /** @enum {string} */
+      status: "pending" | "approved" | "rejected" | "suspended";
+      program: {
+        name: string;
+        slug: string;
+        companyName: string;
+        /** Format: uri */
+        websiteUrl: string;
+        commission: components["schemas"]["CommissionRule"];
+      };
+      links: {
+        code: string;
+        /** Format: uri */
+        url: string;
+      }[];
+      earnings: components["schemas"]["CommissionTotals"][];
+      posts: components["schemas"]["PromoPost"][];
+    };
+    CommissionTotals: {
+      currency: string;
+      pending: string;
+      due: string;
+      held: string;
+      paid: string;
+    };
+    PromoPost: {
+      /** Format: uuid */
+      id: string;
+      title: string;
+      body: string;
+    };
+    EmbedInvitation: {
+      /** Format: uuid */
+      affiliateId: string;
+      companyName: string;
+      programName: string;
+    };
+    MembershipStats: {
+      range: components["schemas"]["StatsRange"];
+      totals: components["schemas"]["StatsTotals"];
+      daily: components["schemas"]["StatsDay"][];
+    };
+    StatsRange: {
+      from: string;
+      to: string;
+      tz: string;
+    };
+    StatsTotals: {
+      clicks: number;
+      referredCustomers: number;
+      /** @description Referred customers per click; null before the first click. Can exceed 1 when sales come through a bare code, which records no click. */
+      conversionRate: number | null;
+    };
+    StatsDay: {
+      /** @description YYYY-MM-DD in the requested time zone */
+      day: string;
+      clicks: number;
+      referredCustomers: number;
+    };
     PromotionCodeAssignment: {
       /** Format: uuid */
       id: string;
@@ -6030,12 +6741,6 @@ export interface components {
       /** Format: date-time */
       disabledAt: string | null;
     };
-    PromoPost: {
-      /** Format: uuid */
-      id: string;
-      title: string;
-      body: string;
-    };
     PromoPostInput: {
       title: string;
       body: string;
@@ -6047,26 +6752,9 @@ export interface components {
       daily: components["schemas"]["StatsDay"][];
       topAffiliates: components["schemas"]["AffiliateStats"][];
     };
-    StatsRange: {
-      from: string;
-      to: string;
-      tz: string;
-    };
-    StatsTotals: {
-      clicks: number;
-      referredCustomers: number;
-      /** @description Referred customers per click; null before the first click. Can exceed 1 when sales come through a bare code, which records no click. */
-      conversionRate: number | null;
-    };
     StatsMoney: {
       sales: components["schemas"]["Money"][];
       commissions: components["schemas"]["Money"][];
-    };
-    StatsDay: {
-      /** @description YYYY-MM-DD in the requested time zone */
-      day: string;
-      clicks: number;
-      referredCustomers: number;
     };
     AffiliateStats: {
       /** Format: uuid */
@@ -6076,11 +6764,6 @@ export interface components {
       referredCustomers: number;
       /** @description Referred customers per click; null before the first click. Can exceed 1 when sales come through a bare code, which records no click. */
       conversionRate: number | null;
-    };
-    MembershipStats: {
-      range: components["schemas"]["StatsRange"];
-      totals: components["schemas"]["StatsTotals"];
-      daily: components["schemas"]["StatsDay"][];
     };
     SetupReport: {
       checks: components["schemas"]["SetupCheck"][];
@@ -6132,13 +6815,6 @@ export interface components {
       /** Format: date-time */
       dueAt: string;
     };
-    CommissionTotals: {
-      currency: string;
-      pending: string;
-      due: string;
-      held: string;
-      paid: string;
-    };
     CommissionDetail: {
       commission: components["schemas"]["Commission"];
       base: components["schemas"]["Money"];
@@ -6167,7 +6843,8 @@ export interface components {
         | "dispute_reinstated"
         | "rejected"
         | "opening_balance"
-        | "payout";
+        | "payout"
+        | "payout_returned";
       amount: components["schemas"]["Money"];
       stripeAmount: components["schemas"]["Money"] | null;
       stripeObjectId: string | null;
@@ -6232,11 +6909,13 @@ export interface components {
       recipientEmail: string;
       recipientName: string;
       /** @enum {string} */
-      status: "pending" | "paid" | "cancelled";
+      status: "pending" | "paid" | "cancelled" | "returned";
       /** Format: date-time */
       paidAt: string | null;
       /** Format: date-time */
       cancelledAt: string | null;
+      /** Format: date-time */
+      returnedAt: string | null;
     };
     ReceivedPayout: {
       /** Format: uuid */
@@ -6273,6 +6952,37 @@ export interface components {
         currentPeriodEnd: string | null;
       } | null;
     };
+    StaffBilling: {
+      enabled: boolean;
+      livemode: boolean;
+      thisMonth: string;
+      current: components["schemas"]["BillingTerms"] | null;
+      defaults: components["schemas"]["BillingTerms"] | null;
+      saved: components["schemas"]["BillingTerms"][];
+    };
+    BillingTerms: {
+      startsMonth: string | null;
+      /** @enum {string} */
+      model: "flat" | "percentage";
+      freeUpTo: components["schemas"]["Money"];
+      ratePercent: string | null;
+      /** @enum {string} */
+      basis: "affiliate_revenue" | "total_revenue";
+      priceId: string;
+      /** Format: date-time */
+      savedAt: string | null;
+      savedBy: string | null;
+    };
+    SaveBillingTerms: {
+      startsMonth: string;
+      /** @enum {string} */
+      model: "flat" | "percentage";
+      freeUpToUsd: string;
+      ratePercent: string | null;
+      /** @enum {string} */
+      basis: "affiliate_revenue" | "total_revenue";
+      priceId: string;
+    };
     PublicProgram: {
       name: string;
       companyName: string;
@@ -6281,27 +6991,6 @@ export interface components {
       /** @enum {string} */
       approval: "auto" | "manual";
       commission: components["schemas"]["CommissionRule"];
-    };
-    Membership: {
-      /** Format: uuid */
-      id: string;
-      /** @enum {string} */
-      status: "pending" | "approved" | "rejected" | "suspended";
-      program: {
-        name: string;
-        slug: string;
-        companyName: string;
-        /** Format: uri */
-        websiteUrl: string;
-        commission: components["schemas"]["CommissionRule"];
-      };
-      links: {
-        code: string;
-        /** Format: uri */
-        url: string;
-      }[];
-      earnings: components["schemas"]["CommissionTotals"][];
-      posts: components["schemas"]["PromoPost"][];
     };
     MigrationSummary: {
       fingerprint: string;

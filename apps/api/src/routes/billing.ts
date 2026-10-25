@@ -2,7 +2,7 @@ import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { requireWorkspace } from "../auth/middleware.ts";
 import { openPortal, startCheckout } from "../billing/checkout.ts";
 import { BillingJson } from "../billing/json.ts";
-import { billingStatus } from "../billing/status.ts";
+import { billingStatus, termsNow } from "../billing/status.ts";
 import type { AppDeps, AppEnv } from "../context.ts";
 import { errorResponse, workspaceErrors } from "../lib/openapi.ts";
 
@@ -39,7 +39,9 @@ export function billingRoutes(deps: AppDeps) {
     responses: {
       200: { description: "Where to send the owner", content: json(Redirect) },
       ...workspaceErrors,
-      409: errorResponse("Billing is off on this install"),
+      409: errorResponse(
+        "Billing is off on this install, or the workspace is already subscribed",
+      ),
     },
   });
 
@@ -69,15 +71,20 @@ export function billingRoutes(deps: AppDeps) {
       return c.json(result, 200);
     })
     .openapi(checkout, async (c) => {
-      if (!billing) return c.json({ error: "billing_off" }, 409);
+      const terms = await termsNow(db, billing, {
+        livemode: stripe.livemode,
+        now: new Date(),
+      });
+      if (!terms) return c.json({ error: "billing_off" }, 409);
       const workspaceId = c.get("workspace").id;
       const url = await startCheckout(db, stripe.client, {
         workspaceId,
         livemode: stripe.livemode,
         email: c.get("session").user.email,
-        priceId: billing.config.priceId,
+        priceId: terms.priceId,
         returnUrl: returnUrl(workspaceId),
       });
+      if (!url) return c.json({ error: "already_subscribed" }, 409);
       return c.json({ url }, 200);
     })
     .openapi(portal, async (c) => {

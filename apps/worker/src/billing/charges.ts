@@ -1,28 +1,100 @@
-import { billingMonth, money, monthlyFee, previousMonth } from "@dop/core";
-import { billingCharges, workspaceBilling } from "@dop/db";
+import {
+  type BillingMonth,
+  type BillingTerms,
+  billingMonth,
+  money,
+  monthlyFee,
+  previousMonth,
+} from "@dop/core";
+import {
+  billingCharges,
+  billingTermsFor,
+  type WorkspaceBilling,
+  workspaceBilling,
+} from "@dop/db";
+import type { Logger } from "@dop/logger";
 import { addUsageFee } from "@dop/stripe";
-import { and, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import { type BillingDeps, storeUsage } from "./usage.ts";
 
 /** Subscriptions still billed; a fee isn't added to a cancelled one. */
-const BILLED = ["active", "past_due", "trialing"];
+export const BILLED = ["active", "past_due", "trialing"];
 /** Last month's usage is final once late events have had time to land. */
 const FINAL_FROM_DAY = 4;
 
+type Charge = {
+  deps: BillingDeps;
+  subscriber: WorkspaceBilling;
+  month: BillingMonth;
+  terms: BillingTerms;
+  now: Date;
+};
+
 /**
- * Adds last month's usage fee to each subscribed workspace's next invoice
- * (percentage plans only; Stripe charges flat plans by itself). The charge
- * row is claimed before Stripe is asked, so a crash part-way finishes the
- * same charge on the next run instead of making a second one.
+ * One workspace's fee for the month, at most once. A fee already claimed
+ * is finished as claimed, before anything is measured again: a retry
+ * charges exactly what the first try set out to.
+ */
+async function chargeOne({ deps, subscriber, month, terms, now }: Charge) {
+  const scope = {
+    workspaceId: subscriber.workspaceId,
+    livemode: deps.livemode,
+    month,
+  };
+  const key = and(
+    eq(billingCharges.workspaceId, scope.workspaceId),
+    eq(billingCharges.livemode, scope.livemode),
+    eq(billingCharges.month, month),
+  );
+  let [charge] = await deps.db.select().from(billingCharges).where(key);
+  if (!charge) {
+    const usage = await storeUsage(deps.db, {
+      ...scope,
+      basis: terms.basis,
+      now,
+    });
+    const fee = monthlyFee(terms.plan, money(usage.usd, "USD"));
+    if (fee.amount <= 0n) return false;
+    await deps.db
+      .insert(billingCharges)
+      .values({ ...scope, usage: usage.usd, amount: fee.amount })
+      .onConflictDoNothing();
+    [charge] = await deps.db.select().from(billingCharges).where(key);
+  }
+  if (!charge || charge.stripeInvoiceItemId) return false;
+  const itemId = await addUsageFee(deps.billingStripe, {
+    customerId: subscriber.stripeCustomerId,
+    workspaceId: subscriber.workspaceId,
+    month,
+    fee: money(charge.amount, "USD"),
+  });
+  await deps.db
+    .update(billingCharges)
+    .set({ stripeInvoiceItemId: itemId })
+    .where(key);
+  return true;
+}
+
+/**
+ * Adds last month's usage fee to each subscribed workspace's next invoice,
+ * on the terms in force last month (percentage plans only; Stripe charges
+ * flat plans by itself). Each charge is claimed before Stripe is asked, so
+ * a crash part-way finishes the same charge on the next run instead of
+ * making a second one. One workspace failing doesn't hold up the others;
+ * it's tried again on the next daily run.
  */
 export async function chargeUsageFees(
-  deps: BillingDeps,
+  deps: BillingDeps & { logger?: Logger },
   now: Date,
-): Promise<{ charged: number }> {
-  const { billing } = deps;
-  if (billing?.plan.model !== "percentage") return { charged: 0 };
-  if (now.getUTCDate() < FINAL_FROM_DAY) return { charged: 0 };
+): Promise<{ charged: number; failed: number }> {
+  if (now.getUTCDate() < FINAL_FROM_DAY) return { charged: 0, failed: 0 };
   const month = previousMonth(billingMonth(now));
+  const terms = await billingTermsFor(deps.db, {
+    livemode: deps.livemode,
+    month,
+    defaults: deps.billing,
+  });
+  if (terms?.plan.model !== "percentage") return { charged: 0, failed: 0 };
   const subscribers = await deps.db
     .select()
     .from(workspaceBilling)
@@ -32,45 +104,22 @@ export async function chargeUsageFees(
         isNotNull(workspaceBilling.stripeSubscriptionId),
         inArray(workspaceBilling.subscriptionStatus, BILLED),
       ),
-    );
+    )
+    .orderBy(asc(workspaceBilling.workspaceId));
   let charged = 0;
+  let failed = 0;
   for (const subscriber of subscribers) {
-    const scope = {
-      workspaceId: subscriber.workspaceId,
-      livemode: deps.livemode,
-      month,
-    };
-    const usage = await storeUsage(deps.db, {
-      ...scope,
-      basis: billing.basis,
-      now,
-    });
-    const fee = monthlyFee(billing.plan, money(usage.usd, "USD"));
-    if (fee.amount <= 0n) continue;
-
-    await deps.db
-      .insert(billingCharges)
-      .values({ ...scope, usage: usage.usd, amount: fee.amount })
-      .onConflictDoNothing();
-    const key = and(
-      eq(billingCharges.workspaceId, scope.workspaceId),
-      eq(billingCharges.livemode, scope.livemode),
-      eq(billingCharges.month, month),
-    );
-    const [charge] = await deps.db.select().from(billingCharges).where(key);
-    if (!charge || charge.stripeInvoiceItemId) continue;
-    // The claimed amount, not a re-measured one: a retry charges the same.
-    const itemId = await addUsageFee(deps.billingStripe, {
-      customerId: subscriber.stripeCustomerId,
-      workspaceId: subscriber.workspaceId,
-      month,
-      fee: money(charge.amount, "USD"),
-    });
-    await deps.db
-      .update(billingCharges)
-      .set({ stripeInvoiceItemId: itemId })
-      .where(key);
-    charged += 1;
+    try {
+      if (await chargeOne({ deps, subscriber, month, terms, now })) {
+        charged += 1;
+      }
+    } catch (error) {
+      failed += 1;
+      deps.logger?.error(
+        { err: error, workspaceId: subscriber.workspaceId, month },
+        "adding the usage fee failed; tried again on the next run",
+      );
+    }
   }
-  return { charged };
+  return { charged, failed };
 }

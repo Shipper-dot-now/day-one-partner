@@ -4,6 +4,7 @@ import { dataOrThrow } from "@dop/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
+import { QueryReadError } from "@/components/query-read-error";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -81,7 +82,13 @@ export function CommissionsPanel({ workspaceId }: { workspaceId: string }) {
       </CardHeader>
       <CardContent>
         {commissions.isPending && <Skeleton className="h-40 w-full" />}
-        {!commissions.isPending && rows.length === 0 && (
+        {commissions.isError && rows.length === 0 && (
+          <QueryReadError
+            subject="commissions"
+            retry={() => void commissions.refetch()}
+          />
+        )}
+        {commissions.isSuccess && rows.length === 0 && (
           <p className="text-muted-foreground text-sm">
             {view === "held"
               ? "Nothing needs review."

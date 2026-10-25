@@ -1,7 +1,6 @@
 "use client";
 
 import { ZapIcon } from "lucide-react";
-import { useEffect, useState } from "react";
 import { CodeBlock } from "@/components/code-block";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -11,6 +10,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AiSetup } from "./ai-setup";
+import { DiscountCodeTracking } from "./discount-code-tracking";
+import { TestSale } from "./test-sale";
+import { useTrackingSnippet } from "./tracking-snippet";
 
 const customCheckout = `// In the browser: read who referred this visitor.
 window.DayOnePartner.ready((referral) => {
@@ -48,14 +52,10 @@ function Step({
   );
 }
 
-export function TrackingInstructions({ workspaceId }: { workspaceId: string }) {
-  // The script is served through this app's origin; known only in the browser.
-  const [origin, setOrigin] = useState("https://app.dayonepartner.com");
-  useEffect(() => setOrigin(window.location.origin), []);
-  const snippet = `<script src="${origin}/t.js" data-key="${workspaceId}" defer></script>`;
-
+function ScriptSteps({ snippet }: { snippet: string }) {
   return (
     <div className="flex flex-col gap-6">
+      <AiSetup snippet={snippet} />
       <Step number={1} title="Add the script to every page">
         <CardDescription>
           Paste this into the <code>&lt;head&gt;</code> of your marketing site
@@ -82,6 +82,32 @@ export function TrackingInstructions({ workspaceId }: { workspaceId: string }) {
         </CardDescription>
         <CodeBlock code={customCheckout} />
       </Step>
+    </div>
+  );
+}
+
+/**
+ * Two ways to track: links plus the script, which an AI tool or developer
+ * can install, or discount codes, which need no code at all. Then a test
+ * sale to see it work end to end.
+ */
+export function TrackingInstructions({ workspaceId }: { workspaceId: string }) {
+  const snippet = useTrackingSnippet(workspaceId);
+  return (
+    <div className="flex flex-col gap-6">
+      <Tabs defaultValue="links">
+        <TabsList>
+          <TabsTrigger value="links">Links and script</TabsTrigger>
+          <TabsTrigger value="codes">Discount codes</TabsTrigger>
+        </TabsList>
+        <TabsContent value="links" className="pt-4">
+          <ScriptSteps snippet={snippet} />
+        </TabsContent>
+        <TabsContent value="codes" className="pt-4">
+          <DiscountCodeTracking workspaceId={workspaceId} />
+        </TabsContent>
+      </Tabs>
+      <TestSale workspaceId={workspaceId} />
     </div>
   );
 }

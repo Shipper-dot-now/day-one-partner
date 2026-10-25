@@ -25,6 +25,11 @@ export type ReferralHistory = {
   firstPaidAt: Date | null;
   /** How many of their payments have earned commission so far. */
   commissioned: number;
+  /** Verified successful positive payments before this payment.
+   * Includes payments whose commission was rejected or refunded. Never infer
+   * this value from the number of commissions that happened to be processed.
+   */
+  payments?: number;
 };
 
 /** Adds whole calendar months in UTC, clamping to the month's last day. */
@@ -67,9 +72,23 @@ export function commissionFor(input: {
   if (!withinDuration(rule.duration, history, paidAt)) return null;
   const earned =
     rule.reward.type === "percentage"
-      ? applyRate(base, rule.reward.basisPoints)
+      ? applyRate(base, paymentRate(rule, history))
       : rule.reward.amount;
   return earned.amount > 0n ? earned : null;
+}
+
+function paymentRate(rule: CommissionRule, history: ReferralHistory): number {
+  if (rule.reward.type !== "percentage") {
+    throw new Error("A payment rate requires a percentage reward");
+  }
+  if (!rule.initialReward) return rule.reward.basisPoints;
+  const count = history.payments;
+  if (count === undefined || !Number.isSafeInteger(count) || count < 0) {
+    throw new Error("Verified payment history is required for initial rates");
+  }
+  return count < rule.initialReward.payments
+    ? rule.initialReward.basisPoints
+    : rule.reward.basisPoints;
 }
 
 /**

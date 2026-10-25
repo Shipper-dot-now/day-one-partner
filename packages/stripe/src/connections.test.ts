@@ -8,7 +8,11 @@ import {
   StripeAccountInUseError,
   StripeConnectionInactiveError,
 } from "./connections.ts";
-import type { StripeAppOAuth, StripeAppToken } from "./oauth.ts";
+import {
+  type StripeAppOAuth,
+  type StripeAppToken,
+  StripeOAuthError,
+} from "./oauth.ts";
 import { createTokenCipher } from "./token-cipher.ts";
 
 const url = inject("databaseUrl");
@@ -194,6 +198,57 @@ describe("accessToken", () => {
 
     expect(refreshedWith).toEqual(["refresh_1"]);
     expect(new Set(tokens)).toEqual(new Set(["access_2"]));
+  });
+
+  it("marks the install for reconnecting when Stripe rejects its refresh token", async () => {
+    const { workspaceId, userId } = await seedWorkspace(db);
+    const rejecting: StripeAppOAuth = {
+      ...fakeOAuth().oauth,
+      refresh: () =>
+        Promise.reject(new StripeOAuthError("invalid_grant", "expired")),
+    };
+    const connection = await store().save({
+      workspaceId,
+      userId,
+      token: token(),
+    });
+    now = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+
+    await expect(
+      store(rejecting).credential(connection.id),
+    ).rejects.toBeInstanceOf(StripeConnectionInactiveError);
+    const [row] = await db
+      .select()
+      .from(stripeConnections)
+      .where(eq(stripeConnections.id, connection.id));
+    expect(row).toMatchObject({
+      status: "revoked",
+      revocationReason: "token_rejected",
+      refreshTokenCiphertext: null,
+    });
+  });
+
+  it("keeps the install through a passing Stripe outage", async () => {
+    const { workspaceId, userId } = await seedWorkspace(db);
+    const down: StripeAppOAuth = {
+      ...fakeOAuth().oauth,
+      refresh: () => Promise.reject(new Error("Stripe is down")),
+    };
+    const connection = await store().save({
+      workspaceId,
+      userId,
+      token: token(),
+    });
+    now = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+
+    await expect(store(down).credential(connection.id)).rejects.toThrow(
+      "Stripe is down",
+    );
+    const [row] = await db
+      .select({ status: stripeConnections.status })
+      .from(stripeConnections)
+      .where(eq(stripeConnections.id, connection.id));
+    expect(row?.status).toBe("active");
   });
 
   it("refuses a revoked connection", async () => {

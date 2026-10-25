@@ -1,13 +1,14 @@
 "use client";
 
 import type { Schemas } from "@dop/api-client";
-import { TriangleAlertIcon, WalletIcon } from "lucide-react";
+import { RefreshCwIcon, TriangleAlertIcon, WalletIcon } from "lucide-react";
 import { QueryReadError } from "@/components/query-read-error";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardFooter,
@@ -17,6 +18,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useIsOwner } from "@/components/workspace/queries";
 import { formatMoney } from "@/lib/money";
+import { cn } from "@/lib/utils";
 import { useBilling, useStripeRedirect } from "./queries";
 
 type Billing = Schemas["Billing"];
@@ -35,6 +37,24 @@ function planLine(plan: Plan): string {
   return plan.model === "percentage"
     ? `${free}, then ${plan.ratePercent}% of the rest.`
     : `${free}, then a flat monthly plan.`;
+}
+
+const time = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
+const timeOf = (iso: string) => time.format(new Date(iso));
+
+/** Asks again now: a sale shows as soon as it's recorded. */
+function Refresh({ billing }: { billing: ReturnType<typeof useBilling> }) {
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      disabled={billing.isFetching}
+      onClick={() => void billing.refetch()}
+    >
+      <RefreshCwIcon className={cn(billing.isFetching && "animate-spin")} />
+      {billing.isFetching ? "Refreshing…" : "Refresh"}
+    </Button>
+  );
 }
 
 function Usage({ billing }: { billing: Billing }) {
@@ -68,6 +88,11 @@ function Usage({ billing }: { billing: Billing }) {
           style={{ width: `${Math.min(percent, 100)}%` }}
         />
       </div>
+      {usage && (
+        <p className="text-muted-foreground text-xs">
+          As of {timeOf(usage.computedAt)}
+        </p>
+      )}
       {usage && usage.otherCurrencies.length > 0 && (
         <p className="text-muted-foreground text-xs">
           Not counted: {usage.otherCurrencies.map(formatMoney).join(", ")}. Only
@@ -154,6 +179,11 @@ export function BillingCard({ workspaceId }: { workspaceId: string }) {
             ? planLine(data.plan)
             : "Day One Partner is free on this install."}
         </CardDescription>
+        {data.enabled && (
+          <CardAction>
+            <Refresh billing={billing} />
+          </CardAction>
+        )}
       </CardHeader>
       {data.enabled && (
         <CardContent className="space-y-4">

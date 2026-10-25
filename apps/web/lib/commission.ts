@@ -30,6 +30,7 @@ function reward(rule: Rule): string {
 
 /** The rule in a sentence, as affiliates and companies see it. */
 export function describeCommission(rule: Rule): string {
+  if (rule.initialReward) return describeInitialCommission(rule);
   const { duration } = rule;
   if (duration.type === "once") return `${reward(rule)} of the first payment`;
   if (duration.type === "lifetime") {
@@ -37,4 +38,16 @@ export function describeCommission(rule: Rule): string {
   }
   const months = duration.months === 1 ? "month" : `${duration.months} months`;
   return `${reward(rule)} of every payment for ${months}`;
+}
+
+function describeInitialCommission(rule: Rule): string {
+  const initial = rule.initialReward;
+  if (!initial) return describeCommission(rule);
+  const count =
+    initial.payments === 1 ? "payment" : `${initial.payments} payments`;
+  const beginning = `${basisPointsToPercent(initial.basisPoints)}% of the first ${count}, then ${reward(rule)} of each later payment`;
+  if (rule.duration.type !== "months") return beginning;
+  const months =
+    rule.duration.months === 1 ? "month" : `${rule.duration.months} months`;
+  return `${beginning}, for ${months} from the first payment`;
 }

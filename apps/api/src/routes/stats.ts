@@ -1,9 +1,9 @@
-import { dailySeries, statsWindow, totals } from "@dop/core";
 import { affiliates } from "@dop/db";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { and, eq } from "drizzle-orm";
 import { requireUser, requireWorkspace } from "../auth/middleware.ts";
 import type { AppDeps, AppEnv } from "../context.ts";
+import { visibleToOwner } from "../embed/invitations.ts";
 import { errorResponse, workspaceErrors } from "../lib/openapi.ts";
 import {
   AffiliateOwnStatsJson,
@@ -11,12 +11,8 @@ import {
   StatsQueryJson,
 } from "../stats/json.ts";
 import { moneyTotals } from "../stats/money.ts";
-import {
-  dailyCounts,
-  type StatsQuery,
-  type StatsScope,
-  topAffiliates,
-} from "../stats/queries.ts";
+import { type StatsScope, topAffiliates } from "../stats/queries.ts";
+import { prepareStats, statsSummary } from "../stats/summary.ts";
 
 const json = <T extends z.ZodType>(schema: T) => ({
   "application/json": { schema },
@@ -55,33 +51,8 @@ export function statsRoutes({ db, stripe }: AppDeps) {
     },
   });
 
-  /** What to count for one scope over the requested days. */
-  function prepare(scope: StatsScope, params: { days: string; tz: string }) {
-    const window = statsWindow({
-      now: new Date(),
-      days: Number(params.days),
-      timeZone: params.tz,
-    });
-    const query: StatsQuery = {
-      scope,
-      livemode: stripe.livemode,
-      timeZone: params.tz,
-      from: window.from,
-      since: window.since,
-    };
-    return { window: { ...window, tz: params.tz }, query };
-  }
-
-  /** The range, totals and per-day series. */
-  async function summary({ window, query }: ReturnType<typeof prepare>) {
-    const counts = await dailyCounts(db, query);
-    const daily = dailySeries({ from: window.from, to: window.to, ...counts });
-    return {
-      range: { from: window.from, to: window.to, tz: window.tz },
-      totals: totals(daily),
-      daily,
-    };
-  }
+  const prepare = (scope: StatsScope, params: { days: string; tz: string }) =>
+    prepareStats({ scope, params, livemode: stripe.livemode });
 
   return new OpenAPIHono<AppEnv>()
     .openapi(program, async (c) => {
@@ -89,7 +60,7 @@ export function statsRoutes({ db, stripe }: AppDeps) {
       const scope = { workspaceId: c.get("workspace").id, programId };
       const prepared = prepare(scope, params);
       const [body, top, money] = await Promise.all([
-        summary(prepared),
+        statsSummary(db, prepared),
         topAffiliates(db, prepared.query),
         moneyTotals(db, { ...prepared.query, scope }),
       ]);
@@ -104,10 +75,12 @@ export function statsRoutes({ db, stripe }: AppDeps) {
           and(
             eq(affiliates.id, affiliateId),
             eq(affiliates.userId, c.get("session").user.id),
+            visibleToOwner(db),
           ),
         );
       if (!mine) return c.json({ error: "membership_not_found" }, 404);
-      const body = await summary(
+      const body = await statsSummary(
+        db,
         prepare({ affiliateId }, c.req.valid("query")),
       );
       return c.json(body, 200);

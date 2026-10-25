@@ -5,6 +5,7 @@ import {
   ChartColumnIcon,
   CodeIcon,
   CreditCardIcon,
+  GiftIcon,
   HandCoinsIcon,
   HouseIcon,
   type LucideIcon,
@@ -28,6 +29,7 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
+import { FinishSetup } from "./finish-setup";
 import { UserMenu } from "./user-menu";
 import { WorkspaceSwitcher } from "./workspace-switcher";
 
@@ -47,6 +49,7 @@ const program: NavItem[] = [
   { title: "Stats", path: "/stats", icon: ChartColumnIcon },
   { title: "Affiliates", path: "/affiliates", icon: UsersRoundIcon },
   { title: "Commissions", path: "/commissions", icon: HandCoinsIcon },
+  { title: "Refer-a-friend", path: "/refer-a-friend", icon: GiftIcon },
   { title: "Payouts", path: "/payouts", icon: BanknoteIcon },
   { title: "Settings", path: "/program", icon: SlidersHorizontalIcon },
 ];
@@ -91,6 +94,7 @@ export function AppSidebar({ workspaceId }: { workspaceId: string }) {
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter>
+        <FinishSetup workspaceId={workspaceId} />
         <UserMenu />
       </SidebarFooter>
       <SidebarRail />

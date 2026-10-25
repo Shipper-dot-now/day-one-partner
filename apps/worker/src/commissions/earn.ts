@@ -18,6 +18,10 @@ import {
 } from "@dop/db";
 import { and, count, eq, min } from "drizzle-orm";
 import { reviewSale } from "./fraud.ts";
+import {
+  type InitialPaymentHistory,
+  initialPaymentProgression,
+} from "./initial-history.ts";
 import { addEntry } from "./ledger.ts";
 
 /** A payment by a possibly-referred customer, from an invoice or Checkout. */
@@ -42,6 +46,7 @@ export type EarnInput = {
   hashIp: (ip: string) => string;
   /** Only the activation worker may earn while its verified catch-up is pending. */
   migrationReferralId?: string;
+  initialPaymentHistory?: InitialPaymentHistory | undefined;
 };
 
 export type EarnOutcome =
@@ -49,7 +54,15 @@ export type EarnOutcome =
   | "already_earned"
   | "no_referral"
   | "affiliate_inactive"
-  | "not_commissionable";
+  | "not_commissionable"
+  | "before_referral";
+
+/**
+ * Stripe can record a subscription's first invoice a little before the
+ * checkout that referred it; payments this close to the referral still
+ * earn.
+ */
+const REFERRAL_SKEW_MS = 60 * 60 * 1000;
 
 /** How a payment names its customer: the Stripe customer, else the payment. */
 function paymentSubject(payment: Payment) {
@@ -109,6 +122,41 @@ async function historyOf(
   };
 }
 
+/** Payments the referral doesn't cover: imported history, or pre-referral. */
+function outsideReferral(
+  referral: Referral,
+  payment: Payment,
+): EarnOutcome | null {
+  if (
+    referral.importedCutoverAt &&
+    payment.paidAt <= referral.importedCutoverAt
+  )
+    return "not_commissionable";
+  // A customer who paid for months before being referred earns the
+  // affiliate nothing for those months.
+  if (
+    referral.referredAt &&
+    payment.paidAt.getTime() < referral.referredAt.getTime() - REFERRAL_SKEW_MS
+  )
+    return "before_referral";
+  return null;
+}
+
+/** Imported customers earn only once activated and with enough history. */
+function importReady(
+  referral: Referral,
+  input: EarnInput,
+  rule: ReturnType<typeof commissionRuleOf>,
+): boolean {
+  // Only the activation worker may earn while its verified catch-up is pending.
+  if (
+    !referral.importedActivationReady &&
+    input.migrationReferralId !== referral.id
+  )
+    return false;
+  return referral.importedHistoryKnown || rule.duration.type === "lifetime";
+}
+
 /**
  * Earns the commission on a referred customer's payment, once: works out
  * the amount from the program's rule and the customer's history, holds it
@@ -121,11 +169,8 @@ export async function earnCommission(
   await lockWorkspaceMoney(db, input.workspaceId);
   const referral = await referralFor(db, input);
   if (!referral) return "no_referral";
-  if (
-    referral.importedCutoverAt &&
-    input.payment.paidAt <= referral.importedCutoverAt
-  )
-    return "not_commissionable";
+  const outside = outsideReferral(referral, input.payment);
+  if (outside) return outside;
   const [owner] = await db
     .select({ affiliate: affiliates, program: programs })
     .from(affiliates)
@@ -135,15 +180,9 @@ export async function earnCommission(
     return "affiliate_inactive";
   }
 
-  if (
-    !referral.importedActivationReady &&
-    input.migrationReferralId !== referral.id
-  )
-    return "not_commissionable";
   const { payment } = input;
   const rule = commissionRuleOf(owner.program);
-  if (!referral.importedHistoryKnown && rule.duration.type !== "lifetime")
-    return "not_commissionable";
+  if (!importReady(referral, input, rule)) return "not_commissionable";
   const base = commissionableAmount({
     paid: money(payment.paid, payment.currency),
     total: payment.total,
@@ -153,7 +192,17 @@ export async function earnCommission(
     rule,
     base,
     paidAt: payment.paidAt,
-    history: await historyOf(db, referral),
+    history: {
+      ...(await historyOf(db, referral)),
+      ...(rule.initialReward && base.amount > 0n
+        ? initialPaymentProgression({
+            payment,
+            referral,
+            initialPayments: rule.initialReward.payments,
+            history: input.initialPaymentHistory,
+          })
+        : {}),
+    },
   });
   if (!earned) return "not_commissionable";
 
@@ -218,5 +267,6 @@ function ruleSnapshot(rule: ReturnType<typeof commissionRuleOf>) {
           }
         : rule.reward,
     duration: rule.duration,
+    ...(rule.initialReward ? { initialReward: rule.initialReward } : {}),
   };
 }

@@ -1,7 +1,9 @@
 "use client";
 import { useParams } from "next/navigation";
+import { Suspense } from "react";
 import { MigrationPanel } from "@/components/migrations/panel";
 import { PageHeader } from "@/components/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
 export default function MigrationsPage() {
   const { workspaceId } = useParams<{ workspaceId: string }>();
   return (
@@ -10,7 +12,9 @@ export default function MigrationsPage() {
         title="Switch to Day 1 Partner"
         description="Bring your promoters, referral links, customers and unpaid balances."
       />
-      <MigrationPanel workspaceId={workspaceId} />
+      <Suspense fallback={<Skeleton className="h-80" />}>
+        <MigrationPanel workspaceId={workspaceId} />
+      </Suspense>
     </>
   );
 }

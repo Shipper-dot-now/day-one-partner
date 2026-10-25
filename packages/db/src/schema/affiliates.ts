@@ -49,6 +49,9 @@ export const programs = pgTable(
       .notNull()
       .default("once"),
     commissionMonths: integer(),
+    /** Optional initial percentage, selected by successful payment ordinal. */
+    commissionInitialBasisPoints: integer(),
+    commissionInitialPayments: integer(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true })
       .notNull()
@@ -74,6 +77,16 @@ export const programs = pgTable(
       "programs_commission_duration_check",
       sql`(${table.commissionDuration} = 'months') = (${table.commissionMonths} is not null)
         and coalesce(${table.commissionMonths} between 1 and 120, true)`,
+    ),
+    check(
+      "programs_commission_initial_check",
+      sql`(${table.commissionInitialBasisPoints} is null and ${table.commissionInitialPayments} is null)
+        or (${table.commissionType} = 'percentage'
+          and ${table.commissionDuration} <> 'once'
+          and ${table.commissionInitialBasisPoints} is not null
+          and ${table.commissionInitialPayments} is not null
+          and ${table.commissionInitialBasisPoints} between 1 and 10000
+          and ${table.commissionInitialPayments} between 1 and 10000)`,
     ),
     check(
       "programs_days_check",

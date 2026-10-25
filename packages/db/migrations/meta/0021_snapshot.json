@@ -1,6 +1,6 @@
 {
-  "id": "c56b3976-8745-413c-b9ac-00e4091e66de",
-  "prevId": "9ad642ae-ba0f-4fd0-83e0-7b5e191a667a",
+  "id": "bd7c02b6-02ce-42b7-b9ce-731d74ae298f",
+  "prevId": "509fe159-6213-4d76-b27d-470176036590",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1343,6 +1343,130 @@
       },
       "isRLSEnabled": false
     },
+    "public.billing_terms": {
+      "name": "billing_terms",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "livemode": {
+          "name": "livemode",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "starts_month": {
+          "name": "starts_month",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "free_up_to": {
+          "name": "free_up_to",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rate_basis_points": {
+          "name": "rate_basis_points",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "basis": {
+          "name": "basis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "price_id": {
+          "name": "price_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "billing_terms_mode_idx": {
+          "name": "billing_terms_mode_idx",
+          "columns": [
+            {
+              "expression": "livemode",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "starts_month",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "billing_terms_created_by_user_id_fk": {
+          "name": "billing_terms_created_by_user_id_fk",
+          "tableFrom": "billing_terms",
+          "tableTo": "user",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "billing_terms_month_check": {
+          "name": "billing_terms_month_check",
+          "value": "\"billing_terms\".\"starts_month\" ~ '^\\d{4}-\\d{2}$'"
+        },
+        "billing_terms_free_check": {
+          "name": "billing_terms_free_check",
+          "value": "\"billing_terms\".\"free_up_to\" >= 0"
+        },
+        "billing_terms_rate_check": {
+          "name": "billing_terms_rate_check",
+          "value": "(\"billing_terms\".\"model\" = 'flat' and \"billing_terms\".\"rate_basis_points\" is null) or (\"billing_terms\".\"model\" = 'percentage' and \"billing_terms\".\"rate_basis_points\" between 1 and 10000)"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.billing_usage": {
       "name": "billing_usage",
       "schema": "",
@@ -1470,6 +1594,12 @@
         },
         "stripe_subscription_id": {
           "name": "stripe_subscription_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stripe_price_id": {
+          "name": "stripe_price_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -2358,6 +2488,228 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.embed_identities": {
+      "name": "embed_identities",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "program_id": {
+          "name": "program_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "external_id": {
+          "name": "external_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "affiliate_id": {
+          "name": "affiliate_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confirmed_at": {
+          "name": "confirmed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "embed_identities_program_external_key": {
+          "name": "embed_identities_program_external_key",
+          "columns": [
+            {
+              "expression": "program_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "external_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "embed_identities_affiliate_idx": {
+          "name": "embed_identities_affiliate_idx",
+          "columns": [
+            {
+              "expression": "affiliate_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "embed_identities_workspace_id_organization_id_fk": {
+          "name": "embed_identities_workspace_id_organization_id_fk",
+          "tableFrom": "embed_identities",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "embed_identities_program_id_programs_id_fk": {
+          "name": "embed_identities_program_id_programs_id_fk",
+          "tableFrom": "embed_identities",
+          "tableTo": "programs",
+          "columnsFrom": [
+            "program_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "embed_identities_affiliate_id_affiliates_id_fk": {
+          "name": "embed_identities_affiliate_id_affiliates_id_fk",
+          "tableFrom": "embed_identities",
+          "tableTo": "affiliates",
+          "columnsFrom": [
+            "affiliate_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.program_embed_secrets": {
+      "name": "program_embed_secrets",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "program_id": {
+          "name": "program_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "secret_ciphertext": {
+          "name": "secret_ciphertext",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "program_embed_secrets_program_key": {
+          "name": "program_embed_secrets_program_key",
+          "columns": [
+            {
+              "expression": "program_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "program_embed_secrets_workspace_id_organization_id_fk": {
+          "name": "program_embed_secrets_workspace_id_organization_id_fk",
+          "tableFrom": "program_embed_secrets",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "program_embed_secrets_program_id_programs_id_fk": {
+          "name": "program_embed_secrets_program_id_programs_id_fk",
+          "tableFrom": "program_embed_secrets",
+          "tableTo": "programs",
+          "columnsFrom": [
+            "program_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.provider_events": {
       "name": "provider_events",
       "schema": "",
@@ -2497,459 +2849,6 @@
             "id"
           ],
           "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.customer_migration_payments": {
-      "name": "customer_migration_payments",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
-        },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "customer_id": {
-          "name": "customer_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "external_id": {
-          "name": "external_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "paid_at": {
-          "name": "paid_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "payment": {
-          "name": "payment",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "processed_at": {
-          "name": "processed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "customer_migration_payments_source_key": {
-          "name": "customer_migration_payments_source_key",
-          "columns": [
-            {
-              "expression": "customer_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "external_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "customer_migration_payments_workspace_id_organization_id_fk": {
-          "name": "customer_migration_payments_workspace_id_organization_id_fk",
-          "tableFrom": "customer_migration_payments",
-          "tableTo": "organization",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "customer_migration_payments_customer_id_imported_customers_id_fk": {
-          "name": "customer_migration_payments_customer_id_imported_customers_id_fk",
-          "tableFrom": "customer_migration_payments",
-          "tableTo": "imported_customers",
-          "columnsFrom": [
-            "customer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.imported_customers": {
-      "name": "imported_customers",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
-        },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source_account": {
-          "name": "source_account",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "external_id": {
-          "name": "external_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "program_id": {
-          "name": "program_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "livemode": {
-          "name": "livemode",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "cutover_at": {
-          "name": "cutover_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "profile": {
-          "name": "profile",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "fingerprint": {
-          "name": "fingerprint",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "affiliate_id": {
-          "name": "affiliate_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "attribution_issue": {
-          "name": "attribution_issue",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "stripe_customer_id": {
-          "name": "stripe_customer_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "stripe_account_id": {
-          "name": "stripe_account_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "billing_evidence": {
-          "name": "billing_evidence",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "history_known": {
-          "name": "history_known",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "commissioned_payments": {
-          "name": "commissioned_payments",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "first_paid_at": {
-          "name": "first_paid_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "history_evidence": {
-          "name": "history_evidence",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "terms_confirmed": {
-          "name": "terms_confirmed",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "referral_id": {
-          "name": "referral_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "activation_status": {
-          "name": "activation_status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'inactive'"
-        },
-        "activation_error": {
-          "name": "activation_error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "catchup_phase": {
-          "name": "catchup_phase",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'invoices'"
-        },
-        "catchup_cursor": {
-          "name": "catchup_cursor",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "catchup_step": {
-          "name": "catchup_step",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "catchup_watermark": {
-          "name": "catchup_watermark",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "activated_by_user_id": {
-          "name": "activated_by_user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reviewed_by_user_id": {
-          "name": "reviewed_by_user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "revision": {
-          "name": "revision",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "imported_customers_source_key": {
-          "name": "imported_customers_source_key",
-          "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "source",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "source_account",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "external_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "imported_customers_workspace_idx": {
-          "name": "imported_customers_workspace_idx",
-          "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "imported_customers_workspace_id_organization_id_fk": {
-          "name": "imported_customers_workspace_id_organization_id_fk",
-          "tableFrom": "imported_customers",
-          "tableTo": "organization",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "imported_customers_program_id_programs_id_fk": {
-          "name": "imported_customers_program_id_programs_id_fk",
-          "tableFrom": "imported_customers",
-          "tableTo": "programs",
-          "columnsFrom": [
-            "program_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "imported_customers_affiliate_id_affiliates_id_fk": {
-          "name": "imported_customers_affiliate_id_affiliates_id_fk",
-          "tableFrom": "imported_customers",
-          "tableTo": "affiliates",
-          "columnsFrom": [
-            "affiliate_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "imported_customers_referral_id_referrals_id_fk": {
-          "name": "imported_customers_referral_id_referrals_id_fk",
-          "tableFrom": "imported_customers",
-          "tableTo": "referrals",
-          "columnsFrom": [
-            "referral_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "imported_customers_activated_by_user_id_user_id_fk": {
-          "name": "imported_customers_activated_by_user_id_user_id_fk",
-          "tableFrom": "imported_customers",
-          "tableTo": "user",
-          "columnsFrom": [
-            "activated_by_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "imported_customers_reviewed_by_user_id_user_id_fk": {
-          "name": "imported_customers_reviewed_by_user_id_user_id_fk",
-          "tableFrom": "imported_customers",
-          "tableTo": "user",
-          "columnsFrom": [
-            "reviewed_by_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
           "onUpdate": "no action"
         }
       },
@@ -3778,12 +3677,6 @@
         },
         "note": {
           "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "source_campaign": {
-          "name": "source_campaign",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -5241,20 +5134,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "imported_activation_ready": {
-          "name": "imported_activation_ready",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "imported_history_known": {
-          "name": "imported_history_known",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
         },
         "imported_commissioned": {
           "name": "imported_commissioned",

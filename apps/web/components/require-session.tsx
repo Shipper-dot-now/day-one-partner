@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { authClient } from "@/lib/auth-client";
+import { isSigningOut } from "@/lib/sign-out";
 
 /** Renders children for signed-in users; sends everyone else to sign in. */
 export function RequireSession({ children }: { children: ReactNode }) {
@@ -12,7 +13,8 @@ export function RequireSession({ children }: { children: ReactNode }) {
   const pathname = usePathname();
 
   useEffect(() => {
-    if (!isPending && !session) {
+    // Signing out loads the sign-in page itself, with nothing to return to.
+    if (!isPending && !session && !isSigningOut()) {
       router.replace(`/sign-in?next=${encodeURIComponent(pathname)}`);
     }
   }, [isPending, session, router, pathname]);

@@ -21,6 +21,22 @@ created no invoice, when the paying customer was referred (see
   the customer's first commissioned payment, or lifetime.
 - The rule is copied onto the commission, so later program changes don't
   rewrite past earnings.
+- Only payments made after the customer was referred earn: the click's
+  time for a link, else when Stripe recorded the event that credited them
+  (`referrals.referred_at`), with an hour's allowance for Stripe sending a
+  first invoice just before its checkout. A long-time customer who later
+  buys through a promoter's link earns them nothing for earlier months.
+  Imported referrals follow their cutover date instead.
+- A click older than its program's cookie window (plus a day) at the time
+  of the sale credits nobody, as the browser would have forgotten it.
+- Payments that arrived before their referral are earned in the order they
+  were paid, so a first-payment-only program pays on the real first one.
+
+An event that keeps failing is retried for about a day. After that the
+worker's daily `stuck-events` job queues it again, every day for 30 days,
+logging an error each time, and "Check my setup" counts it against its
+workspace. Once the cause is fixed and deployed they go through with no
+one having to find them.
 
 ## Status
 

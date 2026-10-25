@@ -1,3 +1,4 @@
+import { money, payableAmount } from "@dop/core";
 import {
   affiliates,
   type Database,
@@ -33,7 +34,16 @@ export function createPayoutBatch(
     await lockWorkspaceMoney(tx, input.workspaceId);
     if (await migrationPayoutHold(tx, input))
       return { ok: false, reason: "migration_payout_hold" };
-    const ready = (await payables(tx, input)).filter(isReady);
+    const ready = (await payables(tx, input))
+      .filter(isReady)
+      .flatMap((payable) => {
+        const method = payable.profile?.method ?? "";
+        const { amount } = payableAmount(
+          method,
+          money(payable.balance.due, payable.balance.currency),
+        );
+        return amount > 0n ? [{ ...payable, amount }] : [];
+      });
     if (ready.length === 0) return { ok: false, reason: "nothing_to_pay" };
 
     const [batch] = await tx
@@ -47,14 +57,14 @@ export function createPayoutBatch(
       .returning({ id: payoutBatches.id });
     if (!batch) throw new Error("payout batch not created");
     await tx.insert(payouts).values(
-      ready.map(({ balance, profile }) => {
+      ready.map(({ balance, profile, amount }) => {
         if (!profile) throw new Error("ready payables have a profile");
         return {
           workspaceId: input.workspaceId,
           batchId: batch.id,
           affiliateId: balance.affiliateId,
           livemode: input.livemode,
-          amount: balance.due,
+          amount,
           currency: balance.currency,
           method: profile.method,
           recipientEmail: profile.email,
@@ -144,5 +154,6 @@ function payoutToJson(
     status: payout.status,
     paidAt: payout.paidAt?.toISOString() ?? null,
     cancelledAt: payout.cancelledAt?.toISOString() ?? null,
+    returnedAt: payout.returnedAt?.toISOString() ?? null,
   };
 }

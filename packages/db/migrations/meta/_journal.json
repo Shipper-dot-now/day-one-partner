@@ -145,36 +145,50 @@
     {
       "idx": 20,
       "version": "7",
-      "when": 1792654864278,
-      "tag": "0020_majestic_hedge_knight",
+      "when": 1792854649985,
+      "tag": "0020_embed",
       "breakpoints": true
     },
     {
       "idx": 21,
       "version": "7",
-      "when": 1792655269893,
-      "tag": "0021_watery_wind_dancer",
+      "when": 1792904422765,
+      "tag": "0021_billing_terms",
       "breakpoints": true
     },
     {
       "idx": 22,
       "version": "7",
-      "when": 1792674412572,
-      "tag": "0022_dry_unicorn",
+      "when": 1792909777710,
+      "tag": "0022_referred_at",
       "breakpoints": true
     },
     {
       "idx": 23,
       "version": "7",
-      "when": 1792687198495,
-      "tag": "0023_tricky_mephisto",
+      "when": 1792910565290,
+      "tag": "0023_payout_returned",
       "breakpoints": true
     },
     {
       "idx": 24,
       "version": "7",
-      "when": 1792888213809,
-      "tag": "0024_round_mentor",
+      "when": 1792911072837,
+      "tag": "0024_event_lookup_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1792958013501,
+      "tag": "0025_initial_commission_rates",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1792962352493,
+      "tag": "0026_customer_migration_connectors",
       "breakpoints": true
     }
   ]

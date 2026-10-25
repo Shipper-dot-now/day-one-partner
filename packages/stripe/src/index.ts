@@ -14,6 +14,11 @@ export {
   billingEnv,
 } from "./billing-config.ts";
 export {
+  checkBillingPrice,
+  moveSubscriptionPrice,
+  type PriceProblem,
+} from "./billing-prices.ts";
+export {
   createStripeClient,
   isLiveKey,
   STRIPE_API_VERSION,

@@ -45,19 +45,35 @@ async function customerFor(
   return saved.stripeCustomerId;
 }
 
-/** A Stripe Checkout page that subscribes the workspace to our plan. */
+/** Subscription states that have ended: only then may another start. */
+const ENDED = new Set(["canceled", "incomplete_expired"]);
+
+/**
+ * A Stripe Checkout page that subscribes the workspace to our plan, or
+ * null while it already has a subscription that hasn't ended: a second
+ * one would charge it twice.
+ */
 export async function startCheckout(
   db: Database,
   stripe: Stripe,
   input: Scope & { email: string; priceId: string; returnUrl: string },
-): Promise<string> {
+): Promise<string | null> {
+  const existing = await billingRowOf(db, input);
+  if (
+    existing?.stripeSubscriptionId &&
+    !ENDED.has(existing.subscriptionStatus ?? "")
+  ) {
+    return null;
+  }
   const customerId = await customerFor(db, stripe, input);
+  const now = new Date();
   return createBillingCheckout(stripe, {
     workspaceId: input.workspaceId,
     customerId,
     priceId: input.priceId,
     successUrl: `${input.returnUrl}?checkout=done`,
     cancelUrl: input.returnUrl,
+    renewsFrom: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1)),
   });
 }
 

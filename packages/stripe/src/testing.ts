@@ -5,6 +5,8 @@ export type FakeRequest = {
   method: string;
   path: string;
   query: URLSearchParams;
+  /** The form-encoded body Stripe's SDK sent, empty for reads. */
+  body: URLSearchParams;
   apiKey: string;
 };
 
@@ -28,6 +30,9 @@ export function fakeStripe(
           method: init?.method ?? "GET",
           path: url.pathname,
           query: url.searchParams,
+          body: new URLSearchParams(
+            typeof init?.body === "string" ? init.body : "",
+          ),
           apiKey,
         });
         return Response.json(body, { status });

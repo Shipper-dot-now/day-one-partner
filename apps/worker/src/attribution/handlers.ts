@@ -39,12 +39,13 @@ const SubscriptionCreated = eventOf({
  */
 async function credit(
   context: EventContext,
-  sale: Omit<SaleInput, "livemode" | "providerEventId">,
+  sale: Omit<SaleInput, "livemode" | "providerEventId" | "at">,
 ): Promise<void> {
   const outcome = await attributeSale(context.db, {
     ...sale,
     livemode: context.event.livemode,
     providerEventId: context.event.id,
+    at: eventCreatedAt(context),
   });
   if (outcome === "attributed" && sale.stripeCustomerId) {
     await earnPastInvoices(context, sale.stripeCustomerId);
@@ -103,6 +104,14 @@ const PromotionEvent = z.object({
   data: z.object({ object: z.unknown() }),
 });
 
+/** When Stripe recorded the event; when we received it, if it doesn't say. */
+function eventCreatedAt(context: EventContext): Date {
+  const { created } = PromotionEvent.parse(context.event.payload);
+  return created === undefined
+    ? context.event.receivedAt
+    : new Date(created * 1000);
+}
+
 function promotionOf(context: EventContext) {
   const event = PromotionEvent.parse(context.event.payload);
   return {
@@ -111,10 +120,7 @@ function promotionOf(context: EventContext) {
       ...promotionCodeIds(event.data.object),
       ...(context.resolvedPromotionCodeIds ?? []),
     ],
-    eventCreatedAt:
-      event.created === undefined
-        ? context.event.receivedAt
-        : new Date(event.created * 1000),
+    eventCreatedAt: eventCreatedAt(context),
   };
 }
 

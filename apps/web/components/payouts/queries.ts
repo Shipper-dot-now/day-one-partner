@@ -107,6 +107,21 @@ export function useCancelPayout(workspaceId: string) {
   });
 }
 
+export function useReturnPayout(workspaceId: string) {
+  const refresh = useRefresh(workspaceId);
+  return useMutation({
+    mutationFn: (payoutId: string) =>
+      dataOrThrow(
+        api.POST("/v1/workspaces/{workspaceId}/payouts/{payoutId}/returned", {
+          params: { path: { workspaceId, payoutId } },
+        }),
+      ),
+    onSuccess: () => toast.success("Marked returned: it's owed again"),
+    onError: () => toast.error("Couldn't save that. Try again."),
+    onSettled: refresh,
+  });
+}
+
 const FILE_NAME = /filename="([^"]+)"/;
 
 /** Downloads one currency of a batch, named as the API names it. */
@@ -140,5 +155,6 @@ export async function downloadPayoutFile(input: {
   link.href = url;
   link.download = name;
   link.click();
-  URL.revokeObjectURL(url);
+  // Some browsers (Safari) cancel a download whose address goes at once.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

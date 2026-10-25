@@ -5,7 +5,11 @@ import {
   stripeConnections,
 } from "@dop/db";
 import { and, eq, ne } from "drizzle-orm";
-import type { StripeAppOAuth, StripeAppToken } from "./oauth.ts";
+import {
+  type StripeAppOAuth,
+  type StripeAppToken,
+  StripeOAuthError,
+} from "./oauth.ts";
 import type { TokenCipher } from "./token-cipher.ts";
 
 /** Refresh this long before expiry so a token never dies mid-request. */
@@ -46,6 +50,11 @@ export async function revokeConnection(
     livemode: boolean;
     reason: RevocationReason;
     at: Date;
+    /**
+     * Only a connection made this way: uninstalling the app ends an app
+     * connection, not the restricted key a company switched to.
+     */
+    method?: StripeConnection["method"];
   },
 ): Promise<boolean> {
   const owner =
@@ -54,26 +63,32 @@ export async function revokeConnection(
       : eq(stripeConnections.stripeAccountId, input.by.stripeAccountId);
   const revoked = await db
     .update(stripeConnections)
-    .set({
-      status: "revoked",
-      revocationReason: input.reason,
-      revokedAt: input.at,
-      accessTokenCiphertext: null,
-      accessTokenExpiresAt: null,
-      refreshTokenCiphertext: null,
-      apiKeyCiphertext: null,
-      eventsRecoveryCursor: null,
-      eventsRecoveryReady: false,
-    })
+    .set(revokedColumns(input.reason, input.at))
     .where(
       and(
         owner,
         eq(stripeConnections.livemode, input.livemode),
         eq(stripeConnections.status, "active"),
+        input.method ? eq(stripeConnections.method, input.method) : undefined,
       ),
     )
     .returning({ id: stripeConnections.id });
   return revoked.length > 0;
+}
+
+/** A revoked connection: why and when, with every credential deleted. */
+function revokedColumns(reason: RevocationReason, at: Date) {
+  return {
+    status: "revoked" as const,
+    revocationReason: reason,
+    revokedAt: at,
+    accessTokenCiphertext: null,
+    accessTokenExpiresAt: null,
+    refreshTokenCiphertext: null,
+    apiKeyCiphertext: null,
+    eventsRecoveryCursor: null,
+    eventsRecoveryReady: false,
+  };
 }
 
 type StoreDeps = {
@@ -246,11 +261,11 @@ async function findConnection(
  * refresh token, so the row stays locked for the whole refresh: two
  * concurrent refreshes would otherwise leave one holding a dead token.
  */
-function issueCredential(
+async function issueCredential(
   { db, cipher, oauth, now }: StoreDeps,
   connectionId: string,
 ): Promise<string> {
-  return db.transaction(async (tx) => {
+  const key = await db.transaction(async (tx) => {
     const [connection] = await tx
       .select()
       .from(stripeConnections)
@@ -280,13 +295,30 @@ function issueCredential(
       return cipher.decrypt(accessTokenCiphertext);
     }
 
-    const token = await oauth.refresh(cipher.decrypt(refreshTokenCiphertext));
+    let token: StripeAppToken;
+    try {
+      token = await oauth.refresh(cipher.decrypt(refreshTokenCiphertext));
+    } catch (error) {
+      if (
+        !(error instanceof StripeOAuthError && error.code === "invalid_grant")
+      )
+        throw error;
+      // Stripe won't refresh this install again: say so on the dashboard
+      // instead of failing every sync and check from now on.
+      await tx
+        .update(stripeConnections)
+        .set(revokedColumns("token_rejected", now()))
+        .where(eq(stripeConnections.id, connectionId));
+      return null;
+    }
     await tx
       .update(stripeConnections)
       .set(tokenColumns(cipher, token))
       .where(eq(stripeConnections.id, connectionId));
     return token.accessToken;
   });
+  if (key === null) throw new StripeConnectionInactiveError(connectionId);
+  return key;
 }
 
 function tokenColumns(cipher: TokenCipher, token: StripeAppToken) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { money } from "./money.ts";
-import { type PayoutLine, payoutFile } from "./payout-files.ts";
+import { type PayoutLine, payableAmount, payoutFile } from "./payout-files.ts";
 
 const line = (overrides: Partial<PayoutLine> = {}): PayoutLine => ({
   id: "po_1",
@@ -23,6 +23,26 @@ const file = (
     note: "Acme Partners commissions",
     date: "2026-10-21",
   });
+
+describe("payableAmount", () => {
+  it("pays forints and Taiwan dollars through PayPal in whole units", () => {
+    expect(payableAmount("paypal", money(123_456n, "HUF"))).toEqual(
+      money(123_400n, "HUF"),
+    );
+    expect(payableAmount("paypal", money(99n, "TWD"))).toEqual(
+      money(0n, "TWD"),
+    );
+  });
+
+  it("pays everything else as it is", () => {
+    expect(payableAmount("wise", money(123_456n, "HUF"))).toEqual(
+      money(123_456n, "HUF"),
+    );
+    expect(payableAmount("paypal", money(12_345n, "USD"))).toEqual(
+      money(12_345n, "USD"),
+    );
+  });
+});
 
 describe("payoutFile", () => {
   it("writes a plain CSV of everyone, with a header", () => {

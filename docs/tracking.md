@@ -17,7 +17,10 @@ On the marketing site and the app, in `<head>`:
 When a visitor arrives through an affiliate link (`?ref=jane` or `?via=jane`),
 the script records the click with us and remembers the click's id for as long
 as the program's cookie setting says (60 days by default), across subdomains.
-Bots and repeat visits within the hour aren't counted as new clicks. If our
+Bots and repeat visits within the hour aren't counted as new clicks. The
+visitor's IP reaches us only through the dashboard, which vouches for it
+(see `docs/production.md`), and the public tracking endpoints are
+rate-limited per visitor. If our
 server can't be reached, the script remembers the affiliate's code instead,
 which still credits them.
 

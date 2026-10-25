@@ -3,13 +3,16 @@ import {
   bigint,
   boolean,
   check,
+  index,
+  integer,
   jsonb,
   pgTable,
   text,
   timestamp,
   uniqueIndex,
+  uuid,
 } from "drizzle-orm/pg-core";
-import { organization } from "./auth.ts";
+import { organization, user } from "./auth.ts";
 
 /**
  * A workspace as our own customer: its customer and subscription in our
@@ -25,6 +28,8 @@ export const workspaceBilling = pgTable(
     livemode: boolean().notNull(),
     stripeCustomerId: text().notNull(),
     stripeSubscriptionId: text(),
+    /** The price the subscription is on, from its latest event. */
+    stripePriceId: text(),
     /** Stripe's subscription status: active, past_due, canceled… */
     subscriptionStatus: text(),
     currentPeriodEnd: timestamp({ withTimezone: true }),
@@ -104,6 +109,47 @@ export const billingCharges = pgTable(
   ],
 );
 
+/**
+ * What we charge workspaces from a month on, as our staff set it. Rows are
+ * only ever added: a month is billed on the latest terms started by then
+ * (see termsForMonth), and with none, on the install's env settings.
+ */
+export const billingTerms = pgTable(
+  "billing_terms",
+  {
+    id: uuid().primaryKey().default(sql`uuidv7()`),
+    /** Our Stripe account's mode: test and live prices are separate. */
+    livemode: boolean().notNull(),
+    /** "2026-11": in force from the start of this month (UTC). */
+    startsMonth: text().notNull(),
+    model: text({ enum: ["flat", "percentage"] }).notNull(),
+    /** Monthly usage that stays free, in USD cents. */
+    freeUpTo: bigint({ mode: "bigint" }).notNull(),
+    /** Percentage plans: the fee on usage above the limit; 150 is 1.5%. */
+    rateBasisPoints: integer(),
+    basis: text({ enum: ["affiliate_revenue", "total_revenue"] }).notNull(),
+    /** The Stripe price in our account that subscribers are moved to. */
+    priceId: text().notNull(),
+    createdBy: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("billing_terms_mode_idx").on(table.livemode, table.startsMonth),
+    check(
+      "billing_terms_month_check",
+      sql`${table.startsMonth} ~ '^\\d{4}-\\d{2}$'`,
+    ),
+    check("billing_terms_free_check", sql`${table.freeUpTo} >= 0`),
+    check(
+      "billing_terms_rate_check",
+      sql`(${table.model} = 'flat' and ${table.rateBasisPoints} is null) or (${table.model} = 'percentage' and ${table.rateBasisPoints} between 1 and 10000)`,
+    ),
+  ],
+);
+
+export type BillingTermsRow = typeof billingTerms.$inferSelect;
 export type WorkspaceBilling = typeof workspaceBilling.$inferSelect;
 export type BillingUsage = typeof billingUsage.$inferSelect;
 export type BillingCharge = typeof billingCharges.$inferSelect;

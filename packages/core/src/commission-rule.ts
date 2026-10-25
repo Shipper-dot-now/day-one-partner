@@ -14,6 +14,10 @@ export type CommissionDuration =
 export type CommissionRule = {
   reward: CommissionReward;
   duration: CommissionDuration;
+  /** A percentage for the first N successful positive payments, including
+   * sales outside this reward's eligibility rules and refunded sales.
+   */
+  initialReward?: { basisPoints: number; payments: number };
 };
 
 const MAX_BASIS_POINTS = 10_000;
@@ -23,6 +27,9 @@ const MAX_MONTHS = 120;
 export function commissionRuleProblems(rule: CommissionRule): string[] {
   const problems: string[] = [];
   const { reward, duration } = rule;
+  if (rule.initialReward) {
+    problems.push(...initialRewardProblems(rule));
+  }
   if (
     reward.type === "percentage" &&
     !isIntegerBetween(reward.basisPoints, 1, MAX_BASIS_POINTS)
@@ -37,6 +44,22 @@ export function commissionRuleProblems(rule: CommissionRule): string[] {
     !isIntegerBetween(duration.months, 1, MAX_MONTHS)
   ) {
     problems.push(`Recurring commissions last 1 to ${MAX_MONTHS} months.`);
+  }
+  return problems;
+}
+
+function initialRewardProblems(rule: CommissionRule): string[] {
+  const initial = rule.initialReward;
+  if (!initial) return [];
+  const problems: string[] = [];
+  if (rule.reward.type !== "percentage" || rule.duration.type === "once") {
+    problems.push("Initial rates require recurring percentage commissions.");
+  }
+  if (!isIntegerBetween(initial.basisPoints, 1, MAX_BASIS_POINTS)) {
+    problems.push("The initial percentage must be between 0.01% and 100%.");
+  }
+  if (!isIntegerBetween(initial.payments, 1, 10_000)) {
+    problems.push("The initial rate lasts 1 to 10000 successful payments.");
   }
   return problems;
 }

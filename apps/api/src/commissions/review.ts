@@ -5,6 +5,7 @@ import {
   lockWorkspaceMoney,
   referrals,
 } from "@dop/db";
+import { type PgBoss, queueUsageRecount, transactionDb } from "@dop/queue";
 import { and, eq, sql } from "drizzle-orm";
 
 export type ReviewResult =
@@ -17,7 +18,7 @@ export type ReviewResult =
  * ledger entry, so nothing in the ledger is ever edited.
  */
 export function reviewCommission(
-  db: Database,
+  { db, boss }: { db: Database; boss: PgBoss },
   input: {
     workspaceId: string;
     commissionId: string;
@@ -66,6 +67,8 @@ export function reviewCommission(
         reviewedByUserId: input.reviewedByUserId,
       })
       .where(where);
+    // A rejected sale stops counting towards the workspace's usage.
+    await queueUsageRecount(boss, input.workspaceId, { db: transactionDb(tx) });
     if (!rejected) return { ok: true };
 
     const [left] = await tx
