@@ -1,5 +1,6 @@
 "use client";
 import type { Schemas } from "@dop/api-client";
+import { useState } from "react";
 import { FormError } from "@/components/form/form-parts";
 import { buttonVariants } from "@/components/ui/button";
 import { useConnectorSourceStopped } from "../connector-queries";
@@ -15,7 +16,10 @@ export function SourcePayoutStep({
 }) {
   const info = sources[connector.source];
   const confirmation = useConnectorSourceStopped(workspaceId, connector.id);
+  // Checked in the click handler so the box never flickers back while saving.
+  const [requested, setRequested] = useState(false);
   const payoutsOff = Boolean(connector.sourceStoppedAt);
+  const checked = payoutsOff || (requested && !confirmation.isError);
   return (
     <Step n={2} done={payoutsOff} title={`Turn off payouts in ${info.name}`}>
       We hold payouts here until you confirm commission processing and payouts
@@ -34,10 +38,12 @@ export function SourcePayoutStep({
         <label className="inline-flex items-center gap-2 text-sm">
           <input
             type="checkbox"
-            checked={payoutsOff || confirmation.isPending}
-            disabled={payoutsOff || confirmation.isPending}
+            checked={checked}
+            disabled={checked}
             onChange={(event) => {
-              if (event.target.checked) confirmation.mutate();
+              if (!event.target.checked) return;
+              setRequested(true);
+              confirmation.mutate();
             }}
           />
           Done, payouts are off
