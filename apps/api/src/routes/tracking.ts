@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { z } from "zod";
 import type { AppDeps, AppEnv } from "../context.ts";
@@ -46,11 +47,6 @@ function parseBody<T extends z.ZodType>(
     : { ok: false, error: "invalid_request" };
 }
 
-/** The client's address as the first proxy saw it. */
-function clientIp(header: string | undefined): string | null {
-  return header?.split(",")[0]?.trim() || null;
-}
-
 /**
  * The tracking script and the click endpoint it calls. Both are used from
  * companies' own websites, so they're open to every origin and never use
@@ -67,6 +63,7 @@ export function trackingRoutes({ db, hashIp }: AppDeps) {
       }),
     )
     .use("/v1/track/*", cors({ origin: "*" }))
+    .use("/v1/track/*", bodyLimit({ maxSize: MAX_BODY_BYTES }))
     .post("/v1/track/click", async (c) => {
       const parsed = parseBody(await c.req.text(), ClickRequest);
       if (!parsed.ok) {
@@ -84,7 +81,7 @@ export function trackingRoutes({ db, hashIp }: AppDeps) {
           landingUrl: parsed.data.url ?? null,
           referrer: parsed.data.referrer || null,
           current: parsed.data.current ?? null,
-          ip: clientIp(c.req.header("x-forwarded-for")),
+          ip: c.get("clientIp"),
           userAgent: c.req.header("user-agent")?.slice(0, 512) ?? null,
           now: new Date(),
         },

@@ -21,7 +21,7 @@ test("a website creates the program, and any step can be skipped", async ({
 }) => {
   await signUp(page, { name: "Olu Owner", email: uniqueEmail("owner") });
   await expect(page).toHaveURL(/\/onboarding$/);
-  await expect(page.getByText(/Free until .* \$5,000 a month/)).toBeVisible();
+  await expect(page.getByText(/Free until .* \$10,000 a month/)).toBeVisible();
   await page.getByLabel("Company name").fill("Acme Analytics");
   await page.getByLabel("Website (optional)").fill("acme.example");
   await page.getByRole("button", { name: "Create workspace" }).click();
@@ -86,4 +86,8 @@ test("someone switching tools goes straight to the import", async ({
     .selectOption("rewardful");
   await page.getByRole("button", { name: "Create workspace" }).click();
   await expect(page).toHaveURL(/\/migrations\?source=rewardful$/);
+  // No website, so no program yet: the page says what to do first.
+  await expect(
+    page.getByRole("button", { name: "Create your program" }),
+  ).toBeVisible();
 });

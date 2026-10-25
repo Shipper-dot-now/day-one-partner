@@ -17,6 +17,7 @@ import {
   reconcileConnection,
 } from "./reconcile/reconcile.ts";
 import { processStripeEvent } from "./stripe-events/process.ts";
+import { requeueStuckEvents } from "./stripe-events/stuck.ts";
 import {
   dueKeyConnections,
   type SyncDeps,
@@ -41,6 +42,8 @@ export const RECONCILE_CRON = "15 3 * * *";
 export const COMMISSION_EMAILS_CRON = "*/15 * * * *";
 /** When companies are reminded about waiting payouts (UTC). */
 export const PAYOUT_REMINDERS_CRON = "0 9 * * *";
+/** When events that ran out of retries get another day of tries (UTC). */
+export const STUCK_EVENTS_CRON = "45 2 * * *";
 
 /** Subscribes this process to every queue it handles and starts schedules. */
 export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
@@ -58,6 +61,7 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
             logger: deps.logger,
             hashIp: deps.hashIp,
             stripeFor: deps.stripeFor,
+            boss,
           },
           eventId,
         );
@@ -113,10 +117,16 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
     }
   });
 
+  await boss.work(jobs.stuckEvents.name, async () => {
+    const outcome = await requeueStuckEvents({ ...deps, boss }, new Date());
+    deps.logger.info(outcome, "stuck events");
+  });
+
   await registerNotificationJobs(boss, deps);
   await registerBillingJobs(boss, deps);
   await boss.schedule(jobs.stripeKeySyncDue.name, KEY_SYNC_CRON);
   await boss.schedule(jobs.reconcileDue.name, RECONCILE_CRON);
+  await boss.schedule(jobs.stuckEvents.name, STUCK_EVENTS_CRON);
 }
 
 async function registerNotificationJobs(boss: PgBoss, deps: JobDeps) {

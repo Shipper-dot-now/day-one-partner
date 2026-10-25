@@ -49,7 +49,8 @@ export function useSetupSteps(workspaceId: string) {
   const base = `/workspaces/${workspaceId}`;
   const programs = usePrograms(workspaceId);
   const program = programs.data?.[0];
-  const connection = useStripeConnection(workspaceId).data?.connection;
+  const stripe = useStripeConnection(workspaceId);
+  const connection = stripe.data?.connection;
   const tracking = useSetupCheck(workspaceId).data?.checks.find(
     (check) => check.id === "tracking_script",
   );
@@ -71,7 +72,9 @@ export function useSetupSteps(workspaceId: string) {
     {
       id: "stripe",
       title: "Connect Stripe",
-      description: "Test mode is fine to start. We only ever read.",
+      description: stripe.data?.keySetup.livemode
+        ? "Your live Stripe account. We only ever read."
+        : "Test mode is fine to start. We only ever read.",
       href: `${base}/settings/stripe`,
       done: connection?.status === "active",
     },

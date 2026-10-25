@@ -1,6 +1,7 @@
 import { type BillingMonth, monthBounds } from "@dop/core";
-import { commissions, type Executor, ledgerEntries } from "@dop/db";
 import { and, eq, gte, lt, ne, sql } from "drizzle-orm";
+import type { Executor } from "./client.ts";
+import { commissions, ledgerEntries } from "./schema/commissions.ts";
 
 /** Revenue in minor units, by currency. */
 export type RevenueByCurrency = Map<string, bigint>;
@@ -9,7 +10,8 @@ export type RevenueByCurrency = Map<string, bigint>;
  * What referred customers paid in the month, before tax: each commission's
  * sale, reduced in the same proportion refunds and disputes reduced the
  * commission, and nothing for rejected ones. Rounded down, so usage is
- * never overstated.
+ * never overstated. One query over what's recorded, so the dashboard shows
+ * it live and the worker bills on the same figure.
  */
 export async function affiliateRevenue(
   db: Executor,

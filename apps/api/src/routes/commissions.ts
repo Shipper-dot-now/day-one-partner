@@ -101,7 +101,7 @@ export function commissionRoutes(deps: AppDeps) {
       return c.json({ totals: rows }, 200);
     })
     .openapi(review, async (c) => {
-      const result = await reviewCommission(db, {
+      const result = await reviewCommission(deps, {
         workspaceId: c.get("workspace").id,
         commissionId: c.req.valid("param").commissionId,
         decision: c.req.valid("json").decision,

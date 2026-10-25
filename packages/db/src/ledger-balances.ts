@@ -72,7 +72,9 @@ export async function ledgerBalances(
       due: sumWhere(
         sql`${statuses.status} is null or ${statuses.status} not in ('pending', 'held')`,
       ),
-      paid: sumWhere(sql`${ledgerEntries.kind} = 'payout'`),
+      paid: sumWhere(
+        sql`${ledgerEntries.kind} in ('payout', 'payout_returned')`,
+      ),
     })
     .from(ledgerEntries)
     .leftJoin(statuses, eq(statuses.id, ledgerEntries.commissionId))

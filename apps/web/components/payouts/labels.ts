@@ -10,4 +10,5 @@ export const payoutStatusLabels: Record<Schemas["Payout"]["status"], string> = {
   pending: "To pay",
   paid: "Paid",
   cancelled: "Cancelled",
+  returned: "Returned",
 };

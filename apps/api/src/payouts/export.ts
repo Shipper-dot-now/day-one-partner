@@ -12,8 +12,10 @@ export type ExportResult =
   | { ok: false; reason: "not_found" | "too_many" };
 
 /**
- * One currency of a batch as a file to pay with. Cancelled payouts are left
- * out; paid ones stay, so the file can be downloaded again for records.
+ * One currency of a batch as a file. PayPal and Wise files are uploaded to
+ * send money, so they hold only payouts still waiting: downloading one
+ * again after paying some can't pay anyone twice. The plain CSV is the
+ * record, and keeps paid payouts too. Cancelled ones are always left out.
  */
 export async function exportPayoutBatch(
   db: Database,
@@ -44,7 +46,9 @@ export async function exportPayoutBatch(
       and(
         eq(payouts.batchId, input.batchId),
         eq(payouts.currency, input.currency),
-        ne(payouts.status, "cancelled"),
+        input.format === "csv"
+          ? ne(payouts.status, "cancelled")
+          : eq(payouts.status, "pending"),
       ),
     )
     .orderBy(payouts.recipientName, payouts.id);

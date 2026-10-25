@@ -1,0 +1,2 @@
+CREATE INDEX "provider_events_customer_idx" ON "provider_events" USING btree ("workspace_id","type",("payload" -> 'data' -> 'object' ->> 'customer')) WHERE "provider_events"."workspace_id" is not null;--> statement-breakpoint
+CREATE INDEX "provider_events_payment_intent_idx" ON "provider_events" USING btree ("workspace_id",("payload" -> 'data' -> 'object' ->> 'payment_intent')) WHERE "provider_events"."workspace_id" is not null;

@@ -15,7 +15,7 @@ const BROWSER =
 
 let t: TestApp;
 beforeAll(async () => {
-  t = await createTestApp();
+  t = await createTestApp({ proxySecret: PROXY_SECRET });
 });
 beforeEach(() => resetDatabase(t.databaseUrl));
 afterAll(() => t.close());
@@ -54,13 +54,16 @@ async function company() {
   };
 }
 
+const PROXY_SECRET = "proxy-secret-for-tests";
+
 function click(workspaceId: string, ip: string) {
   return t.app.request("/v1/track/click", {
     method: "POST",
     headers: {
       "Content-Type": "text/plain",
       "User-Agent": BROWSER,
-      "X-Forwarded-For": ip,
+      "X-Dop-Client-Ip": ip,
+      "X-Dop-Proxy-Secret": PROXY_SECRET,
     },
     body: JSON.stringify({ key: workspaceId, code: "ada-lovelace" }),
   });

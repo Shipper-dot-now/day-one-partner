@@ -15,6 +15,13 @@ export {
   type UsageBasis,
 } from "./billing.ts";
 export {
+  type BillingTerms,
+  type BillingTermsVersion,
+  type TermsChangeProblem,
+  termsChangeProblem,
+  termsForMonth,
+} from "./billing-terms.ts";
+export {
   addMonths,
   type CommissionReview,
   type CommissionStatus,
@@ -38,7 +45,7 @@ export {
   parseMoney,
   toDecimalString,
 } from "./currency.ts";
-export { createIpHasher } from "./ip-hash.ts";
+export { createIpHasher, normalizeIp } from "./ip-hash.ts";
 export type { Money } from "./money.ts";
 export { add, applyRate, money, negate, share, subtract } from "./money.ts";
 export {
@@ -47,6 +54,7 @@ export {
   type PayoutFile,
   type PayoutFileFormat,
   type PayoutLine,
+  payableAmount,
   payoutFile,
 } from "./payout-files.ts";
 export {

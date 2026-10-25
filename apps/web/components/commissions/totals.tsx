@@ -1,6 +1,7 @@
 "use client";
 
 import type { Schemas } from "@dop/api-client";
+import { QueryReadError } from "@/components/query-read-error";
 import {
   Card,
   CardContent,
@@ -33,8 +34,10 @@ function total(
 
 /** What's owed to affiliates right now, by status. */
 export function CommissionTotals({ workspaceId }: { workspaceId: string }) {
-  const { data: totals, isPending } = useCommissionTotals(workspaceId);
-  if (isPending || !totals) return <Skeleton className="h-28 w-full" />;
+  const { data: totals, isError, refetch } = useCommissionTotals(workspaceId);
+  if (isError)
+    return <QueryReadError subject="the totals" retry={() => void refetch()} />;
+  if (!totals) return <Skeleton className="h-28 w-full" />;
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {columns.map((column) => (

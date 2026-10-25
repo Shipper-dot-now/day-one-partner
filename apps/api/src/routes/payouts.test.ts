@@ -169,6 +169,28 @@ describe("a payout batch", () => {
   });
 });
 
+describe("returned payouts", () => {
+  it("makes a paid payout that came back owed again, once", async () => {
+    const c = await payoutCompany(t);
+    await due(c.workspaceId, 980n);
+    await setProfile(t, c.ada);
+    const batch = await newBatch(c);
+    const [payout] = batch.payouts;
+    if (!payout) throw new Error("no payout");
+    const back = () => c.request(`/payouts/${payout.id}/returned`, "POST", {});
+
+    expect((await back()).status).toBe(409); // not paid yet
+    await c.request(`/payout-batches/${batch.id}/paid`, "POST", {});
+    expect((await back()).status).toBe(204);
+    expect((await back()).status).toBe(409); // already returned
+
+    const again = await newBatch(c);
+    expect(again.payouts.map((p) => p.amount)).toEqual([
+      { amount: "980", currency: "USD" },
+    ]);
+  });
+});
+
 describe("export files", () => {
   it("downloads each format for one currency", async () => {
     const c = await payoutCompany(t);
@@ -195,6 +217,26 @@ describe("export files", () => {
       "Name,recipientEmail,sourceCurrency,targetCurrency,amountCurrency,Amount\r\n",
     );
     expect((await file("csv", "EUR")).status).toBe(404);
+  });
+
+  it("leaves paid promoters out of the files that send money", async () => {
+    const c = await payoutCompany(t);
+    await due(c.workspaceId, 12_345n);
+    await setProfile(t, c.ada);
+    const batch = await newBatch(c);
+    const paid = await c.request(
+      `/payout-batches/${batch.id}/paid`,
+      "POST",
+      {},
+    );
+    expect(paid.ok).toBe(true);
+    const file = (format: string) =>
+      c.request(`/payout-batches/${batch.id}/files/${format}?currency=USD`);
+
+    expect((await file("paypal")).status).toBe(404);
+    expect(await (await file("csv")).text()).toContain(
+      "Ada Lovelace,ada@pay.test,PayPal,123.45,USD,",
+    );
   });
 
   it("is for owners and admins only", async () => {

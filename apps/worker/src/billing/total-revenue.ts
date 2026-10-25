@@ -4,7 +4,7 @@ import {
   money,
   monthBounds,
 } from "@dop/core";
-import { type Executor, providerEvents } from "@dop/db";
+import { type Executor, providerEvents, type RevenueByCurrency } from "@dop/db";
 import {
   readMoneyTakenBack,
   readOneOffCheckout,
@@ -12,7 +12,6 @@ import {
 } from "@dop/stripe";
 import { and, eq, gte, inArray, lt } from "drizzle-orm";
 import { z } from "zod";
-import type { RevenueByCurrency } from "./affiliate-revenue.ts";
 
 const DAY = 86_400_000;
 const PAYMENTS = [

@@ -63,6 +63,8 @@ async function commission(
   input: {
     amount: bigint;
     createdDaysAgo?: number;
+    /** When the sale was paid, if not when it was recorded (a backfill). */
+    paidDaysAgo?: number;
     review?: "clear" | "held" | "rejected";
   },
 ) {
@@ -94,7 +96,11 @@ async function commission(
       amount: input.amount,
       currency: "USD",
       rule: {},
-      paidAt: new Date(created.getTime() - 40 * DAY),
+      // Paid when recorded; already past its hold, so payable too.
+      paidAt:
+        input.paidDaysAgo === undefined
+          ? created
+          : new Date(now.getTime() - input.paidDaysAgo * DAY),
       dueAt: new Date(created.getTime() - 10 * DAY),
       review: input.review ?? "clear",
       createdAt: created,
@@ -115,6 +121,15 @@ async function commission(
 }
 
 describe("commission emails", () => {
+  it("stays quiet about old sales recorded late, like a backfill", async () => {
+    const seeded = await seedProgram(db);
+    await commission(seeded, { amount: 980n, paidDaysAgo: 30 });
+    expect(await sendCommissionEmails(deps(), now)).toEqual({
+      emails: 0,
+      commissions: 0,
+    });
+  });
+
   it("sends one email per promoter for new sales, then never again", async () => {
     const seeded = await seedProgram(db);
     await commission(seeded, { amount: 980n });

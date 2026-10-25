@@ -6,6 +6,7 @@ import {
   programs,
   user,
 } from "@dop/db";
+import type { Logger } from "@dop/logger";
 import { enqueueEmail, type PgBoss, transactionDb } from "@dop/queue";
 import { and, eq, gt, inArray, isNull, or } from "drizzle-orm";
 
@@ -15,9 +16,15 @@ export type NotificationDeps = {
   /** The dashboard's origin, for links in emails. */
   webUrl: string;
   livemode: boolean;
+  /** Where a failure for one promoter or workspace is reported. */
+  logger?: Logger;
 };
 
-/** Older commissions (backfills, long-held reviews) don't get an email. */
+/**
+ * Sales paid longer ago than this don't get an email: a backfill of old
+ * invoices shouldn't tell promoters about last year. A held commission
+ * approved recently still does.
+ */
 const RECENT_MS = 7 * 24 * 3600_000;
 const NOTIFICATION_TTL_MS = 3 * 24 * 3600_000;
 const BATCH = 1_000;
@@ -58,10 +65,10 @@ export async function sendCommissionEmails(
         isNull(commissions.earnedNotifiedAt),
         eq(commissions.livemode, deps.livemode),
         eq(commissions.review, "clear"),
-        or(gt(commissions.createdAt, since), gt(commissions.reviewedAt, since)),
+        or(gt(commissions.paidAt, since), gt(commissions.reviewedAt, since)),
       ),
     )
-    .orderBy(commissions.createdAt)
+    .orderBy(commissions.paidAt)
     .limit(BATCH);
 
   const groups = new Map<string, Candidate[]>();
@@ -71,7 +78,14 @@ export async function sendCommissionEmails(
   let emails = 0;
   let announced = 0;
   for (const group of groups.values()) {
-    const sent = await announce(deps, group, now);
+    // One promoter's failure waits for the next run, without the others.
+    const sent = await announce(deps, group, now).catch((error: unknown) => {
+      deps.logger?.error(
+        { err: error, affiliateId: group[0]?.affiliateId },
+        "commission email failed; tried again on the next run",
+      );
+      return 0;
+    });
     if (sent > 0) {
       emails += 1;
       announced += sent;

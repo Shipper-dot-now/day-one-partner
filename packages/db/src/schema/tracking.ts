@@ -96,6 +96,13 @@ export const referrals = pgTable(
     providerEventId: uuid().references(() => providerEvents.id, {
       onDelete: "set null",
     }),
+    /**
+     * When the customer was referred: the click's time for a link, else
+     * when Stripe recorded the event that credited them. Payments made
+     * before it don't earn (see earnCommission). Null on referrals made
+     * before this was recorded, and on imported ones (see importedCutoverAt).
+     */
+    referredAt: timestamp({ withTimezone: true }),
     importedCutoverAt: timestamp({ withTimezone: true }),
     importedFirstPaidAt: timestamp({ withTimezone: true }),
     importedCommissioned: integer().notNull().default(0),

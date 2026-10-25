@@ -12,10 +12,10 @@ describe("billingConfig", () => {
     expect(parse({ BILLING_PRICE_ID: "" })).toBeNull();
   });
 
-  it("defaults to a flat plan, free up to $5,000 of affiliate revenue", () => {
+  it("defaults to a flat plan, free up to $10,000 of affiliate revenue", () => {
     expect(parse({ BILLING_PRICE_ID: "price_1" })).toEqual({
       priceId: "price_1",
-      plan: { model: "flat", freeUpTo: money(500_000n, "USD") },
+      plan: { model: "flat", freeUpTo: money(1_000_000n, "USD") },
       basis: "affiliate_revenue",
     });
   });

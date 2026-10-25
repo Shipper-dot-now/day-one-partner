@@ -1,10 +1,13 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
+import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import { requestId } from "hono/request-id";
 import { handleAuthRequest } from "./auth/handler.ts";
 import { session } from "./auth/middleware.ts";
 import type { AppDeps, AppEnv } from "./context.ts";
+import { clientIp, withTrustedIp } from "./middleware/client-ip.ts";
+import { rateLimit } from "./middleware/rate-limit.ts";
 import { requestLogger } from "./middleware/request-logger.ts";
 import { affiliateRoutes } from "./routes/affiliates.ts";
 import { authProviderRoutes } from "./routes/auth-providers.ts";
@@ -34,6 +37,7 @@ import { programRoutes } from "./routes/programs.ts";
 import { promotionCodeRoutes } from "./routes/promotion-codes.ts";
 import { reconciliationRoutes } from "./routes/reconciliation.ts";
 import { setupCheckRoutes } from "./routes/setup-check.ts";
+import { staffRoutes } from "./routes/staff.ts";
 import { statsRoutes } from "./routes/stats.ts";
 import { stripeConnectRoutes } from "./routes/stripe-connect.ts";
 import { stripeDisconnectRoutes } from "./routes/stripe-disconnect.ts";
@@ -53,17 +57,28 @@ export function createApp(deps: AppDeps) {
   // caller can quote it when reporting a problem.
   app.use(requestId());
   app.use(requestLogger(logger));
+  // Nothing we accept is near this; it stops one huge request from using up
+  // the server's memory. Routes that expect less set their own, lower limit.
+  app.use(bodyLimit({ maxSize: 2_000_000 }));
+  app.use(clientIp(deps.proxySecret));
+  // Endpoints anyone can call from any website: generous for a real
+  // visitor, a ceiling for a script.
+  app.use("/v1/track/*", rateLimit({ windowMs: 60_000, max: 300 }));
+  app.use("/v1/embed/*", rateLimit({ windowMs: 60_000, max: 60 }));
 
   // Only the dashboard may call authenticated routes from a browser.
   const dashboard = cors({ origin: urls.web, credentials: true });
   app.use("/api/auth/*", dashboard);
   app.use("/v1/workspaces/*", dashboard);
 
-  app.all("/api/auth/*", (c) => handleAuthRequest(auth, c.req.raw));
+  app.all("/api/auth/*", (c) =>
+    handleAuthRequest(auth, withTrustedIp(c.req.raw, c.get("clientIp"))),
+  );
   app.use("/v1/workspaces/*", session(auth));
   app.use("/v1/stripe/*", session(auth));
   app.use("/v1/programs/*", session(auth));
   app.use("/v1/me/*", session(auth));
+  app.use("/v1/staff/*", session(auth));
 
   app.route("/", healthRoutes(deps));
   app.route("/", authProviderRoutes(deps));
@@ -87,6 +102,7 @@ export function createApp(deps: AppDeps) {
   app.route("/", payoutBatchRoutes(deps));
   app.route("/", payoutProfileRoutes(deps));
   app.route("/", billingRoutes(deps));
+  app.route("/", staffRoutes(deps));
   app.route("/", joinRoutes(deps));
   app.route("/", migrationRoutes(deps));
   app.route("/", migrationNormalizeRoutes(deps));

@@ -48,6 +48,15 @@ export function useStripeConnection(workspaceId: string) {
   });
 }
 
+/**
+ * Whether this install bills live money: it accepts only live Stripe
+ * accounts and keys then, so setup copy mustn't suggest test mode.
+ * Undefined until known.
+ */
+export function useLivemode(workspaceId: string): boolean | undefined {
+  return useStripeConnection(workspaceId).data?.keySetup.livemode;
+}
+
 /** "Check my setup": whether tracking and Stripe actually work. */
 export function useSetupCheck(workspaceId: string) {
   return useQuery({

@@ -39,4 +39,40 @@ describe("loadEnv", () => {
       /GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET/,
     );
   });
+
+  it("reads staff emails case-insensitively, and none by default", () => {
+    expect(loadEnv(base).STAFF_EMAILS.size).toBe(0);
+    const env = loadEnv({
+      ...base,
+      STAFF_EMAILS: " Ada@Example.com, bob@example.com ,",
+    });
+    expect([...env.STAFF_EMAILS]).toEqual([
+      "ada@example.com",
+      "bob@example.com",
+    ]);
+  });
+
+  it("fails fast on a staff entry that isn't an email", () => {
+    expect(() => loadEnv({ ...base, STAFF_EMAILS: "ada" })).toThrow(
+      /STAFF_EMAILS/,
+    );
+  });
+
+  it("keeps only the dashboard's origin, whatever the trailing slash", () => {
+    expect(
+      loadEnv({ ...base, WEB_URL: "https://app.example.com/" }).WEB_URL,
+    ).toBe("https://app.example.com");
+  });
+
+  it("needs the proxy secret in production", () => {
+    expect(() => loadEnv({ ...base, NODE_ENV: "production" })).toThrow(
+      /PROXY_SECRET/,
+    );
+    const env = loadEnv({
+      ...base,
+      NODE_ENV: "production",
+      PROXY_SECRET: "a-proxy-secret-of-at-least-32-chars",
+    });
+    expect(env.PROXY_SECRET).toBe("a-proxy-secret-of-at-least-32-chars");
+  });
 });

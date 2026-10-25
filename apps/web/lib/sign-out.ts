@@ -15,9 +15,11 @@ export function isSigningOut(): boolean {
 
 /**
  * Signs out, then loads the sign-in page afresh, which also drops every
- * cached answer about the account that just left.
+ * cached answer about the account that just left. `next` is where the
+ * next person to sign in goes, when the page asks for someone else (an
+ * invitation sent to another address); never a page of the last one's.
  */
-export async function signOut(): Promise<void> {
+export async function signOut(next?: string): Promise<void> {
   signingOut = true;
   const { error } = await authClient.signOut();
   if (error) {
@@ -25,5 +27,7 @@ export async function signOut(): Promise<void> {
     toast.error("Couldn't sign you out. Try again.");
     return;
   }
-  window.location.replace("/sign-in");
+  window.location.replace(
+    next ? `/sign-in?next=${encodeURIComponent(next)}` : "/sign-in",
+  );
 }

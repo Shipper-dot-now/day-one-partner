@@ -1,7 +1,7 @@
 import { ledgerEntries, reconciliationRuns } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { z } from "@hono/zod-openapi";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { CommissionJson, CommissionTotalsJson } from "../commissions/json.ts";
 import { MembershipJson } from "../programs/json.ts";
@@ -214,6 +214,11 @@ describe("reviewing held commissions", () => {
       ["rejected", -980n],
     ]);
     expect((await review(c, held.id, "approve")).status).toBe(409);
+    // The rejected sale stops counting towards the workspace's usage.
+    const recounts = await t.deps.db.execute<{ key: string }>(
+      sql`select singleton_key as key from pgboss.job where name = 'usage-recount'`,
+    );
+    expect([...recounts].map((row) => row.key)).toContain(c.workspaceId);
   });
 
   it("is for owners and admins of the commission's own workspace", async () => {

@@ -2,6 +2,7 @@ import { createIpHasher } from "@dop/core";
 import { createDb, providerEvents, stripeConnections } from "@dop/db";
 import { resetDatabase, seedWorkspace } from "@dop/db/testing";
 import { createLogger } from "@dop/logger";
+import type { PgBoss } from "@dop/queue";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
 import type { EventHandler } from "./handlers.ts";
@@ -122,5 +123,63 @@ describe("processStripeEvent", () => {
       processedAt: null,
       lastError: "downstream unavailable",
     });
+  });
+
+  it("counts a failed event against its workspace, so Check my setup shows it", async () => {
+    const { workspaceId } = await seedWorkspace(db);
+    await connect(workspaceId);
+    const event = await storeEvent("product.created");
+    const failing = {
+      "product.created": () => Promise.reject(new Error("unexpected shape")),
+    };
+
+    await expect(run(event.id, failing)).rejects.toThrow("unexpected shape");
+    expect(await eventRow(event.id)).toMatchObject({
+      processedAt: null,
+      workspaceId,
+    });
+  });
+
+  it("leaves a restricted-key connection alone when the app is uninstalled", async () => {
+    const { workspaceId } = await seedWorkspace(db);
+    await db.insert(stripeConnections).values({
+      workspaceId,
+      stripeAccountId: "acct_1",
+      livemode: false,
+      method: "restricted_key",
+      apiKeyCiphertext: "v1.x.x.x",
+    });
+    const event = await storeEvent("apps.install.deleted");
+    expect(await run(event.id)).toBe("processed");
+    const [connection] = await db
+      .select({ status: stripeConnections.status })
+      .from(stripeConnections);
+    expect(connection?.status).toBe("active");
+  });
+
+  it("asks for the workspace's usage to be measured again after a money event", async () => {
+    const { workspaceId } = await seedWorkspace(db);
+    await connect(workspaceId);
+    const event = await storeEvent("invoice.paid");
+    const sent: { name: string; data: unknown }[] = [];
+    const boss = {
+      send: (name: string, data: unknown) => {
+        sent.push({ name, data });
+        return Promise.resolve("job");
+      },
+    } as unknown as PgBoss;
+    const outcome = await processStripeEvent(
+      {
+        db,
+        logger,
+        hashIp,
+        now: () => NOW,
+        boss,
+        handlers: { "invoice.paid": () => Promise.resolve() },
+      },
+      event.id,
+    );
+    expect(outcome).toBe("processed");
+    expect(sent).toEqual([{ name: "usage-recount", data: { workspaceId } }]);
   });
 });

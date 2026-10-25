@@ -69,8 +69,14 @@ describe("chargeUsageFees", () => {
       billingStripe: stripe,
     };
 
-    expect(await chargeUsageFees(deps, nov(2))).toEqual({ charged: 0 });
-    expect(await chargeUsageFees(deps, nov(4))).toEqual({ charged: 1 });
+    expect(await chargeUsageFees(deps, nov(2))).toEqual({
+      charged: 0,
+      failed: 0,
+    });
+    expect(await chargeUsageFees(deps, nov(4))).toEqual({
+      charged: 1,
+      failed: 0,
+    });
     const [charge] = await db.select().from(billingCharges);
     expect(charge).toMatchObject({
       month: "2026-10",
@@ -78,7 +84,10 @@ describe("chargeUsageFees", () => {
       amount: 2_000n,
       stripeInvoiceItemId: "ii_1",
     });
-    expect(await chargeUsageFees(deps, nov(5))).toEqual({ charged: 0 });
+    expect(await chargeUsageFees(deps, nov(5))).toEqual({
+      charged: 0,
+      failed: 0,
+    });
     expect(posts()).toBe(1);
   });
 
@@ -112,13 +121,17 @@ describe("chargeUsageFees", () => {
       billing: percentage,
       billingStripe: stripe,
     };
-    expect(await chargeUsageFees(deps, nov(4))).toEqual({ charged: 0 });
+    expect(await chargeUsageFees(deps, nov(4))).toEqual({
+      charged: 0,
+      failed: 0,
+    });
     const flat: BillingConfig = {
       ...percentage,
       plan: { model: "flat", freeUpTo: money(500_000n, "USD") },
     };
     expect(await chargeUsageFees({ ...deps, billing: flat }, nov(4))).toEqual({
       charged: 0,
+      failed: 0,
     });
     expect(posts()).toBe(0);
   });
