@@ -37,6 +37,7 @@ export function rewardfulSource(
     pending?: boolean;
     stripeCustomerId?: string;
     campaignPaymentLimit?: number;
+    affiliateName?: string;
   } = {},
 ): typeof fetch {
   return (input) => {
@@ -60,7 +61,7 @@ export function rewardfulSource(
       affiliates: [
         {
           id: "promoter1",
-          first_name: "Ada",
+          first_name: options.affiliateName ?? "Ada",
           last_name: "Partner",
           email: "ada@connector.example",
           state: "active",

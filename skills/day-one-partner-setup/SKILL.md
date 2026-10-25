@@ -277,7 +277,8 @@ known totals; an unavailable balance is not a verified zero.
 Get explicit approval of the current summary before `switch_migration_source`.
 Pass the exact fingerprint. Payouts stay held until the owner confirms source
 commission processing and payouts are off after import. Never stop Stripe
-subscriptions. Changed source data requires a new summary and approval.
+subscriptions. New or edited affiliates and referrals are picked up at switch;
+changed reward terms or unpaid balances require a new summary and approval.
 Poll until processing finishes. Retry a failed job after resolving its issue;
 report unresolved records instead of declaring the whole switch complete.
 Known pending balances remain held, and in-flight payouts require reconciliation.

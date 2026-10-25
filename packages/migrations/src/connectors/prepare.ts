@@ -9,6 +9,7 @@ import {
 import type { PgBoss } from "@dop/queue";
 import { and, asc, eq, gt } from "drizzle-orm";
 import { fingerprint } from "../records.ts";
+import { balanceFingerprint } from "./approval-balances.ts";
 import { withAttributionDefault } from "./default-terms.ts";
 import { deriveFirstpromoterProgram } from "./firstpromoter-programs.ts";
 import {
@@ -48,23 +49,29 @@ export async function prepareConnector(
       });
       return;
     }
-    if (item.cutoverAt && item.fingerprint === item.approvedFingerprint) {
+    const approval = fingerprint({
+      terms: initialHash(item),
+      balances: await balanceFingerprint(tx, item),
+    });
+    if (item.cutoverAt && approval === item.approvedFingerprint) {
       await enqueueConnector({ tx, boss: deps.boss }, current, {
         phase: "programs",
         cursor: null,
+        fingerprint: approval,
       });
       return;
     }
     await tx
       .update(migrationConnectors)
       .set({
+        fingerprint: approval,
         status: "ready",
         phase: "discover",
         cutoverAt: null,
         approvedByUserId: null,
         cursor: null,
         error: item.approvedFingerprint
-          ? "Source data changed since the summary. Review the updated totals and switch again."
+          ? "Reward terms or unpaid balances changed since the summary. Review the updated totals and switch again."
           : null,
         updatedAt: new Date(),
       })
@@ -110,6 +117,9 @@ async function hashRows(
         })
         .where(eq(migrationConnectorRecords.id, row.id));
     }
+    // Approval covers reward terms and money (added at the end), not every
+    // record: affiliates and referrals keep changing in a live source.
+    if (row.data.kind !== "program") continue;
     hash = fingerprint({
       previous: hash,
       data: row.data,
