@@ -61,7 +61,7 @@ it("reports incomplete money evidence without presenting it as a verified zero b
   ]);
 });
 
-it("blocks mapping and switching unsupported source schedules, including already mapped programs", async () => {
+it("preserves unsupported schedules for review while allowing the import to start", async () => {
   const ctx = await connectorContext(t);
   await driveConnector(t, ctx.id, rewardfulSource());
   const response = await t.app.request(
@@ -113,7 +113,7 @@ it("blocks mapping and switching unsupported source schedules, including already
       confirmSourceStopped: true,
     }),
   );
-  expect(switching.status).toBe(409);
+  expect(switching.status).toBe(202);
   expect(await t.deps.db.select().from(ledgerEntries)).toEqual([]);
 });
 

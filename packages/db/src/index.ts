@@ -14,6 +14,7 @@ export type {
 } from "./connector-types.ts";
 export { isUniqueViolation } from "./errors.ts";
 export { type Balance, ledgerBalances } from "./ledger-balances.ts";
+export { migrationPayoutHold } from "./migration-payout-hold.ts";
 export type {
   MigrationBalanceData,
   MigrationConfiguration,

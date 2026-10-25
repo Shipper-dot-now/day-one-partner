@@ -74,6 +74,10 @@ export const migrationConnectors = pgTable(
     fingerprint: text(),
     approvedFingerprint: text(),
     cutoverAt: timestamp({ withTimezone: true }),
+    sourceStoppedAt: timestamp({ withTimezone: true }),
+    sourceStoppedByUserId: text().references(() => user.id, {
+      onDelete: "restrict",
+    }),
     error: text(),
     dismissedAt: timestamp({ withTimezone: true }),
     notifiedAt: timestamp({ withTimezone: true }),

@@ -36,6 +36,7 @@ export function rewardfulSource(
     payout?: boolean;
     pending?: boolean;
     stripeCustomerId?: string;
+    campaignPaymentLimit?: number;
   } = {},
 ): typeof fetch {
   return (input) => {
@@ -49,7 +50,7 @@ export function rewardfulSource(
           url: "https://merchant.example",
           reward_type: "percent",
           commission_percent: 30,
-          max_commissions: null,
+          max_commissions: options.campaignPaymentLimit ?? null,
           max_commission_period_months: null,
           days_before_referrals_expire: 60,
           days_until_commissions_are_due: 30,

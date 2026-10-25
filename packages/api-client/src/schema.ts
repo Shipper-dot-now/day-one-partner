@@ -2151,6 +2151,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description Payouts are held until source payouts are off */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
       };
     };
     delete?: never;
@@ -5486,6 +5495,103 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/workspaces/{workspaceId}/migrations/connectors/{connectorId}/source-stopped": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Confirm source commissions and payouts are off */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          workspaceId: string;
+          connectorId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["MigrationConnectorSourceStopped"];
+        };
+      };
+      responses: {
+        /** @description Source migration progress */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["MigrationConnectorStatus"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such workspace */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Source migration needs attention */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Request too large */
+        413: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Source migration unavailable */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/workspaces/{workspaceId}/migrations/connectors/{connectorId}/retry": {
     parameters: {
       query?: never;
@@ -6634,8 +6740,21 @@ export interface components {
         issues: string[];
         blockingReasons: string[];
       }[];
+      /** @default [] */
+      recentAffiliates: {
+        id: string;
+        name: string;
+        customers: number;
+        totals: {
+          currency: string;
+          amount: string;
+          held: string;
+        }[];
+      }[];
       /** Format: date-time */
       cutoverAt: string | null;
+      /** Format: date-time */
+      sourceStoppedAt: string | null;
       error: string | null;
       /** Format: date-time */
       createdAt: string;
@@ -6664,7 +6783,11 @@ export interface components {
     MigrationConnectorSwitch: {
       fingerprint: string;
       /** @enum {boolean} */
-      confirmSourceStopped: true;
+      confirmSourceStopped?: true;
+    };
+    MigrationConnectorSourceStopped: {
+      /** @enum {boolean} */
+      confirmed: true;
     };
     MigrationConnectorProgramMapping: {
       sourceProgramId: string;

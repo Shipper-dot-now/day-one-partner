@@ -100,7 +100,7 @@ it("does not turn a commission in an in-flight payout into a payable balance", a
   expect(await t.deps.db.select().from(ledgerEntries)).toEqual([]);
   expect((await status(t, ctx)).status).toBe("attention");
 });
-it("enforces approval fingerprint, tenant isolation and explicit source-stop confirmation", async () => {
+it("enforces approval fingerprint and tenant isolation without a pre-switch checkbox", async () => {
   const ctx = await connectorContext(t);
   await driveConnector(t, ctx.id, rewardfulSource());
   const wrong = await t.app.request(
@@ -117,7 +117,8 @@ it("enforces approval fingerprint, tenant isolation and explicit source-stop con
       fingerprint: (await status(t, ctx)).fingerprint,
     }),
   );
-  expect(missing.status).toBe(400);
+  expect(missing.status).toBe(202);
+  expect((await status(t, ctx)).sourceStoppedAt).toBeNull();
   const otherWorkspace = await createWorkspace(
     t.app,
     ctx.cookie,
@@ -135,7 +136,7 @@ it("enforces approval fingerprint, tenant isolation and explicit source-stop con
     .select()
     .from(migrationConnectors)
     .where(eq(migrationConnectors.id, ctx.id));
-  expect(stored?.cutoverAt).toBeNull();
+  expect(stored?.cutoverAt).not.toBeNull();
 });
 
 it("preserves pending liabilities as held money and reverses them without making funds payable", async () => {

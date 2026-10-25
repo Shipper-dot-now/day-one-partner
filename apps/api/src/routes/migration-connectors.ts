@@ -1,4 +1,5 @@
 import {
+  confirmConnectorSourceStopped,
   confirmConnectorTerms,
   connectorStatus,
   createConnector,
@@ -17,6 +18,7 @@ import {
   listConnectorRoute,
   mapConnectorRoute,
   retryConnectorRoute,
+  sourceStoppedConnectorRoute,
   switchConnectorRoute,
   termsConnectorRoute,
 } from "./migration-connector-contracts.ts";
@@ -59,6 +61,16 @@ export function migrationConnectorRoutes(deps: AppDeps) {
           c.req.valid("json").fingerprint,
         ),
         202,
+      ),
+    )
+    .openapi(sourceStoppedConnectorRoute, async (c) =>
+      c.json(
+        await confirmConnectorSourceStopped(deps, {
+          workspaceId: c.get("workspace").id,
+          userId: c.get("session").user.id,
+          id: c.req.valid("param").connectorId,
+        }),
+        200,
       ),
     )
     .openapi(retryConnectorRoute, async (c) =>

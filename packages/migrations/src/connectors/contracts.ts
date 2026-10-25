@@ -77,7 +77,24 @@ export const ConnectorStatus = z
       }),
     ),
     programs: z.array(ConnectorProgram),
+    recentAffiliates: z
+      .array(
+        z.object({
+          id: z.string(),
+          name: z.string(),
+          customers: z.number().int(),
+          totals: z.array(
+            z.object({
+              currency: z.string(),
+              amount: z.string(),
+              held: z.string(),
+            }),
+          ),
+        }),
+      )
+      .default([]),
     cutoverAt: z.iso.datetime().nullable(),
+    sourceStoppedAt: z.iso.datetime().nullable(),
     error: z.string().nullable(),
     createdAt: z.iso.datetime(),
     dismissedAt: z.iso.datetime().nullable(),
@@ -89,9 +106,12 @@ export const ConnectorList = z
 export const ConnectorSwitch = z
   .object({
     fingerprint: z.string().min(1),
-    confirmSourceStopped: z.literal(true),
+    confirmSourceStopped: z.literal(true).optional(),
   })
   .openapi("MigrationConnectorSwitch");
+export const ConnectorSourceStopped = z
+  .object({ confirmed: z.literal(true) })
+  .openapi("MigrationConnectorSourceStopped");
 export const ConnectorProgramMapping = z
   .object({
     sourceProgramId: z.string().min(1).max(200),

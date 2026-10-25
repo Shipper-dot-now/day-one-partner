@@ -5,7 +5,7 @@ import {
   programs,
   stripeConnections,
 } from "@dop/db";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
 import { MigrationConflict } from "../records.ts";
 import type { ConnectorCreate, ConnectorProgramMapping } from "./contracts.ts";
@@ -99,22 +99,6 @@ export async function switchConnector(
         "Review this connection's current summary before switching.",
       );
     await checkAuthority(tx, { ...item, approvedByUserId: scope.userId });
-    await requireSupportedPrograms(tx, item);
-    const missing = await tx
-      .select({ id: migrationConnectorRecords.id })
-      .from(migrationConnectorRecords)
-      .where(
-        and(
-          eq(migrationConnectorRecords.connectorId, item.id),
-          eq(migrationConnectorRecords.kind, "program"),
-          sql`${migrationConnectorRecords.destinationId} is null and (${migrationConnectorRecords.data}->'rule' = 'null'::jsonb or ${migrationConnectorRecords.data}->>'websiteUrl' is null or ${migrationConnectorRecords.data}->'rule'->>'attribution' is null or cardinality(${migrationConnectorRecords.issues}) > 0)`,
-        ),
-      )
-      .limit(1);
-    if (missing.length)
-      throw new MigrationConflict(
-        "Confirm destination programs for the source rules that cannot be copied automatically.",
-      );
     await tx
       .update(migrationConnectorRecords)
       .set({ seen: false })
@@ -123,6 +107,8 @@ export async function switchConnector(
       status: "switching",
       phase: "discover",
       cutoverAt: new Date(),
+      sourceStoppedAt: null,
+      sourceStoppedByUserId: null,
       approvedByUserId: scope.userId,
       approvedFingerprint: expected,
       tasks: sourceAdapter(item.source).initialTasks,

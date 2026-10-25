@@ -9,6 +9,7 @@ import {
 import type { PgBoss } from "@dop/queue";
 import { and, asc, eq, gt } from "drizzle-orm";
 import { fingerprint } from "../records.ts";
+import { withAttributionDefault } from "./default-terms.ts";
 import { deriveFirstpromoterProgram } from "./firstpromoter-programs.ts";
 import {
   checkAuthority,
@@ -94,6 +95,7 @@ async function hashRows(
       const previousTerms = row.data.termsFingerprint;
       row.data = await deriveToltProgram(tx, item, row.data);
       row.data = await deriveFirstpromoterProgram(tx, item, row.data);
+      row.data = withAttributionDefault(row.data, row.confirmedAttribution);
       if (row.data.termsFingerprint !== previousTerms) {
         row.destinationId = null;
         row.destinationFingerprint = null;

@@ -169,6 +169,13 @@
       "when": 1792687198495,
       "tag": "0023_tricky_mephisto",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1792888213809,
+      "tag": "0024_round_mentor",
+      "breakpoints": true
     }
   ]
 }

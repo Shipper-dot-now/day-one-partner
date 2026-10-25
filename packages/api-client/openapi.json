@@ -2712,7 +2712,48 @@
               ]
             }
           },
+          "recentAffiliates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "customers": {
+                  "type": "integer"
+                },
+                "totals": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "currency": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "string"
+                      },
+                      "held": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["currency", "amount", "held"]
+                  }
+                }
+              },
+              "required": ["id", "name", "customers", "totals"]
+            },
+            "default": []
+          },
           "cutoverAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "sourceStoppedAt": {
             "type": ["string", "null"],
             "format": "date-time"
           },
@@ -2741,6 +2782,7 @@
           "issues",
           "programs",
           "cutoverAt",
+          "sourceStoppedAt",
           "error",
           "createdAt",
           "dismissedAt"
@@ -2815,7 +2857,17 @@
             "enum": [true]
           }
         },
-        "required": ["fingerprint", "confirmSourceStopped"]
+        "required": ["fingerprint"]
+      },
+      "MigrationConnectorSourceStopped": {
+        "type": "object",
+        "properties": {
+          "confirmed": {
+            "type": "boolean",
+            "enum": [true]
+          }
+        },
+        "required": ["confirmed"]
       },
       "MigrationConnectorProgramMapping": {
         "type": "object",
@@ -5238,6 +5290,16 @@
           },
           "404": {
             "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Payouts are held until source payouts are off",
             "content": {
               "application/json": {
                 "schema": {
@@ -8674,6 +8736,113 @@
         },
         "responses": {
           "202": {
+            "description": "Source migration progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationConnectorStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Source migration needs attention",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Source migration unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/migrations/connectors/{connectorId}/source-stopped": {
+      "post": {
+        "summary": "Confirm source commissions and payouts are off",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "connectorId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MigrationConnectorSourceStopped"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
             "description": "Source migration progress",
             "content": {
               "application/json": {

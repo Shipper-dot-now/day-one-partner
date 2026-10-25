@@ -6,6 +6,7 @@ import {
 } from "@dop/db";
 import type { PgBoss } from "@dop/queue";
 import { and, asc, count, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { connectorAffiliateStream } from "./affiliate-stream.ts";
 import { ConnectorStatus } from "./contracts.ts";
 import { findConnector } from "./store.ts";
 import { connectorReviewCounts } from "./summary-counts.ts";
@@ -73,6 +74,7 @@ export async function connectorStatus(
       ...(await connectorReviewCounts(db, item)),
     },
     totals: amounts,
+    recentAffiliates: await connectorAffiliateStream(db, scope),
     issueCount: issueCount?.total ?? 0,
     issues: issues.flatMap((r) =>
       r.issues.map((message) => ({
@@ -97,6 +99,7 @@ export async function connectorStatus(
         : [],
     ),
     cutoverAt: item.cutoverAt?.toISOString() ?? null,
+    sourceStoppedAt: item.sourceStoppedAt?.toISOString() ?? null,
     createdAt: item.createdAt.toISOString(),
     dismissedAt: item.dismissedAt?.toISOString() ?? null,
   });

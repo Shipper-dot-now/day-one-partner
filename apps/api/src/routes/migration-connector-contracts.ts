@@ -2,6 +2,7 @@ import {
   ConnectorCreate,
   ConnectorList,
   ConnectorProgramMapping,
+  ConnectorSourceStopped,
   ConnectorStatus,
   ConnectorSwitch,
   ConnectorTerms,
@@ -80,6 +81,19 @@ export const retryConnectorRoute = createRoute({
   summary: "Resume a source migration",
   request: { params },
   responses: { 202: response, ...errors },
+});
+export const sourceStoppedConnectorRoute = createRoute({
+  method: "post",
+  path: `${base}/{connectorId}/source-stopped`,
+  summary: "Confirm source commissions and payouts are off",
+  request: {
+    params,
+    body: {
+      required: true,
+      content: { "application/json": { schema: ConnectorSourceStopped } },
+    },
+  },
+  responses: { 200: response, ...errors },
 });
 export const mapConnectorRoute = createRoute({
   method: "post",
