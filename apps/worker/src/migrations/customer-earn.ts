@@ -5,14 +5,13 @@ import {
 } from "@dop/db";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { earnCommission } from "../commissions/earn.ts";
+import type { InitialPaymentHistory } from "../commissions/initial-history.ts";
 
-export async function earnCustomerBatch(
-  tx: Executor,
-  row: ImportedCustomer,
-  hashIp: (ip: string) => string,
-) {
-  if (!row.referralId) throw new Error("Customer attribution is missing");
-  const items = await tx
+export const EARN_BATCH = 50;
+
+/** The next staged payments to earn, oldest first. */
+export function pendingCustomerPayments(db: Executor, row: ImportedCustomer) {
+  return db
     .select()
     .from(customerMigrationPayments)
     .where(
@@ -26,14 +25,28 @@ export async function earnCustomerBatch(
       asc(customerMigrationPayments.paidAt),
       asc(customerMigrationPayments.externalId),
     )
-    .limit(50);
+    .limit(EARN_BATCH);
+}
+
+export async function earnCustomerBatch(
+  tx: Executor,
+  row: ImportedCustomer,
+  input: {
+    hashIp: (ip: string) => string;
+    /** Verified sale history, required when the program has an initial rate. */
+    initialPaymentHistory: InitialPaymentHistory | undefined;
+  },
+) {
+  if (!row.referralId) throw new Error("Customer attribution is missing");
+  const items = await pendingCustomerPayments(tx, row);
   for (const item of items) {
     const payment = item.payment;
     await earnCommission(tx, {
       workspaceId: row.workspaceId,
       livemode: row.livemode,
       providerEventId: null,
-      hashIp,
+      hashIp: input.hashIp,
+      initialPaymentHistory: input.initialPaymentHistory,
       migrationReferralId: row.referralId,
       payment: {
         ...payment,
@@ -54,7 +67,8 @@ export async function earnCustomerBatch(
       );
   }
   return {
-    phase: items.length === 50 ? ("earn" as const) : ("refunds" as const),
+    phase:
+      items.length === EARN_BATCH ? ("earn" as const) : ("refunds" as const),
     cursor: null,
   };
 }

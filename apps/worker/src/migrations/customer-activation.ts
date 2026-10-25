@@ -18,6 +18,7 @@ import {
   type CustomerActivationDeps,
 } from "./customer-context.ts";
 import { earnCustomerBatch } from "./customer-earn.ts";
+import { customerEarnHistory } from "./customer-earn-history.ts";
 import { customerEvents } from "./customer-events.ts";
 import { scanCustomerPayments } from "./customer-scan.ts";
 import {
@@ -35,8 +36,19 @@ async function prepareAction(
   deps: CustomerActivationDeps,
   row: ImportedCustomer,
 ): Promise<Action> {
-  if (row.catchupPhase === "earn")
-    return (tx, current) => earnCustomerBatch(tx, current, deps.hashIp);
+  if (row.catchupPhase === "earn") {
+    const initialPaymentHistory = await customerEarnHistory({
+      db: deps.db,
+      row,
+      stripe: async () =>
+        deps.stripeFor((await activationConnection(deps.db, row)).id),
+    });
+    return (tx, current) =>
+      earnCustomerBatch(tx, current, {
+        hashIp: deps.hashIp,
+        initialPaymentHistory,
+      });
+  }
   if (row.catchupPhase === "events")
     return (tx, current) => customerEvents(tx, current);
   const connection = await activationConnection(deps.db, row);
