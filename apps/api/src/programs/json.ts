@@ -17,6 +17,15 @@ export const CommissionRuleJson = z
       z.object({ type: z.literal("months"), months: z.int() }),
       z.object({ type: z.literal("lifetime") }),
     ]),
+    initialReward: z
+      .object({
+        basisPoints: z.int().min(1).max(10_000),
+        payments: z.int().min(1).max(10_000).openapi({
+          description:
+            "Successful positive customer payments receiving the initial rate, including refunded and reward-ineligible sales; independent of webhook delivery and commission approval.",
+        }),
+      })
+      .optional(),
   })
   .openapi("CommissionRule");
 

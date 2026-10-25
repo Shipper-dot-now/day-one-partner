@@ -5069,6 +5069,11 @@ export interface components {
             /** @enum {string} */
             type: "lifetime";
           };
+      initialReward?: {
+        basisPoints: number;
+        /** @description Successful commissionable payments receiving the initial rate; independent of webhook delivery and commission approval. */
+        payments: number;
+      };
     };
     Money: {
       amount: string;
