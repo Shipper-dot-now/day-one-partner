@@ -4,7 +4,7 @@ import {
   migrationConnectorRecords,
 } from "@dop/db";
 import { and, eq, sql } from "drizzle-orm";
-import { fingerprint } from "../records.ts";
+import { canonicalFingerprint } from "./stable-terms.ts";
 
 /**
  * The money an approved switch would write, per affiliate: payable and held
@@ -38,7 +38,7 @@ export async function balanceFingerprint(
     )
     .groupBy(migrationConnectorRecords.programKey, sql`${data}->>'promoterId'`)
     .orderBy(migrationConnectorRecords.programKey, sql`${data}->>'promoterId'`);
-  return fingerprint(
+  return canonicalFingerprint(
     groups.map((group) => ({ ...group, totals: sum(group.totals) })),
   );
 }

@@ -9,9 +9,10 @@ import {
 } from "@dop/db";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { fingerprint, MigrationConflict } from "../records.ts";
+import { MigrationConflict } from "../records.ts";
 import { destinationFingerprint } from "./destination.ts";
 import { requireSupportedProgram } from "./program-support.ts";
+import { canonicalFingerprint, stableRecord } from "./stable-terms.ts";
 
 const ruleSchema = z.object({
   commissionType: z.enum(["percentage", "flat"]),
@@ -29,13 +30,22 @@ const ruleSchema = z.object({
   cookieDays: z.number().int().min(1).max(365),
   holdDays: z.number().int().min(0).max(365),
   attribution: z.enum(["first_click", "last_click"]),
+  initialReward: z
+    .object({
+      basisPoints: z.number().int().min(1).max(10000),
+      payments: z.number().int().min(1).max(10000),
+    })
+    .nullable()
+    .optional(),
 });
 function columns(rule: SourceRule) {
   const r = ruleSchema.parse(rule);
   if (
     (r.commissionType === "percentage") !== (r.basisPoints !== null) ||
     (r.commissionType === "flat") !== Boolean(r.amount && r.currency) ||
-    (r.duration === "months") !== (r.months !== null)
+    (r.duration === "months") !== (r.months !== null) ||
+    (r.initialReward &&
+      (r.commissionType !== "percentage" || r.duration === "once"))
   )
     throw new MigrationConflict(
       "The source reward needs a matching destination program.",
@@ -50,6 +60,8 @@ function columns(rule: SourceRule) {
     attribution: r.attribution,
     cookieDays: r.cookieDays,
     holdDays: r.holdDays,
+    commissionInitialBasisPoints: r.initialReward?.basisPoints ?? null,
+    commissionInitialPayments: r.initialReward?.payments ?? null,
   };
 }
 export async function importSourceProgram(
@@ -69,8 +81,8 @@ export async function importSourceProgram(
     eq(migrationRecords.externalId, row.externalId),
   );
   const [existing] = await tx.select().from(migrationRecords).where(key);
-  const hash = fingerprint({
-    program: row.data,
+  const hash = canonicalFingerprint({
+    program: stableRecord(row.data),
     destinationId: row.destinationId,
   });
   if (existing && existing.fingerprint !== hash)

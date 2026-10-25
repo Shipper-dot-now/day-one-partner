@@ -8,11 +8,10 @@ import {
 } from "@dop/db";
 import type { PgBoss } from "@dop/queue";
 import { and, asc, eq, gt } from "drizzle-orm";
-import { fingerprint } from "../records.ts";
 import { balanceFingerprint } from "./approval-balances.ts";
 import { withAttributionDefault } from "./default-terms.ts";
 import { deriveFirstpromoterProgram } from "./firstpromoter-programs.ts";
-import { stableRecord } from "./stable-terms.ts";
+import { canonicalFingerprint, stableRecord } from "./stable-terms.ts";
 import {
   checkAuthority,
   connectorWhere,
@@ -50,7 +49,7 @@ export async function prepareConnector(
       });
       return;
     }
-    const approval = fingerprint({
+    const approval = canonicalFingerprint({
       terms: initialHash(item),
       balances: await balanceFingerprint(tx, item),
     });
@@ -83,7 +82,7 @@ export async function prepareConnector(
 function initialHash(item: MigrationConnector) {
   return (
     item.fingerprint ??
-    fingerprint({
+    canonicalFingerprint({
       source: item.source,
       sourceAccount: item.sourceAccount,
       livemode: item.livemode,
@@ -121,7 +120,7 @@ async function hashRows(
     // Approval covers reward terms and money (added at the end), not every
     // record: affiliates and referrals keep changing in a live source.
     if (row.data.kind !== "program") continue;
-    hash = fingerprint({
+    hash = canonicalFingerprint({
       previous: hash,
       data: stableRecord(row.data),
       destination: row.destinationId,
