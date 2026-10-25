@@ -58,6 +58,7 @@ export const ConnectorStatus = z
       customers: z.number().int(),
       commissions: z.number().int(),
       imported: z.number().int(),
+      importedPromoters: z.number().int(),
       importedCustomers: z.number().int(),
       activeCustomers: z.number().int(),
       queuedCustomers: z.number().int(),
@@ -106,7 +107,11 @@ export const ConnectorList = z
 export const ConnectorSwitch = z
   .object({
     fingerprint: z.string().min(1),
-    confirmSourceStopped: z.literal(true).optional(),
+    confirmSourceStopped: z.literal(true).optional().openapi({
+      deprecated: true,
+      description:
+        "Accepted for older clients. Payouts remain held until the post-import source-stopped confirmation.",
+    }),
   })
   .openapi("MigrationConnectorSwitch");
 export const ConnectorSourceStopped = z

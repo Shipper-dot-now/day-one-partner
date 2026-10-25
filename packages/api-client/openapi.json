@@ -2556,6 +2556,9 @@
               "imported": {
                 "type": "integer"
               },
+              "importedPromoters": {
+                "type": "integer"
+              },
               "importedCustomers": {
                 "type": "integer"
               },
@@ -2578,6 +2581,7 @@
               "customers",
               "commissions",
               "imported",
+              "importedPromoters",
               "importedCustomers",
               "activeCustomers",
               "queuedCustomers",
@@ -2854,7 +2858,9 @@
           },
           "confirmSourceStopped": {
             "type": "boolean",
-            "enum": [true]
+            "enum": [true],
+            "deprecated": true,
+            "description": "Accepted for older clients. Payouts remain held until the post-import source-stopped confirmation."
           }
         },
         "required": ["fingerprint"]

@@ -41,6 +41,7 @@ test("keeps the simple switch available while preserving unsupported records for
   });
   connector.status = "attention";
   connector.counts.importedCustomers = 4;
+  connector.counts.importedPromoters = 2;
   connector.counts.activeCustomers = 1;
   connector.counts.queuedCustomers = 1;
   connector.counts.pendingReviewCustomers = 2;
@@ -92,6 +93,7 @@ function reviewFixture(): Schemas["MigrationConnectorStatus"] {
       customers: 4,
       commissions: 2,
       imported: 0,
+      importedPromoters: 0,
       importedCustomers: 0,
       activeCustomers: 0,
       queuedCustomers: 0,

@@ -67,6 +67,15 @@ it("imports with one click and holds payouts until a persisted source-stop confi
   expect(held.status).toBe(409);
   expect(await held.json()).toEqual({ error: "migration_payout_hold" });
   const endpoint = `${ctx.base}/connectors/${ctx.id}/source-stopped`;
+  const [original] = await t.deps.db.select().from(migrationConnectors);
+  if (!original) throw new Error("Expected connector");
+  const olderId = crypto.randomUUID();
+  await t.deps.db.insert(migrationConnectors).values({
+    ...original,
+    id: olderId,
+    status: "failed",
+    dismissedAt: new Date(),
+  });
   const confirmed = await t.app.request(
     endpoint,
     asUser(ctx.cookie, "POST", { confirmed: true }),
@@ -74,6 +83,14 @@ it("imports with one click and holds payouts until a persisted source-stop confi
   expect(confirmed.status).toBe(200);
   const saved = await status(t, ctx);
   expect(saved.sourceStoppedAt).not.toBeNull();
+  expect(
+    (
+      await t.deps.db
+        .select()
+        .from(migrationConnectors)
+        .where(eq(migrationConnectors.id, olderId))
+    )[0]?.sourceStoppedAt,
+  ).not.toBeNull();
   await t.app.request(
     endpoint,
     asUser(ctx.cookie, "POST", { confirmed: true }),
@@ -209,6 +226,7 @@ it("preserves unsupported source records without inventing a program or money", 
   const result = await status(t, ctx);
   expect(result.status).toBe("attention");
   expect(result.counts.importedCustomers).toBe(0);
+  expect(result.counts.importedPromoters).toBe(0);
   expect(await t.deps.db.select().from(ledgerEntries)).toHaveLength(0);
   expect(await t.deps.db.select().from(importedCustomers)).toHaveLength(0);
   expect(await t.deps.db.select().from(affiliates)).toHaveLength(0);

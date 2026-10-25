@@ -51,10 +51,11 @@ export function SwitchReceipt({
               </dd>
             </div>
             <div>
-              <dt>Source records</dt>
+              <dt>Imported</dt>
               <dd>
-                {connector.counts.promoters.toLocaleString()} affiliates ·{" "}
-                {connector.counts.customers.toLocaleString()} referrals
+                {(connector.counts.importedPromoters ?? 0).toLocaleString()}{" "}
+                affiliates ·{" "}
+                {connector.counts.importedCustomers.toLocaleString()} referrals
               </dd>
             </div>
             <div className="border-b-0! text-base font-bold">

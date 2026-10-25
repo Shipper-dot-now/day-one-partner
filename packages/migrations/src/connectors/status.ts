@@ -8,6 +8,7 @@ import type { PgBoss } from "@dop/queue";
 import { and, asc, count, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { connectorAffiliateStream } from "./affiliate-stream.ts";
 import { ConnectorStatus } from "./contracts.ts";
+import { connectorRecordGroups } from "./record-counts.ts";
 import { findConnector } from "./store.ts";
 import { connectorReviewCounts } from "./summary-counts.ts";
 
@@ -22,20 +23,7 @@ export async function connectorStatus(
     eq(migrationConnectorRecords.workspaceId, scope.workspaceId),
     eq(migrationConnectorRecords.connectorId, item.id),
   );
-  const groups = await db
-    .select({
-      kind: migrationConnectorRecords.kind,
-      total: sql<number>`count(distinct case
-        when ${migrationConnectorRecords.kind} = 'promoter'
-          then ${migrationConnectorRecords.data}->>'id'
-        else ${migrationConnectorRecords.id}::text end)`.mapWith(Number),
-      imported: count(
-        sql`case when ${migrationConnectorRecords.processed} then 1 end`,
-      ),
-    })
-    .from(migrationConnectorRecords)
-    .where(where)
-    .groupBy(migrationConnectorRecords.kind);
+  const groups = await connectorRecordGroups(db, where);
   const programRows = await db
     .select()
     .from(migrationConnectorRecords)
@@ -71,6 +59,8 @@ export async function connectorStatus(
       customers: total("customer"),
       commissions: total("commission"),
       imported: groups.reduce((n, g) => n + g.imported, 0),
+      importedPromoters:
+        groups.find((g) => g.kind === "promoter")?.importedPromoters ?? 0,
       ...(await connectorReviewCounts(db, item)),
     },
     totals: amounts,

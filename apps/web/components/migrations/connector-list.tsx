@@ -156,7 +156,9 @@ function ConnectorCard({
       <ConnectorControls workspaceId={workspaceId} item={item} />
       {item.cutoverAt &&
         !item.sourceStoppedAt &&
-        ["failed", "cancelled"].includes(item.status) && (
+        ["failed", "cancelled", "completed", "attention"].includes(
+          item.status,
+        ) && (
           <ol>
             <SourcePayoutStep workspaceId={workspaceId} connector={item} />
           </ol>

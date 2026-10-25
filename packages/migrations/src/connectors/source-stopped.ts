@@ -1,4 +1,5 @@
 import { lockWorkspaceMoney, migrationConnectors } from "@dop/db";
+import { and, eq, isNotNull, isNull, notInArray } from "drizzle-orm";
 import { MigrationConflict } from "../records.ts";
 import { connectorStatus } from "./status.ts";
 import {
@@ -30,7 +31,23 @@ export async function confirmConnectorSourceStopped(
         sourceStoppedByUserId: scope.userId,
         updatedAt: new Date(),
       })
-      .where(connectorWhere(item));
+      .where(
+        item.sourceAccount
+          ? and(
+              eq(migrationConnectors.workspaceId, item.workspaceId),
+              eq(migrationConnectors.source, item.source),
+              eq(migrationConnectors.sourceAccount, item.sourceAccount),
+              eq(migrationConnectors.livemode, item.livemode),
+              isNotNull(migrationConnectors.cutoverAt),
+              isNull(migrationConnectors.sourceStoppedAt),
+              notInArray(migrationConnectors.status, [
+                "discovering",
+                "switching",
+                "ready",
+              ]),
+            )
+          : connectorWhere(item),
+      );
   });
   return connectorStatus(deps.db, scope);
 }

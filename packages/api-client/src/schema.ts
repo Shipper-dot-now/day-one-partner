@@ -6699,6 +6699,7 @@ export interface components {
         customers: number;
         commissions: number;
         imported: number;
+        importedPromoters: number;
         importedCustomers: number;
         activeCustomers: number;
         queuedCustomers: number;
@@ -6782,7 +6783,11 @@ export interface components {
     };
     MigrationConnectorSwitch: {
       fingerprint: string;
-      /** @enum {boolean} */
+      /**
+       * @deprecated
+       * @description Accepted for older clients. Payouts remain held until the post-import source-stopped confirmation.
+       * @enum {boolean}
+       */
       confirmSourceStopped?: true;
     };
     MigrationConnectorSourceStopped: {

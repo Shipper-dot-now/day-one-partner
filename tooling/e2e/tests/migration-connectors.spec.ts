@@ -64,8 +64,16 @@ test("switches with one click and confirms source payouts after import", async (
     await expect(
       page.getByRole("heading", { name: "Swap the tracking script" }),
     ).toBeVisible();
-    const payoutsOff = page.getByLabel("Done, payouts are off");
+    const payoutsOff = page
+      .getByRole("region", { name: "Import needs attention", exact: true })
+      .getByLabel("Done, payouts are off");
+    const savedConfirmation = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/source-stopped") &&
+        response.request().method() === "POST",
+    );
     await payoutsOff.check();
+    expect((await savedConfirmation).status()).toBe(200);
     await expect(payoutsOff).toBeDisabled();
     await page.reload();
     await expect(payoutsOff).toBeChecked();

@@ -34,7 +34,7 @@ export function SwitchDone({
         </h2>
         <p className="mt-1 text-muted-foreground">
           {connector.status === "attention"
-            ? "Supported records are imported. Records that need more evidence stay paused."
+            ? "Your data is saved. Records that need more evidence stay paused."
             : "Your import is ready. Two things left to finish the switch."}
         </p>
       </div>
@@ -74,6 +74,20 @@ function LastSteps({
       setCopied("Copy failed. Select the text in Setup instead.");
     }
   }
+  if (
+    connector.counts.promoters > 0 &&
+    (connector.counts.importedPromoters ?? 0) === 0
+  )
+    return (
+      <div className="space-y-3 rounded-xl border bg-card p-5">
+        <h3 className="font-semibold">Finish reviewing your program first</h3>
+        <p className="text-sm text-muted-foreground">
+          Your source records are saved. Keep {info.name} tracking, commission
+          processing and payouts running until your destination program is
+          ready. Review the paused records in Import details below.
+        </p>
+      </div>
+    );
   return (
     <ol className="space-y-3">
       <Step n={1} done={false} title="Swap the tracking script">
