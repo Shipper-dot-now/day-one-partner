@@ -1,0 +1,51 @@
+/**
+ * Instructions a company hands to its AI tool or developer to install
+ * tracking. Built only from our own template and public values (the
+ * script's address and the workspace's public key), never secrets, because
+ * they travel in links and chat histories.
+ */
+export function trackingPrompt(input: { snippet: string }): string {
+  return [
+    "Add Day One Partner affiliate tracking to my website.",
+    "",
+    "1. Add this script to the <head> of every page of my marketing site and my app:",
+    input.snippet,
+    "",
+    "2. Make sure Stripe knows who referred each customer:",
+    "- Stripe Payment Links, Pricing Tables and Buy Buttons need nothing more; the script handles them.",
+    "- If my code creates Stripe Checkout Sessions, read the referral in the browser with window.DayOnePartner.ready((referral) => { ... }), send it to my server with the checkout request, and set client_reference_id: referral and metadata: { dop_referral: referral } when creating the session.",
+    "",
+    "If my site is built with Webflow, Framer, WordPress, Shopify or a similar builder, walk me through where to paste the script instead of writing code.",
+    "Change nothing else. When you're done, list what you changed.",
+  ].join("\n");
+}
+
+/** The same instructions as a message to forward to a developer. */
+export function developerMessage(input: { snippet: string }): string {
+  return [
+    "Hi! Could you add our affiliate tracking (Day One Partner)? It takes a few minutes:",
+    "",
+    trackingPrompt(input),
+  ].join("\n");
+}
+
+export type AgentLink = { id: string; label: string; href: string };
+
+/**
+ * Tools that open with the instructions already typed in. Cursor documents
+ * its prompt links; ChatGPT, Claude and Grok's `?q=` links work but aren't
+ * documented, so the page always offers "Copy prompt" next to them.
+ */
+export function agentLinks(prompt: string): AgentLink[] {
+  const text = encodeURIComponent(prompt);
+  return [
+    { id: "chatgpt", label: "ChatGPT", href: `https://chatgpt.com/?q=${text}` },
+    { id: "claude", label: "Claude", href: `https://claude.ai/new?q=${text}` },
+    {
+      id: "cursor",
+      label: "Cursor",
+      href: `https://cursor.com/link/prompt?text=${text}`,
+    },
+    { id: "grok", label: "Grok", href: `https://grok.com/?q=${text}` },
+  ];
+}

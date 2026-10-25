@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { Brand } from "@/components/brand";
 import { EmbedInvitations } from "@/components/embed/embed-invitations";
 import { PageHeader } from "@/components/page-header";
@@ -8,16 +7,11 @@ import { PayoutDetailsCard } from "@/components/payouts/payout-details-card";
 import { ReceivedPayouts } from "@/components/payouts/received-payouts";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { authClient } from "@/lib/auth-client";
+import { signOut } from "@/lib/sign-out";
 import { MembershipCard } from "./membership-card";
 import { useMemberships } from "./queries";
 
 function SignOut() {
-  const router = useRouter();
-  async function signOut() {
-    await authClient.signOut();
-    router.replace("/sign-in");
-  }
   return (
     <Button variant="ghost" size="sm" onClick={() => void signOut()}>
       Sign out
