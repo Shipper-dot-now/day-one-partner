@@ -24,6 +24,7 @@ function earn(context: EventContext, workspaceId: string, payment: Payment) {
     payment,
     providerEventId: context.event.id,
     hashIp: context.hashIp,
+    initialPaymentHistory: context.initialPaymentHistory,
   });
 }
 

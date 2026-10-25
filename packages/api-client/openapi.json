@@ -239,6 +239,23 @@
                 "required": ["type"]
               }
             ]
+          },
+          "initialReward": {
+            "type": "object",
+            "properties": {
+              "basisPoints": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000
+              },
+              "payments": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000,
+                "description": "Successful positive customer payments receiving the initial rate, including refunded and reward-ineligible sales; independent of webhook delivery and commission approval."
+              }
+            },
+            "required": ["basisPoints", "payments"]
           }
         },
         "required": ["reward", "duration"]

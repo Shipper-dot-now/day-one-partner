@@ -3,6 +3,7 @@
 import { slugify } from "@dop/core";
 import { withForm } from "@/components/form/use-app-form";
 import { FieldGroup } from "@/components/ui/field";
+import { InitialRateSection } from "./initial-rate-section";
 import { emptyProgram } from "./program-form-values";
 
 const approvals = [
@@ -111,6 +112,7 @@ export const CommissionSection = withForm({
             )
           }
         </form.Subscribe>
+        <InitialRateSection form={form} />
         <form.AppField name="duration">
           {(field) => <field.SelectField label="Paid" options={durations} />}
         </form.AppField>
