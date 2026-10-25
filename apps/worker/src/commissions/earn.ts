@@ -18,6 +18,10 @@ import {
 } from "@dop/db";
 import { and, count, eq, min } from "drizzle-orm";
 import { reviewSale } from "./fraud.ts";
+import {
+  type InitialPaymentHistory,
+  initialPaymentProgression,
+} from "./initial-history.ts";
 import { addEntry } from "./ledger.ts";
 
 /** A payment by a possibly-referred customer, from an invoice or Checkout. */
@@ -40,6 +44,7 @@ export type EarnInput = {
   payment: Payment;
   providerEventId: string | null;
   hashIp: (ip: string) => string;
+  initialPaymentHistory?: InitialPaymentHistory | undefined;
 };
 
 export type EarnOutcome =
@@ -144,7 +149,17 @@ export async function earnCommission(
     rule,
     base,
     paidAt: payment.paidAt,
-    history: await historyOf(db, referral),
+    history: {
+      ...(await historyOf(db, referral)),
+      ...(rule.initialReward && base.amount > 0n
+        ? initialPaymentProgression({
+            payment,
+            referral,
+            initialPayments: rule.initialReward.payments,
+            history: input.initialPaymentHistory,
+          })
+        : {}),
+    },
   });
   if (!earned) return "not_commissionable";
 
@@ -207,5 +222,6 @@ function ruleSnapshot(rule: ReturnType<typeof commissionRuleOf>) {
           }
         : rule.reward,
     duration: rule.duration,
+    ...(rule.initialReward ? { initialReward: rule.initialReward } : {}),
   };
 }

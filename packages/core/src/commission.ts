@@ -25,7 +25,7 @@ export type ReferralHistory = {
   firstPaidAt: Date | null;
   /** How many of their payments have earned commission so far. */
   commissioned: number;
-  /** Verified successful, commissionable payments before this payment.
+  /** Verified successful positive payments before this payment.
    * Includes payments whose commission was rejected or refunded. Never infer
    * this value from the number of commissions that happened to be processed.
    */

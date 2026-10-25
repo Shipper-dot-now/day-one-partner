@@ -20,7 +20,7 @@ type Credit = {
 };
 
 /** The approved affiliate a referral value points to, in this workspace. */
-async function creditFor(
+export async function creditFor(
   db: Executor,
   workspaceId: string,
   value: string | null,

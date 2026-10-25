@@ -14,7 +14,9 @@ export type CommissionDuration =
 export type CommissionRule = {
   reward: CommissionReward;
   duration: CommissionDuration;
-  /** A percentage for the first N successful, commissionable payments. */
+  /** A percentage for the first N successful positive payments, including
+   * sales outside this reward's eligibility rules and refunded sales.
+   */
   initialReward?: { basisPoints: number; payments: number };
 };
 
