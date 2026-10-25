@@ -12,6 +12,7 @@ import {
   campaignRewardIds,
   campaignRewardScopeIssues,
 } from "./provider-firstpromoter-metadata.ts";
+import { withoutStats } from "./stable-terms.ts";
 
 const reward = z.object({
   id: z.union([z.string(), z.number().int().safe()]).transform(String),
@@ -80,7 +81,7 @@ export async function deriveFirstpromoterProgram(
     issues,
     blockingReasons,
     termsFingerprint: fingerprint({
-      campaign: program.original,
+      campaign: withoutStats(program.original),
       rewards: configs
         .filter(
           ({ data }) =>

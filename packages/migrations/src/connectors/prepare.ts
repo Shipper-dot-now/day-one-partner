@@ -12,6 +12,7 @@ import { fingerprint } from "../records.ts";
 import { balanceFingerprint } from "./approval-balances.ts";
 import { withAttributionDefault } from "./default-terms.ts";
 import { deriveFirstpromoterProgram } from "./firstpromoter-programs.ts";
+import { stableRecord } from "./stable-terms.ts";
 import {
   checkAuthority,
   connectorWhere,
@@ -122,7 +123,7 @@ async function hashRows(
     if (row.data.kind !== "program") continue;
     hash = fingerprint({
       previous: hash,
-      data: row.data,
+      data: stableRecord(row.data),
       destination: row.destinationId,
     });
   }

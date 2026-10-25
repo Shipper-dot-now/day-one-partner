@@ -7,6 +7,7 @@ import {
 } from "@dop/db";
 import { and, eq } from "drizzle-orm";
 import { fingerprint } from "../records.ts";
+import { stableRecord } from "./stable-terms.ts";
 export async function stageSourceRecord(
   tx: Executor,
   item: MigrationConnector,
@@ -33,7 +34,7 @@ export async function stageSourceRecord(
     ["firstpromoter", "dub"].includes(item.source)
   )
     return;
-  const sourceFingerprint = fingerprint(data);
+  const sourceFingerprint = fingerprint(stableRecord(data));
   const changed = prior && prior.sourceFingerprint !== sourceFingerprint;
   if (
     data.kind === "program" &&
