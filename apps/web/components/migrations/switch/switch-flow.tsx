@@ -18,13 +18,7 @@ type Connector = Schemas["MigrationConnectorStatus"];
  * Failed or cancelled imports go back to the start; their retry controls
  * stay under "Import details" in the panel.
  */
-export function SwitchFlow({
-  workspaceId,
-  programs,
-}: {
-  workspaceId: string;
-  programs: Schemas["Program"][];
-}) {
+export function SwitchFlow({ workspaceId }: { workspaceId: string }) {
   const query = useConnectors(workspaceId, false, true);
   const billing = useBilling(workspaceId);
   useConnectorCompletion(workspaceId, query.data?.connectors);
@@ -66,7 +60,6 @@ export function SwitchFlow({
     <SwitchScan
       workspaceId={workspaceId}
       connector={current}
-      programs={programs}
       overLimit={overLimit}
     />
   );

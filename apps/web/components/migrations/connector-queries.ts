@@ -79,7 +79,7 @@ export function useConnectorActions(workspaceId: string, connectorId: string) {
             "/v1/workspaces/{workspaceId}/migrations/connectors/{connectorId}/switch",
             {
               params: { path },
-              body: { fingerprint, confirmSourceStopped: true },
+              body: { fingerprint },
             },
           ),
         ),
@@ -125,6 +125,29 @@ export function useConnectorProgram(workspaceId: string, connectorId: string) {
         ),
       ),
     onSettled: () =>
+      client.invalidateQueries({ queryKey: connectorKey(workspaceId) }),
+  });
+}
+
+export function useConnectorSourceStopped(
+  workspaceId: string,
+  connectorId: string,
+) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      explain(
+        dataOrThrow(
+          api.POST(
+            "/v1/workspaces/{workspaceId}/migrations/connectors/{connectorId}/source-stopped",
+            {
+              params: { path: { workspaceId, connectorId } },
+              body: { confirmed: true },
+            },
+          ),
+        ),
+      ),
+    onSuccess: () =>
       client.invalidateQueries({ queryKey: connectorKey(workspaceId) }),
   });
 }

@@ -26,11 +26,7 @@ export function MigrationPanel({ workspaceId }: { workspaceId: string }) {
   if (programs.isPending) return <Skeleton className="h-80" />;
   return (
     <div className="space-y-6">
-      <SwitchFlow
-        key={workspaceId}
-        workspaceId={workspaceId}
-        programs={programs.data}
-      />
+      <SwitchFlow key={workspaceId} workspaceId={workspaceId} />
       <details className="rounded-xl border p-5">
         <summary className="cursor-pointer text-sm font-medium">
           No API access? Upload exports

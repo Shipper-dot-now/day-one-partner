@@ -1,0 +1,112 @@
+/* The switch receipt prints out of a slot, then drops a little so its torn
+   top edge shows below the slot. Zigzag edges top and bottom. */
+.printer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.slot {
+  position: relative;
+  z-index: 3;
+  height: 16px;
+  margin: 0 -10px;
+  border-radius: 8px;
+  background: oklch(0.26 0.02 165);
+  box-shadow:
+    inset 0 -5px 0 oklch(0 0 0 / 0.35),
+    0 4px 10px oklch(0 0 0 / 0.12);
+}
+
+.paper {
+  overflow: hidden;
+  margin: -8px -16px 0;
+  padding: 0 26px 40px;
+}
+
+.receipt {
+  position: relative;
+  background: var(--card);
+  will-change: transform;
+  /* Only transform moves while printing; the shadow fades in afterwards,
+     so nothing repaints per frame. */
+  animation:
+    print 1.6s cubic-bezier(0.25, 0.6, 0.3, 1) both,
+    tear 0.35s 1.65s cubic-bezier(0.3, 1.5, 0.5, 1) both,
+    shade 0.35s 1.6s ease-out both;
+}
+
+.receipt::before,
+.receipt::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 9px;
+  background:
+    linear-gradient(135deg, var(--card) 50%, transparent 50%) 0 0 / 12px 9px
+    repeat-x,
+    linear-gradient(225deg, var(--card) 50%, transparent 50%) 0 0 / 12px 9px
+    repeat-x;
+}
+
+.receipt::after {
+  bottom: -9px;
+}
+
+.receipt::before {
+  top: -9px;
+  transform: rotate(180deg);
+}
+
+.barcode {
+  width: 92px;
+  height: 22px;
+  opacity: 0.8;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--foreground) 0 2px,
+    transparent 2px 4px,
+    var(--foreground) 4px 5px,
+    transparent 5px 8px,
+    var(--foreground) 8px 11px,
+    transparent 11px 12px
+  );
+}
+
+@keyframes print {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes shade {
+  from {
+    filter: none;
+  }
+  to {
+    filter: drop-shadow(0 0 1px oklch(0.24 0.02 165 / 0.35))
+      drop-shadow(0 8px 14px oklch(0.24 0.02 165 / 0.12));
+  }
+}
+
+@keyframes tear {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 0 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .receipt {
+    animation: none;
+    translate: 0 12px;
+    filter: drop-shadow(0 0 1px oklch(0.24 0.02 165 / 0.35))
+      drop-shadow(0 8px 14px oklch(0.24 0.02 165 / 0.12));
+  }
+}

@@ -2,12 +2,10 @@
 import type { Schemas } from "@dop/api-client";
 import { useEffect, useRef, useState } from "react";
 import { formatMoney } from "@/lib/money";
-import { ConnectorPrograms } from "../connector-programs";
-import { programNeedsConfirmation } from "../connector-state";
 import { ConnectorSwitch } from "../connector-switch";
+import { AffiliateStream } from "./affiliate-stream";
 import { MoneyBack } from "./money-back";
 import { sources } from "./sources";
-import { SwitchEvidence } from "./switch-evidence";
 import { StatusPill, TransferredTerms } from "./switch-parts";
 
 type Connector = Schemas["MigrationConnectorStatus"];
@@ -20,18 +18,14 @@ type Connector = Schemas["MigrationConnectorStatus"];
 export function SwitchScan({
   workspaceId,
   connector,
-  programs,
   overLimit,
 }: {
   workspaceId: string;
   connector: Connector;
-  programs: Schemas["Program"][];
   overLimit: boolean;
 }) {
   const info = sources[connector.source];
   const ready = connector.status === "ready";
-  const blocked = connector.programs.some(programNeedsConfirmation);
-  const readyLabel = blocked ? "Review program terms" : "Ready to switch";
   return (
     <section className="space-y-5" aria-labelledby="switch-scan-title">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -50,15 +44,15 @@ export function SwitchScan({
             Nothing changes in {info.name} until you switch.
           </p>
         </div>
-        <StatusPill done={ready && !blocked}>
-          {ready ? readyLabel : "Finding your affiliates…"}
+        <StatusPill done={ready}>
+          {ready ? "Ready to switch" : "Finding your affiliates…"}
         </StatusPill>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <MoneyBack source={connector.source} overLimit={overLimit} />
         <div className="flex flex-col gap-4">
           <Counts connector={connector} />
-          <SwitchEvidence connector={connector} />
+          <AffiliateStream connector={connector} />
           <p className="text-sm text-muted-foreground">
             Original source links are preserved where supported. Verify them
             before retiring the old integration.
@@ -66,11 +60,7 @@ export function SwitchScan({
         </div>
       </div>
       {ready && (
-        <ReadyToSwitch
-          workspaceId={workspaceId}
-          connector={connector}
-          programs={programs}
-        />
+        <ReadyToSwitch workspaceId={workspaceId} connector={connector} />
       )}
     </section>
   );
@@ -127,39 +117,24 @@ function Count({ label, value }: { label: string; value: number }) {
 function ReadyToSwitch({
   workspaceId,
   connector,
-  programs,
 }: {
   workspaceId: string;
   connector: Connector;
-  programs: Schemas["Program"][];
 }) {
   const info = sources[connector.source];
-  const blocked = connector.programs.some(programNeedsConfirmation);
   return (
     <div className="space-y-4 rounded-xl border bg-card p-5">
       <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
         Transferred from {info.name}
       </span>
       <TransferredTerms connector={connector} />
-      {blocked && (
-        <ConnectorPrograms
-          workspaceId={workspaceId}
-          connector={connector}
-          programs={programs}
-        />
-      )}
       {connector.issueCount > 0 && (
         <p className="border-l-2 border-sun pl-3 text-sm text-muted-foreground">
           <b className="text-foreground">
             {connector.issueCount.toLocaleString()} records
           </b>{" "}
-          or settings need review. Unresolved customers remain inactive. Review
-          the details before switching.
-        </p>
-      )}
-      {blocked && (
-        <p className="text-sm">
-          Resolve the program terms above before switching.
+          or settings need a look. We'll keep them paused and import everything
+          supported. Details stay available below.
         </p>
       )}
       {connector.fingerprint && (
@@ -168,12 +143,11 @@ function ReadyToSwitch({
           workspaceId={workspaceId}
           connectorId={connector.id}
           fingerprint={connector.fingerprint}
-          blocked={blocked}
         />
       )}
       <p className="text-sm text-muted-foreground">
-        Existing Stripe subscriptions keep their billing schedule. Original
-        links and tracking still need verification.
+        Payouts stay on hold here until you turn them off in {info.name}.
+        Existing Stripe subscriptions keep billing as usual.
       </p>
     </div>
   );

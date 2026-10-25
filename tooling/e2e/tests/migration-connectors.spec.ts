@@ -4,7 +4,7 @@ import { expect, type Page, type TestInfo, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { signUpWithWorkspace, uniqueEmail } from "./helpers.ts";
 
-test("connects a source, reviews copied terms and switches through the real API and worker", async ({
+test("switches with one click and confirms source payouts after import", async ({
   page,
 }, info) => {
   test.setTimeout(120_000);
@@ -28,32 +28,23 @@ test("connects a source, reviews copied terms and switches through the real API 
       page
         .getByRole("region", { name: /We found/ })
         .getByLabel("Source click attribution"),
-    ).toBeVisible();
-    await page
-      .getByRole("region", { name: /We found/ })
-      .getByLabel("Source click attribution")
-      .selectOption("first_click");
-    await page
-      .getByRole("button", { name: "Confirm setting", exact: true })
-      .click();
-    await expect(
-      page
-        .getByRole("region", { name: /We found/ })
-        .getByLabel("Source click attribution"),
     ).not.toBeVisible();
     await expect(
       page.getByRole("heading", { name: "We found 1 affiliate, 1 referral" }),
     ).toBeVisible();
     await expect(
-      page.getByText("$123.45 known unpaid commissions.", { exact: true }),
+      page
+        .getByRole("region", { name: /We found/ })
+        .getByRole("definition")
+        .filter({ hasText: "$123.45" }),
     ).toBeVisible();
     await page.screenshot({
       path: info.outputPath("connector-summary.png"),
       fullPage: true,
     });
-    await page.getByRole("checkbox").check();
+    await expect(page.getByRole("checkbox")).toHaveCount(0);
     await page
-      .getByRole("button", { name: "Switch to Day 1", exact: true })
+      .getByRole("button", { name: "Switch to Day 1 Partner", exact: true })
       .click();
     await expect(
       page.getByRole("heading", {
@@ -71,13 +62,13 @@ test("connects a source, reviews copied terms and switches through the real API 
       fullPage: true,
     });
     await expect(
-      page
-        .getByRole("region", { name: "Import needs attention", exact: true })
-        .getByText("Tracking has not been verified.", { exact: false }),
+      page.getByRole("heading", { name: "Swap the tracking script" }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("link", { name: "Open Tracking", exact: true }),
-    ).toHaveAttribute("href", `/workspaces/${workspaceId}/tracking`);
+    const payoutsOff = page.getByLabel("Done, payouts are off");
+    await payoutsOff.check();
+    await expect(payoutsOff).toBeDisabled();
+    await page.reload();
+    await expect(payoutsOff).toBeChecked();
     await verifyRecovery(page);
   } finally {
     await database.close();
@@ -177,8 +168,8 @@ async function pasteSourceKey(page: Page) {
   ).toBeVisible({ timeout: 60_000 });
   await expect(sourceKey).not.toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Switch to Day 1", exact: true }),
-  ).toBeDisabled();
+    page.getByRole("button", { name: "Switch to Day 1 Partner", exact: true }),
+  ).toBeEnabled();
 }
 
 async function verifyRecovery(page: Page) {

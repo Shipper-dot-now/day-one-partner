@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
-export const agentInstructions = `Help me migrate my affiliate program to Day One Partner. Read the day-one-partner-setup skill or call get_setup_guide on the Day One Partner MCP server. Check the workspace and Stripe connection, then connect the source and review its counts, balances and issues. Never ask me to put credentials in chat. Show me the summary and get my approval before switching. Only switch after I confirm source commissions and payouts have stopped. Keep unresolved customers inactive. If you can access my app, follow the setup skill for tracking, then report what still needs review.`;
+export const agentInstructions = `Help me migrate my affiliate program to Day One Partner. Read the day-one-partner-setup skill or call get_setup_guide on the Day One Partner MCP server. Check the workspace and Stripe connection, then connect the source and show me its summary. Never ask me to put credentials in chat. Start the import after I approve. Keep unsupported records inactive and payouts held. Help me update and verify tracking in my app. After import, ask me to turn off source commissions and payouts, then record my explicit confirmation with confirm_migration_source_stopped. Never stop Stripe subscriptions. Report any records that still need review.`;
 export function ConnectorAgent() {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   async function copy() {

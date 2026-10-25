@@ -13,8 +13,8 @@ import {
   useConnectorCompletion,
   useConnectors,
 } from "./connector-queries";
-import { programNeedsConfirmation } from "./connector-state";
 import { ConnectorSwitch } from "./connector-switch";
+import { SourcePayoutStep } from "./switch/source-payout-step";
 import { sourceOptions } from "./values";
 
 type Connector = Schemas["MigrationConnectorStatus"];
@@ -110,7 +110,6 @@ function ConnectorCard({
               workspaceId={workspaceId}
               connectorId={item.id}
               fingerprint={item.fingerprint}
-              blocked={item.programs.some(programNeedsConfirmation)}
             />
           )}
         </>
@@ -155,6 +154,13 @@ function ConnectorCard({
         </div>
       )}
       <ConnectorControls workspaceId={workspaceId} item={item} />
+      {item.cutoverAt &&
+        !item.sourceStoppedAt &&
+        ["failed", "cancelled"].includes(item.status) && (
+          <ol>
+            <SourcePayoutStep workspaceId={workspaceId} connector={item} />
+          </ol>
+        )}
     </section>
   );
 }

@@ -2,7 +2,7 @@ import type { Schemas } from "@dop/api-client";
 import { expect, test } from "@playwright/test";
 import { signUpWithWorkspace, uniqueEmail } from "./helpers.ts";
 
-test("keeps unsupported terms blocked and distinguishes unknown balances from zero", async ({
+test("keeps the simple switch available while preserving unsupported records for review", async ({
   page,
 }, info) => {
   const workspaceId = await signUpWithWorkspace(page, {
@@ -18,22 +18,17 @@ test("keeps unsupported terms blocked and distinguishes unknown balances from ze
   await page.goto(`/workspaces/${workspaceId}/migrations`);
   await expect(page.getByText("Not verified", { exact: true })).toBeVisible();
   await expect(
-    page.getByText("Review program terms", { exact: true }),
+    page.getByText("Ready to switch", { exact: true }),
   ).toBeVisible();
   await expect(
     page
       .getByRole("region", { name: /We found/ })
-      .getByText(
-        "This campaign cannot be switched with its current reward terms.",
-      ),
-  ).toBeVisible();
+      .getByLabel("Source click attribution"),
+  ).not.toBeVisible();
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
   await expect(
-    page.getByText(/2 commission records have unresolved amount/),
-  ).toBeVisible();
-  await page.getByRole("checkbox").check();
-  await expect(
-    page.getByRole("button", { name: "Switch to Day 1", exact: true }),
-  ).toBeDisabled();
+    page.getByRole("button", { name: "Switch to Day 1 Partner", exact: true }),
+  ).toBeEnabled();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(
     await page.evaluate(
@@ -117,6 +112,8 @@ function reviewFixture(): Schemas["MigrationConnectorStatus"] {
       },
     ],
     cutoverAt: null,
+    sourceStoppedAt: null,
+    recentAffiliates: [],
     error: null,
     createdAt: "2026-10-24T00:00:00.000Z",
     dismissedAt: null,
