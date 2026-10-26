@@ -5,7 +5,7 @@ import {
   stripeConnections,
 } from "@dop/db";
 import type { Logger } from "@dop/logger";
-import type { PgBoss } from "@dop/queue";
+import type { JobQueue } from "@dop/queue";
 import type { Stripe } from "@dop/stripe";
 import { and, eq } from "drizzle-orm";
 import {
@@ -18,7 +18,7 @@ import {
 
 export type ReconcileDeps = {
   db: Database;
-  boss: PgBoss;
+  boss: JobQueue;
   logger: Logger;
   hashIp: (ip: string) => string;
   /** A Stripe client acting on the connection's account. */

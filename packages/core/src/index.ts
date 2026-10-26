@@ -38,6 +38,7 @@ export {
   type CommissionRule,
   commissionRuleProblems,
 } from "./commission-rule.ts";
+export { type CronSchedule, cronMatches, parseCron } from "./cron.ts";
 export {
   formatAmounts,
   formatMoney,

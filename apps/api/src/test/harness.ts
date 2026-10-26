@@ -1,9 +1,16 @@
 import { randomBytes } from "node:crypto";
 import { createIpHasher } from "@dop/core";
-import { createDatabaseProbe, createDb, member, user } from "@dop/db";
+import {
+  createDatabaseProbe,
+  createDb,
+  createRequestDatabase,
+  databaseRateLimiter,
+  member,
+  user,
+} from "@dop/db";
 import { type RenderedEmail, renderEmail } from "@dop/email";
 import { createLogger } from "@dop/logger";
-import { createBoss, declareQueues } from "@dop/queue";
+import { createJobQueue } from "@dop/queue";
 import {
   createConnectionStore,
   createStripeAppOAuth,
@@ -19,6 +26,7 @@ import { createAuth, type GoogleClient } from "../auth/auth.ts";
 import type { AppDeps } from "../context.ts";
 import { createStateSigner } from "../lib/signed-state.ts";
 import { createMailer } from "../mailer.ts";
+import { readTrackerSource } from "../tracking/read-tracker.ts";
 
 export const WEB_URL = "http://localhost:3000";
 export const WEBHOOK_SECRET = "whsec_test_secret";
@@ -31,7 +39,7 @@ export type TokenEndpoint = (body: URLSearchParams) => {
 };
 
 /**
- * The real app over the package's test database: real Better Auth, pg-boss,
+ * The real app over the package's test database: real Better Auth, the job queue,
  * token encryption and signature checks. Only Stripe's network endpoints and
  * email delivery are replaced.
  */
@@ -51,9 +59,13 @@ export async function createTestApp(
 ) {
   const url = inject("databaseUrl");
   const database = createDb(url, { maxConnections: 5 });
-  const boss = createBoss(url, "producer");
-  await boss.start();
-  await declareQueues(boss);
+  // Fail here, clearly, if the test database isn't reachable.
+  await database.ping();
+  // The app is wired as on Cloudflare: one request-scoped db, opened per
+  // request (see worker.ts). Tests' own queries fall back to the pool.
+  const scoped = createRequestDatabase({ fallback: database.db });
+  const db = scoped.db;
+  const boss = createJobQueue(db);
 
   const sentEmails: RenderedEmail[] = [];
   const tokenEndpoint: TokenEndpoint =
@@ -74,11 +86,11 @@ export async function createTestApp(
 
   const deps: AppDeps = {
     logger: createLogger("api", "silent"),
-    db: database.db,
+    db,
     checkDatabase: createDatabaseProbe(url),
     boss,
     auth: createAuth({
-      db: database.db,
+      db,
       secret: SECRET,
       webUrl: WEB_URL,
       google: options.google,
@@ -100,21 +112,27 @@ export async function createTestApp(
       webhookSecret: WEBHOOK_SECRET,
       clientFor: options.stripeClient ?? createStripeClient,
       oauth,
-      connections: createConnectionStore({ db: database.db, cipher, oauth }),
+      connections: createConnectionStore({ db, cipher, oauth }),
     },
     billing: options.billing ?? null,
     staffEmails: new Set(options.staffEmails ?? []),
     proxySecret: options.proxySecret ?? null,
+    rateLimiter: databaseRateLimiter(db),
+    trackerSource: readTrackerSource(),
   };
 
+  const app = createApp(deps);
+  const fetch = app.fetch;
+  app.fetch = (request, env, context) =>
+    scoped.run(database.db, () => fetch(request, env, context));
+
   return {
-    app: createApp(deps),
+    app,
     deps,
     cipher,
     sentEmails,
     databaseUrl: url,
     close: async () => {
-      await boss.stop({ graceful: false, close: true });
       await database.close();
     },
   };

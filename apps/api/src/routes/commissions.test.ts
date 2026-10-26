@@ -216,7 +216,7 @@ describe("reviewing held commissions", () => {
     expect((await review(c, held.id, "approve")).status).toBe(409);
     // The rejected sale stops counting towards the workspace's usage.
     const recounts = await t.deps.db.execute<{ key: string }>(
-      sql`select singleton_key as key from pgboss.job where name = 'usage-recount'`,
+      sql`select singleton_key as key from queue_jobs where name = 'usage-recount'`,
     );
     expect([...recounts].map((row) => row.key)).toContain(c.workspaceId);
   });

@@ -75,10 +75,12 @@ Each entry records whether it's test-mode or live money; the two are
 separate balances.
 
 A refund after a payout leaves a negative balance, which comes off the next
-payout. Each workspace's money changes are applied one at a time (an
-advisory lock, `lockWorkspaceMoney` from `@dop/db`, taken by the worker and
-by the API's review and payout actions), and arriving out of order is handled: a refund stored before
-its payment's commission is applied once the commission exists.
+payout. Each workspace's money changes are applied one at a time (a lock
+on the workspace's `money_locks` row, `lockWorkspaceMoney` from `@dop/db`,
+taken by the worker and by the API's review and payout actions; a row lock
+because Cloudflare's Hyperdrive pooler doesn't support advisory locks), and
+arriving out of order is handled: a refund stored before its payment's
+commission is applied once the commission exists.
 
 ## Fraud check
 

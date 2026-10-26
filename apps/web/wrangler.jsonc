@@ -1,0 +1,17 @@
+// The dashboard as a Cloudflare Worker, for bundling (`pnpm build:cloudflare`)
+// and local previews. Deployed environments are defined in
+// tooling/deploy/alchemy.run.ts, which uploads the bundle built from this.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "dop-web",
+  "main": "cloudflare.js",
+  // From 2026-08-04, Node.js compatibility is on by default.
+  "compatibility_date": "2026-10-09",
+  "observability": { "enabled": true },
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [
+    { "binding": "WORKER_SELF_REFERENCE", "service": "dop-web" },
+    { "binding": "API", "service": "dop-api" }
+  ],
+  "vars": { "NODE_ENV": "production" }
+}

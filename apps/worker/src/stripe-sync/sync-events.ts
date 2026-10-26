@@ -4,7 +4,7 @@ import {
   stripeConnections,
 } from "@dop/db";
 import type { Logger } from "@dop/logger";
-import type { PgBoss } from "@dop/queue";
+import type { JobQueue } from "@dop/queue";
 import {
   createStripeClient,
   recordStripeEvent,
@@ -25,7 +25,7 @@ const MAX_EVENTS_PER_RUN = 1_000;
 
 export type SyncDeps = {
   db: Database;
-  boss: PgBoss;
+  boss: JobQueue;
   cipher: TokenCipher;
   logger: Logger;
   /** Tests swap in a fake Stripe. */

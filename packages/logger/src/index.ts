@@ -64,16 +64,12 @@ export function createLogger(
 }
 
 /**
- * Logs crashes that would otherwise kill the process silently, then exits so
- * the platform restarts it from a clean state.
+ * Where lines go on Cloudflare Workers, which have no stdout: the console,
+ * which Workers Logs collects and parses as JSON.
  */
-export function exitOnFatalErrors(logger: Logger): void {
-  process.on("uncaughtException", (error) => {
-    logger.fatal({ err: error }, "uncaught exception");
-    process.exit(1);
-  });
-  process.on("unhandledRejection", (reason) => {
-    logger.fatal({ err: reason }, "unhandled promise rejection");
-    process.exit(1);
-  });
-}
+export const consoleDestination = {
+  write: (line: string): void => {
+    // biome-ignore lint/suspicious/noConsole: a Worker's only log output.
+    console.log(line.trimEnd());
+  },
+};

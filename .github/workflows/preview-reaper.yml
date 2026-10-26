@@ -1,8 +1,10 @@
 name: Preview reaper
 
-# Deletes preview environments and branches whose PR is no longer open. The
-# close-time teardown in preview.yml handles the normal case; this sweeps up
-# after teardowns that failed, were cancelled, or never ran.
+# Removes previews whose PR is no longer open: the close-time teardown in
+# preview.yml handles the normal case; this sweeps up after teardowns that
+# failed, were cancelled, or never ran. Neon's branch list is the source of
+# truth, since Neon caps branches per project and orphans would eventually
+# block new previews. Same secrets and variables as preview.yml.
 
 on:
   schedule:
@@ -10,24 +12,65 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: Report what would be deleted without deleting anything
+        description: Report what would be removed without removing anything
         type: boolean
         default: true
-
-concurrency:
-  group: preview-reaper
-  cancel-in-progress: false
 
 permissions:
   contents: read
   pull-requests: read
 
 jobs:
-  reap:
-    name: Reap stale previews
-    if: vars.RAILWAY_PROJECT_ID != ''
+  scan:
+    name: Find stale previews
+    if: vars.CLOUDFLARE_ACCOUNT_ID != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      stale: ${{ steps.scan.outputs.stale }}
+    steps:
+      # Fails loudly: an empty list from a failed call must not look like
+      # "nothing to do", nor every preview look stale.
+      - name: Compare Neon's preview branches with open PRs
+        id: scan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          open=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open \
+            --limit 1000 --json number --jq 'map(.number)')
+          branches=$(curl -sS --fail-with-body \
+            -H "Authorization: Bearer $NEON_API_KEY" \
+            "https://console.neon.tech/api/v2/projects/$NEON_PROJECT_ID/branches")
+          stale=$(jq -c --argjson open "$open" '
+            [.branches[].name
+             | select(test("^preview/pr-[0-9]+$"))
+             | ltrimstr("preview/pr-") | tonumber
+             | select(. as $pr | $open | index($pr) | not)]' <<<"$branches")
+          echo "Stale previews: $stale"
+          echo "stale=$stale" >> "$GITHUB_OUTPUT"
+
+  reap:
+    name: Remove pr-${{ matrix.pr }}
+    needs: scan
+    if: needs.scan.outputs.stale != '[]' && !inputs.dry_run
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        pr: ${{ fromJSON(needs.scan.outputs.stale) }}
+    # The same group preview.yml uses, so a removal never runs alongside a
+    # deploy of the same preview.
+    concurrency:
+      group: preview-${{ matrix.pr }}
+      cancel-in-progress: false
+    env:
+      STAGE: pr-${{ matrix.pr }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -46,24 +89,33 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # Must fail loudly: an empty list from a failed call would make every
-      # open PR's preview look stale.
-      - name: List open PRs
-        id: prs
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          open=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open \
-            --limit 1000 --json number --jq 'map(.number) | join(",")')
-          echo "open=$open" >> "$GITHUB_OUTPUT"
+      - name: Find the Neon branch
+        id: neon
+        uses: neondatabase/create-branch-action@v6
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          api_key: ${{ secrets.NEON_API_KEY }}
+          branch_name: preview/${{ env.STAGE }}
+          parent_branch: staging
 
-      - name: Delete stale previews
-        run: node tooling/preview/src/cli.ts reap
+      - name: Write the env file
         env:
-          RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
-          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
-          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
-          OPEN_PRS: ${{ steps.prs.outputs.open }}
-          DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
+          ENV_PREVIEW: ${{ secrets.ENV_PREVIEW }}
+          PASSWORD: ${{ steps.neon.outputs.password }}
+          DATABASE_URL: ${{ steps.neon.outputs.db_url }}
+        run: |
+          echo "::add-mask::$PASSWORD"
+          {
+            printf '%s\n' "$ENV_PREVIEW"
+            printf 'DATABASE_URL_DIRECT=%s\n' "$DATABASE_URL"
+          } > tooling/deploy/.env.preview
+
+      - name: Destroy the stage
+        run: pnpm destroy:preview "$STAGE"
+
+      - name: Delete the Neon branch
+        uses: neondatabase/delete-branch-action@v3
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          api_key: ${{ secrets.NEON_API_KEY }}
+          branch: preview/${{ env.STAGE }}

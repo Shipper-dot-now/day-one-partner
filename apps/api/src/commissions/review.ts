@@ -4,7 +4,7 @@ import {
   ledgerEntries,
   lockWorkspaceMoney,
 } from "@dop/db";
-import { type PgBoss, queueUsageRecount, transactionDb } from "@dop/queue";
+import { type JobQueue, queueUsageRecount, transactionDb } from "@dop/queue";
 import { and, eq, sql } from "drizzle-orm";
 
 export type ReviewResult =
@@ -17,7 +17,7 @@ export type ReviewResult =
  * ledger entry, so nothing in the ledger is ever edited.
  */
 export function reviewCommission(
-  { db, boss }: { db: Database; boss: PgBoss },
+  { db, boss }: { db: Database; boss: JobQueue },
   input: {
     workspaceId: string;
     commissionId: string;

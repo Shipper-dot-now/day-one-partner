@@ -6,16 +6,20 @@ import {
   MigrationConflict,
   processImport,
 } from "@dop/migrations/background";
-import { jobs, type PgBoss } from "@dop/queue";
+import {
+  type JobQueue,
+  type JobRegistry,
+  jobs,
+  type RunningJob,
+} from "@dop/queue";
 import { and, eq } from "drizzle-orm";
-import type { JobWithMetadata } from "pg-boss";
 import type { z } from "zod";
 
-type Dependencies = { db: Database; boss: PgBoss; logger: Logger };
-export async function registerMigrationJobs(boss: PgBoss, deps: Dependencies) {
-  await boss.work(
+type Dependencies = { db: Database; boss: JobQueue; logger: Logger };
+export function registerMigrationJobs(runner: JobRegistry, deps: Dependencies) {
+  runner.work(
     jobs.migrationUpload.name,
-    { includeMetadata: true, localConcurrency: 2, pollingIntervalSeconds: 1 },
+    { localConcurrency: 2, pollingIntervalSeconds: 1 },
     async (batch) => {
       for (const job of batch)
         await uploadJob(deps, {
@@ -24,9 +28,9 @@ export async function registerMigrationJobs(boss: PgBoss, deps: Dependencies) {
         });
     },
   );
-  await boss.work(
+  runner.work(
     jobs.migrationImport.name,
-    { includeMetadata: true, localConcurrency: 2, pollingIntervalSeconds: 1 },
+    { localConcurrency: 2, pollingIntervalSeconds: 1 },
     async (batch) => {
       for (const job of batch)
         await importJob(deps, {
@@ -38,7 +42,7 @@ export async function registerMigrationJobs(boss: PgBoss, deps: Dependencies) {
 }
 async function uploadJob(
   deps: Dependencies,
-  job: JobWithMetadata<z.infer<typeof jobs.migrationUpload.payload>>,
+  job: RunningJob<z.infer<typeof jobs.migrationUpload.payload>>,
 ) {
   const { uploadId } = job.data;
   try {
@@ -77,7 +81,7 @@ async function uploadJob(
 }
 async function importJob(
   deps: Dependencies,
-  job: JobWithMetadata<z.infer<typeof jobs.migrationImport.payload>>,
+  job: RunningJob<z.infer<typeof jobs.migrationImport.payload>>,
 ) {
   const input = job.data;
   try {

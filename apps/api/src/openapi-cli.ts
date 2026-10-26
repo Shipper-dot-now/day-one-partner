@@ -2,13 +2,13 @@
 // argument, for generating the typed client in packages/api-client.
 //
 // It builds the real app, so the spec comes from exactly the routes that run,
-// but connects to nothing: Postgres and pg-boss only open connections on
+// but connects to nothing: Postgres only opens connections on
 // first use, and no request here reaches them.
 import { writeFileSync } from "node:fs";
 import { createIpHasher } from "@dop/core";
 import { createDb } from "@dop/db";
 import { createLogger } from "@dop/logger";
-import { createBoss } from "@dop/queue";
+import { createJobQueue } from "@dop/queue";
 import {
   createConnectionStore,
   createStripeAppOAuth,
@@ -38,7 +38,7 @@ const app = createApp({
   logger: createLogger("api", "silent"),
   db: database.db,
   checkDatabase: database.ping,
-  boss: createBoss(UNUSED_URL, "producer"),
+  boss: createJobQueue(database.db),
   auth: createAuth({
     db: database.db,
     secret: UNUSED_SECRET,
@@ -65,6 +65,8 @@ const app = createApp({
   billing: null,
   staffEmails: new Set(),
   proxySecret: null,
+  rateLimiter: { consume: async () => ({ allowed: true, retryAfter: null }) },
+  trackerSource: "",
 });
 
 const spec: unknown = await (await app.request("/openapi.json")).json();

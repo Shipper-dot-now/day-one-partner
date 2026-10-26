@@ -15,8 +15,6 @@ const envSchema = z
       .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
       .default("info"),
     DATABASE_URL: z.url(),
-    /** Unpooled endpoint: pg-boss holds long-lived connections. */
-    DATABASE_URL_DIRECT: z.url().optional(),
     /** Decrypts restricted keys to fetch their accounts' events; same as the API's. */
     TOKEN_ENCRYPTION_KEY: z.string().min(1),
     /** Refreshes Stripe App tokens for the daily check; the API's value. */

@@ -1,9 +1,9 @@
 import { affiliates, referralCodes } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import type { Email } from "@dop/email";
-import { declareQueues, jobs } from "@dop/queue";
+import { jobs } from "@dop/queue";
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import {
   createTestApp,
   createWorkspace,
@@ -110,13 +110,15 @@ it("does not notify rejected applicants", async () => {
 
 it("rolls auto enrollment and reserved code back when enqueue fails", async () => {
   const f = await fixture("auto");
-  await t.deps.boss.deleteQueue(jobs.email.name);
+  const outage = vi
+    .spyOn(t.deps.boss, "send")
+    .mockRejectedValue(new Error("queue unavailable"));
   try {
     expect((await apply(f)).status).toBe(500);
     expect(await t.deps.db.select().from(affiliates)).toHaveLength(0);
     expect(await t.deps.db.select().from(referralCodes)).toHaveLength(0);
   } finally {
-    await declareQueues(t.deps.boss);
+    outage.mockRestore();
   }
   expect((await apply(f)).status).toBe(200);
   expect(await queued()).toHaveLength(1);
@@ -125,7 +127,9 @@ it("rolls auto enrollment and reserved code back when enqueue fails", async () =
 it("rolls manual approval back when enqueue fails, then permits retry", async () => {
   const f = await fixture();
   const membership = await parsed(apply(f), MembershipJson);
-  await t.deps.boss.deleteQueue(jobs.email.name);
+  const outage = vi
+    .spyOn(t.deps.boss, "send")
+    .mockRejectedValue(new Error("queue unavailable"));
   try {
     expect((await decide(f, membership.id)).status).toBe(500);
     const [affiliate] = await t.deps.db
@@ -135,7 +139,7 @@ it("rolls manual approval back when enqueue fails, then permits retry", async ()
     expect(affiliate?.status).toBe("pending");
     expect(affiliate?.decidedAt).toBeNull();
   } finally {
-    await declareQueues(t.deps.boss);
+    outage.mockRestore();
   }
   expect((await decide(f, membership.id)).status).toBe(204);
   expect(await queued()).toHaveLength(1);

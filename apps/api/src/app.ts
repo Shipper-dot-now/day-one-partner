@@ -60,11 +60,17 @@ export function createApp(deps: AppDeps) {
   // Nothing we accept is near this; it stops one huge request from using up
   // the server's memory. Routes that expect less set their own, lower limit.
   app.use(bodyLimit({ maxSize: 2_000_000 }));
-  app.use(clientIp(deps.proxySecret));
+  app.use(clientIp(deps.proxySecret, deps.onCloudflare ?? false));
   // Endpoints anyone can call from any website: generous for a real
   // visitor, a ceiling for a script.
-  app.use("/v1/track/*", rateLimit({ windowMs: 60_000, max: 300 }));
-  app.use("/v1/embed/*", rateLimit({ windowMs: 60_000, max: 60 }));
+  app.use(
+    "/v1/track/*",
+    rateLimit(deps.rateLimiter, { name: "track", window: 60, max: 300 }),
+  );
+  app.use(
+    "/v1/embed/*",
+    rateLimit(deps.rateLimiter, { name: "embed", window: 60, max: 60 }),
+  );
 
   // Only the dashboard may call authenticated routes from a browser.
   const dashboard = cors({ origin: urls.web, credentials: true });

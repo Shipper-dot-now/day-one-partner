@@ -3,10 +3,12 @@ import { normalizeIp } from "@dop/core";
 import { createMiddleware } from "hono/factory";
 import type { AppEnv } from "../context.ts";
 
-/** Set by the dashboard's proxy: the visitor's IP as Vercel saw it. */
+/** Set by the dashboard's proxy (on Node): the visitor's IP. */
 export const CLIENT_IP_HEADER = "x-dop-client-ip";
 /** Set by the dashboard's proxy, proving the IP above came from it. */
 export const PROXY_SECRET_HEADER = "x-dop-proxy-secret";
+/** Set by Cloudflare on every request it passes on, replacing any sent. */
+export const CLOUDFLARE_IP_HEADER = "cf-connecting-ip";
 
 function sameSecret(given: string, expected: string): boolean {
   const a = Buffer.from(given);
@@ -15,11 +17,10 @@ function sameSecret(given: string, expected: string): boolean {
 }
 
 /**
- * The visitor's IP, trusted only when the request came through our
- * dashboard: browsers reach the API through it, and Vercel sets the
- * address it passes on. Anyone calling the API's own domain directly could
- * write any address into a header, so without the proxy's secret there is
- * no IP at all.
+ * The visitor's IP where the API runs on Node, trusted only when the
+ * request came through our dashboard, which passes on the address it was
+ * given. Anyone calling the API's own address directly could write any
+ * address into a header, so without the proxy's secret there is no IP.
  */
 export function trustedClientIp(
   headers: Headers,
@@ -29,6 +30,16 @@ export function trustedClientIp(
   const given = headers.get(PROXY_SECRET_HEADER);
   if (!given || !sameSecret(given, proxySecret)) return null;
   const ip = headers.get(CLIENT_IP_HEADER);
+  return ip ? normalizeIp(ip) : null;
+}
+
+/**
+ * The visitor's IP on Cloudflare, where browsers reach the API directly
+ * (Workers routes on the dashboard's domain) and Cloudflare itself writes
+ * this header, so a caller can't choose it.
+ */
+export function cloudflareClientIp(headers: Headers): string | null {
+  const ip = headers.get(CLOUDFLARE_IP_HEADER);
   return ip ? normalizeIp(ip) : null;
 }
 
@@ -45,9 +56,18 @@ export function withTrustedIp(request: Request, ip: string | null): Request {
   return new Request(request, { headers });
 }
 
-/** Makes the trusted visitor IP (or null) available as `clientIp`. */
-export const clientIp = (proxySecret: string | null) =>
+/**
+ * Makes the trusted visitor IP (or null) available as `clientIp`: from
+ * Cloudflare when the API runs there, else from the dashboard's proxy.
+ */
+export const clientIp = (proxySecret: string | null, onCloudflare: boolean) =>
   createMiddleware<AppEnv>(async (c, next) => {
-    c.set("clientIp", trustedClientIp(c.req.raw.headers, proxySecret));
+    const headers = c.req.raw.headers;
+    c.set(
+      "clientIp",
+      onCloudflare
+        ? cloudflareClientIp(headers)
+        : trustedClientIp(headers, proxySecret),
+    );
     await next();
   });

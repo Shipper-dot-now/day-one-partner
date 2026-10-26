@@ -9,37 +9,23 @@ import {
 } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import type { Email } from "@dop/email";
-import { createBoss, declareQueues, jobs, type PgBoss } from "@dop/queue";
+import { createJobQueue, jobs } from "@dop/queue";
 import { eq } from "drizzle-orm";
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  inject,
-  it,
-} from "vitest";
+import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { seedProgram } from "../test/fixtures.ts";
 import { sendCommissionEmails } from "./commission-emails.ts";
 import { sendPayoutReminders } from "./payout-reminders.ts";
 
 const url = inject("databaseUrl");
 const { db, close } = createDb(url, { maxConnections: 3 });
-let boss: PgBoss;
+const boss = createJobQueue(db);
 const DAY = 86_400_000;
 // The real time: emails expire a few days after `now`, and the queue
 // refuses any whose expiry has already passed on the real clock.
 const now = new Date();
 
-beforeAll(async () => {
-  boss = createBoss(url, "producer");
-  await boss.start();
-  await declareQueues(boss);
-});
 beforeEach(() => resetDatabase(url));
 afterAll(async () => {
-  await boss.stop({ graceful: false, close: true });
   await close();
 });
 
@@ -54,7 +40,7 @@ const deps = () => ({
 async function queued(): Promise<Email[]> {
   const found = await boss.findJobs<Email>(jobs.email.name);
   return found
-    .sort((a, b) => a.createdOn.getTime() - b.createdOn.getTime())
+    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
     .map((job) => job.data);
 }
 

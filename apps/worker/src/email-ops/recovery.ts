@@ -1,11 +1,9 @@
 import { emailSchema } from "@dop/email";
-import { jobs, type PgBoss } from "@dop/queue";
-import type { JobWithMetadata } from "pg-boss";
-import { z } from "zod";
+import { type JobQueue, jobs, type QueuedJob } from "@dop/queue";
 import type { EmailCommand } from "./commands.ts";
 
-type Queue = Pick<PgBoss, "findJobs" | "retry">;
-type EmailJob = JobWithMetadata<unknown>;
+type Queue = Pick<JobQueue, "findJobs" | "retry">;
+type EmailJob = QueuedJob;
 
 /** Whitelist fields: queue payloads and failure output contain private data. */
 function metadata(job: EmailJob) {
@@ -25,12 +23,12 @@ export async function runEmailCommand(
   now: Date = new Date(),
 ) {
   if (command.kind === "list") {
-    const found = await boss.findJobs<unknown>(jobs.email.name);
+    const found = await boss.findJobs(jobs.email.name);
     return found
       .filter((candidate) => candidate.state === "failed")
       .map(metadata);
   }
-  const [job] = await boss.findJobs<unknown>(jobs.email.name, {
+  const [job] = await boss.findJobs(jobs.email.name, {
     id: command.jobId,
   });
   if (!job) throw new Error("Email job not found");
@@ -40,16 +38,13 @@ export async function runEmailCommand(
   if (!parsed.success) throw new Error("Email job payload is invalid");
   if (
     Date.parse(parsed.data.expiresAt) <= now.getTime() + 30_000 ||
-    job.keepUntil.getTime() <= now.getTime() + 30_000
+    (job.keepUntil !== null &&
+      job.keepUntil.getTime() <= now.getTime() + 30_000)
   ) {
     throw new Error("Email job delivery deadline has passed or is too close");
   }
-  // pg-boss atomically retries failed jobs only. Payload and retention stay intact.
-  // pg-boss 12.37.1 returns this field at runtime; its declaration is empty.
-  const result = z
-    .object({ affected: z.number().int() })
-    .safeParse(await boss.retry(jobs.email.name, job.id));
-  if (!result.success || result.data.affected !== 1) {
+  // Retries only a job that failed for good; its payload and deadline stay.
+  if ((await boss.retry(jobs.email.name, job.id)) !== 1) {
     throw new Error(
       "Email retry was not applied; inspect the current job state",
     );

@@ -22,7 +22,13 @@
     "db:migrate:deploy": "pnpm --filter @dop/db db:migrate:deploy",
     "db:studio": "pnpm --filter @dop/db db:studio",
     "api:generate": "pnpm --filter @dop/api openapi:generate && pnpm --filter @dop/api-codegen generate && biome format --write packages/api-client",
-    "ci:check": "biome ci . && turbo run typecheck"
+    "ci:check": "biome ci . && turbo run typecheck",
+    "build:cloudflare": "pnpm --filter @dop/api --filter @dop/worker --filter @dop/web run build:cloudflare",
+    "deploy:production": "node tooling/deploy/src/deploy.ts deploy production",
+    "deploy:staging": "node tooling/deploy/src/deploy.ts deploy staging",
+    "deploy:preview": "node tooling/deploy/src/deploy.ts deploy",
+    "destroy:preview": "node tooling/deploy/src/deploy.ts destroy",
+    "deploy:access": "node tooling/deploy/src/deploy.ts access"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.0",

@@ -1,6 +1,6 @@
 import { type Database, providerEvents } from "@dop/db";
 import type { Logger } from "@dop/logger";
-import { jobs, type PgBoss } from "@dop/queue";
+import { type JobQueue, jobs } from "@dop/queue";
 import { and, asc, gt, inArray, isNull, lt } from "drizzle-orm";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -18,7 +18,7 @@ const PER_RUN = 500;
  * does nothing.
  */
 export async function requeueStuckEvents(
-  deps: { db: Database; boss: PgBoss; logger: Logger },
+  deps: { db: Database; boss: JobQueue; logger: Logger },
   now: Date,
 ): Promise<{ requeued: number }> {
   const stuck = await deps.db

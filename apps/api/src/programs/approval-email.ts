@@ -1,8 +1,8 @@
 import { affiliates, type Executor, programs, user } from "@dop/db";
-import { enqueueEmail, type PgBoss, transactionDb } from "@dop/queue";
+import { enqueueEmail, type JobQueue, transactionDb } from "@dop/queue";
 import { and, eq } from "drizzle-orm";
 
-export type ApprovalEmailDeps = { boss: PgBoss; webUrl: string };
+export type ApprovalEmailDeps = { boss: JobQueue; webUrl: string };
 
 /** Persist the notification with the approval; delivery happens in the worker. */
 export async function queueApprovalEmail(

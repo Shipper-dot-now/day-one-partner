@@ -5,7 +5,7 @@ import {
   programs,
   referrals,
 } from "@dop/db";
-import type { PgBoss } from "@dop/queue";
+import type { JobQueue } from "@dop/queue";
 import {
   type PaidInvoice,
   readMoneyTakenBack,
@@ -27,7 +27,7 @@ import { invoicesToEarn } from "./initial-history.ts";
 /** One connection's account, as the checks see it. */
 export type Scope = {
   db: Database;
-  boss: PgBoss;
+  boss: JobQueue;
   stripe: Stripe;
   workspaceId: string;
   livemode: boolean;

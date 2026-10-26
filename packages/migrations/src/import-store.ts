@@ -5,7 +5,7 @@ import {
   migrationImports,
   programs,
 } from "@dop/db";
-import { jobs, type PgBoss, transactionDb } from "@dop/queue";
+import { type JobQueue, jobs, transactionDb } from "@dop/queue";
 import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import type { z } from "zod";
 import { type ImportCreate, ImportStatus } from "./background-contracts.ts";
@@ -42,7 +42,7 @@ export function importJson(item: MigrationImport) {
   });
 }
 export async function createImport(
-  deps: { db: Database; boss: PgBoss },
+  deps: { db: Database; boss: JobQueue },
   scope: MigrationScope,
   input: z.infer<typeof ImportCreate>,
 ) {
@@ -129,7 +129,7 @@ export async function createImport(
   });
 }
 export async function importStatus(
-  deps: { db: Database; boss: PgBoss },
+  deps: { db: Database; boss: JobQueue },
   scope: { workspaceId: string; id: string },
 ) {
   let item = await findImport(deps.db, scope);
@@ -163,7 +163,7 @@ export async function importStatus(
   return importJson(item);
 }
 export async function listImports(
-  deps: { db: Database; boss: PgBoss },
+  deps: { db: Database; boss: JobQueue },
   workspaceId: string,
   includeDismissed = false,
 ) {

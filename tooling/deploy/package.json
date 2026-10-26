@@ -1,0 +1,17 @@
+{
+  "name": "@dop/deploy",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@dop/db": "workspace:*"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "4.0.6",
+    "alchemy": "2.0.0-beta.83",
+    "effect": "4.0.6",
+    "wrangler": "4.152.0"
+  }
+}

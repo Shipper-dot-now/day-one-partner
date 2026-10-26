@@ -7,17 +7,17 @@ const CLIENT_IP_HEADER = "x-dop-client-ip";
 const PROXY_SECRET_HEADER = "x-dop-proxy-secret";
 /**
  * The only API calls that use the visitor's IP: sign-in rate limits and
- * sessions, click tracking, and the refer-a-friend embed. Everything else
- * skips this step, so dashboard pages cost no extra function calls.
+ * sessions, click tracking, and the refer-a-friend embed. On Cloudflare
+ * these never reach middleware: cloudflare.js hands them to the API Worker,
+ * which reads the IP from Cloudflare.
  */
 const NEEDS_IP = ["/api/auth/", "/v1/track/", "/v1/embed/"];
 
 /**
- * API calls go out through next.config.ts's rewrites. Vercel sets
- * X-Forwarded-For to the visitor's real address (it replaces whatever the
- * browser sent), so we pass that on with a secret the API checks: sign-in
- * rate limits and click tracking then see real visitors, and nobody can
- * claim an address by calling the API directly.
+ * Where the API runs on Node (local development, the end-to-end tests),
+ * API calls go out through next.config.ts's rewrites. The visitor's address
+ * from X-Forwarded-For is passed on with a secret the API checks, so nobody
+ * can claim an address by calling the API directly.
  */
 function toApi(request: NextRequest): NextResponse {
   const headers = new Headers(request.headers);
@@ -33,6 +33,10 @@ function toApi(request: NextRequest): NextResponse {
 }
 
 /**
+ * Middleware, on the edge runtime: Next.js 16 calls it deprecated in favour
+ * of proxy.ts, but proxy.ts runs only on Node.js, which OpenNext can't yet
+ * run on Cloudflare Workers.
+ *
  * Sends signed-out visitors of dashboard pages to sign-in before any page
  * code loads, so they never see a flash of an empty dashboard.
  *
@@ -43,7 +47,7 @@ function toApi(request: NextRequest): NextResponse {
  *
  * Refer-a-friend pages need no session; they get framing rules instead.
  */
-export function proxy(request: NextRequest) {
+export function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   if (NEEDS_IP.some((prefix) => pathname.startsWith(prefix))) {
     return toApi(request);

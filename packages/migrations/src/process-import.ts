@@ -7,7 +7,7 @@ import {
   programs,
   type Transaction,
 } from "@dop/db";
-import { jobs, type PgBoss, transactionDb } from "@dop/queue";
+import { type JobQueue, jobs, transactionDb } from "@dop/queue";
 import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
 import { MigrationConflict } from "./records.ts";
@@ -17,13 +17,13 @@ import { previewBatch } from "./worker-preview.ts";
 type BatchInput = z.infer<typeof jobs.migrationImport.payload>;
 type Context = {
   tx: Transaction;
-  boss: PgBoss;
+  boss: JobQueue;
   item: MigrationImport;
   input: BatchInput;
   signal: AbortSignal;
 };
 export function processImport(
-  deps: { db: Database; boss: PgBoss },
+  deps: { db: Database; boss: JobQueue },
   input: BatchInput,
   signal: AbortSignal,
 ) {

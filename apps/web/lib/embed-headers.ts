@@ -1,10 +1,32 @@
 import { createApiClient } from "@dop/api-client";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextResponse } from "next/server";
 
-/** Server-side, like next.config.ts's rewrites: straight to the API. */
-const api = createApiClient({
-  baseUrl: process.env.API_INTERNAL_URL ?? "http://localhost:3001",
-});
+/** The API Worker's service binding, on Cloudflare only. */
+function apiBinding() {
+  try {
+    return getCloudflareContext().env.API;
+  } catch {
+    // Not on Cloudflare: there's no context to read.
+    return undefined;
+  }
+}
+
+/**
+ * Server-side calls to the API: through the service binding on Cloudflare,
+ * else straight to its address, like next.config.ts's rewrites.
+ */
+function apiClient() {
+  const binding = apiBinding();
+  return binding
+    ? createApiClient({
+        baseUrl: "https://api.internal",
+        fetch: (request) => binding.fetch(request),
+      })
+    : createApiClient({
+        baseUrl: process.env.API_INTERNAL_URL ?? "http://localhost:3001",
+      });
+}
 
 /** Websites change rarely; don't ask the API on every page load. */
 const CACHE_MS = 60_000;
@@ -53,7 +75,7 @@ async function framingOrigins(slug: string): Promise<string[]> {
   const cached = cache.get(slug);
   if (cached && cached.until > Date.now()) return cached.origins;
   try {
-    const { data } = await api.GET("/v1/programs/{slug}", {
+    const { data } = await apiClient().GET("/v1/programs/{slug}", {
       params: { path: { slug } },
     });
     const origins = data ? siteOrigins(data.websiteUrl) : [];

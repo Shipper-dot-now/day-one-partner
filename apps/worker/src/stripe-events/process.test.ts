@@ -2,7 +2,7 @@ import { createIpHasher } from "@dop/core";
 import { createDb, providerEvents, stripeConnections } from "@dop/db";
 import { resetDatabase, seedWorkspace } from "@dop/db/testing";
 import { createLogger } from "@dop/logger";
-import type { PgBoss } from "@dop/queue";
+import type { JobQueue } from "@dop/queue";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
 import type { EventHandler } from "./handlers.ts";
@@ -167,7 +167,7 @@ describe("processStripeEvent", () => {
         sent.push({ name, data });
         return Promise.resolve("job");
       },
-    } as unknown as PgBoss;
+    } as unknown as JobQueue;
     const outcome = await processStripeEvent(
       {
         db,
