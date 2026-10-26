@@ -53,8 +53,7 @@ export function SwitchReceipt({
             <div>
               <dt>Imported</dt>
               <dd>
-                {(connector.counts.importedPromoters ?? 0).toLocaleString()}{" "}
-                affiliates ·{" "}
+                {affiliateCount(connector.counts)} affiliates ·{" "}
                 {connector.counts.importedCustomers.toLocaleString()} referrals
               </dd>
             </div>
@@ -85,4 +84,12 @@ export function SwitchReceipt({
       </a>
     </div>
   );
+}
+
+/** "999 of 1,000" while some affiliates are still held back for review. */
+function affiliateCount(counts: Connector["counts"]) {
+  const imported = counts.importedPromoters ?? 0;
+  return imported < counts.promoters
+    ? `${imported.toLocaleString()} of ${counts.promoters.toLocaleString()}`
+    : imported.toLocaleString();
 }

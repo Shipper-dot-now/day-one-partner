@@ -1,4 +1,5 @@
-import { affiliates, programs } from "@dop/db";
+import { slugify } from "@dop/core";
+import { affiliates, organization, programs } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
@@ -51,12 +52,27 @@ it("copies a FirstPromoter first-sale step as an initial rate and creates the pr
       }),
     }),
   ]);
+  // A readable slug someone already took gets a number instead.
+  const [workspace] = await t.deps.db
+    .select({ name: organization.name })
+    .from(organization)
+    .where(eq(organization.id, ctx.workspaceId));
+  const slug = slugify(`${workspace?.name} Gold Affiliates`, 40);
+  await t.deps.db.insert(programs).values({
+    workspaceId: ctx.workspaceId,
+    name: "Taken",
+    slug,
+    websiteUrl: "https://example.com",
+    commissionType: "percentage",
+    commissionBasisPoints: 1000,
+  });
   // Live counters change between the summary and the switch; terms don't.
   await switchNow(ctx);
   await driveConnector(t, ctx.id, firstpromoterSource({ stats: 128 }));
   const [program] = await imported();
   expect(program).toMatchObject({
     name: "Gold Affiliates",
+    slug: `${slug}-2`,
     commissionType: "percentage",
     commissionBasisPoints: 3000,
     commissionInitialBasisPoints: 5000,

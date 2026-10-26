@@ -11,6 +11,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { MigrationConflict } from "../records.ts";
 import { destinationFingerprint } from "./destination.ts";
+import { insertImportedProgram } from "./program-slug.ts";
 import { requireSupportedProgram } from "./program-support.ts";
 import { canonicalFingerprint, stableRecord } from "./stable-terms.ts";
 
@@ -152,17 +153,12 @@ async function createDestination(
     throw new MigrationConflict(
       "Source program website must use HTTP or HTTPS.",
     );
-  const [program] = await tx
-    .insert(programs)
-    .values({
-      workspaceId: item.workspaceId,
-      name: row.data.name,
-      slug: `import-${crypto.randomUUID()}`,
-      websiteUrl: site,
-      approval: "manual",
-      ...columns(row.data.rule),
-    })
-    .returning({ id: programs.id });
-  if (!program) throw new Error("Imported program was not created");
+  const program = await insertImportedProgram(tx, {
+    workspaceId: item.workspaceId,
+    name: row.data.name,
+    websiteUrl: site,
+    approval: "manual",
+    ...columns(row.data.rule),
+  });
   return program.id;
 }
