@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
@@ -6,11 +5,6 @@ import { z } from "zod";
 import type { AppDeps, AppEnv } from "../context.ts";
 import { recordClick } from "../tracking/record-click.ts";
 import { originHost, recordSighting } from "../tracking/record-sighting.ts";
-
-const TRACKER_SOURCE = readFileSync(
-  new URL("../tracking/tracker.js", import.meta.url),
-  "utf8",
-);
 
 const ClickRequest = z.object({
   key: z.string().min(1).max(100),
@@ -52,15 +46,19 @@ function parseBody<T extends z.ZodType>(
  * companies' own websites, so they're open to every origin and never use
  * cookies or sessions.
  */
-export function trackingRoutes({ db, hashIp }: AppDeps) {
+export function trackingRoutes({ db, hashIp, trackerSource }: AppDeps) {
   return new Hono<AppEnv>()
     .get("/t.js", (c) =>
-      c.body(TRACKER_SOURCE, 200, {
-        "Content-Type": "application/javascript; charset=utf-8",
-        // Short browser cache, longer CDN cache: fixes still roll out quickly.
-        "Cache-Control": "public, max-age=300, s-maxage=3600",
-        "Access-Control-Allow-Origin": "*",
-      }),
+      trackerSource === null
+        ? c.notFound()
+        : c.body(trackerSource, 200, {
+            "Content-Type": "application/javascript; charset=utf-8",
+            // Short browser cache, longer CDN cache: fixes still roll out
+            // quickly. On Cloudflare, apps/web/scripts/tracker-asset.ts
+            // serves it with the same headers.
+            "Cache-Control": "public, max-age=300, s-maxage=3600",
+            "Access-Control-Allow-Origin": "*",
+          }),
     )
     .use("/v1/track/*", cors({ origin: "*" }))
     .use("/v1/track/*", bodyLimit({ maxSize: MAX_BODY_BYTES }))

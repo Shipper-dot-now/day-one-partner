@@ -1,22 +1,22 @@
 name: Preview
 
-# One isolated backend per PR, removed when the PR closes:
-#   Neon branch preview/pr-<n>   copy-on-write fork of the staging database
-#   Railway environment pr-<n>   api + worker cloned from staging, at the PR's commit
-# The frontend preview comes from Vercel's Git integration.
+# One isolated copy of the app per pull request, removed when it closes:
+#   Neon branch  preview/pr-<n>  a copy-on-write fork of the staging database
+#   Alchemy stage pr-<n>         its own Workers, queue, KV and Hyperdrive,
+#                                at dop-web-pr-<n>.<subdomain>, behind Access
+# Every push migrates the branch first, so a broken migration fails here,
+# before anything deploys. How it all fits: docs/deploying.md.
 #
-# Inert until configured (docs/previews.md). Repository variables:
-# NEON_PROJECT_ID, RAILWAY_PROJECT_ID, RAILWAY_API_SERVICE_ID,
-# RAILWAY_WORKER_SERVICE_ID. Secrets: NEON_API_KEY, RAILWAY_API_TOKEN.
+# Inert until configured. Repository: variables CLOUDFLARE_ACCOUNT_ID and
+# NEON_PROJECT_ID; secrets CLOUDFLARE_API_TOKEN, NEON_API_KEY, and
+# ENV_PREVIEW (tooling/deploy/.env.preview.example's contents, without
+# DATABASE_URL_DIRECT: each preview gets its own branch's).
 
 on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
-    # Frontend- and docs-only PRs need no backend. Filters see the PR's whole
-    # file list, so deploy and teardown always make the same decision.
     paths-ignore:
       - "**/*.md"
-      - apps/web/**
 
 # A newer push supersedes an in-flight deploy; a teardown never cancels and
 # queues behind whatever is running for the same PR.
@@ -29,7 +29,10 @@ permissions:
   pull-requests: write
 
 env:
+  STAGE: pr-${{ github.event.pull_request.number }}
   PR_NUMBER: ${{ github.event.pull_request.number }}
+  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
 
 jobs:
   deploy:
@@ -38,7 +41,7 @@ jobs:
     # running with this repository's deploy secrets. Never drop it.
     if: >-
       github.event.action != 'closed' &&
-      vars.RAILWAY_PROJECT_ID != '' &&
+      vars.CLOUDFLARE_ACCOUNT_ID != '' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -69,50 +72,44 @@ jobs:
         with:
           project_id: ${{ vars.NEON_PROJECT_ID }}
           api_key: ${{ secrets.NEON_API_KEY }}
-          branch_name: preview/pr-${{ github.event.pull_request.number }}
+          branch_name: preview/${{ env.STAGE }}
           parent_branch: staging
 
-      - name: Mask the branch password
+      - name: Write the env file
         env:
+          ENV_PREVIEW: ${{ secrets.ENV_PREVIEW }}
           PASSWORD: ${{ steps.neon.outputs.password }}
-        run: echo "::add-mask::$PASSWORD"
-
-      # The migration gate: a migration that breaks against staging-shaped
-      # data fails here, before anything deploys.
-      - name: Migrate the branch
-        run: pnpm db:migrate:deploy
-        env:
           DATABASE_URL: ${{ steps.neon.outputs.db_url }}
+        run: |
+          echo "::add-mask::$PASSWORD"
+          {
+            printf '%s\n' "$ENV_PREVIEW"
+            printf 'DATABASE_URL_DIRECT=%s\n' "$DATABASE_URL"
+          } > tooling/deploy/.env.preview
 
-      - name: Deploy api and worker to Railway
-        id: railway
-        run: node tooling/preview/src/cli.ts deploy
-        env:
-          RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
-          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
-          RAILWAY_API_SERVICE_ID: ${{ vars.RAILWAY_API_SERVICE_ID }}
-          RAILWAY_WORKER_SERVICE_ID: ${{ vars.RAILWAY_WORKER_SERVICE_ID }}
-          COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
-          POOLED_DATABASE_URL: ${{ steps.neon.outputs.db_url_pooled }}
-          DIRECT_DATABASE_URL: ${{ steps.neon.outputs.db_url }}
+      # Migrations (the gate), the Cloudflare builds, then the stage.
+      - name: Deploy
+        run: pnpm deploy:preview "$STAGE"
+
+      - name: Check it's behind the Access login
+        id: url
+        run: |
+          subdomain=$(grep '^WORKERS_SUBDOMAIN=' tooling/deploy/.env.preview | cut -d= -f2-)
+          url="https://dop-web-$STAGE.$subdomain"
+          node tooling/deploy/src/check-access.ts "$url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
 
       - name: Comment the preview URL
         env:
           GH_TOKEN: ${{ github.token }}
-          API_URL: ${{ steps.railway.outputs.api_url }}
+          URL: ${{ steps.url.outputs.url }}
           SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
             --edit-last --create-if-none --body "$(cat <<EOF
-          **Preview ready** for \`${SHA:0:7}\`
+          **Preview ready** for \`${SHA:0:7}\`: $URL
 
-          | | |
-          |---|---|
-          | API | $API_URL ([OpenAPI spec]($API_URL/openapi.json)) |
-          | Database | Neon branch \`preview/pr-$PR_NUMBER\` (forked from staging) |
-          | Railway | environment \`pr-$PR_NUMBER\` |
-
-          _Rebuilt on every push. Removed when this PR closes._
+          Its own Workers on Neon branch \`preview/$STAGE\` (a copy of staging), behind the team's Access login. Rebuilt on every push; removed when this PR closes.
           EOF
           )"
 
@@ -120,12 +117,12 @@ jobs:
     name: Tear down preview
     if: >-
       github.event.action == 'closed' &&
-      vars.RAILWAY_PROJECT_ID != '' &&
+      vars.CLOUDFLARE_ACCOUNT_ID != '' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
-      # Teardown runs the default branch's tooling, not the closed PR's code.
+      # Teardown runs the default branch's code, not the closed PR's.
       - name: Checkout
         uses: actions/checkout@v7
         with:
@@ -144,13 +141,38 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Delete the Railway environment and Neon branch
-        run: node tooling/preview/src/cli.ts teardown
+      # Destroy reads the stage's settings, the branch's address included.
+      - name: Find the Neon branch
+        id: neon
+        uses: neondatabase/create-branch-action@v6
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          api_key: ${{ secrets.NEON_API_KEY }}
+          branch_name: preview/${{ env.STAGE }}
+          parent_branch: staging
+
+      - name: Write the env file
         env:
-          RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
-          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
-          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          ENV_PREVIEW: ${{ secrets.ENV_PREVIEW }}
+          PASSWORD: ${{ steps.neon.outputs.password }}
+          DATABASE_URL: ${{ steps.neon.outputs.db_url }}
+        run: |
+          echo "::add-mask::$PASSWORD"
+          {
+            printf '%s\n' "$ENV_PREVIEW"
+            printf 'DATABASE_URL_DIRECT=%s\n' "$DATABASE_URL"
+          } > tooling/deploy/.env.preview
+
+      - name: Destroy the stage
+        run: pnpm destroy:preview "$STAGE"
+
+      # After the stage, so nothing is left pointing at a missing database.
+      - name: Delete the Neon branch
+        uses: neondatabase/delete-branch-action@v3
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          api_key: ${{ secrets.NEON_API_KEY }}
+          branch: preview/${{ env.STAGE }}
 
       - name: Comment the teardown
         env:
@@ -158,4 +180,4 @@ jobs:
         run: |
           gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
             --edit-last --create-if-none \
-            --body "**Preview removed** (Railway environment and Neon branch deleted). Reopen the PR to rebuild it."
+            --body "**Preview removed** (stage and Neon branch deleted). Reopen the PR to rebuild it."

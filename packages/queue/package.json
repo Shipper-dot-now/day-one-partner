@@ -6,12 +6,18 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
+    "@dop/core": "workspace:*",
+    "@dop/db": "workspace:*",
     "@dop/email": "workspace:*",
+    "@dop/logger": "workspace:*",
     "drizzle-orm": "^0.45.4",
-    "pg-boss": "^12.37.1",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "vitest": "^5.0.4"
   }
 }

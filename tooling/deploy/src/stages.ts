@@ -1,0 +1,55 @@
+import { fileURLToPath } from "node:url";
+import * as Config from "effect/Config";
+import * as Effect from "effect/Effect";
+
+/**
+ * The stage that owns the live resources: unsuffixed names, the custom
+ * domain, and retained on destroy. Every other stage (`staging`, `pr-<n>`)
+ * gets its own suffixed copy of everything.
+ */
+export const PRODUCTION = "production";
+
+export const isProduction = (stage: string) => stage === PRODUCTION;
+
+/**
+ * A resource's name in a stage. Worker, queue, KV and Hyperdrive names are
+ * account-wide, so the suffix is what keeps stages from sharing one.
+ */
+export const nameFor = (base: string, stage: string) =>
+  isProduction(stage) ? base : `${base}-${stage}`;
+
+/**
+ * Every non-production dashboard's hostname, and nothing else: the one
+ * Cloudflare Access gate (access.run.ts) covers them all. Production's
+ * dashboard serves only its custom domain, so it never matches.
+ */
+export const previewHostnames = (subdomain: string) => `dop-web-*.${subdomain}`;
+
+/** The account's workers.dev subdomain, e.g. `dayonepartner.workers.dev`. */
+export const workersSubdomain = Effect.gen(function* () {
+  const subdomain = (yield* Config.String("WORKERS_SUBDOMAIN")).trim();
+  if (!subdomain.endsWith(".workers.dev")) {
+    return yield* Effect.die(
+      new Error(
+        "Set WORKERS_SUBDOMAIN to the account's workers.dev subdomain (Workers & Pages → your subdomain), e.g. dayonepartner.workers.dev",
+      ),
+    );
+  }
+  return subdomain;
+});
+
+/**
+ * The dashboard's address in a stage, which is also the public address of
+ * the whole app: the API's paths are served on it too.
+ */
+export const dashboardUrl = (stage: string) =>
+  Effect.gen(function* () {
+    if (isProduction(stage)) {
+      return `https://${yield* Config.String("APP_DOMAIN")}`;
+    }
+    return `https://${nameFor("dop-web", stage)}.${yield* workersSubdomain}`;
+  });
+
+/** A path in the repository, from this package. */
+export const repoPath = (path: string) =>
+  fileURLToPath(new URL(`../../../${path}`, import.meta.url));

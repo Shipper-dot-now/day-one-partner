@@ -1,6 +1,6 @@
 import { resetDatabase } from "@dop/db/testing";
 import type { Email } from "@dop/email";
-import { declareQueues, enqueueEmail, jobs } from "@dop/queue";
+import { enqueueEmail, jobs } from "@dop/queue";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import {
   createTestApp,
@@ -91,7 +91,9 @@ it("does not queue verification for disabled email changes", async () => {
 
 it("returns failure when durable email enqueue fails", async () => {
   await signUp(t.app, "queue-failure@example.test");
-  await t.deps.boss.deleteQueue(jobs.email.name);
+  const outage = vi
+    .spyOn(t.deps.boss, "send")
+    .mockRejectedValue(new Error("queue unavailable"));
   try {
     const response = await post("request-password-reset", {
       email: "queue-failure@example.test",
@@ -100,7 +102,7 @@ it("returns failure when durable email enqueue fails", async () => {
     expect(response.status).toBe(503);
     expect(await response.text()).not.toContain("reset-password:");
   } finally {
-    await declareQueues(t.deps.boss);
+    outage.mockRestore();
   }
 });
 
@@ -125,7 +127,9 @@ it("rejects a null enqueue result instead of reporting success", async () => {
 
 it("fails sign-up and verification resend if their email cannot be queued", async () => {
   await signUp(t.app, "verify-failure@example.test");
-  await t.deps.boss.deleteQueue(jobs.email.name);
+  const outage = vi
+    .spyOn(t.deps.boss, "send")
+    .mockRejectedValue(new Error("queue unavailable"));
   try {
     const signup = await post("sign-up/email", {
       name: "Ada",
@@ -140,14 +144,16 @@ it("fails sign-up and verification resend if their email cannot be queued", asyn
     expect(resend.status).toBe(503);
     expect(await resend.text()).not.toContain("token");
   } finally {
-    await declareQueues(t.deps.boss);
+    outage.mockRestore();
   }
 });
 
 it("fails invitation requests if their email cannot be queued", async () => {
   const cookie = await signUp(t.app, "invite-failure@example.test");
   const workspaceId = await createWorkspace(t.app, cookie, "failure-workspace");
-  await t.deps.boss.deleteQueue(jobs.email.name);
+  const outage = vi
+    .spyOn(t.deps.boss, "send")
+    .mockRejectedValue(new Error("queue unavailable"));
   try {
     const response = await post(
       "organization/invite-member",
@@ -161,6 +167,6 @@ it("fails invitation requests if their email cannot be queued", async () => {
     expect(response.status).toBe(503);
     expect(await response.text()).not.toContain("invitations/");
   } finally {
-    await declareQueues(t.deps.boss);
+    outage.mockRestore();
   }
 });

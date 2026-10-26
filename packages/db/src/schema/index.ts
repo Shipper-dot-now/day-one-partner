@@ -5,6 +5,7 @@ import * as billing from "./billing.ts";
 import * as commissions from "./commissions.ts";
 import * as embed from "./embed.ts";
 import * as events from "./events.ts";
+import * as jobs from "./jobs.ts";
 import {
   migrationImportKeys,
   migrationImportRows,
@@ -16,9 +17,11 @@ import {
   migrationUploads,
 } from "./migration-uploads.ts";
 import * as migrations from "./migrations.ts";
+import { moneyLocks } from "./money-locks.ts";
 import * as payouts from "./payouts.ts";
 import * as promo from "./promo.ts";
 import * as promotionCodes from "./promotion-codes.ts";
+import { rateLimits } from "./rate-limits.ts";
 import * as stripe from "./stripe.ts";
 import * as tracking from "./tracking.ts";
 
@@ -31,7 +34,10 @@ export const schema = {
   ...commissions,
   ...embed,
   ...events,
+  queueJobs: jobs.queueJobs,
+  queueScheduleRuns: jobs.queueScheduleRuns,
   ...migrations,
+  moneyLocks,
   migrationUploads,
   migrationUploadChunks,
   migrationUploadRows,
@@ -41,6 +47,7 @@ export const schema = {
   ...payouts,
   ...promo,
   ...promotionCodes,
+  rateLimits,
   ...stripe,
   ...tracking,
 };

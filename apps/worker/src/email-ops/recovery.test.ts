@@ -1,21 +1,21 @@
+import { createDb, queueJobs } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import type { Email } from "@dop/email";
 import { createLogger } from "@dop/logger";
-import { createBoss, declareQueues, jobs, type PgBoss } from "@dop/queue";
 import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  expect,
-  inject,
-  it,
-  vi,
-} from "vitest";
+  createJobQueue,
+  createJobRunner,
+  definitionOf,
+  jobs,
+} from "@dop/queue";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeEach, expect, inject, it, vi } from "vitest";
 import { registerEmailJob } from "../email.ts";
 import { runEmailCommand } from "./recovery.ts";
 
 const url = inject("databaseUrl");
-let boss: PgBoss;
+const { db, close } = createDb(url, { maxConnections: 4 });
+const boss = createJobQueue(db);
 const deadline = () => new Date(Date.now() + 3600_000).toISOString();
 function message(expiresAt = deadline()): Email {
   return {
@@ -28,26 +28,40 @@ function message(expiresAt = deadline()): Email {
     },
   };
 }
-beforeAll(async () => {
-  boss = createBoss(url, "producer");
-  await boss.start();
-  await declareQueues(boss);
-});
 beforeEach(() => resetDatabase(url));
-afterAll(() => boss.stop({ graceful: false, close: true }));
+afterAll(() => close());
 
+/** An email job as stored, written directly so any payload can be tested. */
 async function stored(data: object) {
-  const id = await boss.send(jobs.email.name, data, {
-    retryLimit: 0,
-    retentionSeconds: 3600,
-  });
-  if (!id) throw new Error("Missing test job");
-  return id;
+  const { settings } = definitionOf(jobs.email.name);
+  const [row] = await db
+    .insert(queueJobs)
+    .values({
+      name: jobs.email.name,
+      data,
+      keepUntil: new Date(Date.now() + 3600_000),
+      retryLimit: settings.retryLimit,
+      retryDelay: settings.retryDelay,
+      retryBackoff: settings.retryBackoff,
+      expireSeconds: settings.expireSeconds,
+      deleteAfterSeconds: settings.deleteAfterSeconds,
+    })
+    .returning({ id: queueJobs.id });
+  if (!row) throw new Error("Missing test job");
+  return row.id;
 }
+const setState = (id: string, state: "active" | "completed" | "failed") =>
+  db
+    .update(queueJobs)
+    .set({
+      state,
+      completedAt: state === "active" ? null : new Date(),
+      lastError: state === "failed" ? "private provider failure" : null,
+    })
+    .where(eq(queueJobs.id, id));
 async function failed(data: object) {
   const id = await stored(data);
-  await boss.fetch(jobs.email.name);
-  await boss.fail(jobs.email.name, id, { message: "private provider failure" });
+  await setState(id, "failed");
   return id;
 }
 async function job(id: string) {
@@ -91,21 +105,24 @@ it("lists malformed payloads without exposing any supplied fields", async () => 
     runEmailCommand(boss, { kind: "retry", jobId: id }),
   ).rejects.toThrow("payload is invalid");
 });
-it("retries one failed job without changing its payload or retention", async () => {
+it("retries one failed job, once, without changing its payload or deadline", async () => {
   const email = message();
   const id = await failed(email);
   const before = await job(id);
   await runEmailCommand(boss, { kind: "retry", jobId: id });
   const after = await job(id);
-  expect(after.state).toBe("retry");
+  expect(after.state).toBe("created");
   expect(after.data).toEqual(email);
   expect(after.keepUntil).toEqual(before.keepUntil);
-  expect(after.retryLimit).toBe(before.retryLimit + 1);
   await expect(
     runEmailCommand(boss, { kind: "retry", jobId: id }),
   ).rejects.toThrow("Only failed");
   const send = vi.fn().mockResolvedValue(undefined);
-  await registerEmailJob(boss, {
+  const runner = createJobRunner({
+    db,
+    logger: createLogger("test", "silent"),
+  });
+  registerEmailJob(runner, {
     logger: createLogger("test", "silent"),
     emailTransport: { send },
   });
@@ -115,7 +132,7 @@ it("retries one failed job without changing its payload or retention", async () 
       .toBe("completed");
     expect(send).toHaveBeenCalledTimes(1);
   } finally {
-    await boss.offWork(jobs.email.name);
+    await runner.stop();
   }
 });
 it.each([-1, 20_000])(
@@ -138,17 +155,17 @@ it("rejects missing, queued, active and completed jobs", async () => {
   await expect(
     runEmailCommand(boss, { kind: "retry", jobId: id }),
   ).rejects.toThrow("Only failed");
-  await boss.fetch(jobs.email.name);
+  await setState(id, "active");
   await expect(
     runEmailCommand(boss, { kind: "retry", jobId: id }),
   ).rejects.toThrow("Only failed");
-  await boss.complete(jobs.email.name, id);
+  await setState(id, "completed");
   await expect(
     runEmailCommand(boss, { kind: "retry", jobId: id }),
   ).rejects.toThrow("Only failed");
 });
 
-it("refuses retry after queue retention even when payload deadline is later", async () => {
+it("refuses retry after the job's deadline even when the payload's is later", async () => {
   const id = await failed(
     message(new Date(Date.now() + 24 * 3600_000).toISOString()),
   );
@@ -157,7 +174,7 @@ it("refuses retry after queue retention even when payload deadline is later", as
     runEmailCommand(
       boss,
       { kind: "retry", jobId: id },
-      new Date(storedJob.keepUntil.getTime() + 1),
+      new Date((storedJob.keepUntil?.getTime() ?? 0) + 1),
     ),
   ).rejects.toThrow("deadline");
   expect((await job(id)).state).toBe("failed");
@@ -175,16 +192,17 @@ it("concurrent retry requests grant only one extra attempt", async () => {
   expect(results.filter((result) => result.status === "rejected")).toHaveLength(
     1,
   );
-  expect((await job(id)).retryLimit).toBe(1);
+  expect((await job(id)).state).toBe("created");
 });
 
 it("reports failure when cleanup removes the job before retry", async () => {
   const id = await failed(message());
+  const realRetry = boss.retry;
   const retry = vi
     .spyOn(boss, "retry")
     .mockImplementationOnce(async (name, target) => {
-      await boss.deleteJob(name, id);
-      return boss.retry(name, target);
+      await db.delete(queueJobs).where(eq(queueJobs.id, id));
+      return await realRetry(name, target);
     });
   try {
     await expect(

@@ -29,6 +29,13 @@ export { isReady, type Payable, payables } from "./payables.ts";
 export { createDatabaseProbe } from "./probe.ts";
 export { commissionColumns, commissionRuleOf } from "./program-rule.ts";
 export {
+  databaseRateLimiter,
+  pruneRateLimits,
+  type RateLimiter,
+  type RateLimitRule,
+} from "./rate-limits.ts";
+export { createRequestDatabase } from "./request-database.ts";
+export {
   type Affiliate,
   affiliates,
   type Program,
@@ -72,6 +79,11 @@ export {
 export { type ProviderEvent, providerEvents } from "./schema/events.ts";
 export { authTables, schema } from "./schema/index.ts";
 export {
+  type QueueJob,
+  queueJobs,
+  queueScheduleRuns,
+} from "./schema/jobs.ts";
+export {
   type MigrationImport,
   type MigrationImportRow,
   migrationImportKeys,
@@ -100,6 +112,7 @@ export {
   type PromotionCodeAssignment,
   promotionCodeAssignments,
 } from "./schema/promotion-codes.ts";
+export { rateLimits } from "./schema/rate-limits.ts";
 export { type StripeConnection, stripeConnections } from "./schema/stripe.ts";
 export {
   type Click,

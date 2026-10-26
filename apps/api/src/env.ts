@@ -17,8 +17,6 @@ const envSchema = z
       .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
       .default("info"),
     DATABASE_URL: z.url(),
-    /** Unpooled endpoint for pg-boss's schema setup; defaults to DATABASE_URL. */
-    DATABASE_URL_DIRECT: z.url().optional(),
 
     /**
      * The dashboard's origin. Browsers reach this API through it, so it is the
@@ -65,6 +63,11 @@ const envSchema = z
      * visitor's IP: rate limits and click tracking trust that IP only with
      * this secret. Required in production.
      */
+    /**
+     * Where visitors' IPs come from: the dashboard's proxy where the API runs
+     * on Node, or Cloudflare itself (cloudflare.ts sets this).
+     */
+    CLIENT_IP_SOURCE: z.enum(["proxy", "cloudflare"]).default("proxy"),
     PROXY_SECRET: z.preprocess(
       (value) => (value === "" ? undefined : value),
       z.string().min(32, "Use 32+ random characters").optional(),
@@ -85,11 +88,17 @@ const envSchema = z
       .pipe(z.array(z.email("STAFF_EMAILS lists email addresses")))
       .transform((emails) => new Set(emails)),
   })
-  .refine((env) => env.NODE_ENV !== "production" || env.PROXY_SECRET, {
-    message:
-      "Set PROXY_SECRET (the same value as the dashboard's) in production, or sign-in rate limits can't tell visitors apart",
-    path: ["PROXY_SECRET"],
-  })
+  .refine(
+    (env) =>
+      env.NODE_ENV !== "production" ||
+      env.CLIENT_IP_SOURCE === "cloudflare" ||
+      env.PROXY_SECRET,
+    {
+      message:
+        "Set PROXY_SECRET (the same value as the dashboard's) in production, or sign-in rate limits can't tell visitors apart",
+      path: ["PROXY_SECRET"],
+    },
+  )
   .refine((env) => !env.BILLING_PRICE_ID || env.BILLING_WEBHOOK_SECRET, {
     message: "Set BILLING_WEBHOOK_SECRET when billing is on",
     path: ["BILLING_WEBHOOK_SECRET"],

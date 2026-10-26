@@ -1,7 +1,7 @@
 import { affiliates, ledgerEntries } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { UploadStatus } from "@dop/migrations/background";
-import { createBoss, declareQueues, type PgBoss } from "@dop/queue";
+import { createJobRunner, type JobRunner } from "@dop/queue";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { registerMigrationJobs } from "../../../worker/src/migrations/jobs.ts";
 import {
@@ -16,21 +16,20 @@ import { createTestApp, type TestApp } from "../test/harness.ts";
 import { asUser } from "../test/programs.ts";
 
 let t: TestApp;
-let worker: PgBoss;
+let worker: JobRunner;
 beforeAll(async () => {
   t = await createTestApp();
   await resetDatabase(t.databaseUrl);
-  worker = createBoss(t.databaseUrl, "worker");
-  await worker.start();
-  await declareQueues(worker);
-  await registerMigrationJobs(worker, {
+  worker = createJobRunner({ db: t.deps.db, logger: t.deps.logger });
+  registerMigrationJobs(worker, {
     db: t.deps.db,
-    boss: worker,
+    boss: t.deps.boss,
     logger: t.deps.logger,
   });
+  worker.start();
 });
 afterAll(async () => {
-  await worker.stop({ graceful: true, timeout: 10_000, close: true });
+  await worker.stop(10_000);
   await t.close();
 });
 beforeEach(() => resetDatabase(t.databaseUrl));

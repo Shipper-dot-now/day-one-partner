@@ -1,9 +1,9 @@
 import { invitation } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import type { Email } from "@dop/email";
-import { declareQueues, jobs } from "@dop/queue";
+import { jobs } from "@dop/queue";
 import { and, eq } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import {
   createTestApp,
   signUp,
@@ -125,15 +125,21 @@ it.each(["member", "outsider"] as const)(
 it("reports queue failure and allows a later resend to succeed", async () => {
   const f = await createWorkspaceFixture(t);
   expect((await invite(f.owner, f.workspaceId)).status).toBe(200);
-  await t.deps.boss.deleteQueue(jobs.email.name);
+  const toInvitee = async () =>
+    (await t.deps.boss.findJobs<Email>(jobs.email.name)).filter(
+      (job) => job.data.to === "invitee@example.test",
+    );
+  const before = (await toInvitee()).length;
+  const outage = vi
+    .spyOn(t.deps.boss, "send")
+    .mockRejectedValue(new Error("queue unavailable"));
   try {
     expect((await invite(f.owner, f.workspaceId, true)).status).toBe(503);
   } finally {
-    await declareQueues(t.deps.boss);
+    outage.mockRestore();
   }
+  // The failed resend queued nothing; the later one queues its email.
+  expect(await toInvitee()).toHaveLength(before);
   expect((await invite(f.owner, f.workspaceId, true)).status).toBe(200);
-  const queued = await t.deps.boss.findJobs<Email>(jobs.email.name);
-  expect(
-    queued.filter((job) => job.data.to === "invitee@example.test"),
-  ).toHaveLength(1);
+  expect(await toInvitee()).toHaveLength(before + 1);
 });

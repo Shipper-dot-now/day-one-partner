@@ -6,10 +6,10 @@ import {
   type Payout,
   user,
 } from "@dop/db";
-import { enqueueEmail, type PgBoss, transactionDb } from "@dop/queue";
+import { enqueueEmail, type JobQueue, transactionDb } from "@dop/queue";
 import { eq, inArray } from "drizzle-orm";
 
-export type PayoutEmailDeps = { boss: PgBoss; webUrl: string };
+export type PayoutEmailDeps = { boss: JobQueue; webUrl: string };
 
 const NOTIFICATION_TTL_MS = 3 * 24 * 3600_000;
 const methodNames = { paypal: "PayPal", wise: "Wise" } as const;

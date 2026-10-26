@@ -1,15 +1,15 @@
-import { createDb, providerEvents } from "@dop/db";
+import { createDb, providerEvents, queueJobs } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { createEnchargeTransport, type Email } from "@dop/email";
 import { createLogger } from "@dop/logger";
 import {
-  createBoss,
-  declareQueues,
+  createJobQueue,
+  createJobRunner,
   enqueueEmail,
   jobs,
-  type PgBoss,
   transactionDb,
 } from "@dop/queue";
+import { eq, sql } from "drizzle-orm";
 import {
   afterAll,
   beforeAll,
@@ -27,13 +27,11 @@ const logger = createLogger("worker", "silent");
 const log = vi.spyOn(logger, "info");
 const warning = vi.spyOn(logger, "warn");
 const fetchFn = vi.fn<typeof fetch>();
-let boss: PgBoss;
+const boss = createJobQueue(db);
+const runner = createJobRunner({ db, logger });
 
-beforeAll(async () => {
-  boss = createBoss(url, "worker");
-  await boss.start();
-  await declareQueues(boss);
-  await registerEmailJob(boss, {
+beforeAll(() => {
+  registerEmailJob(runner, {
     logger,
     emailTransport: createEnchargeTransport({
       apiKey: "private-provider-key",
@@ -49,7 +47,7 @@ beforeEach(async () => {
   warning.mockClear();
 });
 afterAll(async () => {
-  await boss.stop({ graceful: false, close: true });
+  await runner.stop();
   await close();
 });
 
@@ -102,28 +100,29 @@ it("retries provider failure and stores only a sanitized error", {
       status: 503,
     }),
   );
-  const id = await boss.send(jobs.email.name, message(), {
-    retryDelay: 2,
-    retryBackoff: false,
-  });
+  const id = await boss.send(jobs.email.name, message());
   if (!id) throw new Error("Email was not persisted");
   await expect
-    .poll(async () => (await jobState(id))?.state, {
+    .poll(async () => (await jobState(id))?.retryCount, {
       timeout: 10_000,
       interval: 100,
     })
-    .toBe("retry");
+    .toBe(1);
   const failed = await jobState(id);
-  expect(JSON.stringify(failed?.output)).toContain(
-    "Encharge rejected email (HTTP 503)",
-  );
-  expect(JSON.stringify(failed?.output)).not.toMatch(
+  expect(failed?.state).toBe("created");
+  expect(failed?.lastError).toContain("Encharge rejected email (HTTP 503)");
+  expect(failed?.lastError).not.toMatch(
     /private-link-token|private-provider-key|<html/,
   );
   expect(JSON.stringify(warning.mock.calls)).toContain('"status":503');
   expect(JSON.stringify(warning.mock.calls)).not.toMatch(
     /private-link-token|private-provider-key|ada@example|<html/,
   );
+  // Skip the 30-second wait before the retry.
+  await db
+    .update(queueJobs)
+    .set({ startAfter: sql`now()` })
+    .where(eq(queueJobs.id, id));
   await expect
     .poll(async () => (await jobState(id))?.state, {
       timeout: 10_000,

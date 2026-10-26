@@ -4,9 +4,10 @@ Affiliate programs for Stripe-first SaaS — free until you're making money.
 
 ## Stack
 
-TypeScript 7 on Node 24 · pnpm + Turborepo · Hono API · pg-boss worker ·
-Drizzle + Postgres 18 · Next.js + shadcn/ui · TanStack Query and Form ·
-Zod · Biome · Vitest · Playwright
+TypeScript 7 on Node 24 · pnpm + Turborepo · Hono API · Postgres job queue ·
+Drizzle + Postgres 18 (Neon) · Next.js + shadcn/ui · TanStack Query and Form ·
+Zod · Biome · Vitest · Playwright · Cloudflare Workers, deployed with Alchemy
+(`docs/deploying.md`)
 
 ## Getting started
 
@@ -61,7 +62,7 @@ See [AGENTS.md](AGENTS.md) for architecture rules,
 [docs/payouts.md](docs/payouts.md) for paying promoters and the PayPal and Wise files,
 [docs/billing.md](docs/billing.md) for how workspaces are billed,
 [the setup skill](skills/day-one-partner-setup/SKILL.md) for AI-assisted application integration, and
-[docs/previews.md](docs/previews.md) for per-PR preview environments.
+[docs/deploying.md](docs/deploying.md) for deploying to Cloudflare: production, staging and per-PR previews.
 
 ## Install the integration skill
 

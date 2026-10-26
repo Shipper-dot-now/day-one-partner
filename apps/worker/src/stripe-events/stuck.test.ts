@@ -1,7 +1,7 @@
 import { createDb, providerEvents } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { createLogger } from "@dop/logger";
-import type { PgBoss } from "@dop/queue";
+import type { JobQueue } from "@dop/queue";
 import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { requeueStuckEvents } from "./stuck.ts";
 
@@ -14,7 +14,7 @@ const hoursAgo = (hours: number) => new Date(NOW.getTime() - hours * 3_600_000);
 beforeEach(() => resetDatabase(url));
 afterAll(() => close());
 
-/** A pg-boss that records what it was asked to queue. */
+/** A queue that records what it was asked to queue. */
 function fakeBoss() {
   const sent: { name: string; data: unknown }[] = [];
   const boss = {
@@ -22,7 +22,7 @@ function fakeBoss() {
       sent.push({ name, data });
       return Promise.resolve("job");
     },
-  } as unknown as PgBoss;
+  } as unknown as JobQueue;
   return { boss, sent };
 }
 

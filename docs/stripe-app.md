@@ -101,7 +101,7 @@ Upload it with `stripe apps upload`, then copy the install link from the app's
 
 In the same Stripe account: **Developers → Webhooks → Add destination**.
 
-- URL: `https://<api-domain>/v1/webhooks/stripe`
+- URL: `https://<app-domain>/v1/webhooks/stripe` (the API's paths are served on the app's domain)
 - **Listen to events on Connected accounts**
 - API version: **`2026-09-30.endive`**: the version the SDK pins
   (`STRIPE_API_VERSION`), so stored payloads have the shape the code expects

@@ -1,5 +1,5 @@
 import { providerEvents, type Transaction } from "@dop/db";
-import { jobs, type PgBoss, transactionDb } from "@dop/queue";
+import { type JobQueue, jobs, transactionDb } from "@dop/queue";
 import type Stripe from "stripe";
 
 /**
@@ -11,7 +11,7 @@ import type Stripe from "stripe";
 export async function recordStripeEvent(
   tx: Transaction,
   input: {
-    boss: PgBoss;
+    boss: JobQueue;
     event: Stripe.Event;
     /** The account the event belongs to: event.account on Connect events. */
     stripeAccountId: string | null;
@@ -46,7 +46,7 @@ export async function recordStripeEvent(
  */
 export async function recordBillingEvent(
   tx: Transaction,
-  input: { boss: PgBoss; event: Stripe.Event },
+  input: { boss: JobQueue; event: Stripe.Event },
 ): Promise<boolean> {
   const { event } = input;
   const [row] = await tx

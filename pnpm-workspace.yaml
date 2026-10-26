@@ -6,4 +6,6 @@ packages:
 # Dependencies allowed to run install scripts; pnpm blocks all others.
 allowBuilds:
   esbuild: true
+  # Cloudflare's runtime: checks or fetches its platform binary, like esbuild.
+  workerd: true
 

@@ -1,5 +1,5 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
-import type { Database } from "@dop/db";
+import type { Database, RateLimiter } from "@dop/db";
 import { authTables } from "@dop/db";
 import type { Mailer } from "@dop/email";
 import { betterAuth } from "better-auth";
@@ -26,6 +26,12 @@ export type AuthDeps = {
   mailer: Mailer;
   /** Enables "Continue with Google" when set. */
   google?: GoogleClient | undefined;
+  /**
+   * Where sign-in rate limits are counted, shared by every server; Better
+   * Auth's own in-memory count when unset. Better Auth turns the limits on
+   * only when NODE_ENV is production.
+   */
+  rateLimiter?: RateLimiter | undefined;
 };
 
 export type GoogleClient = { clientId: string; clientSecret: string };
@@ -43,7 +49,14 @@ export type SocialProvider = "google";
  * organization, which this codebase calls a workspace: members hold the
  * owner, admin or member role, and every tenant-owned table references it.
  */
-export function createAuth({ db, secret, webUrl, mailer, google }: AuthDeps) {
+export function createAuth({
+  db,
+  secret,
+  webUrl,
+  mailer,
+  google,
+  rateLimiter,
+}: AuthDeps) {
   return betterAuth({
     appName: "Day One Partner",
     secret,
@@ -68,6 +81,7 @@ export function createAuth({ db, secret, webUrl, mailer, google }: AuthDeps) {
       ? { google: { ...google, prompt: "select_account" } }
       : {},
     account: { encryptOAuthTokens: true },
+    ...(rateLimiter ? { rateLimit: { customStorage: rateLimiter } } : {}),
     user: { changeEmail: { enabled: false } },
     hooks: { before: validateProfileUpdate },
     advanced: {

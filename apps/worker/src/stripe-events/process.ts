@@ -6,7 +6,7 @@ import {
   stripeConnections,
 } from "@dop/db";
 import type { Logger } from "@dop/logger";
-import { type PgBoss, queueUsageRecount, transactionDb } from "@dop/queue";
+import { type JobQueue, queueUsageRecount, transactionDb } from "@dop/queue";
 import type { Stripe } from "@dop/stripe";
 import { and, eq } from "drizzle-orm";
 import { resolveEventDiscounts } from "../attribution/resolve-discounts.ts";
@@ -29,7 +29,7 @@ export async function processStripeEvent(
     hashIp: (ip: string) => string;
     stripeFor?: ((connectionId: string) => Promise<Stripe>) | undefined;
     /** Queues a usage recount for billing; without it, none is queued. */
-    boss?: PgBoss;
+    boss?: JobQueue;
   },
   eventId: string,
 ): Promise<ProcessOutcome> {

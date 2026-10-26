@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { createDb, providerEvents, stripeConnections } from "@dop/db";
 import { resetDatabase, seedWorkspace } from "@dop/db/testing";
 import { createLogger } from "@dop/logger";
-import { createBoss, declareQueues, type PgBoss } from "@dop/queue";
+import { createJobQueue } from "@dop/queue";
 import { createTokenCipher } from "@dop/stripe";
 import {
   type FakeRequest,
@@ -11,7 +11,7 @@ import {
   stripeList,
 } from "@dop/stripe/testing";
 import { asc, eq } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, inject } from "vitest";
+import { afterAll, beforeEach, inject } from "vitest";
 import { syncKeyConnection } from "../stripe-sync/sync-events.ts";
 
 const url = inject("databaseUrl");
@@ -21,16 +21,10 @@ export { db };
 
 export const cipher = createTokenCipher(randomBytes(32).toString("base64"));
 const CREATED = 1_790_000_000;
-let boss: PgBoss;
+const boss = createJobQueue(db);
 
-beforeAll(async () => {
-  boss = createBoss(url, "producer");
-  await boss.start();
-  await declareQueues(boss);
-});
 beforeEach(() => resetDatabase(url));
 afterAll(async () => {
-  await boss.stop({ graceful: false, close: true });
   await close();
 });
 

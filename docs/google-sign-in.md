@@ -41,6 +41,7 @@ for Day One Partner:
 
    Prefer one client for production and another for staging and local
    development, so a leaked development secret can't touch production.
-4. Put the client's ID and secret in Phase as `GOOGLE_CLIENT_ID` and
-   `GOOGLE_CLIENT_SECRET` for the **API** in each environment (locally, in
-   `.env.local`). Set both or neither: the API refuses to start with one.
+4. Put the client's ID and secret in each stage's env file as
+   `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (`docs/deploying.md`;
+   locally, in `.env.local` or Phase). Set both or neither: the API refuses
+   to start with one.

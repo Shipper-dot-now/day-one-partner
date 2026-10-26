@@ -5,6 +5,8 @@ on:
   push:
     branches:
       - main
+      # Deploys staging once CI passes (deploy.yml).
+      - staging
 
 # A newer push to the same branch or PR supersedes the run in flight.
 concurrency:

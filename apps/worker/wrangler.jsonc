@@ -1,0 +1,32 @@
+// The worker as a Cloudflare Worker, for bundling (`pnpm build:cloudflare`)
+// and the workerd tests. Deployed environments are defined in
+// tooling/deploy/alchemy.run.ts, which uploads the bundle built from this.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "dop-worker",
+  "main": "src/cloudflare.ts",
+  // From 2026-08-04, Node.js compatibility is on by default.
+  "compatibility_date": "2026-10-09",
+  "observability": { "enabled": true },
+  // No public address: it's driven by cron and its queue.
+  "workers_dev": false,
+  "vars": {
+    "NODE_ENV": "production",
+    "LOG_LEVEL": "info"
+  },
+  "hyperdrive": [
+    // Local runs point it at a database through
+    // CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE.
+    { "binding": "HYPERDRIVE", "id": "00000000000000000000000000000000" }
+  ],
+  "kv_namespaces": [
+    { "binding": "STATE", "id": "00000000000000000000000000000000" }
+  ],
+  "queues": {
+    "producers": [{ "binding": "JOBS", "queue": "dop-jobs" }],
+    "consumers": [
+      { "queue": "dop-jobs", "max_batch_size": 100, "max_batch_timeout": 1 }
+    ]
+  },
+  "triggers": { "crons": ["* * * * *"] }
+}

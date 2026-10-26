@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { createDb } from "@dop/db";
 import { createLogger } from "@dop/logger";
-import { createBoss, declareQueues } from "@dop/queue";
+import { createJobQueue, createJobRunner } from "@dop/queue";
 import { z } from "zod";
 import { registerMigrationJobs } from "../../apps/worker/src/migrations/jobs.ts";
 
@@ -12,12 +12,11 @@ const env = z
   })
   .parse(process.env);
 const database = createDb(env.DATABASE_URL);
-const boss = createBoss(env.DATABASE_URL, "worker");
 const logger = createLogger("migration-e2e-worker", "warn");
-boss.on("error", () => logger.error("Migration test queue error"));
-await boss.start();
-await declareQueues(boss);
-await registerMigrationJobs(boss, { db: database.db, boss, logger });
+const boss = createJobQueue(database.db);
+const runner = createJobRunner({ db: database.db, logger });
+registerMigrationJobs(runner, { db: database.db, boss, logger });
+runner.start();
 const health = createServer((_request, response) => {
   response.writeHead(200);
   response.end("ready");
@@ -26,8 +25,8 @@ health.listen(env.WORKER_PORT, "127.0.0.1");
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {
     health.close();
-    void boss
-      .stop({ graceful: true, timeout: 30_000 })
+    void runner
+      .stop(30_000)
       .then(() => database.close())
       .finally(() => process.exit(0));
   });
