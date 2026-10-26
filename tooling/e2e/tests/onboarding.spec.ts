@@ -86,8 +86,12 @@ test("someone switching tools goes straight to the import", async ({
     .selectOption("rewardful");
   await page.getByRole("button", { name: "Create workspace" }).click();
   await expect(page).toHaveURL(/\/migrations\?source=rewardful$/);
-  // No website, so no program yet: the page says what to do first.
+  // The connected switch imports the program too, so it opens on the
+  // chosen tool without asking for a program first.
+  await expect(page.getByLabel("Your current platform")).toHaveValue(
+    "rewardful",
+  );
   await expect(
-    page.getByRole("button", { name: "Create your program" }),
+    page.getByRole("heading", { name: "Paste your Rewardful API secret" }),
   ).toBeVisible();
 });
