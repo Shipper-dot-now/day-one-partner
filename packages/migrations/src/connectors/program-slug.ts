@@ -6,7 +6,8 @@ type ProgramValues = Omit<typeof programs.$inferInsert, "slug">;
 
 /**
  * Inserts an imported program under a readable sign-up slug made from the
- * workspace and program names ("tidewren-silver"). Slugs are unique across
+ * workspace and program names ("tidewren-silver"), or the program name
+ * alone when it already names the company. Slugs are unique across
  * workspaces, so a taken one gets a number, then a random suffix.
  */
 export async function insertImportedProgram(
@@ -18,7 +19,7 @@ export async function insertImportedProgram(
     .from(organization)
     .where(eq(organization.id, values.workspaceId));
   for (const slug of importedProgramSlugs(
-    `${workspace?.name ?? ""} ${values.name}`,
+    programSlugName(workspace?.name ?? "", values.name),
   )) {
     // Skipping a conflict keeps the transaction usable for the next try.
     const [program] = await tx
@@ -29,6 +30,23 @@ export async function insertImportedProgram(
     if (program) return program;
   }
   throw new Error("No free slug for the imported program");
+}
+
+/**
+ * The text a program's slug is made from. "Tidewren Gold Affiliates" in the
+ * "Tidewren" (or "Tidewren (demo)") workspace stays as it is, rather than
+ * becoming "tidewren-tidewren-gold-affiliates".
+ */
+export function programSlugName(workspace: string, program: string) {
+  const company = slugify(workspace, 40);
+  const name = slugify(program, 40);
+  if (!company) return program;
+  const [companyWord = ""] = company.split("-");
+  const named =
+    name === company ||
+    name.startsWith(`${company}-`) ||
+    (companyWord.length >= 3 && name.split("-")[0] === companyWord);
+  return named ? program : `${workspace} ${program}`;
 }
 
 export function* importedProgramSlugs(name: string) {
