@@ -54,6 +54,11 @@ export type AppDeps = {
    * itself rather than the dashboard's proxy. Off unless set.
    */
   onCloudflare?: boolean;
+  /**
+   * Cloudflare Turnstile's public site key, sent to the dashboard so it shows
+   * the check; null when Turnstile is off.
+   */
+  turnstileSiteKey: string | null;
   /** Counts requests for the public endpoints' rate limits. */
   rateLimiter: RateLimiter;
   /**

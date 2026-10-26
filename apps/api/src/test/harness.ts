@@ -55,6 +55,8 @@ export async function createTestApp(
     billing?: AppDeps["billing"];
     staffEmails?: string[];
     proxySecret?: string;
+    /** Turns on Cloudflare Turnstile with these keys. */
+    turnstile?: { siteKey: string; secretKey: string };
   } = {},
 ) {
   const url = inject("databaseUrl");
@@ -94,6 +96,7 @@ export async function createTestApp(
       secret: SECRET,
       webUrl: WEB_URL,
       google: options.google,
+      turnstileSecretKey: options.turnstile?.secretKey,
       mailer: options.queueEmails
         ? createMailer(boss)
         : {
@@ -117,6 +120,7 @@ export async function createTestApp(
     billing: options.billing ?? null,
     staffEmails: new Set(options.staffEmails ?? []),
     proxySecret: options.proxySecret ?? null,
+    turnstileSiteKey: options.turnstile?.siteKey ?? null,
     rateLimiter: databaseRateLimiter(db),
     trackerSource: readTrackerSource(),
   };

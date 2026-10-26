@@ -70,10 +70,39 @@ export const neonOrigin = Effect.gen(function* () {
 });
 
 /** Our billing of workspaces; the API and worker must agree on them. */
-export const BILLING = [
+const BILLING = [
   "BILLING_PRICE_ID",
   "BILLING_MODEL",
   "BILLING_FREE_UP_TO_USD",
   "BILLING_RATE_PERCENT",
   "BILLING_USAGE_BASIS",
 ] as const;
+
+/** The API Worker's own settings (apps/api/src/env.ts). */
+export const API_SETTINGS = {
+  secrets: [
+    "BETTER_AUTH_SECRET",
+    "TOKEN_ENCRYPTION_KEY",
+    "STRIPE_SECRET_KEY",
+    "STRIPE_WEBHOOK_SECRET",
+  ],
+  text: ["STRIPE_APP_INSTALL_URL"],
+  optionalSecrets: [
+    "GOOGLE_CLIENT_SECRET",
+    "BILLING_WEBHOOK_SECRET",
+    "TURNSTILE_SECRET_KEY",
+  ],
+  optionalText: [
+    "GOOGLE_CLIENT_ID",
+    "STAFF_EMAILS",
+    "TURNSTILE_SITE_KEY",
+    ...BILLING,
+  ],
+};
+
+/** The job worker's own settings (apps/worker/src/env.ts). */
+export const WORKER_SETTINGS = {
+  secrets: ["TOKEN_ENCRYPTION_KEY", "STRIPE_SECRET_KEY", "ENCHARGE_API_KEY"],
+  text: ["EMAIL_FROM_ADDRESS"],
+  optionalText: ["EMAIL_FROM_NAME", ...BILLING],
+};

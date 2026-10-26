@@ -14,6 +14,7 @@ import { passwordSchema } from "@/lib/password-schema";
 import { safeNext } from "@/lib/safe-next";
 import { signInErrorMessage } from "@/lib/sign-in-errors";
 import { SocialSignIn } from "./social-sign-in";
+import { useTurnstile } from "./turnstile";
 
 type Mode = "sign-in" | "sign-up";
 
@@ -54,9 +55,22 @@ const schemas = {
 
 type Credentials = { name: string; email: string; password: string };
 
-function authenticate(mode: Mode, { name, ...credentials }: Credentials) {
-  if (mode === "sign-in") return unwrap(authClient.signIn.email(credentials));
-  return unwrap(authClient.signUp.email({ ...credentials, name: name.trim() }));
+function authenticate(
+  mode: Mode,
+  { name, ...credentials }: Credentials,
+  headers: Record<string, string>,
+) {
+  const fetchOptions = { headers };
+  if (mode === "sign-in") {
+    return unwrap(authClient.signIn.email({ ...credentials, fetchOptions }));
+  }
+  return unwrap(
+    authClient.signUp.email({
+      ...credentials,
+      name: name.trim(),
+      fetchOptions,
+    }),
+  );
 }
 
 function SwitchMode({ mode, next }: { mode: Mode; next: string }) {
@@ -81,8 +95,10 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const next = safeNext(params.get("next"));
   const googleError = signInErrorMessage(params.get("error"));
   const text = copy[mode];
+  const turnstile = useTurnstile();
   const auth = useMutation({
-    mutationFn: (values: Credentials) => authenticate(mode, values),
+    mutationFn: (values: Credentials) =>
+      authenticate(mode, values, turnstile.headers()),
     // A full load, not a client-side navigation: the next page must read
     // the new session cookie, not the signed-out state cached in this tab.
     onSuccess: () => window.location.assign(next),
@@ -145,6 +161,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
               Forgot password?
             </Link>
           )}
+          {turnstile.element}
           <form.SubmitButton size="lg" pendingLabel="Please wait…">
             {text.submit}
           </form.SubmitButton>

@@ -40,6 +40,13 @@ describe("loadEnv", () => {
     );
   });
 
+  it("runs without Turnstile, and fails fast on half of it", () => {
+    expect(loadEnv(base).TURNSTILE_SITE_KEY).toBeUndefined();
+    expect(() => loadEnv({ ...base, TURNSTILE_SITE_KEY: "site" })).toThrow(
+      /TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY/,
+    );
+  });
+
   it("reads staff emails case-insensitively, and none by default", () => {
     expect(loadEnv(base).STAFF_EMAILS.size).toBe(0);
     const env = loadEnv({
