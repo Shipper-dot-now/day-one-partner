@@ -35,10 +35,17 @@ const readiness = createRoute({
 type HealthDeps = {
   checkDatabase: () => Promise<void>;
   logger: Logger;
+  onCloudflare?: boolean | undefined;
 };
 
-export function healthRoutes({ checkDatabase, logger }: HealthDeps) {
-  const checkReady = createReadinessProbe(checkDatabase);
+export function healthRoutes({
+  checkDatabase,
+  logger,
+  onCloudflare,
+}: HealthDeps) {
+  const checkReady = createReadinessProbe(checkDatabase, {
+    share: !onCloudflare,
+  });
   return new OpenAPIHono()
     .openapi(liveness, (c) => c.json({ status: "ok" } as const, 200))
     .openapi(readiness, async (c) => {

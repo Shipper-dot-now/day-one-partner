@@ -7,7 +7,7 @@ async function verificationLinks(email: string): Promise<string[]> {
   const database = createDb(testDatabaseUrl("e2e"), { maxConnections: 1 });
   try {
     const rows = await database.db.$client<{ url: string }[]>`
-      select data -> 'template' ->> 'actionUrl' as url from pgboss.job
+      select data -> 'template' ->> 'actionUrl' as url from queue_jobs
       where name = 'email' and data ->> 'to' = ${email}
         and data -> 'template' ->> 'kind' = 'verification'`;
     return rows.map((row) => row.url);

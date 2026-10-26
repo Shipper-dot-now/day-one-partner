@@ -4,7 +4,7 @@ import {
   type MigrationConnector,
   migrationConnectorRecords,
 } from "@dop/db";
-import type { PgBoss } from "@dop/queue";
+import type { JobQueue } from "@dop/queue";
 import { and, eq, sql } from "drizzle-orm";
 import { importBalance } from "../balances.ts";
 import { MigrationConflict } from "../records.ts";
@@ -12,7 +12,7 @@ import { importContext, membershipId } from "./context.ts";
 import { checkAuthority, enqueueConnector, findConnector } from "./store.ts";
 
 export async function commitConnectorBalances(
-  deps: { db: Database; boss: PgBoss },
+  deps: { db: Database; boss: JobQueue },
   item: MigrationConnector,
 ) {
   await deps.db.transaction(async (tx) => {

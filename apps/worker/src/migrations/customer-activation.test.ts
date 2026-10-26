@@ -11,18 +11,10 @@ import {
 import { resetDatabase } from "@dop/db/testing";
 import { createLogger } from "@dop/logger";
 import { activateCustomer } from "@dop/migrations/customer-activation";
-import { createBoss, declareQueues, type PgBoss } from "@dop/queue";
+import { createJobQueue } from "@dop/queue";
 import { fakeStripe, stripeList } from "@dop/stripe/testing";
 import { eq } from "drizzle-orm";
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  expect,
-  inject,
-  it,
-  vi,
-} from "vitest";
+import { afterAll, beforeEach, expect, inject, it, vi } from "vitest";
 import { deliver, hashIp, netOf } from "../test/commission-harness.ts";
 import { prepareCustomer } from "../test/customer-migration.ts";
 import { storeEvent } from "../test/fixtures.ts";
@@ -31,17 +23,9 @@ import { processCustomerActivation } from "./customer-activation.ts";
 
 const url = inject("databaseUrl");
 const { db, close } = createDb(url);
-let boss: PgBoss;
-beforeAll(async () => {
-  boss = createBoss(url, "producer");
-  await boss.start();
-  await declareQueues(boss);
-});
+const boss = createJobQueue(db);
 beforeEach(() => resetDatabase(url));
-afterAll(async () => {
-  await boss.stop({ graceful: false, close: true });
-  await close();
-});
+afterAll(() => close());
 function prepared(duration: "once" | "months" | "lifetime" = "lifetime") {
   return prepareCustomer(db, duration);
 }

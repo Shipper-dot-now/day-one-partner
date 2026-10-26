@@ -1,5 +1,5 @@
 import { type Database, migrationImports } from "@dop/db";
-import { jobs, type PgBoss, transactionDb } from "@dop/queue";
+import { type JobQueue, jobs, transactionDb } from "@dop/queue";
 import { and, eq } from "drizzle-orm";
 import { importJson } from "./import-store.ts";
 import { emptySummary } from "./progress.ts";
@@ -7,7 +7,7 @@ import { MigrationConflict } from "./records.ts";
 import { MigrationNotFound, type MigrationScope } from "./upload-store.ts";
 
 export function approveImport(
-  deps: { db: Database; boss: PgBoss },
+  deps: { db: Database; boss: JobQueue },
   scope: MigrationScope & { id: string },
   expected: string,
 ) {
@@ -57,7 +57,7 @@ export function approveImport(
   });
 }
 export function retryImport(
-  deps: { db: Database; boss: PgBoss },
+  deps: { db: Database; boss: JobQueue },
   scope: MigrationScope & { id: string },
 ) {
   return deps.db.transaction(async (tx) => {

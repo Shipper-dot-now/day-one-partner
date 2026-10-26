@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   CLIENT_IP_HEADER,
+  CLOUDFLARE_IP_HEADER,
+  cloudflareClientIp,
   PROXY_SECRET_HEADER,
   trustedClientIp,
   withTrustedIp,
@@ -62,6 +64,23 @@ describe("trustedClientIp", () => {
       "2001:0db8:0000:0000:0000:0000:0000:0000",
     );
     expect(vouched("203.0.113.7, 10.0.0.1")).toBeNull();
+  });
+});
+
+describe("cloudflareClientIp", () => {
+  it("reads the IP Cloudflare wrote, and ignores the dashboard's headers", () => {
+    expect(
+      cloudflareClientIp(
+        headers({
+          [CLOUDFLARE_IP_HEADER]: "203.0.113.9",
+          [CLIENT_IP_HEADER]: "198.51.100.1",
+          [PROXY_SECRET_HEADER]: SECRET,
+        }),
+      ),
+    ).toBe("203.0.113.9");
+    expect(
+      cloudflareClientIp(headers({ [CLIENT_IP_HEADER]: "198.51.100.1" })),
+    ).toBeNull();
   });
 });
 

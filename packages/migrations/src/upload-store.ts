@@ -5,7 +5,7 @@ import {
   migrationUploadChunks,
   migrationUploads,
 } from "@dop/db";
-import { jobs, type PgBoss, transactionDb } from "@dop/queue";
+import { type JobQueue, jobs, transactionDb } from "@dop/queue";
 import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
 import {
@@ -125,7 +125,7 @@ export function appendUpload(
   });
 }
 export function sealUpload(
-  deps: { db: Database; boss: PgBoss },
+  deps: { db: Database; boss: JobQueue },
   scope: { workspaceId: string; id: string },
   retry = false,
 ) {
@@ -166,7 +166,7 @@ export function sealUpload(
   });
 }
 export async function uploadStatus(
-  deps: { db: Database; boss: PgBoss },
+  deps: { db: Database; boss: JobQueue },
   scope: { workspaceId: string; id: string },
 ) {
   let upload = await findUpload(deps.db, scope);

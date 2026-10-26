@@ -96,7 +96,7 @@ In our Stripe account (test mode first):
 1. Create the plan's price: a monthly recurring price, flat or $0 for
    percentage plans. Copy its id.
 2. Add a webhook endpoint for **this account's** events (not Connect) at
-   `https://<api>/v1/webhooks/billing`, with `checkout.session.completed`
+   `https://<app-domain>/v1/webhooks/billing`, with `checkout.session.completed`
    and `customer.subscription.created`, `.updated`, `.deleted`, `.paused`
    and `.resumed`. Copy its signing secret.
 3. Turn on the customer portal (Settings → Billing → Customer portal).

@@ -4,7 +4,7 @@ import {
   migrationConnectorRecords,
   migrationConnectors,
 } from "@dop/db";
-import type { PgBoss } from "@dop/queue";
+import type { JobQueue } from "@dop/queue";
 import { and, asc, count, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { connectorAffiliateStream } from "./affiliate-stream.ts";
 import { ConnectorStatus } from "./contracts.ts";
@@ -15,7 +15,7 @@ import { connectorReviewCounts } from "./summary-counts.ts";
 export async function connectorStatus(
   db: Database,
   scope: { workspaceId: string; id: string },
-  boss?: PgBoss,
+  boss?: JobQueue,
 ) {
   const item = await findConnector(db, scope);
   if (boss) await refreshConnectorJob(db, item, boss);
@@ -98,7 +98,7 @@ export async function listConnectors(
   db: Database,
   workspaceId: string,
   includeDismissed = false,
-  boss?: PgBoss,
+  boss?: JobQueue,
 ) {
   const items = await db
     .select({ id: migrationConnectors.id })
@@ -150,7 +150,7 @@ async function connectorAmounts(db: Database, where: ReturnType<typeof and>) {
 async function refreshConnectorJob(
   db: Database,
   item: MigrationConnector,
-  boss: PgBoss,
+  boss: JobQueue,
 ) {
   if (!item.queueJobId || !["discovering", "switching"].includes(item.status))
     return;

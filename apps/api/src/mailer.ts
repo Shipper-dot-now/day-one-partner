@@ -1,5 +1,5 @@
 import type { Mailer } from "@dop/email";
-import { enqueueEmail, type PgBoss } from "@dop/queue";
+import { enqueueEmail, type JobQueue } from "@dop/queue";
 import { APIError } from "better-auth/api";
 
 export class AuthEmailUnavailableError extends APIError {
@@ -11,7 +11,7 @@ export class AuthEmailUnavailableError extends APIError {
 }
 
 /** Better Auth callbacks await persistence; provider I/O runs in the worker. */
-export function createMailer(boss: PgBoss): Mailer {
+export function createMailer(boss: JobQueue): Mailer {
   return {
     async send(email) {
       try {

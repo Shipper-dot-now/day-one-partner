@@ -5,9 +5,8 @@ import {
   lockWorkspaceMoney,
 } from "@dop/db";
 import { MigrationConflict } from "@dop/migrations/records";
-import { jobs, type PgBoss } from "@dop/queue";
+import { type JobRegistry, jobs, type RunningJob } from "@dop/queue";
 import { and, eq } from "drizzle-orm";
-import type { JobWithMetadata } from "pg-boss";
 import {
   customerAdjustment,
   scanCustomerAdjustments,
@@ -97,13 +96,13 @@ export async function processCustomerActivation(
     if (next) await nextCustomerStep(tx, deps.boss, current, next);
   });
 }
-export async function registerCustomerActivationJobs(
-  boss: PgBoss,
+export function registerCustomerActivationJobs(
+  runner: JobRegistry,
   deps: CustomerActivationDeps,
 ) {
-  await boss.work(
+  runner.work(
     jobs.migrationCustomerActivation.name,
-    { includeMetadata: true, localConcurrency: 2, pollingIntervalSeconds: 1 },
+    { localConcurrency: 2, pollingIntervalSeconds: 1 },
     async (batch) => {
       for (const job of batch)
         await customerActivationJob(deps, {
@@ -116,7 +115,7 @@ export async function registerCustomerActivationJobs(
 
 async function customerActivationJob(
   deps: CustomerActivationDeps,
-  job: JobWithMetadata<{ customerId: string; step: number }>,
+  job: RunningJob<{ customerId: string; step: number }>,
 ) {
   const input = jobs.migrationCustomerActivation.payload.parse(job.data);
   try {

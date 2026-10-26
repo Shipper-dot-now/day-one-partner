@@ -6,11 +6,11 @@ import {
   migrationConnectors,
   stripeConnections,
 } from "@dop/db";
-import { jobs, type PgBoss, transactionDb } from "@dop/queue";
+import { type JobQueue, jobs, transactionDb } from "@dop/queue";
 import { and, eq } from "drizzle-orm";
 import { MigrationConflict } from "../records.ts";
 import { MigrationNotFound } from "../upload-store.ts";
-export type ConnectorDeps = { db: Database; boss: PgBoss };
+export type ConnectorDeps = { db: Database; boss: JobQueue };
 export type ConnectorScope = {
   workspaceId: string;
   userId: string;
@@ -81,7 +81,7 @@ export async function checkAuthority(tx: Executor, item: MigrationConnector) {
   return connection;
 }
 export async function enqueueConnector(
-  deps: { tx: Executor; boss: PgBoss },
+  deps: { tx: Executor; boss: JobQueue },
   item: MigrationConnector,
   patch: Partial<MigrationConnector> = {},
   delaySeconds = 1,

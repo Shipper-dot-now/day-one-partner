@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
+import { userInfo } from "node:os";
 import postgres from "postgres";
 // Type-only: brings vitest into the program so the ProvidedContext
 // augmentation at the bottom resolves, without loading vitest at runtime.
@@ -55,7 +56,26 @@ export async function prepareTestDatabase(suffix: string): Promise<string> {
   return url;
 }
 
-/** Empties every application table and pg-boss's job queue between tests. */
+/**
+ * `prepareTestDatabase`, emptied, for a Worker under test: points its
+ * HYPERDRIVE binding at the database the way Wrangler reads it. Emptied
+ * once per run, as the Worker tests can't reset between tests themselves. Local Hyperdrive wants
+ * a user and password in the URL; CI's has them, and a local Postgres that
+ * trusts its own user ignores the password, so any will do.
+ */
+export async function prepareHyperdriveTestDatabase(
+  suffix: string,
+): Promise<void> {
+  const prepared = await prepareTestDatabase(suffix);
+  await resetDatabase(prepared);
+  const url = new URL(prepared);
+  if (!url.username) url.username = userInfo().username;
+  if (!url.password) url.password = "unused";
+  process.env.CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE =
+    url.toString();
+}
+
+/** Empties every table between tests, the job queue included. */
 export async function resetDatabase(url: string): Promise<void> {
   const client = postgres(url, { max: 1, onnotice: () => {} });
   try {
@@ -66,9 +86,6 @@ export async function resetDatabase(url: string): Promise<void> {
         `truncate ${tables.map((t) => t.name).join(", ")} restart identity cascade`,
       );
     }
-    const [boss] =
-      await client`select 1 from pg_tables where schemaname = 'pgboss' and tablename = 'job'`;
-    if (boss) await client.unsafe("truncate pgboss.job cascade");
   } finally {
     await client.end();
   }

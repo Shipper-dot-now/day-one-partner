@@ -75,7 +75,15 @@
   "overrides": [
     {
       // Frameworks and tools load these through a default export.
-      "includes": ["**/*.config.ts", "**/*.config.mjs", "apps/web/app/**"],
+      "includes": [
+        "**/*.config.ts",
+        "**/*.config.mjs",
+        "apps/web/app/**",
+        // Cloudflare Workers' entry points, and the deploy stacks.
+        "apps/*/src/cloudflare.ts",
+        "apps/web/cloudflare.js",
+        "tooling/deploy/*.run.ts"
+      ],
       "linter": { "rules": { "style": { "noDefaultExport": "off" } } }
     },
     {
@@ -100,7 +108,6 @@
                       "drizzle-orm",
                       "drizzle-orm/**",
                       "postgres",
-                      "pg-boss",
                       "hono",
                       "hono/**",
                       "stripe",

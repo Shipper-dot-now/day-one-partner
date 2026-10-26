@@ -2,25 +2,17 @@ import { createDb, migrationConnectors } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { createLogger } from "@dop/logger";
 import { SourceUnavailable } from "@dop/migrations/connectors";
-import { createBoss, declareQueues, jobs, type PgBoss } from "@dop/queue";
+import { createJobQueue, jobs } from "@dop/queue";
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, expect, inject, it } from "vitest";
+import { afterAll, beforeEach, expect, inject, it } from "vitest";
 import { seedProgram } from "../test/fixtures.ts";
 import { connectorJobError } from "./connector-errors.ts";
 
 const url = inject("databaseUrl");
 const { db, close } = createDb(url);
-let boss: PgBoss;
-beforeAll(async () => {
-  boss = createBoss(url, "producer");
-  await boss.start();
-  await declareQueues(boss);
-});
+const boss = createJobQueue(db);
 beforeEach(() => resetDatabase(url));
-afterAll(async () => {
-  await boss.stop({ graceful: false, close: true });
-  await close();
-});
+afterAll(() => close());
 it("bounds deferred source retries, saves their position and lets old claims finish harmlessly", async () => {
   const ctx = await seedProgram(db);
   const id = crypto.randomUUID();
@@ -38,12 +30,12 @@ it("bounds deferred source retries, saves their position and lets old claims fin
     step: 1,
   });
   if (!queueId) throw new Error("No job");
-  const job = await boss.getJobById<{
-    connectorId: string;
-    step: number;
-    sourceRetries: number;
-  }>(jobs.migrationConnector.name, queueId);
-  if (!job) throw new Error("Job not found");
+  const job = {
+    id: queueId,
+    name: jobs.migrationConnector.name,
+    retryCount: 0,
+    retryLimit: 12,
+  };
   const deps = { db, boss, logger: createLogger("test", "silent") };
   const signal = new AbortController().signal;
   await connectorJobError(
@@ -57,9 +49,11 @@ it("bounds deferred source retries, saves their position and lets old claims fin
     .where(eq(migrationConnectors.id, id));
   expect(deferred?.step).toBe(1);
   expect(deferred?.status).toBe("discovering");
-  const queued = deferred?.queueJobId
-    ? await boss.getJobById(jobs.migrationConnector.name, deferred.queueJobId)
-    : null;
+  const [queued] = deferred?.queueJobId
+    ? await boss.findJobs(jobs.migrationConnector.name, {
+        id: deferred.queueJobId,
+      })
+    : [];
   expect(queued?.data).toMatchObject({
     connectorId: id,
     step: 1,

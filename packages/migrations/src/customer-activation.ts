@@ -9,14 +9,14 @@ import {
   referrals,
   stripeConnections,
 } from "@dop/db";
-import { jobs, type PgBoss, transactionDb } from "@dop/queue";
+import { type JobQueue, jobs, transactionDb } from "@dop/queue";
 import { and, eq } from "drizzle-orm";
 import { customerIssues } from "./customer-status.ts";
 import { MigrationConflict } from "./records.ts";
 import { MigrationNotFound } from "./upload-store.ts";
 
 export function activateCustomer(
-  deps: { db: Database; boss: PgBoss },
+  deps: { db: Database; boss: JobQueue },
   input: {
     workspaceId: string;
     customerId: string;

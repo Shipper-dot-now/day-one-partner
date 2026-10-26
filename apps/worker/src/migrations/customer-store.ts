@@ -5,7 +5,7 @@ import {
   importedCustomers,
   invoicePayments,
 } from "@dop/db";
-import { jobs, type PgBoss, transactionDb } from "@dop/queue";
+import { type JobQueue, jobs, transactionDb } from "@dop/queue";
 import { and, eq } from "drizzle-orm";
 import type { Payment } from "../commissions/earn.ts";
 
@@ -62,7 +62,7 @@ export async function linkCustomerInvoice(
 }
 export async function nextCustomerStep(
   tx: Executor,
-  boss: PgBoss,
+  boss: JobQueue,
   row: ImportedCustomer,
   next: {
     phase: ImportedCustomer["catchupPhase"];

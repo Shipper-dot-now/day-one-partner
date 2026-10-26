@@ -1,7 +1,7 @@
-import type { Database } from "@dop/db";
+import { type Database, pruneRateLimits } from "@dop/db";
 import type { EmailTransport } from "@dop/email";
 import type { Logger } from "@dop/logger";
-import { jobs, type PgBoss } from "@dop/queue";
+import { type JobRegistry, jobs, schedule } from "@dop/queue";
 import { registerBillingJobs } from "./billing/jobs.ts";
 import type { BillingDeps } from "./billing/usage.ts";
 import { registerEmailJob } from "./email.ts";
@@ -34,6 +34,13 @@ export type JobDeps = SyncDeps &
     logger: Logger;
     emailTransport: EmailTransport;
     hashIp: (ip: string) => string;
+    /**
+     * Told when no restricted-key connection needs fetching, so a host
+     * that pays to wake the database each minute can skip the next few
+     * checks (see cloudflare.ts). A connection made meanwhile loses no
+     * events: its fetching starts from when it connected.
+     */
+    keySyncIdle?: () => Promise<void>;
   };
 
 /** How often restricted-key connections are checked for new events. */
@@ -46,41 +53,41 @@ export const COMMISSION_EMAILS_CRON = "*/15 * * * *";
 export const PAYOUT_REMINDERS_CRON = "0 9 * * *";
 /** When events that ran out of retries get another day of tries (UTC). */
 export const STUCK_EVENTS_CRON = "45 2 * * *";
+/** Hourly, at a quiet minute: ended rate-limit windows. */
+export const PRUNE_RATE_LIMITS_CRON = "50 * * * *";
 
 /** Subscribes this process to every queue it handles and starts schedules. */
-export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
-  await registerEmailJob(boss, deps);
-  await registerMigrationJobs(boss, deps);
-  await registerConnectorJobs(boss, deps);
-  await registerCustomerActivationJobs(boss, deps);
-  await boss.work(
-    jobs.stripeEvent.name,
-    { localConcurrency: 5 },
-    async (batch) => {
-      for (const job of batch) {
-        const { eventId } = jobs.stripeEvent.payload.parse(job.data);
-        const outcome = await processStripeEvent(
-          {
-            db: deps.db,
-            logger: deps.logger,
-            hashIp: deps.hashIp,
-            stripeFor: deps.stripeFor,
-            boss,
-          },
-          eventId,
-        );
-        deps.logger.info(
-          { eventId, outcome, attempt: job.retryCount + 1 },
-          "stripe event job",
-        );
-      }
-    },
-  );
+export function registerJobs(runner: JobRegistry, deps: JobDeps): void {
+  registerEmailJob(runner, deps);
+  registerMigrationJobs(runner, deps);
+  registerConnectorJobs(runner, deps);
+  registerCustomerActivationJobs(runner, deps);
+  runner.work(jobs.stripeEvent.name, { localConcurrency: 5 }, async (batch) => {
+    for (const job of batch) {
+      const { eventId } = jobs.stripeEvent.payload.parse(job.data);
+      const outcome = await processStripeEvent(
+        {
+          db: deps.db,
+          logger: deps.logger,
+          hashIp: deps.hashIp,
+          stripeFor: deps.stripeFor,
+          boss: deps.boss,
+        },
+        eventId,
+      );
+      deps.logger.info(
+        { eventId, outcome, attempt: job.retryCount + 1 },
+        "stripe event job",
+      );
+    }
+  });
 
-  await boss.work(jobs.stripeKeySyncDue.name, async () => {
-    for (const connectionId of await dueKeyConnections(deps.db)) {
+  runner.work(jobs.stripeKeySyncDue.name, {}, async () => {
+    const due = await dueKeyConnections(deps.db);
+    if (!due.length) await deps.keySyncIdle?.();
+    for (const connectionId of due) {
       // The queue keeps one job per connection, so a slow fetch isn't doubled.
-      await boss.send(
+      await deps.boss.send(
         jobs.stripeKeySync.name,
         { connectionId },
         { singletonKey: connectionId },
@@ -88,7 +95,7 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
     }
   });
 
-  await boss.work(
+  runner.work(
     jobs.stripeKeySync.name,
     { localConcurrency: 5 },
     async (batch) => {
@@ -100,9 +107,9 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
     },
   );
 
-  await boss.work(jobs.reconcileDue.name, async () => {
+  runner.work(jobs.reconcileDue.name, {}, async () => {
     for (const connectionId of await connectionsToReconcile(deps.db)) {
-      await boss.send(
+      await deps.boss.send(
         jobs.reconcile.name,
         { connectionId },
         { singletonKey: connectionId },
@@ -110,7 +117,7 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
     }
   });
 
-  await boss.work(jobs.reconcile.name, async (batch) => {
+  runner.work(jobs.reconcile.name, {}, async (batch) => {
     for (const job of batch) {
       const { connectionId } = jobs.reconcile.payload.parse(job.data);
       const run = await reconcileConnection(deps, connectionId);
@@ -121,27 +128,34 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
     }
   });
 
-  await boss.work(jobs.stuckEvents.name, async () => {
-    const outcome = await requeueStuckEvents({ ...deps, boss }, new Date());
+  runner.work(jobs.stuckEvents.name, {}, async () => {
+    const outcome = await requeueStuckEvents(deps, new Date());
     deps.logger.info(outcome, "stuck events");
   });
 
-  await registerNotificationJobs(boss, deps);
-  await registerBillingJobs(boss, deps);
-  await boss.schedule(jobs.stripeKeySyncDue.name, KEY_SYNC_CRON);
-  await boss.schedule(jobs.reconcileDue.name, RECONCILE_CRON);
-  await boss.schedule(jobs.stuckEvents.name, STUCK_EVENTS_CRON);
+  registerNotificationJobs(runner, deps);
+  registerBillingJobs(runner, deps);
+  runner.schedule(schedule(jobs.stripeKeySyncDue.name, KEY_SYNC_CRON));
+  runner.schedule(schedule(jobs.reconcileDue.name, RECONCILE_CRON));
+  runner.schedule(schedule(jobs.stuckEvents.name, STUCK_EVENTS_CRON));
+  runner.work(jobs.pruneRateLimits.name, {}, async () => {
+    deps.logger.info(
+      { deleted: await pruneRateLimits(deps.db) },
+      "rate limits pruned",
+    );
+  });
+  runner.schedule(schedule(jobs.pruneRateLimits.name, PRUNE_RATE_LIMITS_CRON));
 }
 
-async function registerNotificationJobs(boss: PgBoss, deps: JobDeps) {
-  await boss.work(jobs.commissionEmails.name, async () => {
+function registerNotificationJobs(runner: JobRegistry, deps: JobDeps) {
+  runner.work(jobs.commissionEmails.name, {}, async () => {
     const sent = await sendCommissionEmails(deps, new Date());
     deps.logger.info(sent, "commission emails");
   });
-  await boss.work(jobs.payoutReminders.name, async () => {
+  runner.work(jobs.payoutReminders.name, {}, async () => {
     const sent = await sendPayoutReminders(deps, new Date());
     deps.logger.info(sent, "payout reminders");
   });
-  await boss.schedule(jobs.commissionEmails.name, COMMISSION_EMAILS_CRON);
-  await boss.schedule(jobs.payoutReminders.name, PAYOUT_REMINDERS_CRON);
+  runner.schedule(schedule(jobs.commissionEmails.name, COMMISSION_EMAILS_CRON));
+  runner.schedule(schedule(jobs.payoutReminders.name, PAYOUT_REMINDERS_CRON));
 }

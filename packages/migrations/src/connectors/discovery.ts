@@ -1,9 +1,10 @@
 import {
   type Database,
+  lockWorkspaceMoney,
   type MigrationConnector,
   migrationConnectorRecords,
 } from "@dop/db";
-import type { PgBoss } from "@dop/queue";
+import type { JobQueue } from "@dop/queue";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { MigrationConflict } from "../records.ts";
@@ -17,7 +18,7 @@ import type { SourceCredentials } from "./types.ts";
 export async function discoverPage(
   deps: {
     db: Database;
-    boss: PgBoss;
+    boss: JobQueue;
     decrypt: (value: string) => string;
     fetch?: typeof fetch;
   },
@@ -60,14 +61,13 @@ export async function discoverPage(
   });
 }
 async function finishDiscovery(
-  deps: { db: Database; boss: PgBoss },
+  deps: { db: Database; boss: JobQueue },
   item: MigrationConnector,
 ) {
   await deps.db.transaction(async (tx) => {
     // Serialize account-label assignment across concurrent reconnections.
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`migration-source:${item.workspaceId}:${item.source}`}, 0))`,
-    );
+    // A row lock: connection poolers such as Hyperdrive refuse advisory locks.
+    await lockWorkspaceMoney(tx, item.workspaceId);
     const current = await findConnector(tx, item);
     if (current.step !== item.step) return;
     await checkAuthority(tx, current);

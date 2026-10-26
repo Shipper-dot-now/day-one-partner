@@ -2,13 +2,17 @@ import { type Database, migrationConnectors } from "@dop/db";
 import type { Logger } from "@dop/logger";
 import { MigrationConflict } from "@dop/migrations/background";
 import { SourceUnavailable } from "@dop/migrations/connectors";
-import { jobs, type PgBoss, transactionDb } from "@dop/queue";
+import {
+  type JobQueue,
+  jobs,
+  type RunningJob,
+  transactionDb,
+} from "@dop/queue";
 import { and, eq, inArray } from "drizzle-orm";
-import type { JobWithMetadata } from "pg-boss";
 import { z } from "zod";
 export async function connectorJobError(
-  deps: { db: Database; boss: PgBoss; logger: Logger },
-  job: JobWithMetadata<z.infer<typeof jobs.migrationConnector.payload>>,
+  deps: { db: Database; boss: JobQueue; logger: Logger },
+  job: RunningJob<z.infer<typeof jobs.migrationConnector.payload>>,
   error: unknown,
 ) {
   if (job.signal.aborted)
@@ -48,7 +52,7 @@ export async function connectorJobError(
     throw new Error("Source migration step failed");
 }
 async function deferConnector(
-  deps: { db: Database; boss: PgBoss },
+  deps: { db: Database; boss: JobQueue },
   input: z.infer<typeof jobs.migrationConnector.payload>,
   error: SourceUnavailable,
 ) {

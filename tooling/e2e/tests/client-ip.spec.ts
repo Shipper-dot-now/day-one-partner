@@ -71,7 +71,7 @@ test("visitors' IPs reach the API only through the dashboard", async ({
     return clickId;
   };
 
-  // Through the dashboard, as on Vercel: the visitor's address is kept, so
+  // Through the dashboard: the visitor's address is kept, so
   // a second visit within the hour is the same click.
   const visitor = { "X-Forwarded-For": "203.0.113.9" };
   const first = await click("/v1/track/click", visitor);

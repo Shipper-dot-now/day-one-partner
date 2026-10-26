@@ -1,5 +1,5 @@
 import { type Database, migrationConnectors } from "@dop/db";
-import type { PgBoss } from "@dop/queue";
+import type { JobQueue } from "@dop/queue";
 import { eq } from "drizzle-orm";
 import {
   activateConnectorCustomer,
@@ -13,7 +13,7 @@ import { prepareConnector } from "./prepare.ts";
 import { reconcileSourceSnapshot } from "./reconcile.ts";
 export type ConnectorWorkerDeps = {
   db: Database;
-  boss: PgBoss;
+  boss: JobQueue;
   decrypt: (value: string) => string;
   verifyStripeCustomer: BillingVerifier;
   webUrl: string;

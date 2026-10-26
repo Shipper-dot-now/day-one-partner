@@ -5,37 +5,28 @@ import type { NextConfig } from "next";
  * first-party (Safari blocks cookies set by an API on another domain) and
  * Stripe's OAuth redirect lands with the session attached.
  *
- * Rewrites are fixed when the app is built, so on Vercel the build itself
- * must see API_INTERNAL_URL (https, the API's address) and PROXY_SECRET
- * (shared with the API; see proxy.ts). A build without them would send
- * every API call to localhost, or leave sign-in rate limits unable to tell
- * visitors apart, so it fails instead.
+ * On Cloudflare (DOP_HOST=cloudflare, set by `build:cloudflare`), the
+ * dashboard Worker's entry (cloudflare.js) hands those paths to the API
+ * Worker itself, so there are no rewrites. Elsewhere (local development,
+ * the end-to-end tests) they're rewritten to the API's own address.
  */
-function apiOrigin(): string {
-  const value = process.env.API_INTERNAL_URL;
-  if (!process.env.VERCEL) return value ?? "http://localhost:3001";
-  if (!value?.startsWith("https://")) {
-    throw new Error("Set API_INTERNAL_URL to the API's https:// address");
-  }
-  if (!process.env.PROXY_SECRET) {
-    throw new Error("Set PROXY_SECRET (the same value as the API's)");
-  }
-  return new URL(value).origin;
+function apiRewrites() {
+  if (process.env.DOP_HOST === "cloudflare") return [];
+  const api = new URL(process.env.API_INTERNAL_URL ?? "http://localhost:3001")
+    .origin;
+  return [
+    { source: "/api/auth/:path*", destination: `${api}/api/auth/:path*` },
+    { source: "/v1/:path*", destination: `${api}/v1/:path*` },
+    { source: "/t.js", destination: `${api}/t.js` },
+  ];
 }
-
-const api = apiOrigin();
 
 /** Everywhere but the refer-a-friend pages, which set their own framing. */
 const notEmbed = "/((?!embed/).*)";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  rewrites: () =>
-    Promise.resolve([
-      { source: "/api/auth/:path*", destination: `${api}/api/auth/:path*` },
-      { source: "/v1/:path*", destination: `${api}/v1/:path*` },
-      { source: "/t.js", destination: `${api}/t.js` },
-    ]),
+  rewrites: () => Promise.resolve(apiRewrites()),
   headers: () =>
     Promise.resolve([
       {

@@ -6,7 +6,7 @@ import {
   migrationConnectorRecords,
   type Transaction,
 } from "@dop/db";
-import type { PgBoss } from "@dop/queue";
+import type { JobQueue } from "@dop/queue";
 import { and, asc, eq, gt } from "drizzle-orm";
 import { z } from "zod";
 import { MigrationConflict } from "../records.ts";
@@ -24,7 +24,7 @@ const nextPhase = {
   customers: "balances",
 } as const;
 export async function commitConnectorBatch(
-  deps: { db: Database; boss: PgBoss },
+  deps: { db: Database; boss: JobQueue },
   item: MigrationConnector,
 ) {
   const phase = item.phase;

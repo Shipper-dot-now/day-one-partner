@@ -187,8 +187,22 @@
     {
       "idx": 26,
       "version": "7",
-      "when": 1792962352493,
-      "tag": "0026_customer_migration_connectors",
+      "when": 1792989458796,
+      "tag": "0026_job_queue_money_locks_rate_limits",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1792989459338,
+      "tag": "0027_drop_pgboss",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1792995160071,
+      "tag": "0028_customer_migration_connectors",
       "breakpoints": true
     }
   ]

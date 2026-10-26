@@ -7,12 +7,12 @@ import {
   user,
 } from "@dop/db";
 import type { Logger } from "@dop/logger";
-import { enqueueEmail, type PgBoss, transactionDb } from "@dop/queue";
+import { enqueueEmail, type JobQueue, transactionDb } from "@dop/queue";
 import { and, eq, gt, inArray, isNull, or } from "drizzle-orm";
 
 export type NotificationDeps = {
   db: Database;
-  boss: PgBoss;
+  boss: JobQueue;
   /** The dashboard's origin, for links in emails. */
   webUrl: string;
   livemode: boolean;

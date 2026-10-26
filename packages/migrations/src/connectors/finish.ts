@@ -6,7 +6,7 @@ import {
   migrationConnectors,
   workspaceAdmins,
 } from "@dop/db";
-import { enqueueEmail, type PgBoss, transactionDb } from "@dop/queue";
+import { enqueueEmail, type JobQueue, transactionDb } from "@dop/queue";
 import { and, count, eq, sql } from "drizzle-orm";
 import {
   checkAuthority,
@@ -15,7 +15,7 @@ import {
   findConnector,
 } from "./store.ts";
 export async function finishConnector(
-  deps: { db: Database; boss: PgBoss; webUrl: string },
+  deps: { db: Database; boss: JobQueue; webUrl: string },
   item: MigrationConnector,
 ) {
   await deps.db.transaction(async (tx) => {

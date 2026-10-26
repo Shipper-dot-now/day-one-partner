@@ -6,7 +6,7 @@ import {
   renderEmail,
 } from "@dop/email";
 import type { Logger } from "@dop/logger";
-import { jobs, type PgBoss } from "@dop/queue";
+import { type JobRegistry, jobs } from "@dop/queue";
 import type { Env } from "./env.ts";
 import { createPreviewTransport } from "./preview-email.ts";
 
@@ -50,11 +50,11 @@ export function createEmailTransport(env: Env, logger: Logger): EmailTransport {
   });
 }
 
-export async function registerEmailJob(
-  boss: PgBoss,
+export function registerEmailJob(
+  runner: JobRegistry,
   deps: EmailJobDeps,
-): Promise<void> {
-  await boss.work(jobs.email.name, { localConcurrency: 5 }, async (batch) => {
+): void {
+  runner.work(jobs.email.name, { localConcurrency: 5 }, async (batch) => {
     for (const job of batch) {
       const parsed = jobs.email.payload.safeParse(job.data);
       if (!parsed.success) throw new Error("Invalid email job payload");

@@ -1,17 +1,9 @@
 import { createDb, ledgerEntries, stripeConnections } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { createLogger } from "@dop/logger";
-import { createBoss, declareQueues, type PgBoss } from "@dop/queue";
+import { createJobQueue } from "@dop/queue";
 import { fakeStripe, stripeList } from "@dop/stripe/testing";
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  inject,
-  it,
-} from "vitest";
+import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { processStripeEvent } from "../stripe-events/process.ts";
 import { allCommissions, hashIp } from "../test/commission-harness.ts";
 import { seedProgram, storeEvent } from "../test/fixtures.ts";
@@ -36,18 +28,10 @@ const invoices = [
   paid("in_1", AT, "pi_ch_first"),
   paid("in_2", AT + 60, "pi_ch_second"),
 ];
-let boss: PgBoss;
+const boss = createJobQueue(db);
 
-beforeAll(async () => {
-  boss = createBoss(url, "producer");
-  await boss.start();
-  await declareQueues(boss);
-});
 beforeEach(() => resetDatabase(url));
-afterAll(async () => {
-  await boss.stop({ graceful: false, close: true });
-  await close();
-});
+afterAll(() => close());
 
 /** Stripe as reconciliation sees it: paid invoices plus verified history. */
 function stripeWith(requests: string[]) {

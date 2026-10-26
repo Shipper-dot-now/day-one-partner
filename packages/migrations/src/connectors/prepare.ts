@@ -6,7 +6,7 @@ import {
   migrationConnectorRecords,
   migrationConnectors,
 } from "@dop/db";
-import type { PgBoss } from "@dop/queue";
+import type { JobQueue } from "@dop/queue";
 import { and, asc, eq, gt } from "drizzle-orm";
 import { balanceFingerprint } from "./approval-balances.ts";
 import { withAttributionDefault } from "./default-terms.ts";
@@ -20,7 +20,7 @@ import {
 } from "./store.ts";
 import { deriveToltProgram } from "./tolt-programs.ts";
 export async function prepareConnector(
-  deps: { db: Database; boss: PgBoss },
+  deps: { db: Database; boss: JobQueue },
   item: MigrationConnector,
 ) {
   await deps.db.transaction(async (tx) => {

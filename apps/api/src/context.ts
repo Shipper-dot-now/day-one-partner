@@ -1,6 +1,6 @@
-import type { Database } from "@dop/db";
+import type { Database, RateLimiter } from "@dop/db";
 import type { Logger } from "@dop/logger";
-import type { PgBoss } from "@dop/queue";
+import type { JobQueue } from "@dop/queue";
 import type {
   BillingConfig,
   Stripe,
@@ -18,7 +18,7 @@ export type AppDeps = {
   db: Database;
   checkDatabase: () => Promise<void>;
   auth: Auth;
-  boss: PgBoss;
+  boss: JobQueue;
   stateSigner: StateSigner;
   /** Encrypts secrets we must read back, such as embed secrets. */
   cipher: TokenCipher;
@@ -49,6 +49,18 @@ export type AppDeps = {
    * where there's no proxy (local development), so no IP is trusted.
    */
   proxySecret: string | null;
+  /**
+   * Running on Cloudflare Workers, where visitors' IPs come from Cloudflare
+   * itself rather than the dashboard's proxy. Off unless set.
+   */
+  onCloudflare?: boolean;
+  /** Counts requests for the public endpoints' rate limits. */
+  rateLimiter: RateLimiter;
+  /**
+   * The tracker script served at /t.js (src/tracking/tracker.js). Null on
+   * Cloudflare, where the dashboard serves it as a static file.
+   */
+  trackerSource: string | null;
 };
 
 export type WorkspaceRole = "owner" | "admin" | "member";

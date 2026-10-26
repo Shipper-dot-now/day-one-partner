@@ -11,13 +11,13 @@ import {
 import type { Logger } from "@dop/logger";
 import { customerIssues } from "@dop/migrations/customer-status";
 import { MigrationConflict } from "@dop/migrations/records";
-import type { PgBoss } from "@dop/queue";
+import type { JobQueue } from "@dop/queue";
 import type { Stripe } from "@dop/stripe";
 import { and, eq } from "drizzle-orm";
 
 export type CustomerActivationDeps = {
   db: Database;
-  boss: PgBoss;
+  boss: JobQueue;
   logger: Logger;
   hashIp: (ip: string) => string;
   stripeFor: (connectionId: string) => Promise<Stripe>;

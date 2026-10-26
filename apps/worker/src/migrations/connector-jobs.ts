@@ -2,23 +2,23 @@ import type { Database } from "@dop/db";
 import type { Logger } from "@dop/logger";
 import { MigrationConflict } from "@dop/migrations/background";
 import { processConnector } from "@dop/migrations/connectors";
-import { jobs, type PgBoss } from "@dop/queue";
+import { type JobQueue, type JobRegistry, jobs } from "@dop/queue";
 import { type Stripe, stripeErrorKind, type TokenCipher } from "@dop/stripe";
 import { connectorJobError } from "./connector-errors.ts";
 
 type Dependencies = {
   db: Database;
-  boss: PgBoss;
+  boss: JobQueue;
   logger: Logger;
   cipher: TokenCipher;
   webUrl: string;
   stripeFor: (connectionId: string) => Promise<Stripe>;
   fetch?: typeof fetch;
 };
-export async function registerConnectorJobs(boss: PgBoss, deps: Dependencies) {
-  await boss.work(
+export function registerConnectorJobs(runner: JobRegistry, deps: Dependencies) {
+  runner.work(
     jobs.migrationConnector.name,
-    { includeMetadata: true, localConcurrency: 2, pollingIntervalSeconds: 1 },
+    { localConcurrency: 2, pollingIntervalSeconds: 1 },
     async (batch) => {
       for (const job of batch) {
         const input = jobs.migrationConnector.payload.parse(job.data);

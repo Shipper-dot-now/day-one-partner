@@ -4,7 +4,7 @@ import { createDb, providerEvents } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import type { EmailTransport } from "@dop/email";
 import { createLogger } from "@dop/logger";
-import { createBoss, declareQueues, jobs, type PgBoss } from "@dop/queue";
+import { createJobQueue, createJobRunner, jobs, schedule } from "@dop/queue";
 import { createStripeClient, createTokenCipher } from "@dop/stripe";
 import { eq } from "drizzle-orm";
 import {
@@ -20,17 +20,18 @@ import { KEY_SYNC_CRON, registerJobs } from "./jobs.ts";
 
 const url = inject("databaseUrl");
 const { db, close } = createDb(url, { maxConnections: 3 });
-let boss: PgBoss;
+const boss = createJobQueue(db);
+const runner = createJobRunner({
+  db,
+  logger: createLogger("worker", "silent"),
+});
 const sendEmail = vi.fn<EmailTransport["send"]>(() => Promise.resolve());
 
 beforeAll(async () => {
   // Other files leave queued jobs behind; clear them before the workers start
   // or they're processed while the first test's reset truncates the tables.
   await resetDatabase(url);
-  boss = createBoss(url, "worker");
-  await boss.start();
-  await declareQueues(boss);
-  await registerJobs(boss, {
+  registerJobs(runner, {
     db,
     boss,
     logger: createLogger("worker", "silent"),
@@ -49,7 +50,7 @@ beforeEach(async () => {
   await resetDatabase(url);
 });
 afterAll(async () => {
-  await boss.stop({ graceful: false, close: true });
+  await runner.stop();
   await close();
 });
 
@@ -115,7 +116,7 @@ it("delivers email alongside restricted-key sync jobs and their schedule", async
       subject: "Reset your Day One Partner password",
     }),
   );
-  expect(await boss.getSchedules(jobs.stripeKeySyncDue.name)).toEqual([
-    expect.objectContaining({ cron: KEY_SYNC_CRON }),
-  ]);
+  expect(runner.schedules()).toContainEqual(
+    schedule(jobs.stripeKeySyncDue.name, KEY_SYNC_CRON),
+  );
 });

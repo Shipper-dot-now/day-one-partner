@@ -9,7 +9,7 @@ import {
   programs,
   type StripeConnection,
 } from "@dop/db";
-import type { PgBoss } from "@dop/queue";
+import type { JobQueue } from "@dop/queue";
 import { and, asc, eq, gt, sql } from "drizzle-orm";
 import { activateCustomer } from "../customer-activation.ts";
 import { customerIssues } from "../customer-status.ts";
@@ -21,7 +21,7 @@ export type BillingVerifier = (
   customerId: string,
 ) => Promise<{ id: string; livemode: boolean; deleted: boolean }>;
 export async function activateConnectorCustomer(
-  deps: { db: Database; boss: PgBoss; verifyStripeCustomer: BillingVerifier },
+  deps: { db: Database; boss: JobQueue; verifyStripeCustomer: BillingVerifier },
   item: MigrationConnector,
 ) {
   const [source] = await deps.db

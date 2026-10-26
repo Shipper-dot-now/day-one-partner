@@ -51,7 +51,7 @@ async function deliver(payload: string, secret = WEBHOOK_SECRET) {
 
 const queuedJobs = (): Promise<{ data: { eventId: string } }[]> =>
   sql<{ data: { eventId: string } }[]>`
-    select data from pgboss.job where name = ${jobs.stripeEvent.name}`;
+    select data from queue_jobs where name = ${jobs.stripeEvent.name}`;
 
 describe("stripe webhook", () => {
   it("rejects a request without a signature", async () => {
