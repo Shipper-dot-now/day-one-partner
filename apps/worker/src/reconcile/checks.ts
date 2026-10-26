@@ -1,6 +1,13 @@
-import { type Database, invoicePayments, referrals } from "@dop/db";
+import {
+  affiliates,
+  type Database,
+  invoicePayments,
+  programs,
+  referrals,
+} from "@dop/db";
 import type { JobQueue } from "@dop/queue";
 import {
+  type PaidInvoice,
   readMoneyTakenBack,
   readPaidInvoice,
   recordStripeEvent,
@@ -15,6 +22,7 @@ import {
   takeBack,
 } from "../commissions/take-back.ts";
 import { stripeEventHandlers } from "../stripe-events/handlers.ts";
+import { invoicesToEarn } from "./initial-history.ts";
 
 /** One connection's account, as the checks see it. */
 export type Scope = {
@@ -60,11 +68,16 @@ export async function recoverRecentEvents(scope: Scope, tally: Tally) {
   }
 }
 
-/** Paid invoices of referred customers that should have earned. */
-export async function checkInvoices(scope: Scope, tally: Tally) {
-  const customers = await scope.db
-    .select({ id: referrals.stripeCustomerId })
+/** Each referred customer, and whether their program has an initial rate. */
+function referredCustomers(scope: Scope) {
+  return scope.db
+    .select({
+      id: referrals.stripeCustomerId,
+      initialBasisPoints: programs.commissionInitialBasisPoints,
+    })
     .from(referrals)
+    .innerJoin(affiliates, eq(affiliates.id, referrals.affiliateId))
+    .innerJoin(programs, eq(programs.id, affiliates.programId))
     .where(
       and(
         eq(referrals.workspaceId, scope.workspaceId),
@@ -72,17 +85,38 @@ export async function checkInvoices(scope: Scope, tally: Tally) {
         isNotNull(referrals.stripeCustomerId),
       ),
     );
-  for (const { id: customer } of customers) {
+}
+
+async function paidInvoices(scope: Scope, customer: string) {
+  const invoices: PaidInvoice[] = [];
+  for await (const raw of scope.stripe.invoices.list({
+    customer,
+    status: "paid",
+    created: { gte: scope.since },
+    limit: 100,
+  })) {
+    const invoice = readPaidInvoice(raw);
+    if (invoice) invoices.push(invoice);
+  }
+  return invoices;
+}
+
+/** Paid invoices of referred customers that should have earned. */
+export async function checkInvoices(scope: Scope, tally: Tally) {
+  for (const row of await referredCustomers(scope)) {
+    const customer = row.id;
     if (!customer) continue;
-    for await (const raw of scope.stripe.invoices.list({
-      customer,
-      status: "paid",
-      created: { gte: scope.since },
-      limit: 100,
-    })) {
-      const invoice = readPaidInvoice(raw);
-      if (!invoice) continue;
-      bump(tally.checked, "invoices");
+    const paid = await paidInvoices(scope, customer);
+    for (const _invoice of paid) bump(tally.checked, "invoices");
+    const { invoices, history } = await invoicesToEarn({
+      db: scope.db,
+      stripe: scope.stripe,
+      scope,
+      customerId: customer,
+      initialRate: row.initialBasisPoints !== null,
+      invoices: paid,
+    });
+    for (const invoice of invoices) {
       const outcome = await scope.db.transaction((tx) =>
         earnCommission(tx, {
           workspaceId: scope.workspaceId,
@@ -90,6 +124,7 @@ export async function checkInvoices(scope: Scope, tally: Tally) {
           payment: invoice,
           providerEventId: null,
           hashIp: scope.hashIp,
+          initialPaymentHistory: history,
         }),
       );
       if (outcome === "earned") bump(tally.fixed, "commissions");

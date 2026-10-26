@@ -1,5 +1,5 @@
 {
-  "id": "fe17d59b-d1b1-4187-a05b-175fc16b9f31",
+  "id": "10a53104-7be6-440a-af6a-ea0e29c72a87",
   "prevId": "aafd63ab-3c67-4cfe-89a2-a95a9d4a5a5c",
   "version": "7",
   "dialect": "postgresql",
@@ -286,6 +286,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "commission_initial_basis_points": {
+          "name": "commission_initial_basis_points",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "commission_initial_payments": {
+          "name": "commission_initial_payments",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -359,6 +371,10 @@
         "programs_commission_duration_check": {
           "name": "programs_commission_duration_check",
           "value": "(\"programs\".\"commission_duration\" = 'months') = (\"programs\".\"commission_months\" is not null)\n        and coalesce(\"programs\".\"commission_months\" between 1 and 120, true)"
+        },
+        "programs_commission_initial_check": {
+          "name": "programs_commission_initial_check",
+          "value": "(\"programs\".\"commission_initial_basis_points\" is null and \"programs\".\"commission_initial_payments\" is null)\n        or (\"programs\".\"commission_type\" = 'percentage'\n          and \"programs\".\"commission_duration\" <> 'once'\n          and \"programs\".\"commission_initial_basis_points\" is not null\n          and \"programs\".\"commission_initial_payments\" is not null\n          and \"programs\".\"commission_initial_basis_points\" between 1 and 10000\n          and \"programs\".\"commission_initial_payments\" between 1 and 10000)"
         },
         "programs_days_check": {
           "name": "programs_days_check",
@@ -2903,288 +2919,6 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.queue_jobs": {
-      "name": "queue_jobs",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "data": {
-          "name": "data",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'created'"
-        },
-        "policy": {
-          "name": "policy",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'standard'"
-        },
-        "singleton_key": {
-          "name": "singleton_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "start_after": {
-          "name": "start_after",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "keep_until": {
-          "name": "keep_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "retry_count": {
-          "name": "retry_count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "retry_limit": {
-          "name": "retry_limit",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "retry_delay": {
-          "name": "retry_delay",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "retry_backoff": {
-          "name": "retry_backoff",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "retry_delay_max": {
-          "name": "retry_delay_max",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "expire_seconds": {
-          "name": "expire_seconds",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "locked_until": {
-          "name": "locked_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "run_id": {
-          "name": "run_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "delete_after_seconds": {
-          "name": "delete_after_seconds",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "last_error": {
-          "name": "last_error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "started_at": {
-          "name": "started_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "completed_at": {
-          "name": "completed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "queue_jobs_due_idx": {
-          "name": "queue_jobs_due_idx",
-          "columns": [
-            {
-              "expression": "name",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "start_after",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"queue_jobs\".\"state\" = 'created'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "queue_jobs_lease_idx": {
-          "name": "queue_jobs_lease_idx",
-          "columns": [
-            {
-              "expression": "locked_until",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"queue_jobs\".\"state\" = 'active'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "queue_jobs_finished_idx": {
-          "name": "queue_jobs_finished_idx",
-          "columns": [
-            {
-              "expression": "completed_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"queue_jobs\".\"state\" in ('completed', 'failed', 'cancelled')",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "queue_jobs_exclusive_key": {
-          "name": "queue_jobs_exclusive_key",
-          "columns": [
-            {
-              "expression": "name",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "coalesce(\"singleton_key\", '')",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"queue_jobs\".\"policy\" = 'exclusive' and \"queue_jobs\".\"state\" in ('created', 'active')",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "queue_jobs_stately_key": {
-          "name": "queue_jobs_stately_key",
-          "columns": [
-            {
-              "expression": "name",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "coalesce(\"singleton_key\", '')",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"queue_jobs\".\"policy\" = 'stately' and \"queue_jobs\".\"state\" = 'created'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "queue_jobs_counts_check": {
-          "name": "queue_jobs_counts_check",
-          "value": "\"queue_jobs\".\"retry_count\" >= 0 and \"queue_jobs\".\"retry_limit\" >= 0 and \"queue_jobs\".\"expire_seconds\" > 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.queue_schedule_runs": {
-      "name": "queue_schedule_runs",
-      "schema": "",
-      "columns": {
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "minute": {
-          "name": "minute",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "queue_schedule_runs_name_minute_pk": {
-          "name": "queue_schedule_runs_name_minute_pk",
-          "columns": [
-            "name",
-            "minute"
-          ]
-        }
-      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

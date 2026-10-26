@@ -6,7 +6,11 @@ import type { CommissionRuleJson, ProgramJson } from "./json.ts";
 
 type RuleJson = z.infer<typeof CommissionRuleJson>;
 
-export function ruleFromJson({ reward, duration }: RuleJson): CommissionRule {
+export function ruleFromJson({
+  reward,
+  duration,
+  initialReward,
+}: RuleJson): CommissionRule {
   return {
     reward:
       reward.type === "flat"
@@ -16,10 +20,15 @@ export function ruleFromJson({ reward, duration }: RuleJson): CommissionRule {
           }
         : reward,
     duration,
+    ...(initialReward ? { initialReward } : {}),
   };
 }
 
-export function ruleToJson({ reward, duration }: CommissionRule): RuleJson {
+export function ruleToJson({
+  reward,
+  duration,
+  initialReward,
+}: CommissionRule): RuleJson {
   return {
     reward:
       reward.type === "flat"
@@ -32,6 +41,7 @@ export function ruleToJson({ reward, duration }: CommissionRule): RuleJson {
           }
         : reward,
     duration,
+    ...(initialReward ? { initialReward } : {}),
   };
 }
 

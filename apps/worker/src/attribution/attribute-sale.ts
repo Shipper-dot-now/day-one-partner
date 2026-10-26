@@ -30,7 +30,7 @@ const CLICK_GRACE_MS = DAY_MS;
  * its program's cookie window at the time of the sale credits nobody, as
  * the browser would have forgotten it.
  */
-async function creditFor(
+export async function creditFor(
   db: Executor,
   input: { workspaceId: string; value: string | null; at: Date },
 ): Promise<(Credit & { clickedAt: Date | null }) | null> {

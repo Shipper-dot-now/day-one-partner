@@ -1,6 +1,6 @@
 {
-  "id": "7aedc7ba-a95f-4809-b396-99f2db38e137",
-  "prevId": "fe17d59b-d1b1-4187-a05b-175fc16b9f31",
+  "id": "d952c56a-cf96-49a2-8154-874e4a206d34",
+  "prevId": "10a53104-7be6-440a-af6a-ea0e29c72a87",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -286,6 +286,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "commission_initial_basis_points": {
+          "name": "commission_initial_basis_points",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "commission_initial_payments": {
+          "name": "commission_initial_payments",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -359,6 +371,10 @@
         "programs_commission_duration_check": {
           "name": "programs_commission_duration_check",
           "value": "(\"programs\".\"commission_duration\" = 'months') = (\"programs\".\"commission_months\" is not null)\n        and coalesce(\"programs\".\"commission_months\" between 1 and 120, true)"
+        },
+        "programs_commission_initial_check": {
+          "name": "programs_commission_initial_check",
+          "value": "(\"programs\".\"commission_initial_basis_points\" is null and \"programs\".\"commission_initial_payments\" is null)\n        or (\"programs\".\"commission_type\" = 'percentage'\n          and \"programs\".\"commission_duration\" <> 'once'\n          and \"programs\".\"commission_initial_basis_points\" is not null\n          and \"programs\".\"commission_initial_payments\" is not null\n          and \"programs\".\"commission_initial_basis_points\" between 1 and 10000\n          and \"programs\".\"commission_initial_payments\" between 1 and 10000)"
         },
         "programs_days_check": {
           "name": "programs_days_check",
@@ -5021,6 +5037,37 @@
           "value": "\"promotion_code_assignments\".\"disabled_at\" is null or \"promotion_code_assignments\".\"disabled_at\" >= \"promotion_code_assignments\".\"assigned_at\""
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.rate_limits": {
+      "name": "rate_limits",
+      "schema": "",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "count": {
+          "name": "count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reset_at": {
+          "name": "reset_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.stripe_connections": {

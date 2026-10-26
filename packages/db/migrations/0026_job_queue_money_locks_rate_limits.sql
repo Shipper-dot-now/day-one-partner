@@ -29,6 +29,17 @@ CREATE TABLE "queue_schedule_runs" (
 	CONSTRAINT "queue_schedule_runs_name_minute_pk" PRIMARY KEY("name","minute")
 );
 --> statement-breakpoint
+CREATE TABLE "money_locks" (
+	"workspace_id" text PRIMARY KEY NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "rate_limits" (
+	"key" text PRIMARY KEY NOT NULL,
+	"count" integer NOT NULL,
+	"reset_at" timestamp with time zone NOT NULL
+);
+--> statement-breakpoint
+ALTER TABLE "money_locks" ADD CONSTRAINT "money_locks_workspace_id_organization_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."organization"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "queue_jobs_due_idx" ON "queue_jobs" USING btree ("name","start_after") WHERE "queue_jobs"."state" = 'created';--> statement-breakpoint
 CREATE INDEX "queue_jobs_lease_idx" ON "queue_jobs" USING btree ("locked_until") WHERE "queue_jobs"."state" = 'active';--> statement-breakpoint
 CREATE INDEX "queue_jobs_finished_idx" ON "queue_jobs" USING btree ("completed_at") WHERE "queue_jobs"."state" in ('completed', 'failed', 'cancelled');--> statement-breakpoint

@@ -18,6 +18,10 @@ import {
 } from "@dop/db";
 import { and, count, eq, min } from "drizzle-orm";
 import { reviewSale } from "./fraud.ts";
+import {
+  type InitialPaymentHistory,
+  initialPaymentProgression,
+} from "./initial-history.ts";
 import { addEntry } from "./ledger.ts";
 
 /** A payment by a possibly-referred customer, from an invoice or Checkout. */
@@ -40,6 +44,7 @@ export type EarnInput = {
   payment: Payment;
   providerEventId: string | null;
   hashIp: (ip: string) => string;
+  initialPaymentHistory?: InitialPaymentHistory | undefined;
 };
 
 export type EarnOutcome =
@@ -115,6 +120,26 @@ async function historyOf(
   };
 }
 
+/** Payments the referral doesn't cover: imported history, or pre-referral. */
+function outsideReferral(
+  referral: Referral,
+  payment: Payment,
+): EarnOutcome | null {
+  if (
+    referral.importedCutoverAt &&
+    payment.paidAt <= referral.importedCutoverAt
+  )
+    return "not_commissionable";
+  // A customer who paid for months before being referred earns the
+  // affiliate nothing for those months.
+  if (
+    referral.referredAt &&
+    payment.paidAt.getTime() < referral.referredAt.getTime() - REFERRAL_SKEW_MS
+  )
+    return "before_referral";
+  return null;
+}
+
 /**
  * Earns the commission on a referred customer's payment, once: works out
  * the amount from the program's rule and the customer's history, holds it
@@ -127,19 +152,8 @@ export async function earnCommission(
   await lockWorkspaceMoney(db, input.workspaceId);
   const referral = await referralFor(db, input);
   if (!referral) return "no_referral";
-  if (
-    referral.importedCutoverAt &&
-    input.payment.paidAt <= referral.importedCutoverAt
-  )
-    return "not_commissionable";
-  // A customer who paid for months before being referred earns the
-  // affiliate nothing for those months.
-  if (
-    referral.referredAt &&
-    input.payment.paidAt.getTime() <
-      referral.referredAt.getTime() - REFERRAL_SKEW_MS
-  )
-    return "before_referral";
+  const outside = outsideReferral(referral, input.payment);
+  if (outside) return outside;
   const [owner] = await db
     .select({ affiliate: affiliates, program: programs })
     .from(affiliates)
@@ -160,7 +174,17 @@ export async function earnCommission(
     rule,
     base,
     paidAt: payment.paidAt,
-    history: await historyOf(db, referral),
+    history: {
+      ...(await historyOf(db, referral)),
+      ...(rule.initialReward && base.amount > 0n
+        ? initialPaymentProgression({
+            payment,
+            referral,
+            initialPayments: rule.initialReward.payments,
+            history: input.initialPaymentHistory,
+          })
+        : {}),
+    },
   });
   if (!earned) return "not_commissionable";
 
@@ -223,5 +247,6 @@ function ruleSnapshot(rule: ReturnType<typeof commissionRuleOf>) {
           }
         : rule.reward,
     duration: rule.duration,
+    ...(rule.initialReward ? { initialReward: rule.initialReward } : {}),
   };
 }

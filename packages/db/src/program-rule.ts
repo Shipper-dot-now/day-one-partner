@@ -9,11 +9,25 @@ type CommissionColumns = Pick<
   | "commissionCurrency"
   | "commissionDuration"
   | "commissionMonths"
+  | "commissionInitialBasisPoints"
+  | "commissionInitialPayments"
 >;
 
 /** A program row's commission columns as the rule they encode. */
 export function commissionRuleOf(program: CommissionColumns): CommissionRule {
-  return { reward: rewardOf(program), duration: durationOf(program) };
+  return {
+    reward: rewardOf(program),
+    duration: durationOf(program),
+    ...(program.commissionInitialBasisPoints !== null &&
+    program.commissionInitialPayments !== null
+      ? {
+          initialReward: {
+            basisPoints: program.commissionInitialBasisPoints,
+            payments: program.commissionInitialPayments,
+          },
+        }
+      : {}),
+  };
 }
 
 /** The columns that store a rule; the reverse of commissionRuleOf. */
@@ -27,6 +41,8 @@ export function commissionColumns(rule: CommissionRule): CommissionColumns {
     commissionCurrency: reward.type === "flat" ? reward.amount.currency : null,
     commissionDuration: duration.type,
     commissionMonths: duration.type === "months" ? duration.months : null,
+    commissionInitialBasisPoints: rule.initialReward?.basisPoints ?? null,
+    commissionInitialPayments: rule.initialReward?.payments ?? null,
   };
 }
 

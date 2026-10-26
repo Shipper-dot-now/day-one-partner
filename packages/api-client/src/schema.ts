@@ -5308,6 +5308,11 @@ export interface components {
             /** @enum {string} */
             type: "lifetime";
           };
+      initialReward?: {
+        basisPoints: number;
+        /** @description Successful positive customer payments receiving the initial rate, including refunded and reward-ineligible sales; independent of webhook delivery and commission approval. */
+        payments: number;
+      };
     };
     Money: {
       amount: string;
