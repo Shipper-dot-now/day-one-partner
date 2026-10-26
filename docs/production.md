@@ -37,6 +37,12 @@ visitors without any shared secret. Request bodies over 2 MB are refused
 everywhere, and the public tracking and embed endpoints are rate-limited
 per visitor.
 
+With `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` set (Cloudflare
+dashboard → Turnstile → add the domain), sign-up, sign-in and password
+reset also need a Cloudflare Turnstile token. Most visitors never see it: it
+only asks for a click when Cloudflare suspects a bot. Without the keys there
+is no check and no widget.
+
 ## Before launch
 
 1. The domain is on the Cloudflare account and serves the dashboard; its

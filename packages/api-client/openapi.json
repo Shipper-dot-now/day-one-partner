@@ -15,9 +15,12 @@
               "type": "string",
               "enum": ["google"]
             }
+          },
+          "turnstileSiteKey": {
+            "type": ["string", "null"]
           }
         },
-        "required": ["socialProviders"]
+        "required": ["socialProviders", "turnstileSiteKey"]
       },
       "StripeConnection": {
         "type": "object",

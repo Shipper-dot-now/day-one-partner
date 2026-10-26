@@ -65,6 +65,7 @@ const app = createApp({
   billing: null,
   staffEmails: new Set(),
   proxySecret: null,
+  turnstileSiteKey: null,
   rateLimiter: { consume: async () => ({ allowed: true, retryAfter: null }) },
   trackerSource: "",
 });

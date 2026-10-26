@@ -13,7 +13,10 @@ describe("without Google configured", () => {
   it("offers email and password only", async () => {
     const res = await t.app.request("/v1/auth/providers");
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ socialProviders: [] });
+    expect(await res.json()).toEqual({
+      socialProviders: [],
+      turnstileSiteKey: null,
+    });
   });
 
   it("refuses to start a Google sign-in", async () => {
@@ -35,7 +38,10 @@ describe("with Google configured", () => {
 
   it("lists Google for the dashboard", async () => {
     const res = await t.app.request("/v1/auth/providers");
-    expect(await res.json()).toEqual({ socialProviders: ["google"] });
+    expect(await res.json()).toEqual({
+      socialProviders: ["google"],
+      turnstileSiteKey: null,
+    });
   });
 
   it("sends the browser to Google's account picker, returning via the dashboard", async () => {
