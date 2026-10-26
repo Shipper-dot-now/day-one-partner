@@ -3,7 +3,11 @@ import { socialProvidersOf } from "../auth/auth.ts";
 import type { AppDeps, AppEnv } from "../context.ts";
 
 const SignInMethods = z
-  .object({ socialProviders: z.array(z.enum(["google"])) })
+  .object({
+    socialProviders: z.array(z.enum(["google"])),
+    /** Cloudflare Turnstile's site key, when sign-in forms must show it. */
+    turnstileSiteKey: z.string().nullable(),
+  })
   .openapi("SignInMethods");
 
 const providers = createRoute({
@@ -18,9 +22,9 @@ const providers = createRoute({
   },
 });
 
-export function authProviderRoutes({ auth }: AppDeps) {
+export function authProviderRoutes({ auth, turnstileSiteKey }: AppDeps) {
   const socialProviders = socialProvidersOf(auth);
   return new OpenAPIHono<AppEnv>().openapi(providers, (c) =>
-    c.json({ socialProviders }, 200),
+    c.json({ socialProviders, turnstileSiteKey }, 200),
   );
 }

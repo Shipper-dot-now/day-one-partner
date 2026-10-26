@@ -48,6 +48,13 @@ const envSchema = z
     GOOGLE_CLIENT_SECRET: optionalValue,
 
     /**
+     * Cloudflare Turnstile, against bots on sign-up, sign-in and password
+     * reset. Set both or neither; without them the forms show no check.
+     */
+    TURNSTILE_SITE_KEY: optionalValue,
+    TURNSTILE_SECRET_KEY: optionalValue,
+
+    /**
      * Our billing of workspaces: the default terms. Staff can save newer
      * terms from the dashboard; billing needs BILLING_WEBHOOK_SECRET either
      * way.
@@ -103,6 +110,15 @@ const envSchema = z
     message: "Set BILLING_WEBHOOK_SECRET when billing is on",
     path: ["BILLING_WEBHOOK_SECRET"],
   })
+  .refine(
+    (env) =>
+      Boolean(env.TURNSTILE_SITE_KEY) === Boolean(env.TURNSTILE_SECRET_KEY),
+    {
+      message:
+        "Set both TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY, or neither",
+      path: ["TURNSTILE_SECRET_KEY"],
+    },
+  )
   .refine(
     (env) =>
       Boolean(env.GOOGLE_CLIENT_ID) === Boolean(env.GOOGLE_CLIENT_SECRET),

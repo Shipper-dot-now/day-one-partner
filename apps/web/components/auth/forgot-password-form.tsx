@@ -9,16 +9,19 @@ import { useAppForm } from "@/components/form/use-app-form";
 import { FieldGroup } from "@/components/ui/field";
 import { authClient, unwrap } from "@/lib/auth-client";
 import { RecoveryHeading, RecoveryLink } from "./recovery-parts";
+import { useTurnstile } from "./turnstile";
 
 const schema = z.object({ email: z.email("Enter a valid email address.") });
 
 export function ForgotPasswordForm() {
+  const turnstile = useTurnstile();
   const request = useMutation({
     mutationFn: (values: z.infer<typeof schema>) =>
       unwrap(
         authClient.requestPasswordReset({
           email: values.email,
           redirectTo: `${window.location.origin}/reset-password`,
+          fetchOptions: { headers: turnstile.headers() },
         }),
       ),
   });
@@ -59,6 +62,7 @@ export function ForgotPasswordForm() {
               />
             )}
           </form.AppField>
+          {turnstile.element}
           <form.SubmitButton size="lg" pendingLabel="Sending…">
             Send reset link
           </form.SubmitButton>

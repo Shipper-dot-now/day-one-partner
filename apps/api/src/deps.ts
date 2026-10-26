@@ -43,6 +43,7 @@ export function appDeps(env: Env, host: HostDeps): AppDeps {
           : undefined,
       mailer: createMailer(host.boss),
       rateLimiter,
+      turnstileSecretKey: env.TURNSTILE_SECRET_KEY,
     }),
     stateSigner: createStateSigner(env.BETTER_AUTH_SECRET),
     cipher,
@@ -61,6 +62,7 @@ export function appDeps(env: Env, host: HostDeps): AppDeps {
     staffEmails: env.STAFF_EMAILS,
     proxySecret: env.PROXY_SECRET ?? null,
     onCloudflare: env.CLIENT_IP_SOURCE === "cloudflare",
+    turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? null,
     rateLimiter,
   };
 }

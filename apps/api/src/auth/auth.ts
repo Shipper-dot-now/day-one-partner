@@ -3,7 +3,7 @@ import type { Database, RateLimiter } from "@dop/db";
 import { authTables } from "@dop/db";
 import type { Mailer } from "@dop/email";
 import { betterAuth } from "better-auth";
-import { organization } from "better-auth/plugins";
+import { captcha, organization } from "better-auth/plugins";
 import {
   AUTH_LINK_SECONDS,
   INVITATION_SECONDS,
@@ -32,6 +32,8 @@ export type AuthDeps = {
    * only when NODE_ENV is production.
    */
   rateLimiter?: RateLimiter | undefined;
+  /** Turns on Cloudflare Turnstile for sign-up, sign-in and password reset. */
+  turnstileSecretKey?: string | undefined;
 };
 
 export type GoogleClient = { clientId: string; clientSecret: string };
@@ -56,6 +58,7 @@ export function createAuth({
   mailer,
   google,
   rateLimiter,
+  turnstileSecretKey,
 }: AuthDeps) {
   return betterAuth({
     appName: "Day One Partner",
@@ -111,6 +114,16 @@ export function createAuth({
         invitationExpiresIn: INVITATION_SECONDS,
         sendInvitationEmail: invitationEmail(mailer, webUrl),
       }),
+      // Checks the token the dashboard's Turnstile widget sends with
+      // sign-up, sign-in and password-reset requests (Better Auth's defaults).
+      ...(turnstileSecretKey
+        ? [
+            captcha({
+              provider: "cloudflare-turnstile",
+              secretKey: turnstileSecretKey,
+            }),
+          ]
+        : []),
     ],
   });
 }

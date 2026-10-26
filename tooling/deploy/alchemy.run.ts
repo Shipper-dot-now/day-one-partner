@@ -2,7 +2,12 @@ import * as Alchemy from "alchemy";
 import * as Cloudflare from "alchemy/Cloudflare";
 import * as Effect from "effect/Effect";
 import { unstable_readConfig } from "wrangler";
-import { BILLING, neonOrigin, settings } from "./src/settings.ts";
+import {
+  API_SETTINGS,
+  neonOrigin,
+  settings,
+  WORKER_SETTINGS,
+} from "./src/settings.ts";
 import { dashboardUrl, isProduction, nameFor, repoPath } from "./src/stages.ts";
 
 // Day One Partner on Cloudflare, one stage at a time: `production`,
@@ -74,17 +79,7 @@ export default Alchemy.Stack(
         HYPERDRIVE: database,
         JOBS: jobs,
         ...shared,
-        ...(yield* settings({
-          secrets: [
-            "BETTER_AUTH_SECRET",
-            "TOKEN_ENCRYPTION_KEY",
-            "STRIPE_SECRET_KEY",
-            "STRIPE_WEBHOOK_SECRET",
-          ],
-          text: ["STRIPE_APP_INSTALL_URL"],
-          optionalSecrets: ["GOOGLE_CLIENT_SECRET", "BILLING_WEBHOOK_SECRET"],
-          optionalText: ["GOOGLE_CLIENT_ID", "STAFF_EMAILS", ...BILLING],
-        })),
+        ...(yield* settings(API_SETTINGS)),
       },
     }).pipe(keep);
 
@@ -105,15 +100,7 @@ export default Alchemy.Stack(
         JOBS: jobs,
         STATE: state,
         ...shared,
-        ...(yield* settings({
-          secrets: [
-            "TOKEN_ENCRYPTION_KEY",
-            "STRIPE_SECRET_KEY",
-            "ENCHARGE_API_KEY",
-          ],
-          text: ["EMAIL_FROM_ADDRESS"],
-          optionalText: ["EMAIL_FROM_NAME", ...BILLING],
-        })),
+        ...(yield* settings(WORKER_SETTINGS)),
       },
     }).pipe(keep);
 

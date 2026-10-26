@@ -5231,6 +5231,7 @@ export interface components {
   schemas: {
     SignInMethods: {
       socialProviders: "google"[];
+      turnstileSiteKey: string | null;
     };
     StripeConnection: {
       stripeAccountId: string;

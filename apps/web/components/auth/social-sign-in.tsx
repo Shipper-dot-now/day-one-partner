@@ -1,29 +1,17 @@
 "use client";
 
-import { dataOrThrow } from "@dop/api-client";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { api } from "@/lib/api";
 import { authClient, unwrap } from "@/lib/auth-client";
 import { GoogleIcon } from "./google-icon";
-
-/** Which sign-in methods the API has switched on; fixed per deployment. */
-function useSocialProviders() {
-  return useQuery({
-    queryKey: ["sign-in-methods"],
-    queryFn: ({ signal }) =>
-      dataOrThrow(api.GET("/v1/auth/providers", { signal })),
-    select: (methods) => methods.socialProviders,
-    staleTime: Number.POSITIVE_INFINITY,
-  });
-}
+import { useSignInMethods } from "./sign-in-methods";
 
 /**
  * "Continue with Google", above the email form, when Google is configured.
  * Google returns to `next`; a failure comes back to sign-in with `?error=`.
  */
 export function SocialSignIn({ next }: { next: string }) {
-  const { data: providers = [] } = useSocialProviders();
+  const providers = useSignInMethods().data?.socialProviders ?? [];
   const google = useMutation({
     // Better Auth's client navigates to Google once this resolves.
     mutationFn: () =>
