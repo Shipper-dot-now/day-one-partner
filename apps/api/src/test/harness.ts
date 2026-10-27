@@ -22,7 +22,7 @@ import { eq } from "drizzle-orm";
 import { inject } from "vitest";
 import { z } from "zod";
 import { createApp } from "../app.ts";
-import { createAuth, type GoogleClient } from "../auth/auth.ts";
+import { type Auth, createAuth, type GoogleClient } from "../auth/auth.ts";
 import type { AppDeps } from "../context.ts";
 import { createStateSigner } from "../lib/signed-state.ts";
 import { createMailer } from "../mailer.ts";
@@ -126,6 +126,7 @@ export async function createTestApp(
   };
 
   const app = createApp(deps);
+  authOf.set(app, deps.auth);
   const fetch = app.fetch;
   app.fetch = (request, env, context) =>
     scoped.run(database.db, () => fetch(request, env, context));
@@ -144,23 +145,39 @@ export async function createTestApp(
 
 export type TestApp = Awaited<ReturnType<typeof createTestApp>>;
 
-/** Signs up a user through Better Auth and returns their session cookie. */
+/** Each test app's auth, so signUp can confirm an email as its code would. */
+const authOf = new WeakMap<object, Auth>();
+
+/**
+ * Signs up a user through Better Auth, confirms their email with a code as
+ * they would from the email, and returns their session cookie.
+ */
 export async function signUp(
   app: TestApp["app"],
   email: string,
   name = "Test User",
 ): Promise<string> {
+  const headers = { "Content-Type": "application/json", Origin: WEB_URL };
   const response = await app.request("/api/auth/sign-up/email", {
     method: "POST",
-    headers: { "Content-Type": "application/json", Origin: WEB_URL },
-    body: JSON.stringify({
-      name,
-      email,
-      password: "correct horse battery",
-    }),
+    headers,
+    body: JSON.stringify({ name, email, password: "correct horse battery" }),
   });
   if (!response.ok) throw new Error(`sign-up failed: ${await response.text()}`);
-  return sessionCookie(response);
+  const auth = authOf.get(app);
+  if (!auth) throw new Error("signUp needs an app from createTestApp");
+  const otp = await auth.api.createVerificationOTP({
+    body: { email, type: "email-verification" },
+  });
+  const verified = await app.request("/api/auth/email-otp/verify-email", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ email, otp }),
+  });
+  if (!verified.ok) {
+    throw new Error(`verifying failed: ${await verified.text()}`);
+  }
+  return sessionCookie(verified);
 }
 
 /** Signs up a user and adds them to a workspace with the given role. */

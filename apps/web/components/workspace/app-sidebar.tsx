@@ -95,7 +95,7 @@ export function AppSidebar({ workspaceId }: { workspaceId: string }) {
       </SidebarContent>
       <SidebarFooter>
         <FinishSetup workspaceId={workspaceId} />
-        <UserMenu />
+        <UserMenu workspaceId={workspaceId} />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

@@ -3,13 +3,14 @@ import type { Database, RateLimiter } from "@dop/db";
 import { authTables } from "@dop/db";
 import type { Mailer } from "@dop/email";
 import { betterAuth } from "better-auth";
-import { captcha, organization } from "better-auth/plugins";
+import { captcha, emailOTP, organization } from "better-auth/plugins";
 import {
   AUTH_LINK_SECONDS,
   INVITATION_SECONDS,
   invitationEmail,
   passwordResetEmail,
-  verificationEmail,
+  VERIFICATION_CODE_SECONDS,
+  verificationCodeEmail,
 } from "./emails.ts";
 import { validateProfileUpdate } from "./profile-update.ts";
 import { requiredEmailDelivery } from "./required-email.ts";
@@ -75,6 +76,8 @@ export function createAuth({
     }),
     emailAndPassword: {
       enabled: true,
+      // No session until the email is confirmed with the code we send it.
+      requireEmailVerification: true,
       minPasswordLength: 10,
       revokeSessionsOnPasswordReset: true,
       resetPasswordTokenExpiresIn: AUTH_LINK_SECONDS,
@@ -99,15 +102,40 @@ export function createAuth({
     // A failed Google sign-in lands back on our sign-in page with ?error=,
     // not on Better Auth's bare error page.
     onAPIError: { errorURL: `${webUrl}/sign-in` },
+    // A 6-digit code, emailed on sign-up and on signing in unconfirmed;
+    // entering it confirms the email and signs the person in.
     emailVerification: {
       sendOnSignUp: true,
-      expiresIn: AUTH_LINK_SECONDS,
-      sendVerificationEmail: verificationEmail(mailer),
+      sendOnSignIn: true,
+      autoSignInAfterVerification: true,
     },
+    // The email-code plugin's other flows (passwordless sign-in, resetting a
+    // password or changing email by code) aren't offered: they'd skip the
+    // password, Turnstile and the rules above.
+    disabledPaths: [
+      "/sign-in/email-otp",
+      "/email-otp/request-password-reset",
+      "/forget-password/email-otp",
+      "/email-otp/reset-password",
+      "/email-otp/request-email-change",
+      "/email-otp/change-email",
+    ],
     plugins: [
       requiredEmailDelivery,
+      emailOTP({
+        overrideDefaultEmailVerification: true,
+        otpLength: 6,
+        expiresIn: VERIFICATION_CODE_SECONDS,
+        allowedAttempts: 5,
+        // A leaked database can't be used to confirm someone's email.
+        storeOTP: "hashed",
+        sendVerificationOTP: verificationCodeEmail({ db, mailer, webUrl }),
+      }),
       organization({
         creatorRole: "owner",
+        // Workspace owners get billing and payout emails: only a confirmed
+        // address can create one.
+        allowUserToCreateOrganization: (user) => user.emailVerified,
         // A workspace holds money records that must outlive it; deleting one
         // would half-fail on them and orphan the rest. Not offered.
         disableOrganizationDeletion: true,

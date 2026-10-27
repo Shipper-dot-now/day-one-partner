@@ -59,7 +59,7 @@ it("persists verification, reset and invitation messages before responding", asy
   expect(queued.map((job) => job.data.template.kind).sort()).toEqual([
     "invitation",
     "password-reset",
-    "verification",
+    "verification-code",
   ]);
   for (const job of queued) {
     expect(job.state).toBe("created");
@@ -137,12 +137,11 @@ it("fails sign-up and verification resend if their email cannot be queued", asyn
       password: "correct horse battery",
     });
     expect(signup.status).toBe(503);
-    const resend = await post("send-verification-email", {
+    const resend = await post("email-otp/send-verification-otp", {
       email: "verify-failure@example.test",
-      callbackURL: WEB_URL,
+      type: "email-verification",
     });
     expect(resend.status).toBe(503);
-    expect(await resend.text()).not.toContain("token");
   } finally {
     outage.mockRestore();
   }

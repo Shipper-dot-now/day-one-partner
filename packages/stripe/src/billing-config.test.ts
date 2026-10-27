@@ -47,6 +47,36 @@ describe("billingConfig", () => {
     ).toMatchObject({ basisPoints: 5 });
   });
 
+  it("reads a fixed fee for each month over the limit", () => {
+    expect(
+      parse({
+        BILLING_PRICE_ID: "price_1",
+        BILLING_MODEL: "monthly_fee",
+        BILLING_MONTHLY_FEE_USD: "49",
+      }),
+    ).toEqual({
+      priceId: "price_1",
+      plan: {
+        model: "monthly_fee",
+        freeUpTo: money(1_000_000n, "USD"),
+        fee: money(4_900n, "USD"),
+      },
+      basis: "affiliate_revenue",
+    });
+  });
+
+  it("refuses a monthly-fee plan without a fee", () => {
+    for (const fee of [undefined, "0"]) {
+      expect(() =>
+        parse({
+          BILLING_PRICE_ID: "price_1",
+          BILLING_MODEL: "monthly_fee",
+          ...(fee === undefined ? {} : { BILLING_MONTHLY_FEE_USD: fee }),
+        }),
+      ).toThrow(/BILLING_MONTHLY_FEE_USD/);
+    }
+  });
+
   it("refuses values it can't read exactly", () => {
     for (const bad of [
       { BILLING_FREE_UP_TO_USD: "5,000" },

@@ -26,8 +26,10 @@ describe("checkBillingPrice", () => {
   });
 
   it("names what's wrong with a price that can't carry the plan", async () => {
-    const check = (price: object, model: "flat" | "percentage" = "flat") =>
-      checkBillingPrice(withPrice(price), { priceId: "price_1", model });
+    const check = (
+      price: object,
+      model: "flat" | "percentage" | "monthly_fee" = "flat",
+    ) => checkBillingPrice(withPrice(price), { priceId: "price_1", model });
     expect(await check({ active: false })).toBe("price_inactive");
     expect(
       await check({ recurring: { interval: "year", interval_count: 1 } }),
@@ -36,6 +38,8 @@ describe("checkBillingPrice", () => {
     expect(await check({ currency: "eur" })).toBe("price_not_usd");
     expect(await check({}, "percentage")).toBe("price_not_zero");
     expect(await check({ unit_amount: 0 }, "percentage")).toBeNull();
+    expect(await check({}, "monthly_fee")).toBe("price_not_zero");
+    expect(await check({ unit_amount: 0 }, "monthly_fee")).toBeNull();
   });
 
   it("says when the price doesn't exist", async () => {

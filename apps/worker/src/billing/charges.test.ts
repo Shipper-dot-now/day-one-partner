@@ -112,6 +112,26 @@ describe("chargeUsageFees", () => {
     expect(posts()).toBe(0);
   });
 
+  it("leaves monthly fees to collectMonthlyFees, charged as the month goes over", async () => {
+    await subscriber();
+    const { stripe, posts } = ourStripe();
+    const fixedFee: BillingConfig = {
+      ...percentage,
+      plan: {
+        model: "monthly_fee",
+        freeUpTo: money(500_000n, "USD"),
+        fee: money(4_900n, "USD"),
+      },
+    };
+    expect(
+      await chargeUsageFees(
+        { db, livemode: false, billing: fixedFee, billingStripe: stripe },
+        nov(4),
+      ),
+    ).toEqual({ charged: 0, failed: 0 });
+    expect(posts()).toBe(0);
+  });
+
   it("charges nothing on flat plans or cancelled subscriptions", async () => {
     await subscriber("canceled");
     const { stripe, posts } = ourStripe();

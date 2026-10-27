@@ -5,6 +5,7 @@ import { HTTPException } from "hono/http-exception";
 import { requestId } from "hono/request-id";
 import { handleAuthRequest } from "./auth/handler.ts";
 import { session } from "./auth/middleware.ts";
+import { refuseLocked } from "./billing/guard.ts";
 import type { AppDeps, AppEnv } from "./context.ts";
 import { clientIp, withTrustedIp } from "./middleware/client-ip.ts";
 import { rateLimit } from "./middleware/rate-limit.ts";
@@ -12,6 +13,7 @@ import { requestLogger } from "./middleware/request-logger.ts";
 import { affiliateRoutes } from "./routes/affiliates.ts";
 import { authProviderRoutes } from "./routes/auth-providers.ts";
 import { billingRoutes } from "./routes/billing.ts";
+import { billingCheckoutRoutes } from "./routes/billing-checkout.ts";
 import { billingWebhookRoutes } from "./routes/billing-webhook.ts";
 import { commissionDetailRoutes } from "./routes/commission-detail.ts";
 import { commissionRoutes } from "./routes/commissions.ts";
@@ -85,6 +87,7 @@ export function createApp(deps: AppDeps) {
   app.use("/v1/programs/*", session(auth));
   app.use("/v1/me/*", session(auth));
   app.use("/v1/staff/*", session(auth));
+  app.use("/v1/workspaces/:workspaceId/*", refuseLocked(deps));
 
   app.route("/", healthRoutes(deps));
   app.route("/", authProviderRoutes(deps));
@@ -108,6 +111,7 @@ export function createApp(deps: AppDeps) {
   app.route("/", payoutBatchRoutes(deps));
   app.route("/", payoutProfileRoutes(deps));
   app.route("/", billingRoutes(deps));
+  app.route("/", billingCheckoutRoutes(deps));
   app.route("/", staffRoutes(deps));
   app.route("/", joinRoutes(deps));
   app.route("/", migrationRoutes(deps));

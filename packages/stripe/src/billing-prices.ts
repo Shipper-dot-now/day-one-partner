@@ -12,8 +12,8 @@ export type PriceProblem =
 
 /**
  * Whether a price can carry our plan: active, billed every month, in US
- * dollars, and $0 for a percentage plan (its fee is added to the invoice
- * separately, so a non-zero price would charge twice).
+ * dollars, and $0 for a percentage or monthly-fee plan (its fee is added to
+ * the invoice separately, so a non-zero price would charge twice).
  */
 export async function checkBillingPrice(
   stripe: Stripe,
@@ -32,7 +32,7 @@ export async function checkBillingPrice(
     return "price_not_monthly";
   }
   if (price.currency !== "usd") return "price_not_usd";
-  if (input.model === "percentage" && price.unit_amount !== 0) {
+  if (input.model !== "flat" && price.unit_amount !== 0) {
     return "price_not_zero";
   }
   return null;

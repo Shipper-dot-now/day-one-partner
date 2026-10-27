@@ -85,6 +85,7 @@ function basisPoints(percentage: string): number {
 export type SaveProblem =
   | "rate_missing"
   | "rate_out_of_range"
+  | "fee_missing"
   | NonNullable<ReturnType<typeof termsChangeProblem>>
   | NonNullable<Awaited<ReturnType<typeof checkBillingPrice>>>;
 
@@ -93,6 +94,13 @@ function planFrom(
 ): BillingPlan | SaveProblem {
   const freeUpTo = parseMoney(input.freeUpToUsd, "USD");
   if (input.model === "flat") return { model: "flat", freeUpTo };
+  if (input.model === "monthly_fee") {
+    const fee = input.monthlyFeeUsd
+      ? parseMoney(input.monthlyFeeUsd, "USD")
+      : null;
+    if (!fee || fee.amount <= 0n) return "fee_missing";
+    return { model: "monthly_fee", freeUpTo, fee };
+  }
   if (!input.ratePercent) return "rate_missing";
   const rate = basisPoints(input.ratePercent);
   if (rate < 1 || rate > 10_000) return "rate_out_of_range";
@@ -101,8 +109,8 @@ function planFrom(
 
 /**
  * Saves new terms after checking they can apply: never to a month that
- * has passed, no switch between flat and percentage mid-month, and a
- * Stripe price that can carry the plan. Rows are only ever added.
+ * has passed, no switch to another kind of plan mid-month, and a Stripe
+ * price that can carry the plan. Rows are only ever added.
  */
 export async function saveTerms(
   deps: { db: Database; stripe: Stripe; billing: Billing },
@@ -138,6 +146,7 @@ export async function saveTerms(
     model: plan.model,
     freeUpTo: plan.freeUpTo.amount,
     rateBasisPoints: plan.model === "percentage" ? plan.basisPoints : null,
+    monthlyFee: plan.model === "monthly_fee" ? plan.fee.amount : null,
     basis: next.basis,
     priceId: next.priceId,
     createdBy: input.staffUserId,
@@ -149,13 +158,14 @@ export async function saveTerms(
 export const saveProblemText: Record<SaveProblem, string> = {
   rate_missing: "Enter the percentage for a percentage plan.",
   rate_out_of_range: "The percentage must be between 0.01 and 100.",
+  fee_missing: "Enter the fee for each month over the limit, more than $0.",
   month_passed: "Terms can't start in a month that has already passed.",
   model_switch_this_month:
-    "Switching between flat and percentage starts next month at the earliest, so nobody pays both for one month.",
+    "Switching to another kind of plan starts next month at the earliest, so nobody pays two kinds for one month.",
   price_missing: "There's no such price in our Stripe account.",
   price_inactive: "That Stripe price is archived. Use an active price.",
   price_not_monthly: "The Stripe price must bill every month.",
   price_not_usd: "The Stripe price must be in US dollars.",
   price_not_zero:
-    "A percentage plan needs a $0 monthly price: the fee is added to the invoice separately.",
+    "A percentage or monthly-fee plan needs a $0 monthly price: the fee is added to the invoice separately.",
 };

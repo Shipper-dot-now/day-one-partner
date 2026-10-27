@@ -1,7 +1,8 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
+import { BillingGate } from "@/components/billing/billing-lock";
 import { RequireSession } from "@/components/require-session";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -33,7 +34,9 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
         <SidebarInset>
           <TopBar workspaceId={workspaceId} />
           <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 p-6 md:p-10">
-            {children}
+            <Suspense>
+              <BillingGate workspaceId={workspaceId}>{children}</BillingGate>
+            </Suspense>
           </div>
         </SidebarInset>
       </SidebarProvider>

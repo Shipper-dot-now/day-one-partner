@@ -11,6 +11,13 @@ const json = <T extends z.ZodType>(schema: T) => ({
   "application/json": { schema },
 });
 const Redirect = z.object({ url: z.url() });
+const CheckoutQuery = z.object({
+  /**
+   * Where Stripe sends the owner back: Billing settings (default), or the
+   * workspace, after adding a card from its lock screen.
+   */
+  returnTo: z.enum(["billing", "workspace"]).optional(),
+});
 
 /** The workspace's plan with us: usage, subscribing and managing it. */
 export function billingRoutes(deps: AppDeps) {
@@ -35,7 +42,7 @@ export function billingRoutes(deps: AppDeps) {
     path: "/v1/workspaces/{workspaceId}/billing/checkout",
     summary: "Start subscribing the workspace; returns Stripe Checkout",
     middleware: [owners] as const,
-    request: { params: WorkspaceParams },
+    request: { params: WorkspaceParams, query: CheckoutQuery },
     responses: {
       200: { description: "Where to send the owner", content: json(Redirect) },
       ...workspaceErrors,
@@ -58,15 +65,22 @@ export function billingRoutes(deps: AppDeps) {
     },
   });
 
-  const returnUrl = (workspaceId: string) =>
-    new URL(`/workspaces/${workspaceId}/settings/billing`, deps.urls.web).href;
+  const returnUrl = (workspaceId: string, to = "billing") =>
+    new URL(
+      to === "workspace"
+        ? `/workspaces/${workspaceId}`
+        : `/workspaces/${workspaceId}/settings/billing`,
+      deps.urls.web,
+    ).href;
 
   return new OpenAPIHono<AppEnv>()
     .openapi(status, async (c) => {
+      const workspace = c.get("workspace");
       const result = await billingStatus(db, billing, {
-        workspaceId: c.get("workspace").id,
+        workspaceId: workspace.id,
         livemode: stripe.livemode,
         now: new Date(),
+        isOwner: workspace.roles.includes("owner"),
       });
       return c.json(result, 200);
     })
@@ -82,7 +96,7 @@ export function billingRoutes(deps: AppDeps) {
         livemode: stripe.livemode,
         email: c.get("session").user.email,
         priceId: terms.priceId,
-        returnUrl: returnUrl(workspaceId),
+        returnUrl: returnUrl(workspaceId, c.req.valid("query").returnTo),
       });
       if (!url) return c.json({ error: "already_subscribed" }, 409);
       return c.json({ url }, 200);

@@ -1,4 +1,5 @@
 import {
+  type BillingStanding,
   type BillingTerms,
   billingMonth,
   isOverLimit,
@@ -12,11 +13,12 @@ import {
   type Database,
   type WorkspaceBilling,
   workspaceBilling,
+  workspaceStanding,
 } from "@dop/db";
 import { z } from "@hono/zod-openapi";
 import { and, eq } from "drizzle-orm";
 import type { AppDeps } from "../context.ts";
-import type { BillingJson } from "./json.ts";
+import type { BillingJson, BillingStandingJson } from "./json.ts";
 import { percent } from "./terms-json.ts";
 
 type Billing = NonNullable<AppDeps["billing"]>;
@@ -57,6 +59,52 @@ export async function billingRowOf(
   return row ?? null;
 }
 
+/** Where the workspace's billing stands; null when all is well or it's off. */
+export async function standingOf(
+  db: Database,
+  billing: Billing | null,
+  input: { workspaceId: string; livemode: boolean; now: Date },
+): Promise<BillingStanding | null> {
+  if (!billing) return null;
+  return await workspaceStanding(db, { ...input, defaults: billing.defaults });
+}
+
+/** Whether the workspace's affiliate tracking is paused for not paying. */
+export async function trackingIsPaused(
+  deps: Pick<AppDeps, "db" | "billing" | "stripe">,
+  workspaceId: string,
+): Promise<boolean> {
+  const standing = await standingOf(deps.db, deps.billing, {
+    workspaceId,
+    livemode: deps.stripe.livemode,
+    now: new Date(),
+  });
+  return standing?.stage === "paused";
+}
+
+/**
+ * The standing as JSON. Stripe's pay page, with the company's billing
+ * details, is for the owner.
+ */
+export function standingJson(
+  standing: BillingStanding | null,
+  isOwner: boolean,
+): z.infer<typeof BillingStandingJson> | null {
+  if (!standing) return null;
+  const { fee } = standing;
+  return {
+    problem: standing.problem,
+    stage: standing.stage,
+    locksAt: standing.locksAt?.toISOString() ?? null,
+    pausesAt: standing.pausesAt?.toISOString() ?? null,
+    month: fee?.month ?? null,
+    fee: fee
+      ? { amount: fee.fee.amount.toString(), currency: fee.fee.currency }
+      : null,
+    payUrl: fee && isOwner ? fee.payUrl : null,
+  };
+}
+
 const OFF: z.infer<typeof BillingJson> = {
   enabled: false,
   plan: null,
@@ -64,6 +112,7 @@ const OFF: z.infer<typeof BillingJson> = {
   overLimit: false,
   estimatedFee: null,
   subscription: null,
+  standing: null,
 };
 
 type MonthUsage = {
@@ -125,7 +174,12 @@ async function usageNow(
 export async function billingStatus(
   db: Database,
   billing: Billing | null,
-  input: { workspaceId: string; livemode: boolean; now: Date },
+  input: {
+    workspaceId: string;
+    livemode: boolean;
+    now: Date;
+    isOwner: boolean;
+  },
 ): Promise<z.infer<typeof BillingJson>> {
   const terms = await termsNow(db, billing, input);
   if (!terms) return OFF;
@@ -144,6 +198,7 @@ export async function billingStatus(
       freeUpTo: json(plan.freeUpTo),
       ratePercent:
         plan.model === "percentage" ? percent(plan.basisPoints) : null,
+      monthlyFee: plan.model === "monthly_fee" ? json(plan.fee) : null,
       basis,
     },
     usage: usage
@@ -155,13 +210,13 @@ export async function billingStatus(
         }
       : null,
     overLimit: isOverLimit(plan, used),
-    estimatedFee:
-      plan.model === "percentage" ? json(monthlyFee(plan, used)) : null,
+    estimatedFee: plan.model === "flat" ? null : json(monthlyFee(plan, used)),
     subscription: row?.subscriptionStatus
       ? {
           status: row.subscriptionStatus,
           currentPeriodEnd: row.currentPeriodEnd?.toISOString() ?? null,
         }
       : null,
+    standing: standingJson(await standingOf(db, billing, input), input.isOwner),
   };
 }

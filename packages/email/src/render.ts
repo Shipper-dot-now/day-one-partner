@@ -19,13 +19,24 @@ function escapeHtml(value: string): string {
   });
 }
 
+/** A code to type in, set large so it's easy to read and copy. */
+function codeBlock(code: string): string {
+  return `<p style="margin:0 0 24px;font-size:34px;font-weight:600;letter-spacing:8px;font-family:Menlo,Consolas,monospace;">${escapeHtml(code)}</p>`;
+}
+
+/** When the link (and its code, if any) stops working. */
+const expiryLine = (code: string | null, expiry: string) =>
+  `This ${code ? "code and link expire" : "link expires"} at ${expiry}.`;
+
 /** Tables and inline styles work in mail clients that strip external CSS. */
 function layout(input: {
   copy: EmailCopy;
   url: string;
+  /** A code to type in, shown above the button; null for most emails. */
+  code: string | null;
   expiry: string | null;
 }): string {
-  const { copy, url, expiry } = input;
+  const { copy, url, code, expiry } = input;
   const href = escapeHtml(url);
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(copy.subject)}</title></head>
@@ -39,8 +50,8 @@ function layout(input: {
 <p style="margin:0 0 12px;color:#626b63;font-size:12px;letter-spacing:1px;">YOUR ACCOUNT</p>
 <h1 style="margin:0 0 20px;font-size:28px;line-height:1.2;letter-spacing:-0.8px;font-weight:600;">${escapeHtml(copy.title)}</h1>
 <p style="margin:0 0 28px;font-size:16px;line-height:1.6;">${escapeHtml(copy.introduction)}</p>
-<table role="presentation" cellspacing="0" cellpadding="0"><tr><td bgcolor="#1b674d" style="border-radius:6px;"><a href="${href}" style="display:inline-block;padding:14px 22px;color:#fafbf4;text-decoration:none;font-size:15px;font-weight:600;">${escapeHtml(copy.action)}</a></td></tr></table>
-${expiry ? `<p style="margin:24px 0 0;font-size:13px;line-height:1.6;color:#626b63;">This link expires at ${escapeHtml(expiry)}.</p>` : ""}
+${code ? codeBlock(code) : ""}<table role="presentation" cellspacing="0" cellpadding="0"><tr><td bgcolor="#1b674d" style="border-radius:6px;"><a href="${href}" style="display:inline-block;padding:14px 22px;color:#fafbf4;text-decoration:none;font-size:15px;font-weight:600;">${escapeHtml(copy.action)}</a></td></tr></table>
+${expiry ? `<p style="margin:24px 0 0;font-size:13px;line-height:1.6;color:#626b63;">${expiryLine(code, escapeHtml(expiry))}</p>` : ""}
 <p style="margin:16px 0 0;font-size:13px;line-height:1.6;color:#626b63;">${escapeHtml(copy.note)}</p>
 <hr style="border:0;border-top:1px solid #e2e1d8;margin:28px 0 20px;">
 <p style="margin:0 0 8px;font-size:12px;line-height:1.6;color:#626b63;">If the button doesn't work, copy and paste this link into your browser:</p>
@@ -61,10 +72,14 @@ export function renderEmail(input: Email): RenderedEmail {
         dateStyle: "medium",
         timeStyle: "short",
       })} UTC`;
+  const url = email.template.actionUrl;
+  const code = "code" in email.template ? email.template.code : null;
+  const typed = code ? `Your code: ${code}\n\n` : "";
+  const expires = expiry ? `\n\n${expiryLine(code, expiry)}` : "";
   return {
     to: email.to,
     subject: copy.subject,
-    html: layout({ copy, url: email.template.actionUrl, expiry }),
-    text: `${copy.title}\n\n${copy.introduction}\n\n${copy.action}: ${email.template.actionUrl}${expiry ? `\n\nThis link expires at ${expiry}.` : ""}\n\n${copy.note}\n\nDay One Partner`,
+    html: layout({ copy, url, code, expiry }),
+    text: `${copy.title}\n\n${copy.introduction}\n\n${typed}${copy.action}: ${url}${expires}\n\n${copy.note}\n\nDay One Partner`,
   };
 }

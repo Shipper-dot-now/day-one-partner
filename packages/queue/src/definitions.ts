@@ -154,6 +154,39 @@ export const jobs = {
   billingCharges: job("billing-charges", z.object({}), once),
   /** Hourly: move subscribers to the price of their next renewal's terms. */
   billingPrices: job("billing-prices", z.object({}), once),
+  /** Hourly: email owners as a payment problem nears locking and pausing. */
+  billingNotices: job("billing-notices", z.object({}), once),
+  /**
+   * Credit the held sales of a workspace that just paid, queued with the
+   * payment; daily for every workspace, as a safety net.
+   */
+  billingResume: job(
+    "billing-resume",
+    z.object({ workspaceId: z.string().min(1).optional() }),
+    {
+      // One waiting resume per workspace: a burst of payments shares it.
+      policy: "stately",
+      retryLimit: 3,
+      retryDelay: MINUTE,
+      retryBackoff: false,
+      expireSeconds: 15 * MINUTE,
+      deleteAfterSeconds: HOUR,
+    },
+  ),
+  /** Charge a workspace's unpaid fees to the card its owner just saved. */
+  billingCard: job(
+    "billing-card",
+    z.object({ workspaceId: z.string().min(1) }),
+    {
+      // One waiting retry per workspace: a burst of card changes shares it.
+      policy: "stately",
+      retryLimit: 3,
+      retryDelay: MINUTE,
+      retryBackoff: false,
+      expireSeconds: 15 * MINUTE,
+      deleteAfterSeconds: HOUR,
+    },
+  ),
 } as const;
 
 export type JobName = (typeof jobs)[keyof typeof jobs]["name"];

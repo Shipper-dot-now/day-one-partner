@@ -196,3 +196,33 @@ describe("notifications", () => {
     expect(email.html).toContain("Bcc: x &lt;b&gt;");
   });
 });
+
+describe("a verification code", () => {
+  const email = {
+    to: "ada@example.com",
+    expiresAt: "2026-10-27T10:10:00.000Z",
+    template: {
+      kind: "verification-code" as const,
+      name: "Ada",
+      code: "042117",
+      actionUrl:
+        "https://app.example.com/verify-email?email=ada%40example.com#code=042117",
+    },
+  };
+
+  it("shows the code to type, and a link that fills it in", () => {
+    const rendered = renderEmail(email);
+    expect(rendered.html).toContain(">042117</p>");
+    expect(rendered.html).toContain("Confirm email");
+    expect(rendered.html).toContain("#code=042117");
+    expect(rendered.html).toContain("This code and link expire at");
+    expect(rendered.text).toContain("Your code: 042117");
+    expect(rendered.subject).not.toContain("042117");
+  });
+
+  it("refuses anything but six digits", () => {
+    expect(() =>
+      renderEmail({ ...email, template: { ...email.template, code: "<b>" } }),
+    ).toThrow();
+  });
+});

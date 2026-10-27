@@ -6,12 +6,23 @@ export type UsageBasis = (typeof USAGE_BASES)[number];
 
 /**
  * How we charge a workspace once its monthly usage passes the free limit:
- * a flat subscription price (charged by Stripe), or a percentage of the
- * usage above the limit (added to its invoice by us).
+ * - flat: a subscription price, charged by Stripe every month from then on;
+ * - percentage: a percentage of each month's usage above the limit;
+ * - monthly_fee: a fixed fee for each month over the limit, nothing for a
+ *   month under it.
+ * Percentage and monthly-fee plans subscribe at $0, which keeps the card on
+ * file. We add a percentage fee to the next invoice after the month ends;
+ * a monthly fee is charged on its own invoice as soon as the month goes
+ * over.
  */
 export type BillingPlan =
   | { model: "flat"; freeUpTo: Money }
-  | { model: "percentage"; freeUpTo: Money; basisPoints: number };
+  | { model: "percentage"; freeUpTo: Money; basisPoints: number }
+  | { model: "monthly_fee"; freeUpTo: Money; fee: Money };
+
+/** Whether we add the plan's fee to the next invoice after each month. */
+export const chargedAfterMonth = (plan: BillingPlan): boolean =>
+  plan.model === "percentage";
 
 /** A calendar month in UTC, "2026-10". */
 export type BillingMonth = `${number}-${number}`;
@@ -45,12 +56,14 @@ export function isOverLimit(plan: BillingPlan, usage: Money): boolean {
 }
 
 /**
- * What we add to the month's invoice: for percentage plans, the rate on
- * usage above the free limit; nothing for flat plans, whose price Stripe
- * charges by itself. Rounded half away from zero, like commissions.
+ * What we add to the month's invoice once its usage passed the free limit:
+ * the plan's fixed fee, or the rate on usage above the limit (rounded half
+ * away from zero, like commissions). Nothing for flat plans, whose price
+ * Stripe charges by itself, nor for a month under the limit.
  */
 export function monthlyFee(plan: BillingPlan, usage: Money): Money {
   const zero = money(0n, plan.freeUpTo.currency);
   if (plan.model === "flat" || !isOverLimit(plan, usage)) return zero;
+  if (plan.model === "monthly_fee") return plan.fee;
   return applyRate(subtract(usage, plan.freeUpTo), plan.basisPoints);
 }

@@ -34,6 +34,11 @@ export const workspaceBilling = pgTable(
     subscriptionStatus: text(),
     currentPeriodEnd: timestamp({ withTimezone: true }),
     /**
+     * When the subscription stopped paying (its payment failed, or it
+     * ended), for the grace before the workspace locks; null while paying.
+     */
+    problemSince: timestamp({ withTimezone: true }),
+    /**
      * When the newest subscription event applied was created. Stripe can
      * deliver events out of order; an older one never overwrites a newer.
      */
@@ -81,9 +86,12 @@ export const billingUsage = pgTable(
 );
 
 /**
- * A usage fee we added to a workspace's Stripe invoice, one per month. The
- * row is written before Stripe is asked, so a crash can't charge twice:
- * a pending row is finished, never repeated.
+ * A usage fee we charged a workspace in Stripe, one per month. The row is
+ * written before Stripe is asked, so a crash can't charge twice: a pending
+ * row is finished, never repeated. A percentage fee is an item on the next
+ * subscription invoice; a monthly fee is its own invoice, charged as soon
+ * as the month goes over. If the card fails, it locks the workspace until
+ * it's paid.
  */
 export const billingCharges = pgTable(
   "billing_charges",
@@ -97,6 +105,15 @@ export const billingCharges = pgTable(
     usage: bigint({ mode: "bigint" }).notNull(),
     amount: bigint({ mode: "bigint" }).notNull(),
     stripeInvoiceItemId: text(),
+    /** Charged on its own invoice, not added to the next one. */
+    standalone: boolean().notNull().default(false),
+    /** The standalone invoice, and Stripe's page where it can be paid. */
+    stripeInvoiceId: text(),
+    payUrl: text(),
+    /** When the card first declined it, for the grace before locking. */
+    declinedAt: timestamp({ withTimezone: true }),
+    /** When a standalone invoice was paid, or voided by our staff. */
+    settledAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -122,11 +139,13 @@ export const billingTerms = pgTable(
     livemode: boolean().notNull(),
     /** "2026-11": in force from the start of this month (UTC). */
     startsMonth: text().notNull(),
-    model: text({ enum: ["flat", "percentage"] }).notNull(),
+    model: text({ enum: ["flat", "percentage", "monthly_fee"] }).notNull(),
     /** Monthly usage that stays free, in USD cents. */
     freeUpTo: bigint({ mode: "bigint" }).notNull(),
     /** Percentage plans: the fee on usage above the limit; 150 is 1.5%. */
     rateBasisPoints: integer(),
+    /** Monthly-fee plans: the fee for each month over the limit, USD cents. */
+    monthlyFee: bigint({ mode: "bigint" }),
     basis: text({ enum: ["affiliate_revenue", "total_revenue"] }).notNull(),
     /** The Stripe price in our account that subscribers are moved to. */
     priceId: text().notNull(),
@@ -142,9 +161,46 @@ export const billingTerms = pgTable(
       sql`${table.startsMonth} ~ '^\\d{4}-\\d{2}$'`,
     ),
     check("billing_terms_free_check", sql`${table.freeUpTo} >= 0`),
+    // Each plan carries exactly what it charges by.
     check(
-      "billing_terms_rate_check",
-      sql`(${table.model} = 'flat' and ${table.rateBasisPoints} is null) or (${table.model} = 'percentage' and ${table.rateBasisPoints} between 1 and 10000)`,
+      "billing_terms_plan_check",
+      sql`(${table.model} = 'flat' and ${table.rateBasisPoints} is null and ${table.monthlyFee} is null) or (${table.model} = 'percentage' and ${table.rateBasisPoints} between 1 and 10000 and ${table.monthlyFee} is null) or (${table.model} = 'monthly_fee' and ${table.monthlyFee} > 0 and ${table.rateBasisPoints} is null)`,
+    ),
+  ],
+);
+
+/**
+ * The billing emails a workspace was sent about one problem (keyed by when
+ * it started), so each goes out once: a row is written in the same
+ * transaction that queues the emails.
+ */
+export const billingNotices = pgTable(
+  "billing_notices",
+  {
+    workspaceId: text()
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    livemode: boolean().notNull(),
+    /** When the problem started; "resolved" closes it. */
+    problemSince: timestamp({ withTimezone: true }).notNull(),
+    notice: text({
+      enum: [
+        "failed",
+        "locks_soon",
+        "locked",
+        "pauses_soon",
+        "paused",
+        "resolved",
+      ],
+    }).notNull(),
+    sentAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("billing_notices_key").on(
+      table.workspaceId,
+      table.livemode,
+      table.problemSince,
+      table.notice,
     ),
   ],
 );

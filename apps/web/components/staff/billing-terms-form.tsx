@@ -10,8 +10,9 @@ import { monthName, monthsFrom } from "@/lib/billing-terms";
 import { useSaveBillingTerms } from "./queries";
 
 const models = [
-  { value: "flat", label: "Flat monthly price" },
+  { value: "flat", label: "Flat monthly price, every month once subscribed" },
   { value: "percentage", label: "Percentage of usage above the limit" },
+  { value: "monthly_fee", label: "Fixed fee for each month over the limit" },
 ] as const;
 const bases = [
   {
@@ -24,12 +25,13 @@ const bases = [
 const Terms = z
   .object({
     startsMonth: z.string().regex(/^\d{4}-\d{2}$/),
-    model: z.enum(["flat", "percentage"]),
+    model: z.enum(["flat", "percentage", "monthly_fee"]),
     freeUpToUsd: z
       .string()
       .trim()
       .regex(/^\d{1,9}(\.\d{1,2})?$/, "Dollars, like 10000 or 7500.50"),
     ratePercent: z.string().trim(),
+    monthlyFeeUsd: z.string().trim(),
     basis: z.enum(["affiliate_revenue", "total_revenue"]),
     priceId: z
       .string()
@@ -37,12 +39,24 @@ const Terms = z
       .regex(/^price_\w+$/, "A Stripe price id, starting price_"),
   })
   .superRefine((value, ctx) => {
-    if (value.model !== "percentage") return;
-    if (!/^\d{1,3}(\.\d{1,2})?$/.test(value.ratePercent)) {
+    if (
+      value.model === "percentage" &&
+      !/^\d{1,3}(\.\d{1,2})?$/.test(value.ratePercent)
+    ) {
       ctx.addIssue({
         code: "custom",
         path: ["ratePercent"],
         message: "A percentage, like 1 or 1.5",
+      });
+    }
+    if (
+      value.model === "monthly_fee" &&
+      !/^\d{1,7}(\.\d{1,2})?$/.test(value.monthlyFeeUsd)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["monthlyFeeUsd"],
+        message: "Dollars, like 49",
       });
     }
   });
@@ -53,6 +67,7 @@ function requestOf(value: TermsValues): Schemas["SaveBillingTerms"] {
   return {
     ...parsed,
     ratePercent: parsed.model === "percentage" ? parsed.ratePercent : null,
+    monthlyFeeUsd: parsed.model === "monthly_fee" ? parsed.monthlyFeeUsd : null,
   };
 }
 
@@ -76,6 +91,9 @@ export function BillingTermsForm({
       ? String(Number(current.freeUpTo.amount) / 100)
       : "10000",
     ratePercent: current?.ratePercent ?? "1",
+    monthlyFeeUsd: current?.monthlyFee
+      ? String(Number(current.monthlyFee.amount) / 100)
+      : "49",
     basis: current?.basis ?? "affiliate_revenue",
     priceId: current?.priceId ?? "",
   };
@@ -100,7 +118,7 @@ export function BillingTermsForm({
           {(field) => (
             <field.SelectField
               label="Starts"
-              description="Past months are never re-billed. Switching between flat and percentage starts next month at the earliest."
+              description="Past months are never re-billed. Switching to another kind of plan starts next month at the earliest."
               options={months}
             />
           )}
@@ -119,19 +137,32 @@ export function BillingTermsForm({
           )}
         </form.AppField>
         <form.Subscribe selector={(state) => state.values.model}>
-          {(model) =>
-            model === "percentage" && (
-              <form.AppField name="ratePercent">
-                {(field) => (
-                  <field.TextField
-                    label="Percentage of usage above the limit"
-                    description="1.5 means $15 for every $1,000 over."
-                    inputMode="decimal"
-                  />
-                )}
-              </form.AppField>
-            )
-          }
+          {(model) => (
+            <>
+              {model === "percentage" && (
+                <form.AppField name="ratePercent">
+                  {(field) => (
+                    <field.TextField
+                      label="Percentage of usage above the limit"
+                      description="1.5 means $15 for every $1,000 over."
+                      inputMode="decimal"
+                    />
+                  )}
+                </form.AppField>
+              )}
+              {model === "monthly_fee" && (
+                <form.AppField name="monthlyFeeUsd">
+                  {(field) => (
+                    <field.TextField
+                      label="Fee for each month over the limit (US dollars)"
+                      description="A month under the limit costs nothing."
+                      inputMode="decimal"
+                    />
+                  )}
+                </form.AppField>
+              )}
+            </>
+          )}
         </form.Subscribe>
         <form.AppField name="basis">
           {(field) => (
@@ -142,7 +173,7 @@ export function BillingTermsForm({
           {(field) => (
             <field.TextField
               label="Stripe price id"
-              description="A monthly USD price in our Stripe account; $0 for a percentage plan. Subscribers move to it at their next renewal."
+              description="A monthly USD price in our Stripe account; $0 for percentage and fixed-fee plans. Subscribers move to it at their next renewal."
               placeholder="price_…"
               autoComplete="off"
             />

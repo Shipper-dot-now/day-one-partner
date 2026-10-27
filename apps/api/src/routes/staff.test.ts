@@ -97,6 +97,18 @@ const percentage = (startsMonth: string, freeUpToUsd = "10000") => ({
   basis: "affiliate_revenue" as const,
   priceId: "price_zero",
 });
+const fixedFee = (
+  startsMonth: string,
+  monthlyFeeUsd: string | null = "49",
+) => ({
+  startsMonth,
+  model: "monthly_fee" as const,
+  freeUpToUsd: "10000",
+  ratePercent: null,
+  monthlyFeeUsd,
+  basis: "affiliate_revenue" as const,
+  priceId: "price_zero",
+});
 const flat = (startsMonth: string, freeUpToUsd = "10000") => ({
   startsMonth,
   model: "flat" as const,
@@ -131,13 +143,13 @@ describe("who is staff", () => {
     expect(await t.deps.db.select().from(billingTerms)).toEqual([]);
   });
 
-  it("doesn't count an unverified account using a staff email", async () => {
+  it("doesn't let an unverified account in, even with a staff email", async () => {
     const pretender = await person(STAFF, false);
     const view = await t.app.request(
       "/v1/staff/billing-terms",
       asUser(pretender, "GET"),
     );
-    expect(view.status).toBe(403);
+    expect(view.status).toBe(401);
   });
 });
 
@@ -223,6 +235,23 @@ describe("billing terms", () => {
     });
   });
 
+  it("schedules a fixed fee for each month over the limit", async () => {
+    const staff = await person(STAFF);
+    const saved = await parsed(
+      t.app.request(
+        "/v1/staff/billing-terms",
+        asUser(staff, "POST", fixedFee(nextMonth)),
+      ),
+      StaffBillingJson,
+    );
+    expect(saved.saved[0]).toMatchObject({
+      startsMonth: nextMonth,
+      model: "monthly_fee",
+      ratePercent: null,
+      monthlyFee: { amount: "4900", currency: "USD" },
+    });
+  });
+
   it("refuses terms Stripe's price can't carry, and past months", async () => {
     const staff = await person(STAFF);
     const attempt = async (body: object) => {
@@ -245,6 +274,11 @@ describe("billing terms", () => {
     expect(await attempt({ ...percentage(nextMonth), ratePercent: null })).toBe(
       "rate_missing",
     );
+    expect(await attempt(fixedFee(nextMonth, null))).toBe("fee_missing");
+    expect(await attempt(fixedFee(nextMonth, "0"))).toBe("fee_missing");
+    expect(
+      await attempt({ ...fixedFee(nextMonth), priceId: "price_flat" }),
+    ).toBe("price_not_zero");
     expect(await attempt(flat("2020-01"))).toBe("month_passed");
     expect(await t.deps.db.select().from(billingTerms)).toEqual([]);
   });

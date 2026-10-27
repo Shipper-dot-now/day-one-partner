@@ -12,8 +12,13 @@ import { and, eq } from "drizzle-orm";
 import { resolveEventDiscounts } from "../attribution/resolve-discounts.ts";
 import { resolveInitialPaymentHistory } from "../commissions/resolve-initial-history.ts";
 import { type EventHandler, stripeEventHandlers } from "./handlers.ts";
+import { holdIfPaused, type IsPaused } from "./hold.ts";
 
-export type ProcessOutcome = "processed" | "already_processed" | "missing";
+export type ProcessOutcome =
+  | "processed"
+  | "already_processed"
+  | "missing"
+  | "held";
 
 /**
  * Processes one stored Stripe event exactly once. The event row stays locked
@@ -31,6 +36,11 @@ export async function processStripeEvent(
     stripeFor?: ((connectionId: string) => Promise<Stripe>) | undefined;
     /** Queues a usage recount for billing; without it, none is queued. */
     boss?: JobQueue;
+    /**
+     * Whether a workspace's tracking is paused for not paying: its events
+     * are held until it pays. Without it, nothing is held.
+     */
+    paused?: IsPaused | undefined;
   },
   eventId: string,
 ): Promise<ProcessOutcome> {
@@ -41,6 +51,12 @@ export async function processStripeEvent(
     handlers = stripeEventHandlers,
   } = deps;
 
+  if (
+    deps.paused &&
+    (await holdIfPaused(db, { eventId, paused: deps.paused, now: now() }))
+  ) {
+    return "held";
+  }
   try {
     const [snapshot] = await db
       .select()

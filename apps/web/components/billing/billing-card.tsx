@@ -32,11 +32,15 @@ const basisLabels: Record<Plan["basis"], string> = {
 /** Subscriptions that are being paid for, so no "Subscribe" button. */
 const SUBSCRIBED = new Set(["active", "trialing", "past_due"]);
 
-function planLine(plan: Plan): string {
+export function planLine(plan: Plan): string {
   const free = `Free for the first ${formatMoney(plan.freeUpTo)} of ${basisLabels[plan.basis]} each month`;
-  return plan.model === "percentage"
-    ? `${free}, then ${plan.ratePercent}% of the rest.`
-    : `${free}, then a flat monthly plan.`;
+  if (plan.model === "percentage") {
+    return `${free}, then ${plan.ratePercent}% of the rest.`;
+  }
+  if (plan.model === "monthly_fee" && plan.monthlyFee) {
+    return `${free}. A month over that costs ${formatMoney(plan.monthlyFee)}; a month under it costs nothing.`;
+  }
+  return `${free}, then a flat monthly plan.`;
 }
 
 const time = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });

@@ -13,6 +13,16 @@ import { type BillingTermsRow, billingTerms } from "./schema/billing.ts";
 function planOf(row: BillingTermsRow): BillingPlan {
   const freeUpTo = money(row.freeUpTo, "USD");
   if (row.model === "flat") return { model: "flat", freeUpTo };
+  if (row.model === "monthly_fee") {
+    if (row.monthlyFee === null) {
+      throw new Error(`Billing terms ${row.id} have no monthly fee`);
+    }
+    return {
+      model: "monthly_fee",
+      freeUpTo,
+      fee: money(row.monthlyFee, "USD"),
+    };
+  }
   if (row.rateBasisPoints === null) {
     throw new Error(`Billing terms ${row.id} have no rate`);
   }

@@ -22,6 +22,9 @@ export function errorResponse(description: string) {
  */
 export const workspaceErrors = {
   401: errorResponse("Not signed in"),
+  402: errorResponse(
+    "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+  ),
   403: errorResponse("Role not allowed"),
   404: errorResponse("No such workspace"),
 };

@@ -9,10 +9,16 @@ import type {
 } from "../context.ts";
 import type { Auth } from "./auth.ts";
 
-/** Attaches the caller's Better Auth session (or null) to every request. */
+/**
+ * Attaches the caller's Better Auth session (or null) to every request. A
+ * session whose email isn't confirmed yet counts as none: new accounts get
+ * one only after entering the emailed code, and an older one is sent to
+ * confirm before using anything.
+ */
 export const session = (auth: Auth) =>
   createMiddleware<AppEnv>(async (c, next) => {
-    c.set("session", await auth.api.getSession({ headers: c.req.raw.headers }));
+    const current = await auth.api.getSession({ headers: c.req.raw.headers });
+    c.set("session", current?.user.emailVerified ? current : null);
     await next();
   });
 
