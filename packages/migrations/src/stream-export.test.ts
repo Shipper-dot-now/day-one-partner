@@ -38,7 +38,8 @@ it("streams more than 5000 CSV records and more than 1 MB before reading the ful
     rows++;
   }
   expect(rows).toBe(count);
-});
+  // Ten thousand rows take a few seconds on CI's slower runners.
+}, 30_000);
 it("preserves quoted CSV newlines, escaped quotes and split UTF-8 characters", async () => {
   const content =
     '\ufeffid,name,note\r\n1,"Zoë 🌍","line one\nline ""two"""\r\n2,夏,done';
