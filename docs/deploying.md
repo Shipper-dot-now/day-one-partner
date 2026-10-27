@@ -82,10 +82,13 @@ connection. Previews get their branch's from CI.
 4. `pnpm deploy:access` once, with `.env.preview` filled in: the Access
    login for staging and every preview, kept in its own stack so destroying
    a preview can never remove it. Re-run it to change who's allowed in.
-5. A scoped API token for CI: `pnpm exec alchemy provider cloudflare token`
-   creates one. It needs edit access to Workers Scripts, Queues, KV,
-   Hyperdrive and Workers Routes, plus read access to Secrets Store and
-   Account Settings, which Alchemy's state store uses.
+5. A scoped API token for CI: `pnpm deploy:ci-token` creates one and saves
+   it and the account id to GitHub (`CLOUDFLARE_API_TOKEN`,
+   `CLOUDFLARE_ACCOUNT_ID`). It asks for the Cloudflare email and Global
+   API Key, which only Cloudflare's token API accepts, and doesn't keep
+   them. The token can edit Workers Scripts, Queues, KV and Hyperdrive,
+   read Secrets Store and Account Settings (Alchemy's state store), and
+   edit Workers Routes and DNS and read the zone of the app's domain.
 
 ### Neon
 

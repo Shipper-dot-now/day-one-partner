@@ -32,7 +32,8 @@
     "deploy:staging": "node tooling/deploy/src/deploy.ts deploy staging",
     "deploy:preview": "node tooling/deploy/src/deploy.ts deploy",
     "destroy:preview": "node tooling/deploy/src/deploy.ts destroy",
-    "deploy:access": "node tooling/deploy/src/deploy.ts access"
+    "deploy:access": "node tooling/deploy/src/deploy.ts access",
+    "deploy:ci-token": "node tooling/deploy/src/ci-token.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.0",
