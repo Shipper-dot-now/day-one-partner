@@ -31,8 +31,8 @@ it.each(templates)(
     const email = renderEmail({ ...base, template });
     expect(email.to).toBe(base.to);
     expect(email.html).toContain("Day One Partner");
-    expect(email.html).toContain("#faf9f5");
-    expect(email.html).toContain("#1b674d");
+    expect(email.html).toContain("#fbfbf9");
+    expect(email.html).toContain("#0a2a66");
     expect(email.html).toContain('role="presentation"');
     expect(email.html).toContain("18 Oct 2026, 14:30 UTC");
     expect(email.text).toContain(template.actionUrl);

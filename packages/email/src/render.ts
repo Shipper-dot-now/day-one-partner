@@ -40,24 +40,23 @@ function layout(input: {
   const href = escapeHtml(url);
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(copy.subject)}</title></head>
-<body style="margin:0;background:#faf9f5;color:#1a2923;font-family:'Hanken Grotesk',Arial,sans-serif;">
+<body style="margin:0;background:#fbfbf9;color:#0b1d45;font-family:Geist,Arial,sans-serif;">
 <div style="display:none;max-height:0;overflow:hidden;">${escapeHtml(copy.title)}</div>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:40px 16px;">
 <table role="presentation" width="560" cellspacing="0" cellpadding="0" style="width:100%;max-width:560px;">
-<tr><td style="padding:0 0 24px;font-size:18px;font-weight:600;letter-spacing:-0.5px;">
-<span style="display:inline-block;background:#1b674d;border-radius:8px;width:32px;height:32px;text-align:center;line-height:32px;color:#edba58;margin-right:8px;" aria-hidden="true">&#9728;</span>Day One Partner</td></tr>
-<tr><td style="background:#fffefa;border:1px solid #e2e1d8;border-radius:8px;padding:36px 32px;">
-<p style="margin:0 0 12px;color:#626b63;font-size:12px;letter-spacing:1px;">YOUR ACCOUNT</p>
-<h1 style="margin:0 0 20px;font-size:28px;line-height:1.2;letter-spacing:-0.8px;font-weight:600;">${escapeHtml(copy.title)}</h1>
+<tr><td style="padding:0 0 24px;font-size:18px;font-weight:600;letter-spacing:-0.4px;">Day One Partner</td></tr>
+<tr><td style="background:#ffffff;border:1px solid #e4e3dd;border-radius:10px;padding:36px 32px;">
+<p style="margin:0 0 12px;color:#4b5563;font-size:12px;letter-spacing:1.5px;font-family:Menlo,Consolas,monospace;">YOUR ACCOUNT</p>
+<h1 style="margin:0 0 20px;font-family:Newsreader,Georgia,serif;font-size:32px;line-height:1.15;letter-spacing:-0.6px;font-weight:300;">${escapeHtml(copy.title)}</h1>
 <p style="margin:0 0 28px;font-size:16px;line-height:1.6;">${escapeHtml(copy.introduction)}</p>
-${code ? codeBlock(code) : ""}<table role="presentation" cellspacing="0" cellpadding="0"><tr><td bgcolor="#1b674d" style="border-radius:6px;"><a href="${href}" style="display:inline-block;padding:14px 22px;color:#fafbf4;text-decoration:none;font-size:15px;font-weight:600;">${escapeHtml(copy.action)}</a></td></tr></table>
-${expiry ? `<p style="margin:24px 0 0;font-size:13px;line-height:1.6;color:#626b63;">${expiryLine(code, escapeHtml(expiry))}</p>` : ""}
-<p style="margin:16px 0 0;font-size:13px;line-height:1.6;color:#626b63;">${escapeHtml(copy.note)}</p>
-<hr style="border:0;border-top:1px solid #e2e1d8;margin:28px 0 20px;">
-<p style="margin:0 0 8px;font-size:12px;line-height:1.6;color:#626b63;">If the button doesn't work, copy and paste this link into your browser:</p>
-<a href="${href}" style="font-size:12px;line-height:1.6;color:#1b674d;word-break:break-all;">${href}</a>
+${code ? codeBlock(code) : ""}<table role="presentation" cellspacing="0" cellpadding="0"><tr><td bgcolor="#0a2a66" style="border-radius:999px;"><a href="${href}" style="display:inline-block;padding:14px 24px;color:#ffffff;text-decoration:none;font-size:15px;font-weight:500;">${escapeHtml(copy.action)}</a></td></tr></table>
+${expiry ? `<p style="margin:24px 0 0;font-size:13px;line-height:1.6;color:#4b5563;">${expiryLine(code, escapeHtml(expiry))}</p>` : ""}
+<p style="margin:16px 0 0;font-size:13px;line-height:1.6;color:#4b5563;">${escapeHtml(copy.note)}</p>
+<hr style="border:0;border-top:1px solid #e4e3dd;margin:28px 0 20px;">
+<p style="margin:0 0 8px;font-size:12px;line-height:1.6;color:#4b5563;">If the button doesn't work, copy and paste this link into your browser:</p>
+<a href="${href}" style="font-size:12px;line-height:1.6;color:#1f3fbf;word-break:break-all;">${href}</a>
 </td></tr>
-<tr><td style="padding:20px 0;font-size:12px;color:#626b63;">Day One Partner &middot; Affiliate partnerships, from day one.</td></tr>
+<tr><td style="padding:20px 0;font-size:12px;color:#4b5563;">Day One Partner &middot; Affiliate partnerships, from day one.</td></tr>
 </table></td></tr></table></body></html>`;
 }
 

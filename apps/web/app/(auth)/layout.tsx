@@ -70,7 +70,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         </div>
       </div>
       <div className="hidden flex-col justify-end gap-10 bg-auth-panel p-12 text-auth-panel-foreground lg:flex">
-        <p className="max-w-md font-semibold text-5xl leading-[1.05] tracking-tighter">
+        <p className="max-w-md font-light font-serif text-6xl leading-[1] tracking-tight">
           Every referral, <span className="text-sun">accounted for.</span>
         </p>
         <div className="max-w-md space-y-5">
