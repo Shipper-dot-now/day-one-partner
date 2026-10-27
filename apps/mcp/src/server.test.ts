@@ -77,6 +77,33 @@ describe("setup MCP", () => {
     expect(result.isError).not.toBe(true);
   });
 
+  it("reads customer review issues with a scoped cursor and never activates commissions", async () => {
+    const request = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json({
+        customers: [],
+        nextCursor: null,
+        counts: { total: 0 },
+      }),
+    );
+    const client = await connect(
+      { ...config, DOP_SESSION_COOKIE: "session=secret" },
+      request,
+    );
+    const cursor = "00000000-0000-4000-8000-000000000001";
+    const result = await client.callTool({
+      name: "list_imported_customers",
+      arguments: { cursor },
+    });
+    const input = request.mock.calls[0]?.[0];
+    if (!(input instanceof Request)) throw new Error("Expected a Request");
+    expect(input.method).toBe("GET");
+    expect(input.url).toBe(
+      `https://api.example.test/v1/workspaces/workspace-one/migrations/customers?cursor=${cursor}`,
+    );
+    expect(result.isError).not.toBe(true);
+    expect(JSON.stringify(result)).not.toContain("secret");
+  });
+
   it("returns setup configuration with Stripe connection", async () => {
     const request = vi
       .fn<typeof fetch>()

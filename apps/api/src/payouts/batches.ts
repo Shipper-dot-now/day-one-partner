@@ -5,6 +5,7 @@ import {
   type Executor,
   isReady,
   lockWorkspaceMoney,
+  migrationPayoutHold,
   type Payout,
   payables,
   payoutBatches,
@@ -18,7 +19,7 @@ import type { PayoutBatchJson, PayoutJson } from "./json.ts";
 
 export type CreateResult =
   | { ok: true; batchId: string }
-  | { ok: false; reason: "nothing_to_pay" };
+  | { ok: false; reason: "nothing_to_pay" | "migration_payout_hold" };
 
 /**
  * Puts everyone who's owed money and has said where to be paid into a new
@@ -31,6 +32,8 @@ export function createPayoutBatch(
 ): Promise<CreateResult> {
   return db.transaction(async (tx) => {
     await lockWorkspaceMoney(tx, input.workspaceId);
+    if (await migrationPayoutHold(tx, input))
+      return { ok: false, reason: "migration_payout_hold" };
     const ready = (await payables(tx, input))
       .filter(isReady)
       .flatMap((payable) => {

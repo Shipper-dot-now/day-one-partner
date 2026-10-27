@@ -3,6 +3,7 @@ import {
   type Database,
   ledgerEntries,
   lockWorkspaceMoney,
+  referrals,
 } from "@dop/db";
 import { type JobQueue, queueUsageRecount, transactionDb } from "@dop/queue";
 import { and, eq, sql } from "drizzle-orm";
@@ -40,7 +41,22 @@ export function reviewCommission(
       .where(where)
       .for("update");
     if (!commission) return { ok: false, reason: "not_found" };
-    if (commission.review !== "held") return { ok: false, reason: "not_held" };
+    if (
+      commission.review !== "held" ||
+      commission.reviewReason === "migration_catchup"
+    )
+      return { ok: false, reason: "not_held" };
+
+    const [referral] = await tx
+      .select({ ready: referrals.importedActivationReady })
+      .from(referrals)
+      .where(
+        and(
+          eq(referrals.workspaceId, input.workspaceId),
+          eq(referrals.id, commission.referralId),
+        ),
+      );
+    if (referral && !referral.ready) return { ok: false, reason: "not_held" };
 
     const rejected = input.decision === "reject";
     await tx

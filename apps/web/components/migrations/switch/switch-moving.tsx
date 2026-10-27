@@ -1,0 +1,89 @@
+import type { Schemas } from "@dop/api-client";
+import { cn } from "cn";
+import { monthlySaving, ourMonthlyPrice, sources, usdFrom } from "./sources";
+import { SwitchEvidence } from "./switch-evidence";
+
+type Connector = Schemas["MigrationConnectorStatus"];
+const phases = [
+  ["discover", "Refreshing source records"],
+  ["reconcile", "Reconciling source evidence"],
+  ["prepare", "Checking the approved summary"],
+  ["programs", "Importing programs"],
+  ["promoters", "Importing affiliates and links"],
+  ["customers", "Preserving customer records"],
+  ["balances", "Importing verified balances"],
+  ["activate", "Verifying customer activation"],
+  ["finish", "Preparing the result"],
+] as const;
+
+export function SwitchMoving({
+  connector,
+  overLimit,
+}: {
+  connector: Connector;
+  overLimit: boolean;
+}) {
+  const info = sources[connector.source];
+  const current = phases.findIndex(([phase]) => phase === connector.phase);
+  return (
+    <section className="space-y-5" aria-labelledby="switch-moving-title">
+      <div>
+        <h2
+          id="switch-moving-title"
+          className="text-2xl font-semibold tracking-tight"
+        >
+          Moving you over
+        </h2>
+        <p className="mt-1 text-muted-foreground">
+          You can close this tab. Work continues in the background, and
+          workspace owners and admins receive an email when processing finishes.
+        </p>
+      </div>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
+        <div
+          className="space-y-3 rounded-xl border bg-card p-5"
+          role="status"
+          aria-live="polite"
+        >
+          <p>{connector.counts.imported.toLocaleString()} records processed.</p>
+          <ul className="divide-y">
+            {phases.map(([phase, label], index) => (
+              <li
+                key={phase}
+                className="flex items-center gap-3 py-3"
+                aria-current={index === current ? "step" : undefined}
+              >
+                <i
+                  aria-hidden="true"
+                  className={cn(
+                    "size-4 shrink-0 rounded-full border-2",
+                    index < current && "border-primary bg-primary",
+                    index === current &&
+                      "border-primary border-r-transparent motion-safe:animate-spin",
+                  )}
+                />
+                <span>{label}</span>
+              </li>
+            ))}
+          </ul>
+          <SwitchEvidence connector={connector} />
+        </div>
+        <div className="space-y-1.5 rounded-xl bg-[color-mix(in_oklch,var(--sun),var(--card)_80%)] p-5">
+          <p className="text-sm text-muted-foreground">
+            Estimated annual savings
+          </p>
+          <div className="font-serif text-5xl tabular-nums tracking-tight">
+            {usdFrom(monthlySaving(connector.source, overLimit) * 12)}
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Based on {info.name}&apos;s {usdFrom(info.monthlyFrom)}/mo list
+            price and{" "}
+            {overLimit
+              ? `$${ourMonthlyPrice}/mo here. Our price may change.`
+              : "$0 here below $10k/mo in affiliate revenue."}
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}

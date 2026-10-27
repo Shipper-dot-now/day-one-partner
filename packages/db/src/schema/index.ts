@@ -5,7 +5,12 @@ import * as billing from "./billing.ts";
 import * as commissions from "./commissions.ts";
 import * as embed from "./embed.ts";
 import * as events from "./events.ts";
+import {
+  customerMigrationPayments,
+  importedCustomers,
+} from "./imported-customers.ts";
 import * as jobs from "./jobs.ts";
+import * as connectors from "./migration-connectors.ts";
 import {
   migrationImportKeys,
   migrationImportRows,
@@ -36,8 +41,12 @@ export const schema = {
   ...events,
   queueJobs: jobs.queueJobs,
   queueScheduleRuns: jobs.queueScheduleRuns,
+  importedCustomers,
+  customerMigrationPayments,
   ...migrations,
   moneyLocks,
+  migrationConnectors: connectors.migrationConnectors,
+  migrationConnectorRecords: connectors.migrationConnectorRecords,
   migrationUploads,
   migrationUploadChunks,
   migrationUploadRows,

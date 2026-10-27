@@ -3,6 +3,7 @@ import { dataOrThrow, type Schemas } from "@dop/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { api } from "@/lib/api";
+import { customersKey } from "./customer-queries";
 import { explain, importJobsKey } from "./queries";
 
 export function migrationInProgress(item: Schemas["MigrationImportStatus"]) {
@@ -40,10 +41,12 @@ export function useMigrationJobs(
     .map((item) => `${item.id}:${item.status}:${item.committedRecords}`)
     .join("|");
   useEffect(() => {
-    if (saved)
+    if (saved) {
       void client.invalidateQueries({
         queryKey: ["migration-history", workspaceId],
       });
+      void client.invalidateQueries({ queryKey: customersKey(workspaceId) });
+    }
   }, [client, saved, workspaceId]);
   return query;
 }

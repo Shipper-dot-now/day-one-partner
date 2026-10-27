@@ -16,6 +16,31 @@ describe("capturing the referral", () => {
       browser("https://example.com/?ref=%3Cscript%3E").tracker.referral(),
     ).toBeNull();
   });
+  it.each(["fpr", "fp_ref", "deal", "ref", "_from", "_by", "_go"])(
+    "remembers FirstPromoter's %s parameter",
+    (parameter) => {
+      expect(
+        browser(`https://example.com/?${parameter}=ada_42`).tracker.referral(),
+      ).toBe("ada_42");
+    },
+  );
+  it.each([
+    "https://example.com/?via=ada&deal=sam",
+    "https://example.com/?via=ada&via=ada",
+    "https://example.com/?via=&deal=ada",
+  ])(
+    "ignores conflicting, empty or duplicated referral params in %s",
+    (url) => {
+      expect(browser(url).tracker.referral()).toBeNull();
+    },
+  );
+  it("uses the configured campaign parameter when another source key conflicts", () => {
+    expect(
+      browser("https://example.com/?ref=old&deal=ada", {
+        dataReferralParam: "deal",
+      }).tracker.referral(),
+    ).toBe("ada");
+  });
   it("uses the configured campaign parameter when a legacy URL has a different ref value", () => {
     const page = browser(
       "https://example.com/?ref=unrelated&deal=actual-partner",

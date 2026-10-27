@@ -44,6 +44,8 @@ export type EarnInput = {
   payment: Payment;
   providerEventId: string | null;
   hashIp: (ip: string) => string;
+  /** Only the activation worker may earn while its verified catch-up is pending. */
+  migrationReferralId?: string;
   initialPaymentHistory?: InitialPaymentHistory | undefined;
 };
 
@@ -140,6 +142,21 @@ function outsideReferral(
   return null;
 }
 
+/** Imported customers earn only once activated and with enough history. */
+function importReady(
+  referral: Referral,
+  input: EarnInput,
+  rule: ReturnType<typeof commissionRuleOf>,
+): boolean {
+  // Only the activation worker may earn while its verified catch-up is pending.
+  if (
+    !referral.importedActivationReady &&
+    input.migrationReferralId !== referral.id
+  )
+    return false;
+  return referral.importedHistoryKnown || rule.duration.type === "lifetime";
+}
+
 /**
  * Earns the commission on a referred customer's payment, once: works out
  * the amount from the program's rule and the customer's history, holds it
@@ -165,6 +182,7 @@ export async function earnCommission(
 
   const { payment } = input;
   const rule = commissionRuleOf(owner.program);
+  if (!importReady(referral, input, rule)) return "not_commissionable";
   const base = commissionableAmount({
     paid: money(payment.paid, payment.currency),
     total: payment.total,
@@ -194,6 +212,8 @@ export async function earnCommission(
     clickId: referral.clickId,
     hashIp: input.hashIp,
   });
+  const pendingCatchup =
+    !referral.importedActivationReady && review.review === "clear";
   const [commission] = await db
     .insert(commissions)
     .values({
@@ -213,8 +233,8 @@ export async function earnCommission(
       rule: ruleSnapshot(rule),
       paidAt: payment.paidAt,
       dueAt: dueAt(payment.paidAt, owner.program.holdDays),
-      review: review.review,
-      reviewReason: review.reason,
+      review: pendingCatchup ? "held" : review.review,
+      reviewReason: pendingCatchup ? "migration_catchup" : review.reason,
       providerEventId: input.providerEventId,
     })
     .onConflictDoNothing()

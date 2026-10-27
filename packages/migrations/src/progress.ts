@@ -1,4 +1,7 @@
-import type { MigrationProgressSummary } from "@dop/db";
+import type {
+  MigrationProgressSummary,
+  MigrationSourceCustomerData,
+} from "@dop/db";
 import type { NormalizedRow } from "./normalize.ts";
 
 export function emptySummary(fingerprint: string): MigrationProgressSummary {
@@ -13,7 +16,7 @@ export function emptySummary(fingerprint: string): MigrationProgressSummary {
 }
 export function countRow(
   summary: MigrationProgressSummary,
-  row: NormalizedRow,
+  row: NormalizedRow | { kind: "customers"; data: MigrationSourceCustomerData },
   skipped: boolean,
 ) {
   if (skipped) {

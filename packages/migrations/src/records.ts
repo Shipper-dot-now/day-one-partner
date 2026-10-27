@@ -1,7 +1,12 @@
 import { createHash } from "node:crypto";
 import { type Executor, migrationRecords } from "@dop/db";
 import { and, eq } from "drizzle-orm";
-import type { MigrationInput } from "./json.ts";
+import type {
+  ImportBalance,
+  ImportCustomer,
+  ImportPromoter,
+  MigrationInput,
+} from "./json.ts";
 
 export class MigrationConflict extends Error {}
 export class MigrationApprovalRequired extends MigrationConflict {}
@@ -13,10 +18,17 @@ export type ImportContext = {
   workspaceId: string;
   input: MigrationInput;
 };
-export async function existingRecord(
-  ctx: ImportContext,
-  row: { kind: "promoter" | "customer" | "balance"; id: string; value: object },
-) {
+type SourceRecord = { id: string } & (
+  | { kind: "promoter"; value: ImportPromoter }
+  | { kind: "customer"; value: ImportCustomer }
+  | { kind: "balance"; value: ImportBalance }
+);
+function recordValue(row: SourceRecord) {
+  if (row.kind !== "promoter") return row.value;
+  const { sourceCampaign: _campaign, ...value } = row.value;
+  return value;
+}
+export async function existingRecord(ctx: ImportContext, row: SourceRecord) {
   const [record] = await ctx.tx
     .select()
     .from(migrationRecords)
@@ -31,12 +43,22 @@ export async function existingRecord(
     );
   if (
     record &&
+    row.kind === "promoter" &&
+    record.sourceCampaign &&
+    row.value.sourceCampaign &&
+    record.sourceCampaign !== row.value.sourceCampaign
+  )
+    throw new MigrationConflict(
+      `Promoter ${row.id} has changed source campaign membership. Review the campaign mapping first.`,
+    );
+  if (
+    record &&
     record.fingerprint !==
       fingerprint({
         programId: ctx.input.programId,
         livemode: ctx.input.livemode,
         cutoverAt: ctx.input.cutoverAt,
-        row: row.value,
+        row: recordValue(row),
       })
   )
     throw new MigrationConflict(
@@ -46,12 +68,10 @@ export async function existingRecord(
 }
 export async function recordImport(
   ctx: ImportContext,
-  row: {
-    kind: "promoter" | "customer" | "balance";
-    id: string;
-    value: object;
+  row: SourceRecord & {
     targetId: string;
     links?: string[];
+    sourceCampaign?: string | undefined;
   },
 ) {
   await ctx.tx.insert(migrationRecords).values({
@@ -63,11 +83,12 @@ export async function recordImport(
     externalId: row.id,
     targetId: row.targetId,
     legacyLinks: row.links ?? [],
+    sourceCampaign: row.sourceCampaign,
     fingerprint: fingerprint({
       programId: ctx.input.programId,
       livemode: ctx.input.livemode,
       cutoverAt: ctx.input.cutoverAt,
-      row: row.value,
+      row: recordValue(row),
     }),
   });
 }

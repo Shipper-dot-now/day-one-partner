@@ -9,7 +9,7 @@ export default function MigrationsPage() {
   return (
     <>
       <PageHeader
-        title="Switch to Day One Partner"
+        title="Switch to Day 1 Partner"
         description="Bring your promoters, referral links, customers and unpaid balances."
       />
       <Suspense fallback={<Skeleton className="h-80" />}>

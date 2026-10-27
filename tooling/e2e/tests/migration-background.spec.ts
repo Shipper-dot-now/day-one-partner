@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { signUpWithWorkspace, uniqueEmail } from "./helpers.ts";
+import { openMigrationExports } from "./migration-helpers.ts";
 
 test("dismisses invalid imports across reloads and restores them for review", async ({
   page,
@@ -46,6 +47,9 @@ test("dismisses invalid imports across reloads and restores them for review", as
     .click();
   await expect(card).toHaveCount(0);
   await page.reload();
+  await page
+    .getByText("No API access? Upload exports", { exact: true })
+    .click();
   await expect(card).toHaveCount(0);
   await page.getByRole("button", { name: "Show dismissed imports" }).click();
   await expect(
@@ -92,7 +96,7 @@ async function migrationWorkspace(page: Page) {
     },
   );
   expect(program.ok()).toBe(true);
-  await page.goto(`/workspaces/${workspaceId}/migrations`);
+  await openMigrationExports(page, workspaceId);
   await expect(page).toHaveTitle(/Day One Partner/);
   return workspaceId;
 }

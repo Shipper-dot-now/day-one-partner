@@ -74,6 +74,23 @@ export const jobs = {
     ...migration,
     expireSeconds: DAY,
   }),
+  migrationConnector: job(
+    "migration-connector",
+    z.object({
+      connectorId: z.uuid(),
+      step: z.number().int().nonnegative(),
+      sourceRetries: z.number().int().nonnegative().default(0),
+    }),
+    migration,
+  ),
+  migrationCustomerActivation: job(
+    "migration-customer-activation",
+    z.object({
+      customerId: z.uuid(),
+      step: z.number().int().nonnegative(),
+    }),
+    migration,
+  ),
   migrationImport: job(
     "migration-import",
     z.object({

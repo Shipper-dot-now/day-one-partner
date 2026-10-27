@@ -24,6 +24,11 @@ const origin = z.url().transform((value, context) => {
 });
 
 export const McpEnv = z.object({
+  DOP_REWARDFUL_API_KEY: z.string().min(1).optional(),
+  DOP_FIRSTPROMOTER_API_KEY: z.string().min(1).optional(),
+  DOP_FIRSTPROMOTER_ACCOUNT_ID: z.string().min(1).optional(),
+  DOP_TOLT_API_KEY: z.string().min(1).optional(),
+  DOP_DUB_API_KEY: z.string().min(1).optional(),
   DOP_API_URL: origin,
   DOP_WEB_URL: origin,
   DOP_WORKSPACE_ID: z.string().min(1).max(100),

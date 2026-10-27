@@ -13,7 +13,8 @@ const uploads = [
   {
     kind: "customers",
     label: "Referred customers export",
-    description: "Stripe customer IDs, attribution and payment history.",
+    description:
+      "Native customer or referral records, including leads without Stripe IDs.",
   },
   {
     kind: "balances",

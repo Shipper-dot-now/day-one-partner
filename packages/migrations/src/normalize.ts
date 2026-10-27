@@ -68,7 +68,7 @@ export function parseExport(
     );
   }
 }
-function value(row: ExportRow, paths: string[]): unknown {
+export function value(row: ExportRow, paths: string[]): unknown {
   for (const path of paths) {
     if (Object.hasOwn(row, path) && row[path] !== "" && row[path] != null)
       return row[path];
