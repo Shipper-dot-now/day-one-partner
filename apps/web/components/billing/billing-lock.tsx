@@ -38,13 +38,19 @@ const dateOf = (iso: string | null) =>
 
 /** What's wrong, as a heading. */
 function problemTitle(standing: Standing): string {
-  if (standing.problem === "fee_unpaid" && standing.fee && standing.month) {
-    return `${formatMoney(standing.fee)} for ${monthOf(standing.month)} didn't go through`;
+  const due =
+    standing.fee && standing.month
+      ? `${formatMoney(standing.fee)} for ${monthOf(standing.month)}`
+      : null;
+  if (standing.problem === "fee_unpaid" && due) {
+    return `${due} didn't go through`;
   }
   if (standing.problem === "payment_failed") {
     return "Your payment didn't go through";
   }
-  return standing.locksAt ? "There's no card on file" : "Add a card to start";
+  return due
+    ? `${due} is due: add a card to pay it`
+    : "There's no card on file";
 }
 
 /** What happens next, by how far the problem has gone. */
@@ -195,10 +201,11 @@ function useCheckoutReturn(workspaceId: string): boolean {
 }
 
 /**
- * Shows the workspace while its billing is in order. During the week's
- * grace after a payment problem, a banner says so on every page; once the
- * workspace locks, every page but Billing and account settings is the lock
- * screen. The API refuses a locked workspace's other routes too.
+ * Shows the workspace while its billing is in order. No card is fine until
+ * a month's fee is owed. During the week's grace after a payment problem, a
+ * banner says so on every page; once the workspace locks, every page but
+ * Billing and account settings is the lock screen. The API refuses a locked
+ * workspace's other routes too.
  */
 export function BillingGate({
   workspaceId,

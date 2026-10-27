@@ -72,19 +72,46 @@ async function company() {
 const DAY_MS = 24 * 60 * 60 * 1000;
 const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS);
 
+/** October's fee, owed since the month went over `days` ago, with no invoice. */
+const owe = (workspaceId: string, days: number) =>
+  t.deps.db.insert(billingCharges).values({
+    workspaceId,
+    livemode: false,
+    month: "2026-10",
+    usage: 1_200_000n,
+    amount: 4_900n,
+    standalone: true,
+    createdAt: daysAgo(days),
+  });
+
 describe("a workspace's billing problems", () => {
-  it("needs a card before anything but billing works", async () => {
+  it("works without a card while it owes nothing", async () => {
     const c = await company();
+    expect((await c.get("/programs")).status).toBe(200);
+    expect((await c.status()).standing).toBeNull();
+  });
+
+  it("warns once a fee is owed with no card, and locks a week after the month went over", async () => {
+    const c = await company();
+    await owe(c.workspaceId, 1);
+    expect((await c.get("/programs")).status).toBe(200);
+    expect((await c.status()).standing).toMatchObject({
+      problem: "card_needed",
+      stage: "warning",
+      month: "2026-10",
+      fee: { amount: "4900", currency: "USD" },
+      payUrl: null,
+    });
+
+    await t.deps.db
+      .update(billingCharges)
+      .set({ createdAt: daysAgo(8) })
+      .where(eq(billingCharges.workspaceId, c.workspaceId));
     const programs = await c.get("/programs");
     expect(programs.status).toBe(402);
     expect(await programs.json()).toEqual({
       error: "workspace_locked",
       reason: "card_needed",
-    });
-    expect((await c.status()).standing).toMatchObject({
-      problem: "card_needed",
-      stage: "locked",
-      locksAt: null,
     });
     const checkout = await t.app.request(
       `${c.base}/billing/checkout?returnTo=workspace`,
@@ -216,7 +243,7 @@ describe("unlocking", () => {
     expect((await confirm(c)).status).toBe(409);
     finished = { ...session(c.workspaceId), customer: "cus_theirs" };
     expect((await confirm(c)).status).toBe(409);
-    expect((await c.get("/programs")).status).toBe(402);
+    expect((await c.status()).subscription).toBeNull();
   });
 
   it("never lets an old Checkout swap out the live subscription", async () => {
@@ -234,8 +261,9 @@ describe("unlocking", () => {
     expect((await c.status()).subscription?.status).toBe("active");
   });
 
-  it("lets a locked workspace create only its first program", async () => {
+  it("refuses a locked workspace's new programs too", async () => {
     const c = await company();
+    await owe(c.workspaceId, 8);
     const create = await t.app.request(
       `${c.base}/programs`,
       asUser(c.cookie, "POST", newProgram({ approval: "auto" })),

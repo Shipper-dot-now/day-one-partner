@@ -24,6 +24,7 @@ export {
   billingStanding,
   LOCK_AFTER_DAYS,
   noticesDue,
+  type OwedFee,
   PAUSE_AFTER_DAYS,
   type UnpaidFee,
 } from "./billing-lock.ts";

@@ -78,7 +78,7 @@ function StepRow({
   );
 }
 
-/** Sign-up to first tracked sale, in five steps people can skip. */
+/** Sign-up to first tracked sale, and a card for later, in steps people can skip. */
 export function SetupChecklist({ workspaceId }: { workspaceId: string }) {
   const setup = useSetupSteps(workspaceId);
   if (setup.loading) return <Skeleton className="h-96 w-full" />;

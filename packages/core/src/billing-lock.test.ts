@@ -10,16 +10,24 @@ const unpaidFee = {
   payUrl: "https://invoice.stripe.test/in_1",
   declinedAt: since,
 };
+/** October's fee, owed since the month went over, with no card. */
+const owedFee = {
+  month: "2026-10" as const,
+  fee: money(4_900n, "USD"),
+  since,
+};
 const standing = (input: {
   status: string | null;
   problemSince?: Date | null;
   fee?: typeof unpaidFee | null;
+  owed?: typeof owedFee | null;
   now: Date;
 }) =>
   billingStanding({
     subscriptionStatus: input.status,
     problemSince: input.problemSince ?? null,
     unpaidFee: input.fee ?? null,
+    owedFee: input.owed ?? null,
     now: input.now,
   });
 
@@ -30,14 +38,31 @@ describe("billingStanding", () => {
     }
   });
 
-  it("locks a workspace that never added a card straight away", () => {
-    expect(standing({ status: null, now: day(0) })).toMatchObject({
+  it("is fine without a card until a month's fee is owed", () => {
+    expect(standing({ status: null, now: day(30) })).toBeNull();
+    expect(
+      standing({ status: "canceled", problemSince: since, now: day(30) }),
+    ).toBeNull();
+  });
+
+  it("gives a fee owed with no card the grace, from when the month went over", () => {
+    const at = (n: number) =>
+      standing({ status: null, owed: owedFee, now: day(n) });
+    expect(at(0)).toMatchObject({
       problem: "card_needed",
-      stage: "locked",
-      since: null,
-      locksAt: null,
-      pausesAt: null,
+      stage: "warning",
+      since,
+      locksAt: day(7),
+      fee: { month: "2026-10", payUrl: null },
     });
+    expect(at(7)?.stage).toBe("locked");
+    expect(at(14)?.stage).toBe("paused");
+  });
+
+  it("ignores a fee owed while the card is paying: it's being charged", () => {
+    expect(
+      standing({ status: "active", owed: owedFee, now: day(30) }),
+    ).toBeNull();
   });
 
   it("warns, locks at 7 days, and pauses at 14", () => {
@@ -55,10 +80,15 @@ describe("billingStanding", () => {
     expect(at(14)?.stage).toBe("paused");
   });
 
-  it("gives an ended subscription the same grace", () => {
+  it("times an ended subscription's owed fee from the fee, not the end", () => {
     expect(
-      standing({ status: "canceled", problemSince: since, now: day(3) }),
-    ).toMatchObject({ problem: "card_needed", stage: "warning" });
+      standing({
+        status: "canceled",
+        problemSince: day(-20),
+        owed: owedFee,
+        now: day(3),
+      }),
+    ).toMatchObject({ problem: "card_needed", stage: "warning", since });
   });
 
   it("shows a declined fee, timed from when it was declined", () => {
@@ -100,8 +130,15 @@ describe("noticesDue", () => {
     ]);
   });
 
-  it("sends nothing for a workspace that never added a card", () => {
-    const found = standing({ status: null, now: day(3) });
-    expect(found && noticesDue(found, day(3))).toEqual([]);
+  it("sends nothing to a workspace with no card that owes nothing", () => {
+    expect(standing({ status: null, now: day(3) })).toBeNull();
+  });
+
+  it("emails a workspace with no card once a fee is owed", () => {
+    const found = standing({ status: null, owed: owedFee, now: day(5) });
+    expect(found && noticesDue(found, day(5))).toEqual([
+      "failed",
+      "locks_soon",
+    ]);
   });
 });

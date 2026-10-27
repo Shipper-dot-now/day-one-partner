@@ -3,6 +3,7 @@ export {
   type RevenueByCurrency,
 } from "./affiliate-revenue.ts";
 export {
+  owedFee,
   problemSinceAfter,
   trackingPaused,
   unpaidFee,

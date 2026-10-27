@@ -19,8 +19,14 @@ function problemOf(template: Billing): { what: string; action: string } {
       action: "Update your card",
     };
   }
+  if (template.amount && template.month) {
+    return {
+      what: `Your affiliates brought in over the free limit in ${template.month}, so ${template.amount} is due, and there's no card on file to charge`,
+      action: "Add a card",
+    };
+  }
   return {
-    what: "Your Day One Partner subscription ended, so there's no card on file",
+    what: "There's no card on file for your Day One Partner fee",
     action: "Add a card",
   };
 }

@@ -9,8 +9,9 @@ export const PAUSE_AFTER_DAYS = 14;
 
 /**
  * What's wrong with a workspace's billing, while billing is on:
- * - card_needed: no card on file (it never added one, or its subscription
- *   ended);
+ * - card_needed: a month went over the limit and its fee is owed, with no
+ *   card on file to charge (none added, or its subscription ended). No card
+ *   is fine until then;
  * - payment_failed: Stripe couldn't take the subscription's payment;
  * - fee_unpaid: a month went over the limit and its fee's card declined.
  */
@@ -35,17 +36,23 @@ export type UnpaidFee = {
   declinedAt: Date;
 };
 
+/** A month's fee that's owed but can't be charged: there's no card. */
+export type OwedFee = {
+  month: BillingMonth;
+  fee: Money;
+  /** When the month went over the limit. */
+  since: Date;
+};
+
 export type BillingStanding = {
   problem: BillingProblem;
   stage: BillingStage;
-  /**
-   * When the problem started. Null for a workspace that never added a
-   * card: it's locked from the start, with nothing to track yet.
-   */
+  /** When the problem started; null only for a failed subscription with no record of when. */
   since: Date | null;
   locksAt: Date | null;
   pausesAt: Date | null;
-  fee: Omit<UnpaidFee, "declinedAt"> | null;
+  /** The fee owed; `payUrl` once it's on an invoice, null while there's no card. */
+  fee: { month: BillingMonth; fee: Money; payUrl: string | null } | null;
 };
 
 /** Subscription states with a card that's being charged. */
@@ -56,15 +63,23 @@ const FAILED = new Set(["past_due", "unpaid", "paused", "incomplete"]);
 const after = (since: Date, days: number) =>
   new Date(since.getTime() + days * DAY_MS);
 
-function subscriptionProblem(
-  status: string | null,
-  problemSince: Date | null,
-): { problem: BillingProblem; since: Date | null } | null {
-  if (PAYING.has(status ?? "")) return null;
-  if (FAILED.has(status ?? "")) {
-    return { problem: "payment_failed", since: problemSince };
+/**
+ * The subscription's problem: its payment failing, or, with no card, a fee
+ * owed that can't be charged. Without a card and owing nothing, all is well.
+ */
+function subscriptionProblem(input: {
+  status: string | null;
+  problemSince: Date | null;
+  owedFee: OwedFee | null;
+}): { problem: BillingProblem; since: Date | null } | null {
+  const status = input.status ?? "";
+  if (PAYING.has(status)) return null;
+  if (FAILED.has(status)) {
+    return { problem: "payment_failed", since: input.problemSince };
   }
-  return { problem: "card_needed", since: problemSince };
+  return input.owedFee
+    ? { problem: "card_needed", since: input.owedFee.since }
+    : null;
 }
 
 function stageAt(since: Date | null, now: Date): BillingStage {
@@ -83,11 +98,17 @@ export function billingStanding(input: {
   /** When the subscription stopped paying; null if it never had one. */
   problemSince: Date | null;
   unpaidFee: UnpaidFee | null;
+  /** The oldest fee claimed but not yet on an invoice. */
+  owedFee: OwedFee | null;
   now: Date;
 }): BillingStanding | null {
   const { unpaidFee } = input;
   const candidates = [
-    subscriptionProblem(input.subscriptionStatus, input.problemSince),
+    subscriptionProblem({
+      status: input.subscriptionStatus,
+      problemSince: input.problemSince,
+      owedFee: input.owedFee,
+    }),
     unpaidFee && {
       problem: "fee_unpaid" as const,
       since: unpaidFee.declinedAt,
@@ -106,12 +127,23 @@ export function billingStanding(input: {
     since,
     locksAt: since && after(since, LOCK_AFTER_DAYS),
     pausesAt: since && after(since, PAUSE_AFTER_DAYS),
-    fee: unpaidFee && {
-      month: unpaidFee.month,
-      fee: unpaidFee.fee,
-      payUrl: unpaidFee.payUrl,
-    },
+    fee: feeOf(oldest.problem, unpaidFee, input.owedFee),
   };
+}
+
+/** The fee to show: a declined one, which Stripe's page takes, first. */
+function feeOf(
+  problem: BillingProblem,
+  unpaid: UnpaidFee | null,
+  owed: OwedFee | null,
+): BillingStanding["fee"] {
+  if (unpaid) {
+    return { month: unpaid.month, fee: unpaid.fee, payUrl: unpaid.payUrl };
+  }
+  if (problem === "card_needed" && owed) {
+    return { month: owed.month, fee: owed.fee, payUrl: null };
+  }
+  return null;
 }
 
 /** The billing emails sent about a problem, by day since it started. */

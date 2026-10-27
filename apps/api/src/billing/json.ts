@@ -10,13 +10,13 @@ export const BillingStandingJson = z
      * paused: also, new affiliate sales are held until the workspace pays.
      */
     stage: z.enum(["warning", "locked", "paused"]),
-    /** When the workspace locks, and tracking pauses; null if locked from the start. */
+    /** When the workspace locks, and tracking pauses. */
     locksAt: z.iso.datetime().nullable(),
     pausesAt: z.iso.datetime().nullable(),
-    /** fee_unpaid: the month that went over, "2026-10", and its fee. */
+    /** The month that went over, "2026-10", and its fee; card_needed and fee_unpaid. */
     month: z.string().nullable(),
     fee: z.union([MoneyJson, z.null()]),
-    /** fee_unpaid: Stripe's page to pay it; for the owner only. */
+    /** fee_unpaid: Stripe's page to pay it; for the owner only. card_needed: null, adding a card pays it. */
     payUrl: z.string().nullable(),
   })
   .openapi("BillingStanding");

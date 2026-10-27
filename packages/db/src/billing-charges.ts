@@ -5,6 +5,7 @@ import {
   billingMonth,
   billingStanding,
   money,
+  type OwedFee,
   type UnpaidFee,
 } from "@dop/core";
 import { and, asc, eq, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
@@ -59,6 +60,37 @@ export async function unpaidFee(
 }
 
 /**
+ * The workspace's oldest monthly fee that's owed but not yet on an invoice:
+ * Stripe hasn't been asked for it because there's no card to charge. With
+ * no card, that's what starts the clock towards locking.
+ */
+export async function owedFee(
+  db: Executor,
+  input: Scope,
+): Promise<OwedFee | null> {
+  const [row] = await db
+    .select()
+    .from(billingCharges)
+    .where(
+      and(
+        eq(billingCharges.workspaceId, input.workspaceId),
+        eq(billingCharges.livemode, input.livemode),
+        eq(billingCharges.standalone, true),
+        isNull(billingCharges.settledAt),
+        isNull(billingCharges.stripeInvoiceId),
+      ),
+    )
+    .orderBy(asc(billingCharges.month))
+    .limit(1);
+  if (!row) return null;
+  return {
+    month: row.month as BillingMonth,
+    fee: money(row.amount, "USD"),
+    since: row.createdAt,
+  };
+}
+
+/**
  * Where the workspace's billing stands (see billingStanding), or null when
  * all is well or billing is off: no terms for this month, from our staff
  * or the install's env.
@@ -89,6 +121,7 @@ export async function workspaceStanding(
     subscriptionStatus: row?.status ?? null,
     problemSince: row?.problemSince ?? null,
     unpaidFee: await unpaidFee(db, input),
+    owedFee: await owedFee(db, input),
     now: input.now,
   });
 }

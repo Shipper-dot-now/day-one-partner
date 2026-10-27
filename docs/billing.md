@@ -101,10 +101,11 @@ Stripe before it's paid, so a retried job never pays twice.
 
 ## Locking
 
-While billing is on, a workspace needs a card. Adding one through
-Checkout is the last onboarding step: until then the workspace is locked.
-After that, a payment problem gets a grace period (`billingStanding` in
-`@dop/core`), timed from when it started:
+A card is optional until a fee is owed. Adding one through Checkout is a
+step in the setup checklist that can be skipped: a workspace with no card
+works normally while its months stay under the free limit. A payment problem
+gets a grace period (`billingStanding` in `@dop/core`), timed from when it
+started:
 
 | Day | Stage | What happens |
 | --- | --- | --- |
@@ -114,14 +115,14 @@ After that, a payment problem gets a grace period (`billingStanding` in
 | 12 | locked | Email: tracking pauses in 2 days |
 | 14 | paused | Also, clicks aren't recorded and the workspace's Stripe events are held |
 
-The problems are: no card on file (its subscription ended), the
-subscription's payment failing (`problem_since` on `workspace_billing`), and
+The problems are: a month's fee owed with no card to charge it, timed from
+when the month went over (the fee's `created_at` on `billing_charges`); the
+subscription's payment failing (`problem_since` on `workspace_billing`); and
 a monthly fee's card declining (`declined_at` on `billing_charges`). The
-oldest one sets the clock.
+oldest one sets the clock. Adding a card charges the owed fee at once.
 
 A locked workspace gets 402 from the API
-(`apps/api/src/billing/guard.ts`), except its billing routes and creating
-its first program, which onboarding does before the card step. People
+(`apps/api/src/billing/guard.ts`), except its billing routes. People
 outside the workspace still get 404.
 
 While paused, a click isn't recorded, so the tracking script remembers the
