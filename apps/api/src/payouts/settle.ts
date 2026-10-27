@@ -2,6 +2,7 @@ import {
   type Database,
   ledgerEntries,
   lockWorkspaceMoney,
+  migrationPayoutHold,
   payouts,
 } from "@dop/db";
 import { and, eq, inArray } from "drizzle-orm";
@@ -9,7 +10,7 @@ import { type PayoutEmailDeps, queuePayoutSentEmails } from "./payout-email.ts";
 
 export type MarkPaidResult =
   | { ok: true; paid: number }
-  | { ok: false; reason: "not_found" };
+  | { ok: false; reason: "not_found" | "migration_payout_hold" };
 
 /**
  * Records that the company sent the money: each pending payout becomes
@@ -32,6 +33,8 @@ export function markPayoutsPaid(
 ): Promise<MarkPaidResult> {
   return db.transaction(async (tx) => {
     await lockWorkspaceMoney(tx, input.workspaceId);
+    if (await migrationPayoutHold(tx, input))
+      return { ok: false, reason: "migration_payout_hold" };
     const inBatch = and(
       eq(payouts.workspaceId, input.workspaceId),
       eq(payouts.livemode, input.livemode),

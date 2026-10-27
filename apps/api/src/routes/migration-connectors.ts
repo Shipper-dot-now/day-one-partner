@@ -1,0 +1,149 @@
+import {
+  confirmConnectorSourceStopped,
+  confirmConnectorTerms,
+  connectorStatus,
+  createConnector,
+  dismissConnector,
+  listConnectors,
+  mapConnectorProgram,
+  retryConnector,
+  switchConnector,
+} from "@dop/migrations/connectors";
+import type { AppDeps } from "../context.ts";
+import { migrationApp } from "../migrations/http.ts";
+import {
+  createConnectorRoute,
+  dismissConnectorRoute,
+  getConnectorRoute,
+  listConnectorRoute,
+  mapConnectorRoute,
+  retryConnectorRoute,
+  sourceStoppedConnectorRoute,
+  switchConnectorRoute,
+  termsConnectorRoute,
+} from "./migration-connector-contracts.ts";
+export function migrationConnectorRoutes(deps: AppDeps) {
+  return migrationApp(deps, "connectors")
+    .route("/", createRoutes(deps))
+    .openapi(listConnectorRoute, async (c) =>
+      c.json(
+        await listConnectors(
+          deps.db,
+          c.get("workspace").id,
+          c.req.valid("query").includeDismissed === "true",
+          deps.boss,
+        ),
+        200,
+      ),
+    )
+    .openapi(getConnectorRoute, async (c) =>
+      c.json(
+        await connectorStatus(
+          deps.db,
+          {
+            workspaceId: c.get("workspace").id,
+            id: c.req.valid("param").connectorId,
+          },
+          deps.boss,
+        ),
+        200,
+      ),
+    )
+    .openapi(switchConnectorRoute, async (c) =>
+      c.json(
+        await switchConnector(
+          deps,
+          {
+            workspaceId: c.get("workspace").id,
+            userId: c.get("session").user.id,
+            id: c.req.valid("param").connectorId,
+          },
+          c.req.valid("json").fingerprint,
+        ),
+        202,
+      ),
+    )
+    .openapi(sourceStoppedConnectorRoute, async (c) =>
+      c.json(
+        await confirmConnectorSourceStopped(deps, {
+          workspaceId: c.get("workspace").id,
+          userId: c.get("session").user.id,
+          id: c.req.valid("param").connectorId,
+        }),
+        200,
+      ),
+    )
+    .openapi(retryConnectorRoute, async (c) =>
+      c.json(
+        await retryConnector(deps, {
+          workspaceId: c.get("workspace").id,
+          userId: c.get("session").user.id,
+          id: c.req.valid("param").connectorId,
+        }),
+        202,
+      ),
+    )
+    .openapi(mapConnectorRoute, async (c) =>
+      c.json(
+        await mapConnectorProgram(
+          deps,
+          {
+            workspaceId: c.get("workspace").id,
+            userId: c.get("session").user.id,
+            id: c.req.valid("param").connectorId,
+          },
+          c.req.valid("json"),
+        ),
+        200,
+      ),
+    )
+    .openapi(dismissConnectorRoute, async (c) =>
+      c.json(
+        await dismissConnector(
+          deps,
+          {
+            workspaceId: c.get("workspace").id,
+            userId: c.get("session").user.id,
+            id: c.req.valid("param").connectorId,
+          },
+          c.req.valid("json").dismissed,
+        ),
+        200,
+      ),
+    );
+}
+
+function createRoutes(deps: AppDeps) {
+  return migrationApp(deps, "connectors")
+    .openapi(termsConnectorRoute, async (c) =>
+      c.json(
+        await confirmConnectorTerms(
+          deps,
+          {
+            workspaceId: c.get("workspace").id,
+            userId: c.get("session").user.id,
+            id: c.req.valid("param").connectorId,
+          },
+          c.req.valid("json"),
+        ),
+        200,
+      ),
+    )
+    .openapi(createConnectorRoute, async (c) =>
+      c.json(
+        await createConnector(
+          {
+            ...deps,
+            encrypt: deps.credentialCipher.encrypt,
+            livemode: deps.stripe.livemode,
+          },
+          {
+            workspaceId: c.get("workspace").id,
+            userId: c.get("session").user.id,
+          },
+          c.req.valid("json"),
+        ),
+        202,
+      ),
+    );
+}

@@ -1,0 +1,67 @@
+import {
+  type Database,
+  importedCustomers,
+  type MigrationConnector,
+  migrationConnectorRecords,
+} from "@dop/db";
+import { and, count, eq, sql } from "drizzle-orm";
+
+export async function connectorReviewCounts(
+  db: Database,
+  item: MigrationConnector,
+) {
+  const scope = and(
+    eq(migrationConnectorRecords.workspaceId, item.workspaceId),
+    eq(migrationConnectorRecords.connectorId, item.id),
+  );
+  const [customers] = await db
+    .select({
+      importedCustomers: count(),
+      activeCustomers: count(
+        sql`case when ${importedCustomers.activationStatus} = 'active' then 1 end`,
+      ),
+      queuedCustomers: count(
+        sql`case when ${importedCustomers.activationStatus} = 'queued' then 1 end`,
+      ),
+      pendingReviewCustomers: count(
+        sql`case when ${importedCustomers.activationStatus} not in ('active', 'queued') then 1 end`,
+      ),
+    })
+    .from(migrationConnectorRecords)
+    .innerJoin(
+      importedCustomers,
+      and(
+        eq(importedCustomers.workspaceId, item.workspaceId),
+        eq(importedCustomers.source, item.source),
+        eq(importedCustomers.sourceAccount, item.sourceAccount ?? ""),
+        eq(importedCustomers.externalId, migrationConnectorRecords.externalId),
+        eq(importedCustomers.livemode, item.livemode),
+        item.cutoverAt
+          ? eq(importedCustomers.cutoverAt, item.cutoverAt)
+          : sql`false`,
+      ),
+    )
+    .where(and(scope, eq(migrationConnectorRecords.kind, "customer")));
+  const [commissions] = await db
+    .select({ total: count() })
+    .from(migrationConnectorRecords)
+    .where(
+      and(
+        scope,
+        eq(migrationConnectorRecords.kind, "commission"),
+        sql`(${migrationConnectorRecords.data}->>'status' = 'unknown' or (
+          ${migrationConnectorRecords.data}->>'status' in ('payable', 'held') and (
+            coalesce(${migrationConnectorRecords.data}->>'currency', '') !~ '^[A-Z]{3}$'
+            or coalesce(${migrationConnectorRecords.data}->>'amount', '') !~ '^[0-9]+$'
+          )
+        ))`,
+      ),
+    );
+  return {
+    importedCustomers: customers?.importedCustomers ?? 0,
+    activeCustomers: customers?.activeCustomers ?? 0,
+    queuedCustomers: customers?.queuedCustomers ?? 0,
+    pendingReviewCustomers: customers?.pendingReviewCustomers ?? 0,
+    unverifiedCommissions: commissions?.total ?? 0,
+  };
+}

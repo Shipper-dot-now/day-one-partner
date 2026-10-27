@@ -2,12 +2,17 @@ import { createServer } from "node:http";
 import { createDb } from "@dop/db";
 import { createLogger } from "@dop/logger";
 import { createJobQueue, createJobRunner } from "@dop/queue";
+import { createTokenCipher } from "@dop/stripe";
 import { z } from "zod";
+import { registerConnectorJobs } from "../../apps/worker/src/migrations/connector-jobs.ts";
 import { registerMigrationJobs } from "../../apps/worker/src/migrations/jobs.ts";
+import { connectorSource } from "./connector-source.ts";
 
 const env = z
   .object({
     DATABASE_URL: z.url(),
+    TOKEN_ENCRYPTION_KEY: z.string(),
+    WEB_URL: z.url(),
     WORKER_PORT: z.coerce.number().int().positive().default(3202),
   })
   .parse(process.env);
@@ -16,6 +21,16 @@ const logger = createLogger("migration-e2e-worker", "warn");
 const boss = createJobQueue(database.db);
 const runner = createJobRunner({ db: database.db, logger });
 registerMigrationJobs(runner, { db: database.db, boss, logger });
+registerConnectorJobs(runner, {
+  db: database.db,
+  boss,
+  logger,
+  cipher: createTokenCipher(env.TOKEN_ENCRYPTION_KEY),
+  webUrl: env.WEB_URL,
+  stripeFor: () =>
+    Promise.reject(new Error("Unexpected Stripe fixture request")),
+  fetch: connectorSource,
+});
 runner.start();
 const health = createServer((_request, response) => {
   response.writeHead(200);

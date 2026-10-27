@@ -201,8 +201,15 @@
     {
       "idx": 28,
       "version": "7",
-      "when": 1793071372494,
-      "tag": "0028_billing_monthly_fee",
+      "when": 1792995160071,
+      "tag": "0028_customer_migration_connectors",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1793110624024,
+      "tag": "0029_billing_monthly_fee",
       "breakpoints": true
     }
   ]

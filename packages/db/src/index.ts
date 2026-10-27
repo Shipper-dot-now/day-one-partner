@@ -16,19 +16,33 @@ export {
 export type { Database, Executor, Transaction } from "./client.ts";
 export { createDb } from "./client.ts";
 export { statusSql } from "./commission-status-sql.ts";
+export type {
+  SourceCommission,
+  SourceConfiguration,
+  SourceCustomer,
+  SourceLink,
+  SourcePayout,
+  SourceProgram,
+  SourcePromoter,
+  SourceRecord,
+  SourceRule,
+} from "./connector-types.ts";
 export { isUniqueViolation } from "./errors.ts";
 export { type Balance, ledgerBalances } from "./ledger-balances.ts";
+export { migrationPayoutHold } from "./migration-payout-hold.ts";
 export type {
   MigrationBalanceData,
   MigrationConfiguration,
   MigrationCustomerData,
   MigrationJsonValue,
   MigrationKind,
+  MigrationPaymentData,
   MigrationProgressSummary,
   MigrationPromoterData,
   MigrationRawRow,
   MigrationRowData,
   MigrationSource,
+  MigrationSourceCustomerData,
 } from "./migration-types.ts";
 export { lockWorkspaceMoney } from "./money-lock.ts";
 export { isReady, type Payable, payables } from "./payables.ts";
@@ -84,12 +98,24 @@ export {
   programEmbedSecrets,
 } from "./schema/embed.ts";
 export { type ProviderEvent, providerEvents } from "./schema/events.ts";
+export {
+  customerMigrationPayments,
+  type ImportedCustomer,
+  importedCustomers,
+} from "./schema/imported-customers.ts";
 export { authTables, schema } from "./schema/index.ts";
 export {
   type QueueJob,
   queueJobs,
   queueScheduleRuns,
 } from "./schema/jobs.ts";
+export {
+  type ConnectorTask,
+  type MigrationConnector,
+  type MigrationConnectorRecord,
+  migrationConnectorRecords,
+  migrationConnectors,
+} from "./schema/migration-connectors.ts";
 export {
   type MigrationImport,
   type MigrationImportRow,

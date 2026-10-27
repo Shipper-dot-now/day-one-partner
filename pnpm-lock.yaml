@@ -510,6 +510,9 @@ importers:
 
   tooling/e2e:
     dependencies:
+      '@dop/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
       '@dop/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -519,6 +522,9 @@ importers:
       '@dop/queue':
         specifier: workspace:*
         version: link:../../packages/queue
+      '@dop/stripe':
+        specifier: workspace:*
+        version: link:../../packages/stripe
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@cloudflare/workers-types@5.20261024.1)(@electric-sql/pglite@0.3.15)(@libsql/client@0.17.4)(@opentelemetry/api@1.9.1)(kysely@0.29.6)(pg@8.23.1)(postgres@3.4.9)

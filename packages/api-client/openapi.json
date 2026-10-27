@@ -1727,6 +1727,11 @@
             "type": "string",
             "enum": ["pending", "approved", "rejected", "suspended"]
           },
+          "sourceCampaign": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
           "codes": {
             "type": "array",
             "items": {
@@ -1794,6 +1799,9 @@
       "ImportBalance": {
         "type": "object",
         "properties": {
+          "held": {
+            "type": "boolean"
+          },
           "id": {
             "type": "string",
             "minLength": 1,
@@ -1922,6 +1930,9 @@
                 },
                 "reversed": {
                   "type": "boolean"
+                },
+                "held": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -1932,7 +1943,8 @@
                 "sourceAccount",
                 "amount",
                 "currency",
-                "reversed"
+                "reversed",
+                "held"
               ]
             }
           },
@@ -1955,6 +1967,16 @@
         "required": ["runs", "balances", "links"]
       },
       "MigrationReversal": {
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": ["entryId"]
+      },
+      "MigrationBalanceRelease": {
         "type": "object",
         "properties": {
           "entryId": {
@@ -2356,6 +2378,10 @@
             "type": "string",
             "format": "date-time"
           },
+          "customerImportMode": {
+            "type": "string",
+            "enum": ["profiles", "prepared"]
+          },
           "mapping": {
             "type": "object",
             "properties": {
@@ -2448,6 +2474,733 @@
         "required": ["fingerprint"]
       },
       "MigrationImportVisibility": {
+        "type": "object",
+        "properties": {
+          "dismissed": {
+            "type": "boolean"
+          }
+        },
+        "required": ["dismissed"]
+      },
+      "ImportedCustomerList": {
+        "type": "object",
+        "properties": {
+          "customers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportedCustomer"
+            }
+          },
+          "nextCursor": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "counts": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "number"
+              },
+              "active": {
+                "type": "number"
+              },
+              "queued": {
+                "type": "number"
+              },
+              "unresolvedReferrer": {
+                "type": "number"
+              },
+              "unverifiedBilling": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "total",
+              "active",
+              "queued",
+              "unresolvedReferrer",
+              "unverifiedBilling"
+            ]
+          }
+        },
+        "required": ["customers", "nextCursor", "counts"]
+      },
+      "ImportedCustomer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "type": "string"
+          },
+          "sourceAccount": {
+            "type": "string"
+          },
+          "programId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "livemode": {
+            "type": "boolean"
+          },
+          "cutoverAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/ImportedCustomerProfile"
+          },
+          "affiliateId": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "stripeCustomerId": {
+            "type": ["string", "null"]
+          },
+          "billingEvidence": {
+            "type": ["string", "null"]
+          },
+          "historyKnown": {
+            "type": "boolean"
+          },
+          "commissionedPayments": {
+            "type": ["number", "null"]
+          },
+          "firstPaidAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "historyEvidence": {
+            "type": ["string", "null"]
+          },
+          "termsConfirmed": {
+            "type": "boolean"
+          },
+          "activationStatus": {
+            "type": "string",
+            "enum": ["inactive", "queued", "active", "failed"]
+          },
+          "activationError": {
+            "type": ["string", "null"]
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "sourceAccount",
+          "programId",
+          "livemode",
+          "cutoverAt",
+          "profile",
+          "affiliateId",
+          "stripeCustomerId",
+          "billingEvidence",
+          "historyKnown",
+          "commissionedPayments",
+          "firstPaidAt",
+          "historyEvidence",
+          "termsConfirmed",
+          "activationStatus",
+          "activationError",
+          "revision",
+          "issues"
+        ]
+      },
+      "ImportedCustomerProfile": {
+        "type": "object",
+        "properties": {
+          "recordType": {
+            "type": "string",
+            "enum": ["source_customer"]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "email": {
+            "type": ["string", "null"],
+            "format": "email"
+          },
+          "uid": {
+            "type": ["string", "null"],
+            "maxLength": 500
+          },
+          "name": {
+            "type": ["string", "null"],
+            "maxLength": 500
+          },
+          "promoterId": {
+            "type": ["string", "null"],
+            "maxLength": 500
+          },
+          "promoterEmail": {
+            "type": ["string", "null"],
+            "format": "email"
+          },
+          "refToken": {
+            "type": ["string", "null"],
+            "maxLength": 500
+          },
+          "campaign": {
+            "type": ["string", "null"],
+            "maxLength": 500
+          },
+          "state": {
+            "type": ["string", "null"],
+            "maxLength": 500
+          },
+          "referredAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "customerSince": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "cancelledAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "stripeCustomerId": {
+            "type": ["string", "null"],
+            "pattern": "^cus_[A-Za-z0-9]+$"
+          },
+          "stripeAccountId": {
+            "type": ["string", "null"],
+            "maxLength": 500
+          },
+          "requiresReview": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "recordType",
+          "id",
+          "email",
+          "uid",
+          "name",
+          "promoterId",
+          "promoterEmail",
+          "refToken",
+          "campaign",
+          "state",
+          "referredAt",
+          "customerSince",
+          "cancelledAt",
+          "expiresAt",
+          "stripeCustomerId",
+          "stripeAccountId",
+          "requiresReview"
+        ]
+      },
+      "ImportedCustomerReview": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "affiliateId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stripeCustomerId": {
+            "type": "string",
+            "pattern": "^cus_[A-Za-z0-9]+$"
+          },
+          "billingEvidence": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "history": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "knowledge": {
+                    "type": "string",
+                    "enum": ["unknown"]
+                  }
+                },
+                "required": ["knowledge"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "knowledge": {
+                    "type": "string",
+                    "enum": ["known"]
+                  },
+                  "commissionedPayments": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  },
+                  "firstPaidAt": {
+                    "type": ["string", "null"],
+                    "format": "date-time"
+                  },
+                  "evidence": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "knowledge",
+                  "commissionedPayments",
+                  "firstPaidAt",
+                  "evidence"
+                ]
+              }
+            ]
+          },
+          "termsConfirmed": {
+            "type": "boolean",
+            "enum": [true]
+          }
+        },
+        "required": [
+          "revision",
+          "affiliateId",
+          "stripeCustomerId",
+          "billingEvidence",
+          "history",
+          "termsConfirmed"
+        ]
+      },
+      "ImportedCustomerActivation": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": ["revision"]
+      },
+      "MigrationConnectorStatus": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "type": "string",
+            "enum": ["tolt", "rewardful", "firstpromoter", "dub"]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "discovering",
+              "ready",
+              "switching",
+              "completed",
+              "attention",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "phase": {
+            "type": "string"
+          },
+          "sourceAccount": {
+            "type": ["string", "null"]
+          },
+          "fingerprint": {
+            "type": ["string", "null"]
+          },
+          "counts": {
+            "type": "object",
+            "properties": {
+              "programs": {
+                "type": "integer"
+              },
+              "promoters": {
+                "type": "integer"
+              },
+              "customers": {
+                "type": "integer"
+              },
+              "commissions": {
+                "type": "integer"
+              },
+              "imported": {
+                "type": "integer"
+              },
+              "importedPromoters": {
+                "type": "integer"
+              },
+              "importedCustomers": {
+                "type": "integer"
+              },
+              "activeCustomers": {
+                "type": "integer"
+              },
+              "queuedCustomers": {
+                "type": "integer"
+              },
+              "pendingReviewCustomers": {
+                "type": "integer"
+              },
+              "unverifiedCommissions": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "programs",
+              "promoters",
+              "customers",
+              "commissions",
+              "imported",
+              "importedPromoters",
+              "importedCustomers",
+              "activeCustomers",
+              "queuedCustomers",
+              "pendingReviewCustomers",
+              "unverifiedCommissions"
+            ]
+          },
+          "totals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "currency": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "string"
+                },
+                "held": {
+                  "type": "string"
+                }
+              },
+              "required": ["currency", "amount", "held"]
+            }
+          },
+          "issueCount": {
+            "type": "integer"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "externalId": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "kind", "externalId", "message"]
+            }
+          },
+          "programs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "destinationProgramId": {
+                  "type": ["string", "null"],
+                  "format": "uuid"
+                },
+                "rule": {
+                  "type": ["object", "null"],
+                  "properties": {
+                    "commissionType": {
+                      "type": "string",
+                      "enum": ["percentage", "flat"]
+                    },
+                    "basisPoints": {
+                      "type": ["integer", "null"]
+                    },
+                    "amount": {
+                      "type": ["string", "null"]
+                    },
+                    "currency": {
+                      "type": ["string", "null"]
+                    },
+                    "duration": {
+                      "type": "string",
+                      "enum": ["once", "months", "lifetime"]
+                    },
+                    "months": {
+                      "type": ["integer", "null"]
+                    },
+                    "cookieDays": {
+                      "type": "integer"
+                    },
+                    "holdDays": {
+                      "type": "integer"
+                    },
+                    "attribution": {
+                      "type": ["string", "null"],
+                      "enum": ["first_click", "last_click", null]
+                    },
+                    "initialReward": {
+                      "type": ["object", "null"],
+                      "properties": {
+                        "basisPoints": {
+                          "type": "integer"
+                        },
+                        "payments": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": ["basisPoints", "payments"]
+                    }
+                  },
+                  "required": [
+                    "commissionType",
+                    "basisPoints",
+                    "amount",
+                    "currency",
+                    "duration",
+                    "months",
+                    "cookieDays",
+                    "holdDays",
+                    "attribution"
+                  ]
+                },
+                "issues": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "blockingReasons": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "destinationProgramId",
+                "rule",
+                "issues",
+                "blockingReasons"
+              ]
+            }
+          },
+          "recentAffiliates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "customers": {
+                  "type": "integer"
+                },
+                "totals": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "currency": {
+                        "type": "string"
+                      },
+                      "amount": {
+                        "type": "string"
+                      },
+                      "held": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["currency", "amount", "held"]
+                  }
+                }
+              },
+              "required": ["id", "name", "customers", "totals"]
+            },
+            "default": []
+          },
+          "cutoverAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "sourceStoppedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "error": {
+            "type": ["string", "null"]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dismissedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "status",
+          "phase",
+          "sourceAccount",
+          "fingerprint",
+          "counts",
+          "totals",
+          "issueCount",
+          "issues",
+          "programs",
+          "cutoverAt",
+          "sourceStoppedAt",
+          "error",
+          "createdAt",
+          "dismissedAt"
+        ]
+      },
+      "MigrationConnectorTerms": {
+        "type": "object",
+        "properties": {
+          "sourceProgramId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "attribution": {
+            "type": "string",
+            "enum": ["first_click", "last_click"]
+          },
+          "confirmMatchingTerms": {
+            "type": "boolean",
+            "enum": [true]
+          }
+        },
+        "required": ["sourceProgramId", "attribution", "confirmMatchingTerms"]
+      },
+      "MigrationConnectorCreate": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "type": "string",
+            "enum": ["tolt", "rewardful", "firstpromoter", "dub"]
+          },
+          "apiKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": ["id", "source", "apiKey"]
+      },
+      "MigrationConnectorList": {
+        "type": "object",
+        "properties": {
+          "connectors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MigrationConnectorStatus"
+            }
+          },
+          "hasDismissed": {
+            "type": "boolean"
+          }
+        },
+        "required": ["connectors", "hasDismissed"]
+      },
+      "MigrationConnectorSwitch": {
+        "type": "object",
+        "properties": {
+          "fingerprint": {
+            "type": "string",
+            "minLength": 1
+          },
+          "confirmSourceStopped": {
+            "type": "boolean",
+            "enum": [true],
+            "deprecated": true,
+            "description": "Accepted for older clients. Payouts remain held until the post-import source-stopped confirmation."
+          }
+        },
+        "required": ["fingerprint"]
+      },
+      "MigrationConnectorSourceStopped": {
+        "type": "object",
+        "properties": {
+          "confirmed": {
+            "type": "boolean",
+            "enum": [true]
+          }
+        },
+        "required": ["confirmed"]
+      },
+      "MigrationConnectorProgramMapping": {
+        "type": "object",
+        "properties": {
+          "sourceProgramId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "destinationProgramId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "confirmMatchingTerms": {
+            "type": "boolean",
+            "enum": [true]
+          }
+        },
+        "required": [
+          "sourceProgramId",
+          "destinationProgramId",
+          "confirmMatchingTerms"
+        ]
+      },
+      "MigrationConnectorVisibility": {
         "type": "object",
         "properties": {
           "dismissed": {
@@ -5530,6 +6283,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Payouts are held until source payouts are off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -6801,6 +7564,115 @@
           },
           "409": {
             "description": "Opening balance not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/migrations/balances/{recordId}/release": {
+      "post": {
+        "summary": "Release a reconciled held opening balance with append-only ledger entries",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "recordId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "confirmPayable": {
+                    "type": "boolean",
+                    "enum": [true]
+                  }
+                },
+                "required": ["reason", "confirmPayable"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Balance released; retries return the same entry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationBalanceRelease"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Opening balance cannot be released",
             "content": {
               "application/json": {
                 "schema": {
@@ -8628,6 +9500,1426 @@
           },
           "500": {
             "description": "Background import unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/migrations/customers": {
+      "get": {
+        "summary": "Imported customer records and outstanding review counts",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Imported customers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportedCustomerList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Customer import conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Customer imports unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/migrations/customers/{customerId}": {
+      "get": {
+        "summary": "An imported customer and its activation requirements",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "customerId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Imported customer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportedCustomer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Customer import conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Customer imports unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/migrations/customers/{customerId}/review": {
+      "post": {
+        "summary": "Verify a reviewed billing crosswalk, referrer and history",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "customerId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportedCustomerReview"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Reviewed customer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportedCustomer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Customer import conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Customer imports unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/migrations/customers/{customerId}/activate": {
+      "post": {
+        "summary": "Approve customer attribution and queue Stripe catch-up",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "customerId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportedCustomerActivation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Customer activation queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportedCustomer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Customer import conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Customer imports unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/migrations/connectors/{connectorId}/terms": {
+      "post": {
+        "summary": "Confirm a source attribution setting unavailable through its API",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "connectorId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MigrationConnectorTerms"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Source migration progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationConnectorStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Source migration needs attention",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Source migration unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/migrations/connectors": {
+      "post": {
+        "summary": "Connect a source API and discover migration data",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MigrationConnectorCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Source migration progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationConnectorStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Source migration needs attention",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Source migration unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "List source migrations",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"]
+            },
+            "required": false,
+            "name": "includeDismissed",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Source migrations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationConnectorList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Source migration needs attention",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Source migration unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/migrations/connectors/{connectorId}": {
+      "get": {
+        "summary": "Read a source migration summary",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "connectorId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Source migration progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationConnectorStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Source migration needs attention",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Source migration unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/migrations/connectors/{connectorId}/switch": {
+      "post": {
+        "summary": "Approve a source migration and set its cutover",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "connectorId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MigrationConnectorSwitch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Source migration progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationConnectorStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Source migration needs attention",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Source migration unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/migrations/connectors/{connectorId}/source-stopped": {
+      "post": {
+        "summary": "Confirm source commissions and payouts are off",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "connectorId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MigrationConnectorSourceStopped"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Source migration progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationConnectorStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Source migration needs attention",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Source migration unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/migrations/connectors/{connectorId}/retry": {
+      "post": {
+        "summary": "Resume a source migration",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "connectorId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Source migration progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationConnectorStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Source migration needs attention",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Source migration unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/migrations/connectors/{connectorId}/programs": {
+      "post": {
+        "summary": "Confirm matching destination reward terms",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "connectorId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MigrationConnectorProgramMapping"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Source migration progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationConnectorStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Source migration needs attention",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Source migration unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/migrations/connectors/{connectorId}/dismiss": {
+      "post": {
+        "summary": "Hide or restore a stopped source migration",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "connectorId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MigrationConnectorVisibility"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Source migration progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationConnectorStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Source migration needs attention",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Source migration unavailable",
             "content": {
               "application/json": {
                 "schema": {

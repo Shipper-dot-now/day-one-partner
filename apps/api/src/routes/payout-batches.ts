@@ -57,6 +57,7 @@ function contracts(managers: ReturnType<typeof requireWorkspace>) {
         content: json(z.object({ paid: z.number().int() })),
       },
       ...workspaceErrors,
+      409: errorResponse("Payouts are held until source payouts are off"),
     },
   });
 
@@ -126,7 +127,11 @@ export function payoutBatchRoutes(deps: AppDeps) {
         userId: c.get("session").user.id,
         now: new Date(),
       });
-      if (!result.ok) return c.json({ error: "batch_not_found" }, 404);
+      if (!result.ok) {
+        if (result.reason === "migration_payout_hold")
+          return c.json({ error: result.reason }, 409);
+        return c.json({ error: "batch_not_found" }, 404);
+      }
       return c.json({ paid: result.paid }, 200);
     })
     .openapi(cancel, async (c) => {

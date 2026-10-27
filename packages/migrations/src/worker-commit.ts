@@ -7,6 +7,7 @@ import {
 } from "@dop/db";
 import { and, asc, eq, gte } from "drizzle-orm";
 import { importBalance } from "./balances.ts";
+import { importCustomerProfile } from "./customer-records.ts";
 import { importCustomer } from "./customers.ts";
 import { ImportBalance, ImportCustomer, ImportPromoter } from "./json.ts";
 import type { NormalizedRow } from "./normalize.ts";
@@ -14,6 +15,7 @@ import { countRow, emptySummary } from "./progress.ts";
 import { importPromoter } from "./promoters.ts";
 import { MigrationApprovalRequired, MigrationConflict } from "./records.ts";
 import { validateBatch } from "./run.ts";
+import { SourceCustomer } from "./source-customers.ts";
 import { configurationInput, IMPORT_BATCH_SIZE } from "./worker-preview.ts";
 
 export async function commitBatch(
@@ -65,6 +67,12 @@ export async function commitBatch(
   };
   for (const row of rows) {
     signal.throwIfAborted();
+    if (row.kind === "customers" && "recordType" in row.data) {
+      const data = SourceCustomer.parse(row.data);
+      const created = await importCustomerProfile(ctx, data);
+      countRow(summary, { kind: "customers", data }, !created);
+      continue;
+    }
     const normalized = storedRow(row);
     let created: boolean;
     if (normalized.kind === "promoters")

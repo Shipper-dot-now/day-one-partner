@@ -9,6 +9,7 @@ export const MigrationConfiguration = z
     programId: MigrationInput.shape.programId,
     livemode: MigrationInput.shape.livemode,
     cutoverAt: MigrationInput.shape.cutoverAt,
+    customerImportMode: z.enum(["profiles", "prepared"]).optional(),
     mapping: z.object({
       promoters: z.record(z.string().max(100), z.string().max(100)).optional(),
       customers: z.record(z.string().max(100), z.string().max(100)).optional(),

@@ -13,6 +13,12 @@ export const emailSchema = z.object({
   to: z.email(),
   expiresAt: z.iso.datetime(),
   template: z.discriminatedUnion("kind", [
+    z.object({
+      kind: z.literal("migration-finished"),
+      source: z.string(),
+      needsReview: z.boolean(),
+      actionUrl,
+    }),
     z.object({ kind: z.literal("verification"), name: z.string(), actionUrl }),
     /**
      * The code that confirms a new account's email, to type in, and a link

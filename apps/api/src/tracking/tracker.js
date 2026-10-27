@@ -21,7 +21,7 @@
 // private to the script, which browsers load as a classic script.
 {
   const STORAGE_KEY = "dop_ref";
-  const PARAMS = ["ref", "via", "fpr", "deal"];
+  const PARAMS = ["fpr", "via", "fp_ref", "deal", "ref", "_from", "_by", "_go"];
   // Used only when the click can't be recorded; the program decides otherwise.
   const FALLBACK_LIFETIME_MS = 60 * 24 * 60 * 60 * 1000;
   const CLICK_TIMEOUT_MS = 3000;
@@ -37,11 +37,24 @@
     const preferred = document.currentScript?.getAttribute(
       "data-referral-param",
     );
-    for (const name of preferred ? [preferred, "via"] : PARAMS) {
-      const value = query.get(name);
-      if (value && VALID_CODE.test(value)) return value;
+    if (preferred) {
+      const name = query.has(preferred) ? preferred : "via";
+      const values = query.getAll(name);
+      const value = values[0];
+      return values.length === 1 && value && VALID_CODE.test(value)
+        ? value
+        : null;
     }
-    return null;
+    const present = PARAMS.filter((name) => query.has(name));
+    const values = present.flatMap((name) => query.getAll(name));
+    if (
+      values.length !== present.length ||
+      !values.length ||
+      new Set(values).size !== 1
+    )
+      return null;
+    const value = values[0];
+    return value && VALID_CODE.test(value) ? value : null;
   };
 
   const readCookie = () => {

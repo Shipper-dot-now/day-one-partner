@@ -1,22 +1,36 @@
 import { z } from "zod";
 import { MigrationConflict } from "./records.ts";
 
-const keys = ["ref", "via", "fpr", "deal"];
+export const FIRST_PROMOTER_PARAMETERS = [
+  "fpr",
+  "via",
+  "fp_ref",
+  "deal",
+  "ref",
+  "_from",
+  "_by",
+  "_go",
+] as const;
 const Link = z.object({ campaign: z.string(), url: z.url() });
 export function firstPromoterParameter(url: string) {
   const params = new URL(url).searchParams;
-  const present = keys.filter((key) => params.has(key));
-  const codes = present.flatMap((key) => params.getAll(key));
-  if (!codes.length || new Set(codes).size !== 1 || codes.some((code) => !code))
+  const present = FIRST_PROMOTER_PARAMETERS.filter((key) => params.has(key));
+  const values = present.flatMap((key) => params.getAll(key));
+  if (
+    !values.length ||
+    values.length !== present.length ||
+    new Set(values).size !== 1 ||
+    values.some((code) => !code)
+  )
     throw new MigrationConflict(
-      "The FirstPromoter default link needs one unambiguous ref, via, fpr or deal code. Correct default_referral_link and upload a new file before previewing again.",
+      "The FirstPromoter link needs one unambiguous supported referral code. Correct the link and upload a new file before previewing again.",
     );
   return present[0] ?? "";
 }
 export function firstPromoterLinks(row: Record<string, unknown>) {
   if (!row.default_referral_link) return null;
   const defaultUrl = z.url().parse(row.default_referral_link);
-  const parameter = firstPromoterParameter(defaultUrl);
+  const defaultParameter = firstPromoterParameter(defaultUrl);
   const links = row.all_referral_links
     ? z.array(Link).parse(JSON.parse(z.string().parse(row.all_referral_links)))
     : [];
@@ -26,16 +40,22 @@ export function firstPromoterLinks(row: Record<string, unknown>) {
     );
   const urls = [...new Set([defaultUrl, ...links.map((link) => link.url)])];
   const codes = urls.map((url, index) => {
-    const values = new URL(url).searchParams.getAll(parameter);
-    if (
-      !values.length ||
-      values.some((value) => !value) ||
-      new Set(values).size !== 1
-    )
+    try {
+      const params = new URL(url).searchParams;
+      const parameter = params.has(defaultParameter)
+        ? defaultParameter
+        : firstPromoterParameter(url);
+      const values = params.getAll(parameter);
+      if (values.length !== 1 || !values[0])
+        throw new MigrationConflict(
+          "Source link contains an invalid referral code.",
+        );
+      return values[0];
+    } catch {
       throw new MigrationConflict(
-        `FirstPromoter link ${index + 1} needs one ${parameter} code, matching the parameter in default_referral_link. Correct the link and upload a new file before previewing again.`,
+        `FirstPromoter link ${index + 1} needs one unambiguous supported referral code. Correct the link and upload a new file before previewing again.`,
       );
-    return values[0] ?? "";
+    }
   });
   return { urls, codes: [...new Set(codes)] };
 }

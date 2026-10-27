@@ -1,16 +1,83 @@
 # Switch affiliate platforms
 
-Workspace owners and admins can open **Import** in the dashboard to bring
-promoters, referred Stripe customers and final unpaid balances from Tolt,
-Rewardful, FirstPromoter or Dub. Imports use CSV files or JSON arrays. They do
-not connect to the old platform's API or cancel its account.
+Workspace owners and admins can connect Rewardful, FirstPromoter, Tolt or Dub
+from **Import**. Enter the source credentials, review the discovered records,
+then choose **Switch to Day 1**. The worker copies records in resumable pages;
+there is no total record-count limit. Source accounts are read only. CSV and
+JSON imports remain under **No API access? Upload exports**.
 
-This flow accepts prepared records. It does not verify complete source extraction
-or preserve every source agreement. Pending or held commissions, split rewards,
-source expiry rules and refunds against imported balances require separate
-review before a production cutover. Use a disposable workspace to rehearse.
+## Connect a source
 
-## Prepare the switch
+Connect the same Stripe account first. Its mode determines the import's mode.
+The connection form shows this prerequisite before asking for source credentials.
+The connector generates an account label; FirstPromoter requires its actual
+Account ID as well as its API key. Credentials are encrypted on the server,
+never returned in status responses, and deleted when processing finishes.
+
+| Source | Credentials and documented behavior |
+| --- | --- |
+| [Rewardful](https://developers.rewardful.com/rest-api/overview) | Company API secret using Basic authentication. Campaigns expose commission, duration, cookie and hold settings. Confirm first/last-click attribution when the API omits it. |
+| [FirstPromoter](https://docs.firstpromoter.com/api-reference-v2/api-admin/authentication) | A v2 Bearer API key plus Account ID; key creation requires Super Admin or Admin Plus access. Campaigns, rewards and payout snapshots are read alongside memberships, links and referrals. Unsupported schedules and missing hold evidence stay available for review without stopping the import. Missing commission currency or payout evidence blocks automatic balance import. |
+| [Tolt](https://docs.tolt.com/api-reference/authentication) | Secret Bearer API key for v2. Groups map to programs. Simple percentage flows copy automatically; overlapping flows, overrides, product limits and other unsupported conditions need review. |
+| [Dub](https://dub.co/docs/api-reference/introduction) | Workspace Bearer API key with read access. Its public API omits reward definitions, so confirm a matching destination program. Keep hosted short links active or arrange redirects before retiring Dub. |
+
+Discovery writes no affiliate memberships or money. The primary screen shows
+counts, a live affiliate preview and one switch button. Missing attribution uses
+the last-click default shown in the summary; explicit source settings and
+previous owner choices are preserved. Advanced corrections stay under Import
+details. Cutover is set on the server at the switch click. The source is refreshed;
+new or edited affiliates and referrals are imported, but changed reward terms or
+unpaid balances require renewed approval before financial writes.
+Destination terms are checked again during import. Reconnecting reuses the
+account identity when source programs overlap. A native referrer already
+imported under another account label requires reconciliation before a new
+membership or opening balance is created.
+
+FirstPromoter campaign rewards can depend on payment count, customer age,
+products, billing intervals or multiple reward steps. These configurations
+cannot be replaced with a flat destination rule through manual confirmation.
+Changed reward evidence clears the previous program mapping and requires review.
+Unsupported records remain paused for review while supported records import.
+No substitute commission rule is invented. Payout snapshots alone do not identify the commissions they contain. The
+connector preserves that evidence without treating unknown balances as payable.
+
+After import, finish tracking and turn off source commission processing and
+payouts. The completion screen saves **Done, payouts are off** to the server.
+Until then, payout creation and settlement are held for that workspace and
+Stripe mode. Every pending source must be confirmed; hiding an import does not
+clear its hold. Existing subscriptions keep billing normally. Legacy pre-switch
+confirmation flags do not bypass this final step. This confirmation does not
+release balances held for missing financial evidence. Keep source tracking
+running if destination programs still need review.
+
+Unpaid amounts use integer minor units, kept separate by currency. Known
+pending amounts become held opening balances, outside payable funds. In-flight
+or uncertain payouts require reconciliation. Held balances do not mature
+automatically. In **Opening balance corrections**, enter reconciliation evidence
+and confirm the amount is due and will not be paid by the source, then select
+**Release held balance**. Release appends offsetting held and due entries;
+refunds against pre-cutover opening balances need an explicit correction.
+
+Customers with supported terms and an explicit Stripe ID are verified against
+the connected account. Eligible customers enter the existing billing catch-up
+worker; unresolved profiles remain available for review. Application UIDs and
+email addresses do not establish Stripe identity. Existing Stripe subscriptions
+keep billing normally. Owners and admins receive an email after processing,
+including when records still need attention. Failed imports can be retried or
+hidden, and hidden imports can be restored.
+
+The summary separates discovered customers from imported, active, queued and
+pending-review customers. It also identifies commission records excluded from
+known totals because their amount, currency or status is unresolved. Finishing
+the data import does not verify website tracking; the result links to Tracking
+for that remaining step.
+
+The agent button copies instructions for the same MCP workflow. Configure
+source credentials in the MCP process's local environment, not in chat.
+Follow the [setup skill](../skills/day-one-partner-setup/SKILL.md) to replace
+tracking and verify a referred payment in the company's application.
+
+## Prepare an export-based switch
 
 Choose the destination program and check its commission rule. Imported
 customers will use this rule for future eligible payments. Separate programs
@@ -33,11 +100,9 @@ supply this label as `sourceAccount`. Keep it unchanged for batches and retries.
 The browser remembers account/program/mode/cutover settings, but not uploaded
 files or AI credentials.
 
-Connect the same Stripe account in Day One Partner. The import requires Stripe
-customer IDs rather than email matches. Check those IDs against that account
-before committing; the import does not make a Stripe network lookup per row.
-A customer already attributed in Day One Partner is a conflict, even if the
-promoter appears to match. Resolve the discrepancy before trying again.
+Connect the same Stripe account and mode before customer activation. Each reviewed
+billing ID is retrieved from that connection. An application UID or email is not
+a Stripe customer ID. Existing destination attribution is never overwritten.
 
 The tracker must replace the old platform's tracking and checkout handoff in
 the company's application. Follow the [setup skill](../skills/day-one-partner-setup/SKILL.md),
@@ -77,7 +142,8 @@ Native Rewardful CSV exports support capitalized headers such as `ID`, `State`,
 `First Name`, `Tokens` and `Links`. Multiple native tokens and links use commas
 inside the CSV cell. FirstPromoter promoter exports support `default_campaign_state`,
 `default_referral_link` and the JSON `all_referral_links` cell. Those links must
-belong to the default campaign and have an unambiguous `ref`, `via`, `fpr` or `deal`
+belong to the default campaign and have an unambiguous `ref`, `via`, `fpr`,
+`fp_ref`, `deal`, `_from`, `_by` or `_go`
 code. Up to 100 original URLs are retained. If the source omits a name, its email
 is used as the initial display name. Select the matching source platform;
 native FirstPromoter and Rewardful layouts identify source mismatches. Separate
@@ -96,26 +162,58 @@ a password through Forgot password. Importing does not send bulk email.
 
 Referred customers:
 
+Upload native FirstPromoter referral CSVs unchanged. The importer preserves source
+referral ID, optional email, application UID, referrer email/ID, referral token,
+campaign, lifecycle and dates. Missing email, Stripe ID or commission history
+does not block profile import. Referrer matches use the source account, imported
+promoter and campaign; mismatches remain visible for review.
+
+Rewardful referral JSON uses `affiliate.id`, `customer.id` or `stripe_customer_id`,
+source state and lifecycle dates. The affiliate's own Stripe customer ID never
+identifies the referred customer. A native Rewardful customer CSV fixture has
+not yet been verified; use referral JSON or explicit column mapping.
+
+After import, **Imported customers** lists saved profiles, source state and
+outstanding issues. **Download customer issues** exports unresolved rows across
+all pages for review. Select a customer, choose the original referrer in the
+destination program and enter a verified billing crosswalk. Use application
+records, trusted Stripe metadata or source invoice references; email alone is
+not proof. **Verify and save review** checks the Stripe account and mode and
+records the evidence and acting user. Reviews have revisions; a changed record
+must be reviewed again before activation.
+
+History can remain **Unknown** for compatible lifetime continuation. Once-only
+and month-limited rules require the number of previously commissioned payments
+and the first qualifying payment date, with source evidence. Verified zero has
+an empty first payment date. Do not count all invoices or commission rows;
+multiple commission rows can belong to one payment. Source conversion dates
+are preserved separately. Changing a destination rule rechecks history sufficiency.
+History can be reviewed again without changing an activated customer's referrer
+or billing identity; financial corrections require an operator.
+
+**Activate commission attribution** queues durable catch-up through the connected
+Stripe account. It reads paid invoices and one-off Checkout payments, applies
+post-cutover earnings in payment order, reconciles refunds/disputes and checks
+stored events received while processing. Each cursor and next job is saved in
+the same transaction as its work. Retry activation resumes failed catch-up.
+Earnings stay held until catch-up completes and cannot be manually released
+through commission review. Payments at or before cutover earn nothing new.
+
+Stripe keeps charging existing subscriptions using their original schedules and
+payment methods. Affiliate migration neither creates subscriptions nor charges
+customers. Expired, cancelled, denied, split or unknown source terms stay visible
+and inactive until a supported resolution is available. Complete source
+extraction and unsupported agreements still require operator review.
+
+The strict prepared customer contract remains available for existing API clients:
+
 ```csv
 id,promoter_id,stripe_customer_id,referred_at,first_paid_at,commissioned_payments
 referral_1,partner_1,cus_example,2025-01-01T00:00:00Z,2025-02-01T00:00:00Z,3
 ```
 
-Supply the first commissioned payment date and the number of payments that
-already earned commission. For a customer with no commissioned payments,
-leave `first_paid_at` empty and explicitly set `commissioned_payments` to `0`.
-The importer does not guess this history from revenue or signup dates. It
-preserves prior history for matching once-only and time-limited destination
-rules. It does not import source reward rules, referral expiry or deactivation.
-Payments at or before the cutover instant never earn new commissions here.
-
-FirstPromoter's standard referrals export may omit this history and Stripe IDs.
-Join promoter IDs from the promoter export and obtain verified Stripe customer
-IDs and previously commissioned payment counts before importing customers.
-`uid` is accepted only when it contains a valid `cus_` ID; an application user
-ID or blank UID cannot identify a Stripe customer. Dates explicitly ending in
-`UTC` are converted to ISO timestamps. Dates without a timezone need correction.
-Promoters can be imported on their own while customer data is prepared.
+Background API clients select `customerImportMode: "profiles"` for native records;
+omitting it preserves the prepared-data behavior. The dashboard selects profiles.
 
 Final payable balances:
 
@@ -124,7 +222,8 @@ id,promoter_id,amount_minor,currency
 balance_1,partner_1,12345,USD
 ```
 
-Every imported opening balance appears as due immediately. Prepare only final
+Every opening balance from an export appears as due immediately unless its JSON
+record explicitly sets `held: true`. Prepare only final
 approved, unpaid and currently payable amounts. Exclude pending or held money,
 paid amounts and money committed to in-flight payouts. The importer does not
 validate these source states or retain historical commission/sale references.
@@ -254,6 +353,9 @@ The dashboard uses these workspace-scoped routes through the generated client:
   `GET .../migrations/imports/{importId}` returns one import's progress.
 - `POST .../migrations/imports/{importId}/approve` with the exact preview
   `fingerprint` queues the import. `POST .../retry` resumes a failed job.
+- `GET .../migrations/customers` for paginated source records and review counts.
+- `POST .../migrations/customers/{customerId}/review` to verify billing/history;
+  `POST .../activate` to approve the current revision and queue catch-up.
 - `GET /v1/workspaces/{workspaceId}/migrations` for recent imports, opening
   balances and legacy link destinations.
 - `POST /v1/workspaces/{workspaceId}/migrations/mapping` for optional AI help.

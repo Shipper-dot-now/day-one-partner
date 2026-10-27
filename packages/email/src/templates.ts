@@ -11,6 +11,18 @@ const plural = (count: number, one: string, many: string) =>
 
 export function emailCopy(template: Email["template"]): EmailCopy {
   switch (template.kind) {
+    case "migration-finished":
+      return {
+        subject: template.needsReview
+          ? "Your import needs a review"
+          : "Your import is complete",
+        title: template.needsReview
+          ? "Some imported records need attention"
+          : "Your records have been imported",
+        introduction: `We finished processing your ${template.source} import. ${template.needsReview ? "Open the migration page to resolve the remaining records." : "Open the migration page to check the results and finish installing tracking."}`,
+        action: "View import",
+        note: "Keep the old platform paused while you complete the switch. Stripe continues billing your customers as usual.",
+      };
     case "affiliate-approved":
       return {
         subject: `You're approved for ${oneLine(template.programName)}`,

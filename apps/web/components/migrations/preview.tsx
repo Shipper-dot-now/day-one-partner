@@ -37,6 +37,13 @@ export function MigrationPreview({
         {summary.balances} opening balances. {summary.skipped} records already
         imported.
       </p>
+      {item.configuration.customerImportMode === "profiles" &&
+        summary.customers > 0 && (
+          <p className="text-sm">
+            Customers will be saved for review. Billing verification and
+            commission activation are separate steps.
+          </p>
+        )}
       {summary.totals.map((total) => (
         <p key={total.currency}>
           {total.currency}: {total.amount} minor units to add.
@@ -55,9 +62,10 @@ export function MigrationPreview({
                   onChange={(event) => field.handleChange(event.target.checked)}
                 />
                 <span>
-                  I checked these records, matched the Stripe account and mode,
-                  and stopped payouts and commission processing in the old
-                  platform at the cutover time.
+                  {item.configuration.customerImportMode === "profiles" &&
+                  !summary.balances
+                    ? "I checked the source records, account label and destination program. Customer billing and commission attribution still need separate review."
+                    : "I checked these records, matched the Stripe account and mode, and stopped payouts and commission processing in the old platform at the cutover time."}
                 </span>
               </label>
             )}

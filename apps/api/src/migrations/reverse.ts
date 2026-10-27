@@ -32,12 +32,22 @@ export function reverseImportedBalance(
       throw new MigrationConflict(
         "Imported balance not found in this workspace.",
       );
+    const [release] = await tx
+      .select({ targetId: migrationRecords.targetId })
+      .from(migrationRecords)
+      .where(
+        and(
+          eq(migrationRecords.workspaceId, input.workspaceId),
+          eq(migrationRecords.externalId, record.id),
+          eq(migrationRecords.kind, "balance_release"),
+        ),
+      );
     const [original] = await tx
       .select()
       .from(ledgerEntries)
       .where(
         and(
-          sql`${ledgerEntries.id}::text = ${record.targetId}`,
+          sql`${ledgerEntries.id}::text = ${release?.targetId ?? record.targetId}`,
           eq(ledgerEntries.workspaceId, input.workspaceId),
           eq(ledgerEntries.kind, "opening_balance"),
         ),
@@ -62,6 +72,7 @@ export function reverseImportedBalance(
         livemode: original.livemode,
         affiliateId: original.affiliateId,
         kind: "opening_balance",
+        openingBalanceHeld: original.openingBalanceHeld,
         amount: -original.amount,
         currency: original.currency,
         idempotencyKey: key,

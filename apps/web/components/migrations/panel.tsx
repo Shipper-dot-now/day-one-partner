@@ -11,8 +11,11 @@ import {
   useWorkspace,
 } from "@/components/workspace/queries";
 import { BackgroundImports } from "./background-imports";
+import { ConnectorList } from "./connector-list";
+import { ImportedCustomers } from "./customers";
 import { MigrationHistory } from "./history";
 import { MigrationForm } from "./migration-form";
+import { SwitchFlow } from "./switch/switch-flow";
 import { type MigrationValues, sourceOptions } from "./values";
 
 /** The tool picked during onboarding (`?source=`), if it's one we import. */
@@ -24,8 +27,8 @@ function useChosenSource(): MigrationValues["source"] | undefined {
 function NoProgram({ workspaceId }: { workspaceId: string }) {
   return (
     <div className="space-y-3">
-      <p>
-        Imported promoters join a program, so create yours first. It takes a
+      <p className="text-sm">
+        Uploaded promoters join a program, so create yours first. It takes a
         minute, and you can change everything later.
       </p>
       <Button
@@ -59,18 +62,41 @@ export function MigrationPanel({ workspaceId }: { workspaceId: string }) {
     );
   if (!canManage)
     return <p>Only workspace owners and admins can import records.</p>;
-  if (!programs.data.length) return <NoProgram workspaceId={workspaceId} />;
   return (
-    <>
-      <MigrationForm
-        key={workspaceId}
-        workspaceId={workspaceId}
-        programs={programs.data}
-        source={source}
-        livemode={livemode === true}
-      />
-      <BackgroundImports workspaceId={workspaceId} programs={programs.data} />
-      <MigrationHistory workspaceId={workspaceId} />
-    </>
+    <div className="space-y-6">
+      <SwitchFlow key={workspaceId} workspaceId={workspaceId} />
+      <details className="rounded-xl border p-5">
+        <summary className="cursor-pointer text-sm font-medium">
+          No API access? Upload exports
+        </summary>
+        <div className="mt-6 space-y-6">
+          {programs.data.length ? (
+            <MigrationForm
+              key={workspaceId}
+              workspaceId={workspaceId}
+              programs={programs.data}
+              source={source}
+              livemode={livemode === true}
+            />
+          ) : (
+            <NoProgram workspaceId={workspaceId} />
+          )}
+          <BackgroundImports
+            workspaceId={workspaceId}
+            programs={programs.data}
+          />
+        </div>
+      </details>
+      <details className="rounded-xl border p-5">
+        <summary className="cursor-pointer text-sm font-medium">
+          Import details, customer review and history
+        </summary>
+        <div className="mt-6 space-y-6">
+          <ConnectorList workspaceId={workspaceId} programs={programs.data} />
+          <ImportedCustomers workspaceId={workspaceId} />
+          <MigrationHistory workspaceId={workspaceId} />
+        </div>
+      </details>
+    </div>
   );
 }

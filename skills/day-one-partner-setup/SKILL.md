@@ -1,6 +1,6 @@
 ---
 name: day-one-partner-setup
-description: Integrate Day One Partner referral tracking and Stripe attribution into a company's existing website or application. Use when adding the tracking script, passing referrals to Stripe, or verifying a Day One Partner setup.
+description: Integrate Day One Partner referral tracking and Stripe attribution into a company's existing website or application, including existing referred customers during a platform migration. Use when adding the tracking script, passing referrals to Stripe, or verifying a Day One Partner setup.
 ---
 
 # Set up Day One Partner
@@ -250,3 +250,89 @@ Report changed files, checks run, observed Stripe fields, and any manual step
 still required. Separate observed attribution from checks that could not run.
 Check attributed customers as well as eligible commissions. A successful
 checkout redirect alone does not prove that attribution reached Day One Partner.
+
+## Connect an existing affiliate platform
+
+Use `connect_migration_source` to discover Rewardful, FirstPromoter, Tolt or Dub.
+Configure the corresponding secret in the MCP process environment:
+`DOP_REWARDFUL_API_KEY`, `DOP_FIRSTPROMOTER_API_KEY`, `DOP_TOLT_API_KEY` or
+`DOP_DUB_API_KEY`. FirstPromoter also needs `DOP_FIRSTPROMOTER_ACCOUNT_ID`.
+Use a FirstPromoter v2 key created by a Super Admin or Admin Plus team member.
+Never request source keys in chat or commit them. An owner/admin session and
+an active Stripe connection are required. The dashboard offers the same flow.
+
+Poll `get_migration_connector`. Show the owner the discovered counts, currencies
+and unresolved settings. Source attribution is preserved when supplied; otherwise
+the preview uses Day One Partner's last-click default. Advanced corrections use
+`confirm_migration_attribution`. Use `map_migration_program` only after the owner
+confirms an existing destination program matches source terms unavailable
+through the API. Complex flows and custom reward agreements require review.
+Never map a campaign whose `blockingReasons` list is nonempty. Its source
+reward schedule cannot be represented by the destination program. Changed
+FirstPromoter reward evidence clears an earlier mapping and needs fresh review.
+Distinguish discovered customers from imported, active and pending-review
+customers. Commission records with unresolved money evidence are excluded from
+known totals; an unavailable balance is not a verified zero.
+
+Get explicit approval of the current summary before `switch_migration_source`.
+Pass the exact fingerprint. Payouts stay held until the owner confirms source
+commission processing and payouts are off after import. Never stop Stripe
+subscriptions. New or edited affiliates and referrals are picked up at switch;
+changed reward terms or unpaid balances require a new summary and approval.
+Poll until processing finishes. Retry a failed job after resolving its issue;
+report unresolved records instead of declaring the whole switch complete.
+Known pending balances remain held, and in-flight payouts require reconciliation.
+After processing, help the owner turn off source commission processing and
+payouts. Only after their explicit confirmation, call
+`confirm_migration_source_stopped` with `confirmed: true`. This confirmation is
+stored on the server and survives page reloads. All sources in the workspace
+and Stripe mode must be confirmed before payouts can proceed. It does not
+release balances held for missing financial evidence. If programs or tracking
+are not ready, keep the source integration running while those issues are resolved.
+
+Replace the source tracker and checkout handoff using this skill's integration
+steps. Preserve any deliberate application-level commission exclusions.
+Keep hosted short links active or configure redirects on domains the company
+controls. Verify attribution and one Stripe test payment before retiring the
+old integration. The MCP server cannot edit an application without repository
+access. CSV and JSON exports remain the fallback when source API access is missing.
+
+## Continue existing customer referrals after migration
+
+Customer import preserves source records before activating commission attribution.
+FirstPromoter CSV records carry promoter email, campaign and application UID;
+Rewardful referral JSON carries the affiliate and referred customer's Stripe ID.
+An application UID is not a Stripe customer ID. Never use the affiliate's own
+Stripe customer ID as the referred customer's billing identity.
+
+Use `list_imported_customers` when the configured MCP session has owner/admin
+access. Follow `nextCursor` until null; counts cover the workspace, while each
+page contains at most 50 records. The tool is read-only. Review and activation
+use the dashboard or the same authenticated workspace API:
+
+- `GET /v1/workspaces/{workspaceId}/migrations/customers` lists records and issues.
+- `POST .../customers/{customerId}/review` verifies an explicit billing crosswalk,
+  original referrer, campaign terms and history evidence against the connected
+  Stripe account and mode. Include the current `revision`.
+- `POST .../customers/{customerId}/activate` with that reviewed revision queues
+  resumable Stripe catch-up and commission activation.
+
+Resolve application UIDs through the company's trusted database or server-owned
+Stripe metadata and document the crosswalk. Email may help find candidates;
+it cannot establish billing identity on its own. Keep customer data and reports
+out of chat and version control. AI column mapping cannot invent financial facts.
+
+Unknown history remains unknown. Once-only and month-limited rewards need
+verified qualifying commission history; compatible lifetime continuation can
+use unknown history. Conversion dates and Stripe invoice counts do not prove
+which payments earned commission in the old platform. Unsupported source states,
+expiry and splits remain inactive for review. Match the original campaign's
+terms before activation; existing destination attribution cannot be overwritten.
+
+Existing Stripe subscriptions keep their customer, payment method and billing
+schedule. Do not create replacement subscriptions or charge customers as part
+of affiliate migration. Activation catches up eligible post-cutover invoices and
+one-off Checkout payments, reconciles refunds/disputes, then enables future
+events. Catch-up earnings remain held until reconciliation completes. Verify a
+renewal credits the original referrer once, a pre-cutover payment earns nothing
+new, and a refund reverses the correct commission before completing the switch.

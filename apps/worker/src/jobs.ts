@@ -5,6 +5,8 @@ import { type JobRegistry, jobs, schedule } from "@dop/queue";
 import { registerBillingJobs } from "./billing/jobs.ts";
 import type { BillingDeps } from "./billing/usage.ts";
 import { registerEmailJob } from "./email.ts";
+import { registerConnectorJobs } from "./migrations/connector-jobs.ts";
+import { registerCustomerActivationJobs } from "./migrations/customer-activation.ts";
 import { registerMigrationJobs } from "./migrations/jobs.ts";
 import {
   type NotificationDeps,
@@ -80,6 +82,8 @@ const eventDeps = (deps: JobDeps) => ({
 export function registerJobs(runner: JobRegistry, deps: JobDeps): void {
   registerEmailJob(runner, deps);
   registerMigrationJobs(runner, deps);
+  registerConnectorJobs(runner, deps);
+  registerCustomerActivationJobs(runner, deps);
   runner.work(jobs.stripeEvent.name, { localConcurrency: 5 }, async (batch) => {
     for (const job of batch) {
       const { eventId } = jobs.stripeEvent.payload.parse(job.data);

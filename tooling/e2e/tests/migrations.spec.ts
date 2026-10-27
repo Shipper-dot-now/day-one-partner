@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { signUpWithWorkspace, uniqueEmail } from "./helpers.ts";
+import { openMigrationExports } from "./migration-helpers.ts";
 
 test("imports competitor exports through preview and preserves balances on retry", async ({
   page,
@@ -10,10 +11,13 @@ test("imports competitor exports through preview and preserves balances on retry
     company: "Migration Co",
   });
   await createMigrationProgram(page, workspaceId, "Imported Partners");
-  await page.goto(`/workspaces/${workspaceId}/migrations`);
+  await openMigrationExports(page, workspaceId);
   await page.getByLabel("Import account label").fill("old-account");
   await page.getByLabel("Cutover date and time").fill("2026-01-01T12:00");
   await page.reload();
+  await page
+    .getByText("No API access? Upload exports", { exact: true })
+    .click();
   await expect(page.getByLabel("Import account label")).toHaveValue(
     "old-account",
   );
@@ -75,15 +79,7 @@ test("imports competitor exports through preview and preserves balances on retry
       "0 promoters, 0 customers, 0 opening balances. 3 records already imported.",
     ),
   ).toBeVisible();
-  await page.getByText("Opening balance corrections", { exact: true }).click();
-  await page
-    .getByLabel("Correction reason")
-    .fill("Balance already paid in old platform");
-  await page
-    .getByRole("button", { name: "Reverse this opening balance" })
-    .click();
-  await expect(page.getByText("Reversed", { exact: true })).toBeVisible();
-  await page.getByText("Legacy link destinations", { exact: true }).click();
+  await correctOpeningBalance(page);
   await page.screenshot({
     path: testInfo.outputPath("migration-history.png"),
     fullPage: true,
@@ -105,7 +101,7 @@ test("all three company AI services return reviewable suggestions and clear the 
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
   });
-  await page.goto(`/workspaces/${workspaceId}/migrations`);
+  await openMigrationExports(page, workspaceId);
   await expect(page).toHaveURL(`/workspaces/${workspaceId}/migrations`);
   await expect(page).toHaveTitle(/Day One Partner/);
   await page.getByText("Need help matching columns?", { exact: true }).click();
@@ -214,4 +210,19 @@ async function createMigrationProgram(
     },
   );
   expect(response.ok()).toBe(true);
+}
+
+async function correctOpeningBalance(page: Page) {
+  await page
+    .getByText("Import details, customer review and history", { exact: true })
+    .click();
+  await page.getByText("Opening balance corrections", { exact: true }).click();
+  await page
+    .getByLabel("Correction reason")
+    .fill("Balance already paid in old platform");
+  await page
+    .getByRole("button", { name: "Reverse this opening balance" })
+    .click();
+  await expect(page.getByText("Reversed", { exact: true })).toBeVisible();
+  await page.getByText("Legacy link destinations", { exact: true }).click();
 }

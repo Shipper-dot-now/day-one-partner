@@ -2,6 +2,7 @@
 import { dataOrThrow } from "@dop/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { ReleaseBalance } from "./release-balance";
 import { ReverseBalance } from "./reverse-balance";
 export function MigrationHistory({ workspaceId }: { workspaceId: string }) {
   const history = useQuery({
@@ -20,7 +21,11 @@ export function MigrationHistory({ workspaceId }: { workspaceId: string }) {
         Could not load import history. Reload this page to try again.
       </p>
     );
-  if (!history.data?.runs.length) return null;
+  if (
+    !history.data ||
+    (!history.data.runs.length && !history.data.balances.length)
+  )
+    return null;
   return (
     <section className="mt-8 max-w-3xl space-y-4 border-t pt-6">
       <h2 className="font-semibold">Import history</h2>
@@ -63,15 +68,23 @@ export function MigrationHistory({ workspaceId }: { workspaceId: string }) {
             </p>
             <p>
               {balance.externalId}: {balance.amount} {balance.currency} minor
-              units
+              units{balance.held ? " · Held for review" : ""}
             </p>
             {balance.reversed ? (
               <p>Reversed</p>
             ) : (
-              <ReverseBalance
-                workspaceId={workspaceId}
-                recordId={balance.recordId}
-              />
+              <>
+                {balance.held && (
+                  <ReleaseBalance
+                    workspaceId={workspaceId}
+                    recordId={balance.recordId}
+                  />
+                )}
+                <ReverseBalance
+                  workspaceId={workspaceId}
+                  recordId={balance.recordId}
+                />
+              </>
             )}
           </div>
         ))}
