@@ -159,6 +159,24 @@ raw (provider `stripe_billing`) and queued in one transaction, and the
 worker applies them once. Subscription events only move a workspace's state
 forward, so one delivered late can't undo a newer one.
 
+## Local testing
+
+`STRIPE_SECRET_KEY` (test mode) comes from Phase, or from `.env.local`;
+Phase's value wins over the file's:
+
+```bash
+phase run "pnpm stripe:setup"   # $0 price, portal, cards-only, secrets into .env.local
+phase run "pnpm dev"
+phase run "pnpm stripe:listen"  # second terminal: forwards Stripe's events locally
+```
+
+`stripe:setup` is safe to run again. It turns off every payment method but
+cards, Apple Pay, Google Pay and Link on our own account (not on connected
+accounts), and writes the `stripe listen` signing secret to both
+`STRIPE_WEBHOOK_SECRET` and `BILLING_WEBHOOK_SECRET`: one `stripe listen`
+forwards both webhooks. Retry settings and branding have no API; set them
+in the Dashboard.
+
 ## Setup
 
 In our Stripe account (test mode first):

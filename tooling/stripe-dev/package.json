@@ -1,0 +1,16 @@
+{
+  "name": "@dop/stripe-dev",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@dop/stripe": "workspace:*",
+    "stripe": "^23.0.0"
+  },
+  "devDependencies": {
+    "vitest": "^5.0.4"
+  }
+}
