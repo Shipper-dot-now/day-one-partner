@@ -182,3 +182,31 @@ export function readBillingCheckout(object: unknown): {
     subscriptionId: session.subscription,
   };
 }
+
+/**
+ * A finished subscription Checkout, read from Stripe as the owner comes
+ * back from it, so a new card counts at once instead of when the webhook
+ * lands. Null while it isn't complete, or if it isn't one of ours.
+ */
+export async function finishedBillingCheckout(
+  stripe: Stripe,
+  sessionId: string,
+): Promise<{
+  workspaceId: string;
+  customerId: string;
+  subscription: BillingSubscription;
+} | null> {
+  const session = await stripe.checkout.sessions.retrieve(sessionId, {
+    expand: ["subscription"],
+  });
+  const checkout = readBillingCheckout(session);
+  if (session.status !== "complete" || !checkout) return null;
+  if (typeof session.subscription !== "object" || !session.subscription) {
+    return null;
+  }
+  return {
+    workspaceId: checkout.workspaceId,
+    customerId: checkout.customerId,
+    subscription: readBillingSubscription(session.subscription),
+  };
+}

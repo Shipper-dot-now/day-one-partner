@@ -4,6 +4,7 @@ export {
   createBillingCheckout,
   createBillingCustomer,
   createBillingPortal,
+  finishedBillingCheckout,
   readBillingCheckout,
   readBillingSubscription,
 } from "./billing.ts";
@@ -33,6 +34,14 @@ export {
   StripeConnectionInactiveError,
   type StripeConnectionStore,
 } from "./connections.ts";
+export { adoptSavedCard, readCardChange } from "./fee-card.ts";
+export {
+  chargeFeeNow,
+  type FeeInvoice,
+  feeInvoiceNow,
+  readFeeInvoice,
+  retryFeeInvoice,
+} from "./fee-invoice.ts";
 export {
   createKeyUrl,
   KEY_PERMISSIONS,

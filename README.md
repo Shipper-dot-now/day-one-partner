@@ -36,7 +36,10 @@ In shared environments, secrets come from Phase rather than `.env.local`:
 | Command            | What it does                                        |
 | ------------------ | --------------------------------------------------- |
 | `pnpm dev`         | API, worker and web in watch mode                   |
+| `pnpm dev:https`   | Same, with the dashboard on https://localhost:3000 (Stripe App testing) |
 | `pnpm dev:api`     | Only the API (also `dev:worker`, `dev:web`)         |
+| `pnpm stripe:setup`| Set up Stripe test mode for local billing (`docs/billing.md`) |
+| `pnpm stripe:listen`| Forward Stripe's test events to the local API      |
 | `pnpm ci:check`    | Biome lint + format check, typecheck every package  |
 | `pnpm check:fix`   | Apply Biome fixes and formatting                    |
 | `pnpm test`        | Unit and integration tests                          |

@@ -1,4 +1,4 @@
-import { type Database, pruneRateLimits } from "@dop/db";
+import { type Database, pruneRateLimits, trackingPaused } from "@dop/db";
 import type { EmailTransport } from "@dop/email";
 import type { Logger } from "@dop/logger";
 import { type JobRegistry, jobs, schedule } from "@dop/queue";
@@ -18,6 +18,7 @@ import {
   type ReconcileDeps,
   reconcileConnection,
 } from "./reconcile/reconcile.ts";
+import type { IsPaused } from "./stripe-events/hold.ts";
 import { processStripeEvent } from "./stripe-events/process.ts";
 import { requeueStuckEvents } from "./stripe-events/stuck.ts";
 import {
@@ -56,6 +57,27 @@ export const STUCK_EVENTS_CRON = "45 2 * * *";
 /** Hourly, at a quiet minute: ended rate-limit windows. */
 export const PRUNE_RATE_LIMITS_CRON = "50 * * * *";
 
+/** Whether a workspace's tracking is paused for not paying (see hold.ts). */
+const pausedFor =
+  (deps: JobDeps): IsPaused =>
+  (workspaceId, at) =>
+    trackingPaused(deps.db, {
+      workspaceId,
+      livemode: deps.livemode,
+      now: at,
+      defaults: deps.billing,
+    });
+
+/** What processing a Stripe event needs; a paused workspace's are held. */
+const eventDeps = (deps: JobDeps) => ({
+  db: deps.db,
+  logger: deps.logger,
+  hashIp: deps.hashIp,
+  stripeFor: deps.stripeFor,
+  boss: deps.boss,
+  paused: pausedFor(deps),
+});
+
 /** Subscribes this process to every queue it handles and starts schedules. */
 export function registerJobs(runner: JobRegistry, deps: JobDeps): void {
   registerEmailJob(runner, deps);
@@ -65,16 +87,7 @@ export function registerJobs(runner: JobRegistry, deps: JobDeps): void {
   runner.work(jobs.stripeEvent.name, { localConcurrency: 5 }, async (batch) => {
     for (const job of batch) {
       const { eventId } = jobs.stripeEvent.payload.parse(job.data);
-      const outcome = await processStripeEvent(
-        {
-          db: deps.db,
-          logger: deps.logger,
-          hashIp: deps.hashIp,
-          stripeFor: deps.stripeFor,
-          boss: deps.boss,
-        },
-        eventId,
-      );
+      const outcome = await processStripeEvent(eventDeps(deps), eventId);
       deps.logger.info(
         { eventId, outcome, attempt: job.retryCount + 1 },
         "stripe event job",
@@ -120,7 +133,10 @@ export function registerJobs(runner: JobRegistry, deps: JobDeps): void {
   runner.work(jobs.reconcile.name, {}, async (batch) => {
     for (const job of batch) {
       const { connectionId } = jobs.reconcile.payload.parse(job.data);
-      const run = await reconcileConnection(deps, connectionId);
+      const run = await reconcileConnection(
+        { ...deps, paused: pausedFor(deps) },
+        connectionId,
+      );
       deps.logger.info(
         { connectionId, status: run?.status, fixed: run?.fixed },
         "reconciliation",
@@ -134,7 +150,11 @@ export function registerJobs(runner: JobRegistry, deps: JobDeps): void {
   });
 
   registerNotificationJobs(runner, deps);
-  registerBillingJobs(runner, deps);
+  registerBillingJobs(runner, {
+    ...deps,
+    paused: pausedFor(deps),
+    processEvent: (eventId) => processStripeEvent(eventDeps(deps), eventId),
+  });
   runner.schedule(schedule(jobs.stripeKeySyncDue.name, KEY_SYNC_CRON));
   runner.schedule(schedule(jobs.reconcileDue.name, RECONCILE_CRON));
   runner.schedule(schedule(jobs.stuckEvents.name, STUCK_EVENTS_CRON));

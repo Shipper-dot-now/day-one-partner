@@ -22,8 +22,11 @@ const optional = z.preprocess(
 export const billingEnv = {
   /** The Stripe price a workspace subscribes to, in our own account. */
   BILLING_PRICE_ID: optional,
-  /** flat: the price above, charged by Stripe; percentage: a fee we add. */
-  BILLING_MODEL: z.enum(["flat", "percentage"]).default("flat"),
+  /**
+   * flat: the price above, charged by Stripe every month; percentage and
+   * monthly_fee: a $0 price, with the month's fee added by us.
+   */
+  BILLING_MODEL: z.enum(["flat", "percentage", "monthly_fee"]).default("flat"),
   /** Monthly usage that stays free, in US dollars. */
   BILLING_FREE_UP_TO_USD: z
     .string()
@@ -34,6 +37,14 @@ export const billingEnv = {
     .string()
     .regex(/^\d{1,2}(\.\d{1,2})?$|^100$/, "A percentage, like 1.5")
     .default("1"),
+  /** Monthly-fee plans: the fee for each month over the limit, like 49. */
+  BILLING_MONTHLY_FEE_USD: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z
+      .string()
+      .regex(/^\d+(\.\d{1,2})?$/, "Dollars, like 49 or 49.99")
+      .optional(),
+  ),
   /** What usage is measured on. */
   BILLING_USAGE_BASIS: z.enum(USAGE_BASES).default("affiliate_revenue"),
 };
@@ -49,21 +60,37 @@ function basisPoints(percent: string): number {
   return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
 }
 
+function planOf(env: BillingEnv): BillingPlan {
+  const freeUpTo = parseMoney(env.BILLING_FREE_UP_TO_USD, "USD");
+  switch (env.BILLING_MODEL) {
+    case "flat":
+      return { model: "flat", freeUpTo };
+    case "percentage":
+      return {
+        model: "percentage",
+        freeUpTo,
+        basisPoints: basisPoints(env.BILLING_RATE_PERCENT),
+      };
+    case "monthly_fee": {
+      const fee = env.BILLING_MONTHLY_FEE_USD
+        ? parseMoney(env.BILLING_MONTHLY_FEE_USD, "USD")
+        : null;
+      if (!fee || fee.amount <= 0n) {
+        throw new Error(
+          "Set BILLING_MONTHLY_FEE_USD (more than 0) for a monthly_fee plan",
+        );
+      }
+      return { model: "monthly_fee", freeUpTo, fee };
+    }
+  }
+}
+
 /** The default terms from the env, or null when the env sets no price. */
 export function billingConfig(env: BillingEnv): BillingConfig | null {
   if (!env.BILLING_PRICE_ID) return null;
-  const freeUpTo = parseMoney(env.BILLING_FREE_UP_TO_USD, "USD");
-  const plan: BillingPlan =
-    env.BILLING_MODEL === "flat"
-      ? { model: "flat", freeUpTo }
-      : {
-          model: "percentage",
-          freeUpTo,
-          basisPoints: basisPoints(env.BILLING_RATE_PERCENT),
-        };
   return {
     priceId: env.BILLING_PRICE_ID,
-    plan,
+    plan: planOf(env),
     basis: env.BILLING_USAGE_BASIS,
   };
 }

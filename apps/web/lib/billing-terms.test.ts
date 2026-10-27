@@ -26,6 +26,7 @@ describe("describeTerms", () => {
     priceId: "price_1",
     savedAt: null,
     savedBy: null,
+    monthlyFee: null,
   };
 
   it("says what a percentage plan charges", () => {
@@ -33,6 +34,19 @@ describe("describeTerms", () => {
       describeTerms({ ...base, model: "percentage", ratePercent: "1.50" }),
     ).toBe(
       "Free up to $10,000.00 of referred revenue a month, then 1.50% of the rest",
+    );
+  });
+
+  it("says what a monthly-fee plan charges", () => {
+    expect(
+      describeTerms({
+        ...base,
+        model: "monthly_fee",
+        ratePercent: null,
+        monthlyFee: { amount: "4900", currency: "USD" },
+      }),
+    ).toBe(
+      "Free up to $10,000.00 of referred revenue a month, then $49.00 for each month over it",
     );
   });
 

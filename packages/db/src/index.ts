@@ -3,6 +3,13 @@ export {
   type RevenueByCurrency,
 } from "./affiliate-revenue.ts";
 export {
+  owedFee,
+  problemSinceAfter,
+  trackingPaused,
+  unpaidFee,
+  workspaceStanding,
+} from "./billing-charges.ts";
+export {
   billingTermsFor,
   billingTermsRows,
   termsVersionOf,
@@ -70,6 +77,7 @@ export {
   type BillingTermsRow,
   type BillingUsage,
   billingCharges,
+  billingNotices,
   billingTerms,
   billingUsage,
   type WorkspaceBilling,

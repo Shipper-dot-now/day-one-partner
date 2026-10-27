@@ -118,7 +118,13 @@ export async function accountEvent(
 /** An event from our own Stripe account, as the billing webhook stores it. */
 export async function billingEvent(
   db: Database,
-  input: { type: string; created: Date; object: Record<string, unknown> },
+  input: {
+    type: string;
+    created: Date;
+    object: Record<string, unknown>;
+    /** What changed, as Stripe sends it on `*.updated` events. */
+    previous?: Record<string, unknown>;
+  },
 ) {
   const [row] = await db
     .insert(providerEvents)
@@ -131,7 +137,10 @@ export async function billingEvent(
         type: input.type,
         livemode: false,
         created: Math.floor(input.created.getTime() / 1000),
-        data: { object: input.object },
+        data: {
+          object: input.object,
+          ...(input.previous && { previous_attributes: input.previous }),
+        },
       },
     })
     .returning();

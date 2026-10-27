@@ -1,7 +1,12 @@
 import { createDb } from "@dop/db";
 import { testDatabaseUrl } from "@dop/db/testing";
 import { expect, type Page, test } from "@playwright/test";
-import { PASSWORD, signUpWithWorkspace, uniqueEmail } from "./helpers.ts";
+import {
+  confirmEmailByApi,
+  PASSWORD,
+  signUpWithWorkspace,
+  uniqueEmail,
+} from "./helpers.ts";
 import { changeRole, joinWorkspace } from "./workspace-helpers.ts";
 
 async function createInvite(page: Page, workspaceId: string) {
@@ -124,6 +129,10 @@ test("expired invitation gets a renewed link, preserves admin access and removes
       headers: { Origin: "http://localhost:3200" },
     });
     expect(registered.ok()).toBe(true);
+    await confirmEmailByApi(context.request, {
+      email: original.email,
+      origin: "http://localhost:3200",
+    });
     const invitee = await context.newPage();
     await invitee.goto(`/invitations/${renewed.id}`);
     await invitee.getByRole("button", { name: "Accept invitation" }).click();

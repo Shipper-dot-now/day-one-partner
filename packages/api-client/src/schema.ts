@@ -168,6 +168,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -214,6 +223,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -290,6 +308,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -406,6 +433,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -489,6 +525,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -537,6 +582,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -636,6 +690,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -719,6 +782,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -785,6 +857,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -865,6 +946,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -928,6 +1018,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -1261,6 +1360,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -1312,6 +1420,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -1394,6 +1511,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -1459,6 +1585,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -1508,6 +1643,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -1585,6 +1729,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -1629,6 +1782,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -1695,6 +1857,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -1826,6 +1997,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -1899,6 +2079,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -1959,6 +2148,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -2039,6 +2237,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -2105,6 +2312,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -2179,6 +2395,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -2239,6 +2464,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -2313,6 +2547,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -2359,6 +2602,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -2435,6 +2687,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -2527,6 +2788,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -2600,6 +2870,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -2666,6 +2945,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -2883,6 +3171,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -2923,7 +3220,9 @@ export interface paths {
     /** Start subscribing the workspace; returns Stripe Checkout */
     post: {
       parameters: {
-        query?: never;
+        query?: {
+          returnTo?: "billing" | "workspace";
+        };
         header?: never;
         path: {
           workspaceId: string;
@@ -2946,6 +3245,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -3030,6 +3338,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -3049,6 +3366,95 @@ export interface paths {
           };
         };
         /** @description Billing is off, or the workspace never subscribed */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/workspaces/{workspaceId}/billing/checkout/confirm": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Record a finished Checkout as the owner comes back from it */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          workspaceId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            sessionId: string;
+          };
+        };
+      };
+      responses: {
+        /** @description The workspace's billing */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Billing"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such workspace */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Billing is off, or that Checkout isn't finished or isn't this workspace's */
         409: {
           headers: {
             [name: string]: unknown;
@@ -3419,6 +3825,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -3467,6 +3882,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -3554,6 +3978,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -3651,6 +4084,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -3734,6 +4176,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -3805,6 +4256,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -3893,6 +4353,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -3950,6 +4419,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -4031,6 +4509,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -4085,6 +4572,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -4169,6 +4665,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -4240,6 +4745,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -4327,6 +4841,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -4431,6 +4954,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -4515,6 +5047,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -4617,6 +5158,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -4703,6 +5253,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -4802,6 +5361,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -4877,6 +5445,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -4968,6 +5545,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -5074,6 +5660,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -5160,6 +5755,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -5264,6 +5868,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -5356,6 +5969,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -5433,6 +6055,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -5530,6 +6161,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -5618,6 +6258,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -5699,6 +6348,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -5798,6 +6456,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -5873,6 +6540,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -5964,6 +6640,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -6070,6 +6755,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -6167,6 +6861,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -6253,6 +6956,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -6357,6 +7069,15 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
         /** @description Role not allowed */
         403: {
           headers: {
@@ -6447,6 +7168,15 @@ export interface paths {
         };
         /** @description Not signed in */
         401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
           headers: {
             [name: string]: unknown;
           };
@@ -6932,9 +7662,10 @@ export interface components {
       enabled: boolean;
       plan: {
         /** @enum {string} */
-        model: "flat" | "percentage";
+        model: "flat" | "percentage" | "monthly_fee";
         freeUpTo: components["schemas"]["Money"];
         ratePercent: string | null;
+        monthlyFee: components["schemas"]["Money"] | null;
         /** @enum {string} */
         basis: "affiliate_revenue" | "total_revenue";
       } | null;
@@ -6952,6 +7683,20 @@ export interface components {
         /** Format: date-time */
         currentPeriodEnd: string | null;
       } | null;
+      standing: components["schemas"]["BillingStanding"] | null;
+    };
+    BillingStanding: {
+      /** @enum {string} */
+      problem: "card_needed" | "payment_failed" | "fee_unpaid";
+      /** @enum {string} */
+      stage: "warning" | "locked" | "paused";
+      /** Format: date-time */
+      locksAt: string | null;
+      /** Format: date-time */
+      pausesAt: string | null;
+      month: string | null;
+      fee: components["schemas"]["Money"] | null;
+      payUrl: string | null;
     };
     StaffBilling: {
       enabled: boolean;
@@ -6964,9 +7709,10 @@ export interface components {
     BillingTerms: {
       startsMonth: string | null;
       /** @enum {string} */
-      model: "flat" | "percentage";
+      model: "flat" | "percentage" | "monthly_fee";
       freeUpTo: components["schemas"]["Money"];
       ratePercent: string | null;
+      monthlyFee: components["schemas"]["Money"] | null;
       /** @enum {string} */
       basis: "affiliate_revenue" | "total_revenue";
       priceId: string;
@@ -6977,9 +7723,10 @@ export interface components {
     SaveBillingTerms: {
       startsMonth: string;
       /** @enum {string} */
-      model: "flat" | "percentage";
+      model: "flat" | "percentage" | "monthly_fee";
       freeUpToUsd: string;
       ratePercent: string | null;
+      monthlyFeeUsd?: string | null;
       /** @enum {string} */
       basis: "affiliate_revenue" | "total_revenue";
       priceId: string;

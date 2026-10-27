@@ -37,7 +37,8 @@ const initials = (name: string) =>
     .slice(0, 2)
     .toUpperCase();
 
-export function UserMenu() {
+/** The signed-in user's menu, at the foot of a workspace's sidebar. */
+export function UserMenu({ workspaceId }: { workspaceId: string }) {
   const { data: session } = authClient.useSession();
   const staff = useIsStaff();
   // Someone who runs a workspace and also promotes others' products.
@@ -71,7 +72,9 @@ export function UserMenu() {
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem render={<Link href="/settings/account" />}>
+              <DropdownMenuItem
+                render={<Link href={`/workspaces/${workspaceId}/account`} />}
+              >
                 <UserRoundIcon />
                 Account settings
               </DropdownMenuItem>
@@ -82,7 +85,11 @@ export function UserMenu() {
                 </DropdownMenuItem>
               )}
               {staff && (
-                <DropdownMenuItem render={<Link href="/staff/billing" />}>
+                <DropdownMenuItem
+                  render={
+                    <Link href={`/workspaces/${workspaceId}/staff/billing`} />
+                  }
+                >
                   <ReceiptIcon />
                   Billing terms
                 </DropdownMenuItem>

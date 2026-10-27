@@ -28,6 +28,8 @@ export async function requeueStuckEvents(
       and(
         inArray(providerEvents.provider, ["stripe", "stripe_billing"]),
         isNull(providerEvents.processedAt),
+        // Held for a workspace that hasn't paid: waiting, not stuck.
+        isNull(providerEvents.heldAt),
         lt(providerEvents.receivedAt, new Date(now.getTime() - STUCK_AFTER_MS)),
         gt(
           providerEvents.receivedAt,

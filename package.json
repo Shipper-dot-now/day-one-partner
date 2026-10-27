@@ -8,9 +8,13 @@
   },
   "scripts": {
     "dev": "turbo run dev --env-mode=loose",
+    "dev:https": "WEB_URL=https://localhost:3000 DEV_HTTPS=1 turbo run dev --env-mode=loose",
     "dev:api": "turbo run dev --filter=@dop/api --env-mode=loose",
     "dev:worker": "turbo run dev --filter=@dop/worker --env-mode=loose",
     "dev:web": "turbo run dev --filter=@dop/web --env-mode=loose",
+    "stripe:setup": "node --env-file-if-exists=.env.local tooling/stripe-dev/src/setup.ts",
+    "stripe:listen": "node --env-file-if-exists=.env.local tooling/stripe-dev/src/listen.ts",
+    "stripe:setup:live": "node --env-file=tooling/deploy/.env.production tooling/stripe-dev/src/setup-live.ts",
     "build": "turbo run build",
     "test": "turbo run test",
     "test:e2e": "pnpm --filter @dop/e2e test:e2e",
@@ -28,7 +32,8 @@
     "deploy:staging": "node tooling/deploy/src/deploy.ts deploy staging",
     "deploy:preview": "node tooling/deploy/src/deploy.ts deploy",
     "destroy:preview": "node tooling/deploy/src/deploy.ts destroy",
-    "deploy:access": "node tooling/deploy/src/deploy.ts access"
+    "deploy:access": "node tooling/deploy/src/deploy.ts access",
+    "deploy:ci-token": "node tooling/deploy/src/ci-token.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.0",

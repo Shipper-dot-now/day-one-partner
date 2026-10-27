@@ -5,8 +5,13 @@ import { type ReactNode, useEffect } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { authClient } from "@/lib/auth-client";
 import { isSigningOut } from "@/lib/sign-out";
+import { verifyEmailPath } from "@/lib/verify-email";
 
-/** Renders children for signed-in users; sends everyone else to sign in. */
+/**
+ * Renders children for signed-in users with a confirmed email; sends
+ * everyone else to sign in. A session from before emails had to be
+ * confirmed is sent to confirm it first, with a code on its way.
+ */
 export function RequireSession({ children }: { children: ReactNode }) {
   const { data: session, isPending } = authClient.useSession();
   const router = useRouter();
@@ -14,12 +19,21 @@ export function RequireSession({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // Signing out loads the sign-in page itself, with nothing to return to.
-    if (!isPending && !session && !isSigningOut()) {
+    if (isPending || isSigningOut()) return;
+    if (!session) {
       router.replace(`/sign-in?next=${encodeURIComponent(pathname)}`);
+    } else if (!session.user.emailVerified) {
+      router.replace(
+        verifyEmailPath({
+          email: session.user.email,
+          next: pathname,
+          send: true,
+        }),
+      );
     }
   }, [isPending, session, router, pathname]);
 
-  if (!session) return <PageSkeleton />;
+  if (!session?.user.emailVerified) return <PageSkeleton />;
   return children;
 }
 

@@ -53,53 +53,61 @@ apps like this.
 
 ## One-time setup (per Stripe developer account)
 
+The app lives in its own Stripe account, **Day One Partner**
+(`acct_example`), not Day1Partner: Stripe won't publish a public
+app from a Connect platform account ("A Connect platform account can't
+publish an app on the Stripe Marketplace"), and Day1Partner became one by
+mistake. We don't use Connect anywhere. In the app's account, never choose
+a "Platform" or "Marketplace" business model and never start Connect's
+setup ("Test Connect", "Build your Connect integration"): that blocks the
+app for good.
+
 ### 1. Create the app
 
-Apps are created with the Stripe CLI; the Dashboard can't create one.
+The project lives outside this repo, in `~/stripe-apps/day-one-partner`
+(Stripe's app tooling supports pnpm 10, not 11+). It has no Dashboard UI:
+the manifest (`stripe-app.json`) only sets OAuth, our icon (a 300×300 PNG)
+and these read-only permissions, which match what the code calls:
+
+| Permission | Why |
+| --- | --- |
+| `event_read` | Payment, refund and subscription events |
+| `connected_account_read` | Which account is connected |
+| `checkout_session_read` | Which affiliate referred a checkout |
+| `customer_read` | Link customers to affiliates |
+| `subscription_read` | Recurring commissions |
+| `invoice_read` | Commissions from paid invoices and invoice payments |
+| `payment_intent_read` | Invoice payments expand their payment intent |
+| `charge_read` | Charges and refunds |
+| `dispute_read` | Hold commissions on disputed payments |
+| `promotion_code_read`, `coupon_read` | Discount-code attribution |
+
+Its redirect URIs are `https://app.dayonepartner.com/v1/stripe/oauth/callback`
+and `https://localhost:3000/v1/stripe/oauth/callback`: Stripe only accepts
+HTTPS, so local testing runs the dashboard with `pnpm dev:https`. It's
+`sandbox_install_compatible`, so it can be tested in sandboxes before
+review.
+
+Upload a new version from that folder, to the live account (uploading
+doesn't publish it):
 
 ```bash
-stripe login
-stripe plugin install apps
-stripe plugin install generate
-stripe generate app day-one-partner
+stripe switch context acct_example --live
+stripe apps upload --live
 ```
 
-The generator adds a sample Dashboard view we don't use: remove the
-`ui_extension` block from the manifest. Stripe's app tooling supports pnpm 10
-(not 11+), so run it outside this repo. Set the manifest (`stripe-app.json`)
-to OAuth with the permissions we use:
-
-```json
-{
-  "id": "com.dayonepartner.app",
-  "version": "0.1.0",
-  "name": "Day One Partner",
-  "icon": "./icon.png",
-  "distribution_type": "public",
-  "stripe_api_access_type": "oauth",
-  "sandbox_install_compatible": true,
-  "allowed_redirect_uris": [
-    "https://<web-domain>/v1/stripe/oauth/callback",
-    "http://localhost:3000/v1/stripe/oauth/callback"
-  ],
-  "permissions": [
-    { "permission": "event_read", "purpose": "Receive payment events to attribute sales to affiliates" },
-    { "permission": "checkout_session_read", "purpose": "Read which affiliate referred a checkout" },
-    { "permission": "customer_read", "purpose": "Link customers to the affiliate who referred them" },
-    { "permission": "subscription_read", "purpose": "Calculate recurring commissions" },
-    { "permission": "invoice_read", "purpose": "Calculate commissions from paid invoices" },
-    { "permission": "charge_read", "purpose": "Reverse commissions when payments are refunded" }
-  ]
-}
-```
-
-Upload it with `stripe apps upload`, then copy the install link from the app's
-**External test** tab (or **Settings** once published) into
+The **External test** tab on the app's page gives the install links that
+work before review; the **Settings** tab gives the public ones, which work
+once the app is published. Copy the one for the environment into
 `STRIPE_APP_INSTALL_URL`.
 
 ### 2. Create the webhook endpoint
 
-In the same Stripe account: **Developers → Webhooks → Add destination**.
+Only after the app is uploaded: with no app yet, choosing "Connected
+accounts" events can lead into Connect's setup, which is how Day1Partner
+became a Connect platform. If Stripe asks you to set up Connect, stop.
+
+In the app's account: **Developers → Webhooks → Add destination**.
 
 - URL: `https://<app-domain>/v1/webhooks/stripe` (the API's paths are served on the app's domain)
 - **Listen to events on Connected accounts**
@@ -139,8 +147,17 @@ cookies and shouldn't depend on the dashboard being up.
 
 ## Local development
 
+Installs into a sandbox are handled by the app's **managed sandbox**, a
+sandbox Stripe made in the app's account, named after the app. Its secret
+key exchanges the install code for tokens, so locally `STRIPE_SECRET_KEY`
+(in Phase) is that key, and `STRIPE_APP_INSTALL_URL` is the sandbox link
+from the External test tab.
+
 ```bash
-# Forward events from accounts that installed the app to your machine;
-# it prints the whsec_ secret to put in .env.local.
-stripe listen --forward-connect-to localhost:3001/v1/webhooks/stripe
+phase run "pnpm stripe:setup"   # billing in the same sandbox; webhook secrets
+phase run "pnpm dev:https"      # dashboard on https://localhost:3000
+phase run "pnpm stripe:listen"  # forwards events from installs to the API
 ```
+
+Then create another sandbox to play a customer, connect it from the
+dashboard and make test payments there.

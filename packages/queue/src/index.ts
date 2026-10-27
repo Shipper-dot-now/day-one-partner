@@ -137,6 +137,38 @@ export async function queueUsageRecount(
 }
 
 /**
+ * Asks for a workspace's held sales to be credited, once it has paid.
+ * Pass transactionDb(tx) to queue it with the payment that unlocked it.
+ */
+export async function queueBillingResume(
+  queue: JobQueue,
+  workspaceId: string,
+  options: { db?: Executor } = {},
+): Promise<void> {
+  await queue.send(
+    jobs.billingResume.name,
+    { workspaceId },
+    { ...options, singletonKey: workspaceId },
+  );
+}
+
+/**
+ * Asks for a workspace's unpaid fees to be tried on the card its owner just
+ * saved. Pass transactionDb(tx) to queue it with the event that said so.
+ */
+export async function queueBillingCard(
+  queue: JobQueue,
+  workspaceId: string,
+  options: { db?: Executor } = {},
+): Promise<void> {
+  await queue.send(
+    jobs.billingCard.name,
+    { workspaceId },
+    { ...options, singletonKey: workspaceId },
+  );
+}
+
+/**
  * Queues an email, dropped unsent if it can't go out before its links
  * expire. Pass transactionDb(tx) when the caller also writes data.
  */

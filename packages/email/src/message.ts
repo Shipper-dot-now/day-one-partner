@@ -20,6 +20,16 @@ export const emailSchema = z.object({
       actionUrl,
     }),
     z.object({ kind: z.literal("verification"), name: z.string(), actionUrl }),
+    /**
+     * The code that confirms a new account's email, to type in, and a link
+     * that opens the page with it filled in.
+     */
+    z.object({
+      kind: z.literal("verification-code"),
+      name: z.string(),
+      code: z.string().regex(/^\d{6}$/),
+      actionUrl,
+    }),
     z.object({
       kind: z.literal("affiliate-approved"),
       name: z.string(),
@@ -61,6 +71,30 @@ export const emailSchema = z.object({
       actionUrl,
     }),
     z.object({
+      kind: z.literal("billing"),
+      /** charged: a monthly fee went through; the rest follow a problem. */
+      notice: z.enum([
+        "charged",
+        "failed",
+        "locks_soon",
+        "locked",
+        "pauses_soon",
+        "paused",
+        "resolved",
+      ]),
+      problem: z
+        .enum(["card_needed", "payment_failed", "fee_unpaid"])
+        .nullable(),
+      workspaceName: z.string(),
+      /** Already formatted: the fee, "$49.00", and its month, "October 2026". */
+      amount: z.string().nullable(),
+      month: z.string().nullable(),
+      /** Already formatted: when the workspace locks and tracking pauses. */
+      locksOn: z.string().nullable(),
+      pausesOn: z.string().nullable(),
+      actionUrl,
+    }),
+    z.object({
       kind: z.literal("payouts-due"),
       workspaceName: z.string(),
       promoters: z.number().int().positive(),
@@ -74,11 +108,20 @@ export const emailSchema = z.object({
 /** Kinds whose link stops working, so the email says when. */
 export const EXPIRING_KINDS: ReadonlySet<Email["template"]["kind"]> = new Set([
   "verification",
+  "verification-code",
   "password-reset",
   "invitation",
 ]);
 
 export type Email = z.infer<typeof emailSchema>;
+/** An email's words, before they're laid out. */
+export type EmailCopy = {
+  subject: string;
+  title: string;
+  introduction: string;
+  action: string;
+  note: string;
+};
 export type Mailer = { send: (email: Email) => Promise<void> };
 export type RenderedEmail = {
   to: string;

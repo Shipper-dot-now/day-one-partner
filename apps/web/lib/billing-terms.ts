@@ -29,11 +29,16 @@ const basisText: Record<Terms["basis"], string> = {
 
 /**
  * The terms in a sentence: "Free up to $10,000 of referred revenue a
- * month, then 1.50% of the rest" or "…, then the flat price".
+ * month, then 1.50% of the rest", "…, then $49.00 for each month over it"
+ * or "…, then the flat subscription price".
  */
 export function describeTerms(terms: Terms): string {
   const free = `Free up to ${formatMoney(terms.freeUpTo)} of ${basisText[terms.basis]} a month`;
-  return terms.model === "percentage"
-    ? `${free}, then ${terms.ratePercent}% of the rest`
-    : `${free}, then the flat subscription price`;
+  if (terms.model === "percentage") {
+    return `${free}, then ${terms.ratePercent}% of the rest`;
+  }
+  if (terms.model === "monthly_fee" && terms.monthlyFee) {
+    return `${free}, then ${formatMoney(terms.monthlyFee)} for each month over it`;
+  }
+  return `${free}, then the flat subscription price`;
 }

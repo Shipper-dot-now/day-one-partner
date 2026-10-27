@@ -3,16 +3,17 @@
 import { revalidateLogic } from "@tanstack/react-form";
 import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { z } from "zod";
 import { FormError } from "@/components/form/form-parts";
 import { submitWith } from "@/components/form/submit";
 import { useAppForm } from "@/components/form/use-app-form";
 import { FieldGroup } from "@/components/ui/field";
-import { authClient, unwrap } from "@/lib/auth-client";
+import { AuthError, authClient, unwrap } from "@/lib/auth-client";
 import { passwordSchema } from "@/lib/password-schema";
 import { safeNext } from "@/lib/safe-next";
 import { signInErrorMessage } from "@/lib/sign-in-errors";
+import { verifyEmailPath } from "@/lib/verify-email";
 import { SocialSignIn } from "./social-sign-in";
 import { useTurnstile } from "./turnstile";
 
@@ -55,22 +56,36 @@ const schemas = {
 
 type Credentials = { name: string; email: string; password: string };
 
-function authenticate(
+/**
+ * Signs in or up. A new account, or one whose email isn't confirmed yet,
+ * has no session until it enters the code we email it: then this says so.
+ */
+async function authenticate(
   mode: Mode,
   { name, ...credentials }: Credentials,
   headers: Record<string, string>,
-) {
+): Promise<{ confirmEmail: boolean }> {
   const fetchOptions = { headers };
-  if (mode === "sign-in") {
-    return unwrap(authClient.signIn.email({ ...credentials, fetchOptions }));
+  if (mode === "sign-up") {
+    await unwrap(
+      authClient.signUp.email({
+        ...credentials,
+        name: name.trim(),
+        fetchOptions,
+      }),
+    );
+    return { confirmEmail: true };
   }
-  return unwrap(
-    authClient.signUp.email({
-      ...credentials,
-      name: name.trim(),
-      fetchOptions,
-    }),
-  );
+  try {
+    await unwrap(authClient.signIn.email({ ...credentials, fetchOptions }));
+    return { confirmEmail: false };
+  } catch (error) {
+    // Signing in unconfirmed emails a new code (sendOnSignIn).
+    if (error instanceof AuthError && error.code === "EMAIL_NOT_VERIFIED") {
+      return { confirmEmail: true };
+    }
+    throw error;
+  }
 }
 
 function SwitchMode({ mode, next }: { mode: Mode; next: string }) {
@@ -96,12 +111,19 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const googleError = signInErrorMessage(params.get("error"));
   const text = copy[mode];
   const turnstile = useTurnstile();
+  const router = useRouter();
   const auth = useMutation({
     mutationFn: (values: Credentials) =>
       authenticate(mode, values, turnstile.headers()),
-    // A full load, not a client-side navigation: the next page must read
-    // the new session cookie, not the signed-out state cached in this tab.
-    onSuccess: () => window.location.assign(next),
+    onSuccess: ({ confirmEmail }, values) => {
+      if (confirmEmail) {
+        router.push(verifyEmailPath({ email: values.email.trim(), next }));
+        return;
+      }
+      // A full load, not a client-side navigation: the next page must read
+      // the new session cookie, not the signed-out state cached in this tab.
+      window.location.assign(next);
+    },
   });
   const form = useAppForm({
     defaultValues: { name: "", email: "", password: "" },

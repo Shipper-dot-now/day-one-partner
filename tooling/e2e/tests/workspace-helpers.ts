@@ -1,5 +1,5 @@
 import { type Browser, expect, type Page } from "@playwright/test";
-import { PASSWORD, uniqueEmail } from "./helpers.ts";
+import { confirmEmailByApi, PASSWORD, uniqueEmail } from "./helpers.ts";
 
 /** Join through real auth endpoints; tests exercise management through the UI. */
 export async function joinWorkspace(
@@ -25,6 +25,10 @@ export async function joinWorkspace(
     headers: { Origin: "http://localhost:3200" },
   });
   expect(registered.ok()).toBe(true);
+  await confirmEmailByApi(context.request, {
+    email,
+    origin: "http://localhost:3200",
+  });
   const joined = await context.request.post(
     "/api/auth/organization/accept-invitation",
     {

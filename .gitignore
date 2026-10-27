@@ -33,3 +33,6 @@ blob-report/
 .wrangler
 # Alchemy: local state and logs
 .alchemy
+
+# next dev --experimental-https (pnpm dev:https)
+certificates/

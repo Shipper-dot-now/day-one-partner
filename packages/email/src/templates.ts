@@ -1,12 +1,7 @@
-import type { Email } from "./message.ts";
+import { billingCopy } from "./billing-templates.ts";
+import type { Email, EmailCopy } from "./message.ts";
 
-export type EmailCopy = {
-  subject: string;
-  title: string;
-  introduction: string;
-  action: string;
-  note: string;
-};
+export type { EmailCopy } from "./message.ts";
 
 /** Subjects are one line, whatever a user typed into a name. */
 const oneLine = (value: string) => value.replace(/[\r\n]/g, " ");
@@ -43,6 +38,14 @@ export function emailCopy(template: Email["template"]): EmailCopy {
         introduction: `Hi ${template.name}, confirm this email address for your Day One Partner account.`,
         action: "Verify email",
         note: "If you didn't request this email, you can ignore it.",
+      };
+    case "verification-code":
+      return {
+        subject: "Your Day One Partner verification code",
+        title: "Confirm your email address",
+        introduction: `Hi ${template.name}, enter this code on the Day One Partner page you signed up on, or use the button below.`,
+        action: "Confirm email",
+        note: "If you didn't sign up for Day One Partner, you can ignore this email. Never share this code with anyone.",
       };
     case "password-reset":
       return {
@@ -84,6 +87,8 @@ export function emailCopy(template: Email["template"]): EmailCopy {
         action: "View your payments",
         note: `If it hasn't arrived within a week, contact ${template.companyName}.`,
       };
+    case "billing":
+      return billingCopy(template);
     case "payouts-due":
       return {
         subject: `${plural(template.promoters, "A promoter is", "promoters are")} waiting to be paid`,

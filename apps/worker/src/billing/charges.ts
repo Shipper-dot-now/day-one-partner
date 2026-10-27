@@ -2,6 +2,7 @@ import {
   type BillingMonth,
   type BillingTerms,
   billingMonth,
+  chargedAfterMonth,
   money,
   monthlyFee,
   previousMonth,
@@ -76,11 +77,11 @@ async function chargeOne({ deps, subscriber, month, terms, now }: Charge) {
 }
 
 /**
- * Adds last month's usage fee to each subscribed workspace's next invoice,
- * on the terms in force last month (percentage plans only; Stripe charges
- * flat plans by itself). Each charge is claimed before Stripe is asked, so
- * a crash part-way finishes the same charge on the next run instead of
- * making a second one. One workspace failing doesn't hold up the others;
+ * Adds last month's percentage fee to each subscribed workspace's next
+ * invoice, on the terms in force last month. Stripe charges flat plans by
+ * itself, and monthly fees are charged as the month goes over (fees.ts). Each charge is claimed before
+ * Stripe is asked, so a crash part-way finishes the same charge on the next
+ * run instead of making a second one. One workspace failing doesn't hold up the others;
  * it's tried again on the next daily run.
  */
 export async function chargeUsageFees(
@@ -94,7 +95,9 @@ export async function chargeUsageFees(
     month,
     defaults: deps.billing,
   });
-  if (terms?.plan.model !== "percentage") return { charged: 0, failed: 0 };
+  if (!terms || !chargedAfterMonth(terms.plan)) {
+    return { charged: 0, failed: 0 };
+  }
   const subscribers = await deps.db
     .select()
     .from(workspaceBilling)

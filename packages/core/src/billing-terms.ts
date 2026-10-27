@@ -46,10 +46,9 @@ export type TermsChangeProblem = "month_passed" | "model_switch_this_month";
 
 /**
  * Whether new terms may start in `startsMonth`. Past months are never
- * re-billed. A percentage plan's rate, limit or basis can change from this
- * month, since its fee is worked out after the month ends; switching
- * between flat and percentage waits for next month, so nobody pays a flat
- * price and a percentage for the same month.
+ * re-billed. A plan's fee, rate, limit or basis can change from this month,
+ * since fees are worked out after the month ends; switching to another kind
+ * of plan waits for next month, so nobody pays two kinds for one month.
  */
 export function termsChangeProblem(input: {
   startsMonth: BillingMonth;

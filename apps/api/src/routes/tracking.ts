@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { z } from "zod";
+import { trackingIsPaused } from "../billing/status.ts";
 import type { AppDeps, AppEnv } from "../context.ts";
 import { recordClick } from "../tracking/record-click.ts";
 import { originHost, recordSighting } from "../tracking/record-sighting.ts";
@@ -46,7 +47,8 @@ function parseBody<T extends z.ZodType>(
  * companies' own websites, so they're open to every origin and never use
  * cookies or sessions.
  */
-export function trackingRoutes({ db, hashIp, trackerSource }: AppDeps) {
+export function trackingRoutes(deps: AppDeps) {
+  const { db, hashIp, trackerSource } = deps;
   return new Hono<AppEnv>()
     .get("/t.js", (c) =>
       trackerSource === null
@@ -71,6 +73,11 @@ export function trackingRoutes({ db, hashIp, trackerSource }: AppDeps) {
         );
       }
 
+      // While the workspace's tracking is paused for not paying, the click
+      // isn't recorded. The script then remembers the code itself, so the
+      // sale still names the affiliate, and is credited once it pays.
+      const paused = await trackingIsPaused(deps, parsed.data.key);
+      if (paused) return c.json({ clickId: null, expiresAt: null });
       const result = await recordClick(db, {
         hashIp,
         input: {

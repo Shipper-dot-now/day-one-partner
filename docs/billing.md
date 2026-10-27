@@ -39,6 +39,10 @@ The terms say how a workspace over the free limit (default $10,000) pays:
 - **percentage**: the subscription's price is $0, and each month the worker
   adds the rate (for example 1.5%) of the usage above the limit to the
   workspace's next invoice as an invoice item.
+- **monthly_fee**: the subscription's price is $0, and the worker charges
+  a fixed fee (for example $49) for each month whose usage goes over the
+  limit, however far over, as soon as it does: on its own invoice, paid by
+  the subscription's card. A month under the limit costs nothing.
 
 ## Changing the terms
 
@@ -50,12 +54,12 @@ emails in the API's `STAFF_EMAILS`) change them on the dashboard's
   billed on the latest terms started by then (`termsForMonth` in
   `@dop/core`); a later change never reaches back, and past months are
   never re-billed. Saved terms are only ever added (`billing_terms`).
-- A percentage plan's limit, rate or basis can change from this month,
-  since its fee is worked out after the month ends. Switching between flat
-  and percentage starts next month at the earliest, so nobody pays both for
-  one month.
+- A percentage or monthly-fee plan's limit, rate, fee or basis can change
+  from this month, since its fee is worked out after the month ends.
+  Switching to another kind of plan starts next month at the earliest, so
+  nobody pays two kinds for one month.
 - The Stripe price is checked before saving: active, monthly, US dollars,
-  and $0 for a percentage plan.
+  and $0 for a percentage or monthly-fee plan.
 - Everyone is on the same terms. Subscriptions renew on the 1st (UTC):
   Checkout anchors them there, prorating the first part-month, so a billing
   period is exactly a usage month. The worker's hourly `billing-prices` job
@@ -72,8 +76,75 @@ retry, even days later, never charges twice. A claimed fee is finished as
 claimed, without measuring again, and one workspace failing doesn't hold
 up the others; it's tried again the next day.
 
-Going over the limit never stops anything working: the Billing page asks
-the owner to subscribe.
+A monthly fee is recorded in `billing_charges` (`standalone`) a few
+minutes after the sale that takes the month over (the `usage-recount`
+job, which looks at this month and last), and in the daily run, which
+looks back three months, so commissions approved after their month still
+count, whatever state the card is in:
+a month spent locked without a card, with tracking still running, is owed
+once a card is added. It's charged as soon as the workspace has a paying
+card. The month's invoice is found by its metadata before another is
+made, so it's charged once, and a draft is only finalized once its fee
+line is read back on it, so a crash can't leave an empty invoice that
+counts as paid. A declined fee is left to Stripe's retries and the owner;
+it's settled by `invoice.paid`, or `invoice.voided` when our staff waive
+it in Stripe, and the daily run reads unpaid invoices back from Stripe in
+case a webhook went missing.
+
+When the owner saves a new card in the billing portal, Stripe sends
+`customer.updated`, and a `billing-card` job puts that card on the
+subscription and tries every unpaid fee on it at once. The portal only
+sets the customer's default card, but Stripe charges and retries the
+subscription's card first (Checkout put the first one there), so without
+this the declined card would keep being tried. Each fee is read from
+Stripe before it's paid, so a retried job never pays twice.
+
+## Locking
+
+A card is optional until a fee is owed. Adding one through Checkout is a
+step in the setup checklist that can be skipped: a workspace with no card
+works normally while its months stay under the free limit. A payment problem
+gets a grace period (`billingStanding` in `@dop/core`), timed from when it
+started:
+
+| Day | Stage | What happens |
+| --- | --- | --- |
+| 0 | warning | Everything works; a banner on every page, and an email |
+| 5 | warning | Email: the workspace locks in 2 days |
+| 7 | locked | The dashboard and API are shut except billing; tracking and commissions carry on |
+| 12 | locked | Email: tracking pauses in 2 days |
+| 14 | paused | Also, clicks aren't recorded and the workspace's Stripe events are held |
+
+The problems are: a month's fee owed with no card to charge it, timed from
+when the month went over (the fee's `created_at` on `billing_charges`); the
+subscription's payment failing (`problem_since` on `workspace_billing`); and
+a monthly fee's card declining (`declined_at` on `billing_charges`). The
+oldest one sets the clock. Adding a card charges the owed fee at once.
+
+A locked workspace gets 402 from the API
+(`apps/api/src/billing/guard.ts`), except its billing routes. People
+outside the workspace still get 404.
+
+While paused, a click isn't recorded, so the tracking script remembers the
+affiliate's code itself, and the sale still names them. The workspace's
+Stripe events are held (`held_at` on `provider_events`), unprocessed, and
+it isn't reconciled. Nothing is lost: once it pays, a `billing-resume` job,
+queued with the payment, processes the held events in the order Stripe
+sent them, and checks the monthly fees of every month they reach back to.
+A daily run catches anything missed. Events about the connection itself
+(an uninstall) are never held.
+
+The owners are emailed at each step (`billing-notices`, hourly, each
+email once through `billing_notices`), once it's over, and with a receipt
+when a monthly fee is paid. Every link goes to the dashboard's Billing
+page, never to Stripe.
+
+Coming back from Checkout, the dashboard sends the session id to
+`POST …/billing/checkout/confirm`, which reads the session from Stripe and
+unlocks at once if it's this workspace's, finished, for its own customer,
+and for the subscription it follows (or a paying one replacing one that
+ended, never an old Checkout opened again); the webhook's events apply on
+top. Stripe's pay page is only shown to the owner.
 
 ## Subscribing
 
@@ -89,16 +160,35 @@ raw (provider `stripe_billing`) and queued in one transaction, and the
 worker applies them once. Subscription events only move a workspace's state
 forward, so one delivered late can't undo a newer one.
 
+## Local testing
+
+`STRIPE_SECRET_KEY` (test mode) comes from Phase, or from `.env.local`;
+Phase's value wins over the file's:
+
+```bash
+phase run "pnpm stripe:setup"   # $0 price, portal, cards-only, secrets into .env.local
+phase run "pnpm dev"
+phase run "pnpm stripe:listen"  # second terminal: forwards Stripe's events locally
+```
+
+`stripe:setup` is safe to run again. It turns off every payment method but
+cards, Apple Pay, Google Pay and Link on our own account (not on connected
+accounts), and writes the `stripe listen` signing secret to both
+`STRIPE_WEBHOOK_SECRET` and `BILLING_WEBHOOK_SECRET`: one `stripe listen`
+forwards both webhooks. Retry settings and branding have no API; set them
+in the Dashboard.
+
 ## Setup
 
 In our Stripe account (test mode first):
 
-1. Create the plan's price: a monthly recurring price, flat or $0 for
-   percentage plans. Copy its id.
+1. Create the plan's price: a monthly recurring price, flat, or $0 for
+   percentage and monthly-fee plans. Copy its id.
 2. Add a webhook endpoint for **this account's** events (not Connect) at
-   `https://<app-domain>/v1/webhooks/billing`, with `checkout.session.completed`
-   and `customer.subscription.created`, `.updated`, `.deleted`, `.paused`
-   and `.resumed`. Copy its signing secret.
+   `https://<app-domain>/v1/webhooks/billing`, with `checkout.session.completed`,
+   `customer.subscription.created`, `.updated`, `.deleted`, `.paused` and
+   `.resumed`, `customer.updated`, and `invoice.paid` and `invoice.voided`. Copy its signing
+   secret.
 3. Turn on the customer portal (Settings → Billing → Customer portal).
 
 Set on **both** the API and the worker:
@@ -106,9 +196,10 @@ Set on **both** the API and the worker:
 | Variable | Value |
 | --- | --- |
 | `BILLING_PRICE_ID` | The default price id; unset, billing waits for staff to save terms |
-| `BILLING_MODEL` | `flat` (default) or `percentage` |
+| `BILLING_MODEL` | `flat` (default), `percentage` or `monthly_fee` |
 | `BILLING_FREE_UP_TO_USD` | Free monthly usage in dollars, e.g. `10000` (the default) |
 | `BILLING_RATE_PERCENT` | Percentage plans: e.g. `1.5` |
+| `BILLING_MONTHLY_FEE_USD` | Monthly-fee plans: the fee in dollars for each month over, e.g. `49` |
 | `BILLING_USAGE_BASIS` | `affiliate_revenue` (default) or `total_revenue` |
 
 And on the API only: `BILLING_WEBHOOK_SECRET`, the endpoint's signing

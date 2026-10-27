@@ -1,9 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { Suspense } from "react";
 import { BillingCard } from "@/components/billing/billing-card";
-import { CheckoutResult } from "@/components/billing/checkout-result";
 import { PageHeader } from "@/components/page-header";
 
 export default function BillingSettingsPage() {
@@ -14,9 +12,6 @@ export default function BillingSettingsPage() {
         title="Billing"
         description="Your plan with Day One Partner and this month's usage."
       />
-      <Suspense>
-        <CheckoutResult />
-      </Suspense>
       <BillingCard workspaceId={workspaceId} />
     </>
   );

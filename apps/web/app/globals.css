@@ -7,6 +7,7 @@
 @theme inline {
   --font-heading: var(--font-sans);
   --font-sans: var(--font-sans);
+  --font-serif: var(--font-serif);
   --color-sun: var(--sun);
   --color-auth-panel: var(--auth-panel);
   --color-auth-panel-foreground: var(--auth-panel-foreground);
@@ -51,81 +52,82 @@
 }
 
 :root {
-  /* Day One Partner: a ledger on warm paper. Green-black ink, a deep
-     "ledger" green for actions, and a warm sun used only in the brand mark.
-     Hanken Grotesk throughout; titles are semibold with tight tracking. */
-  --auth-panel: oklch(0.27 0.045 163);
-  --auth-panel-foreground: oklch(0.985 0.01 120);
-  --background: oklch(0.982 0.006 85);
-  --foreground: oklch(0.24 0.02 165);
-  --card: oklch(0.997 0.002 85);
-  --card-foreground: oklch(0.24 0.02 165);
-  --popover: oklch(0.997 0.002 85);
-  --popover-foreground: oklch(0.24 0.02 165);
-  --primary: oklch(0.45 0.1 163);
-  --primary-foreground: oklch(0.985 0.01 120);
-  --secondary: oklch(0.95 0.01 85);
-  --secondary-foreground: oklch(0.3 0.02 165);
-  --muted: oklch(0.955 0.008 85);
-  --muted-foreground: oklch(0.5 0.015 165);
-  --accent: oklch(0.94 0.03 163);
-  --accent-foreground: oklch(0.3 0.06 163);
+  /* Day One Partner, as on dayonepartner.com: navy ink on warm paper, navy
+     for actions, the site's blue for focus and highlights, and gold used
+     sparingly. Geist throughout; big statements in light Newsreader. */
+  --auth-panel: #0b1d45;
+  --auth-panel-foreground: #ffffff;
+  --background: #fbfbf9;
+  --foreground: #0b1d45;
+  --card: #ffffff;
+  --card-foreground: #0b1d45;
+  --popover: #ffffff;
+  --popover-foreground: #0b1d45;
+  --primary: #0a2a66;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f1ed;
+  --secondary-foreground: #0b1d45;
+  --muted: #f4f4f0;
+  --muted-foreground: #4b5563;
+  --accent: #eef1fb;
+  --accent-foreground: #1f3fbf;
   --destructive: oklch(0.55 0.19 28);
-  --border: oklch(0.9 0.01 85);
-  --input: oklch(0.88 0.012 85);
-  --ring: oklch(0.45 0.1 163);
-  --sun: oklch(0.8 0.14 75);
-  --chart-1: oklch(0.5 0.11 163);
-  --chart-2: oklch(0.62 0.11 175);
-  --chart-3: oklch(0.8 0.14 75);
-  --chart-4: oklch(0.58 0.1 230);
+  --border: #e4e3dd;
+  --input: #dcdbd4;
+  --ring: #1f3fbf;
+  --sun: #f2c14e;
+  --chart-1: #0a2a66;
+  --chart-2: #1f3fbf;
+  --chart-3: #f2c14e;
+  --chart-4: #2fbf71;
   --chart-5: oklch(0.6 0.15 30);
   --radius: 0.5rem;
-  --sidebar: oklch(0.962 0.009 85);
-  --sidebar-foreground: oklch(0.3 0.02 165);
-  --sidebar-primary: oklch(0.45 0.1 163);
-  --sidebar-primary-foreground: oklch(0.985 0.01 120);
-  --sidebar-accent: oklch(0.997 0.002 85);
-  --sidebar-accent-foreground: oklch(0.24 0.02 165);
-  --sidebar-border: oklch(0.9 0.01 85);
-  --sidebar-ring: oklch(0.45 0.1 163);
+  --sidebar: #f4f4f0;
+  --sidebar-foreground: #0b1d45;
+  --sidebar-primary: #0a2a66;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #ffffff;
+  --sidebar-accent-foreground: #0b1d45;
+  --sidebar-border: #e4e3dd;
+  --sidebar-ring: #1f3fbf;
 }
 
 .dark {
+  /* The site's "night" navy. */
   --auth-panel: var(--card);
   --auth-panel-foreground: var(--card-foreground);
-  --background: oklch(0.18 0.012 165);
-  --foreground: oklch(0.94 0.01 85);
-  --card: oklch(0.215 0.014 165);
-  --card-foreground: oklch(0.94 0.01 85);
-  --popover: oklch(0.215 0.014 165);
-  --popover-foreground: oklch(0.94 0.01 85);
-  --primary: oklch(0.72 0.13 163);
-  --primary-foreground: oklch(0.2 0.04 163);
-  --secondary: oklch(0.27 0.014 165);
-  --secondary-foreground: oklch(0.94 0.01 85);
-  --muted: oklch(0.26 0.012 165);
-  --muted-foreground: oklch(0.7 0.015 85);
-  --accent: oklch(0.3 0.05 163);
-  --accent-foreground: oklch(0.92 0.05 163);
+  --background: #0f1424;
+  --foreground: #eceef5;
+  --card: #161c30;
+  --card-foreground: #eceef5;
+  --popover: #161c30;
+  --popover-foreground: #eceef5;
+  --primary: #b8c4ff;
+  --primary-foreground: #0b1d45;
+  --secondary: #1d243a;
+  --secondary-foreground: #eceef5;
+  --muted: #1a2034;
+  --muted-foreground: #9aa3bd;
+  --accent: #222a44;
+  --accent-foreground: #d6dcff;
   --destructive: oklch(0.68 0.18 28);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.72 0.13 163);
-  --sun: oklch(0.82 0.14 75);
-  --chart-1: oklch(0.66 0.13 163);
-  --chart-2: oklch(0.72 0.11 175);
-  --chart-3: oklch(0.82 0.14 75);
-  --chart-4: oklch(0.68 0.1 230);
+  --ring: #8fa3ff;
+  --sun: #f2c14e;
+  --chart-1: #b8c4ff;
+  --chart-2: #6f8cff;
+  --chart-3: #f2c14e;
+  --chart-4: #2fbf71;
   --chart-5: oklch(0.7 0.15 30);
-  --sidebar: oklch(0.2 0.013 165);
-  --sidebar-foreground: oklch(0.9 0.01 85);
-  --sidebar-primary: oklch(0.72 0.13 163);
-  --sidebar-primary-foreground: oklch(0.2 0.04 163);
-  --sidebar-accent: oklch(0.26 0.014 165);
-  --sidebar-accent-foreground: oklch(0.96 0.01 85);
+  --sidebar: #0c1020;
+  --sidebar-foreground: #dfe3ee;
+  --sidebar-primary: #b8c4ff;
+  --sidebar-primary-foreground: #0b1d45;
+  --sidebar-accent: #1a2034;
+  --sidebar-accent-foreground: #f3f4f8;
   --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.72 0.13 163);
+  --sidebar-ring: #8fa3ff;
 }
 
 @layer base {

@@ -11,10 +11,12 @@ export const BillingTermsJson = z
   .object({
     /** "2026-11"; null for the defaults from the env. */
     startsMonth: z.string().nullable(),
-    model: z.enum(["flat", "percentage"]),
+    model: z.enum(["flat", "percentage", "monthly_fee"]),
     freeUpTo: MoneyJson,
     /** Percentage plans: the fee on usage above the free limit, "1.50". */
     ratePercent: z.string().nullable(),
+    /** Monthly-fee plans: the fee for each month over the limit. */
+    monthlyFee: z.union([MoneyJson, z.null()]),
     basis: z.enum(["affiliate_revenue", "total_revenue"]),
     priceId: z.string(),
     savedAt: z.iso.datetime().nullable(),
@@ -36,6 +38,10 @@ export function termsJson(
       currency: plan.freeUpTo.currency,
     },
     ratePercent: plan.model === "percentage" ? percent(plan.basisPoints) : null,
+    monthlyFee:
+      plan.model === "monthly_fee"
+        ? { amount: plan.fee.amount.toString(), currency: plan.fee.currency }
+        : null,
     basis: terms.basis,
     priceId: terms.priceId,
     savedAt: saved?.savedAt.toISOString() ?? null,
@@ -66,7 +72,7 @@ export const SaveBillingTermsJson = z
     startsMonth: z
       .string()
       .regex(/^\d{4}-(0[1-9]|1[0-2])$/, "A month, 2026-11"),
-    model: z.enum(["flat", "percentage"]),
+    model: z.enum(["flat", "percentage", "monthly_fee"]),
     /** Dollars, like "10000" or "7500.50". */
     freeUpToUsd: z.string().regex(/^\d{1,9}(\.\d{1,2})?$/),
     /** Percentage plans only: "1" or "1.5", between 0.01 and 100. */
@@ -74,6 +80,11 @@ export const SaveBillingTermsJson = z
       .string()
       .regex(/^\d{1,3}(\.\d{1,2})?$/)
       .nullable(),
+    /** Monthly-fee plans only: dollars for each month over the limit, "49". */
+    monthlyFeeUsd: z
+      .string()
+      .regex(/^\d{1,7}(\.\d{1,2})?$/)
+      .nullish(),
     basis: z.enum(["affiliate_revenue", "total_revenue"]),
     priceId: z.string().regex(/^price_\w+$/, "A Stripe price id, price_…"),
   })

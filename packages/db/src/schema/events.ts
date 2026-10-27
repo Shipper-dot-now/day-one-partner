@@ -36,6 +36,11 @@ export const providerEvents = pgTable(
     receivedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     processedAt: timestamp({ withTimezone: true }),
     lastError: text(),
+    /**
+     * Set while the event's workspace has tracking paused for not paying:
+     * it's kept unprocessed, and processed in order once the workspace pays.
+     */
+    heldAt: timestamp({ withTimezone: true }),
   },
   (table) => [
     uniqueIndex("provider_events_provider_event_key").on(
@@ -46,6 +51,9 @@ export const providerEvents = pgTable(
       .on(table.receivedAt)
       .where(sql`${table.processedAt} is null`),
     index("provider_events_workspace_idx").on(table.workspaceId),
+    index("provider_events_held_idx")
+      .on(table.providerAccountId, table.receivedAt)
+      .where(sql`${table.heldAt} is not null and ${table.processedAt} is null`),
     // A customer's or payment's earlier events, found when a referral or a
     // refund arrives late (see commissions/handlers.ts in the worker):
     // without these, each lookup reads the workspace's whole history.

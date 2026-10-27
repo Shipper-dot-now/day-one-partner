@@ -1,11 +1,19 @@
-import { type Database, organization, workspaceBilling } from "@dop/db";
+import {
+  type Database,
+  organization,
+  problemSinceAfter,
+  workspaceBilling,
+} from "@dop/db";
+import { type JobQueue, queueBillingResume, transactionDb } from "@dop/queue";
 import {
   createBillingCheckout,
   createBillingCustomer,
   createBillingPortal,
+  finishedBillingCheckout,
   type Stripe,
+  stripeErrorKind,
 } from "@dop/stripe";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull, lte, or } from "drizzle-orm";
 import { billingRowOf } from "./status.ts";
 
 type Scope = { workspaceId: string; livemode: boolean };
@@ -47,6 +55,7 @@ async function customerFor(
 
 /** Subscription states that have ended: only then may another start. */
 const ENDED = new Set(["canceled", "incomplete_expired"]);
+const PAYING = new Set(["active", "trialing"]);
 
 /**
  * A Stripe Checkout page that subscribes the workspace to our plan, or
@@ -71,7 +80,8 @@ export async function startCheckout(
     workspaceId: input.workspaceId,
     customerId,
     priceId: input.priceId,
-    successUrl: `${input.returnUrl}?checkout=done`,
+    // Stripe fills in the session, which the dashboard confirms on return.
+    successUrl: `${input.returnUrl}?checkout={CHECKOUT_SESSION_ID}`,
     cancelUrl: input.returnUrl,
     renewsFrom: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1)),
   });
@@ -89,4 +99,75 @@ export async function openPortal(
     customerId: row.stripeCustomerId,
     returnUrl: input.returnUrl,
   });
+}
+
+/**
+ * Records the subscription a finished Checkout started, read from Stripe
+ * as the owner comes back, so the workspace unlocks at once rather than
+ * when the webhook lands. Only a session for this workspace and its own
+ * customer counts, and only for the subscription it already follows, or
+ * one that's paying in place of one that ended: an old Checkout opened
+ * again never swaps out a live subscription. The webhook's later events
+ * still apply on top, and an older one never undoes this.
+ */
+export async function confirmCheckout(
+  db: Database,
+  stripe: Stripe,
+  input: Scope & { sessionId: string; boss: JobQueue },
+): Promise<boolean> {
+  const row = await billingRowOf(db, input);
+  if (!row) return false;
+  // Whole seconds, like Stripe's event times: an event from the same
+  // second, which may be newer than this read, still applies on top.
+  const readAt = new Date(Math.floor(Date.now() / 1000) * 1000);
+  const finished = await finishedBillingCheckout(stripe, input.sessionId).catch(
+    (error: unknown) => {
+      if (stripeErrorKind(error) === "resource_missing") return null;
+      throw error;
+    },
+  );
+  if (
+    finished?.workspaceId !== input.workspaceId ||
+    finished.customerId !== row.stripeCustomerId
+  ) {
+    return false;
+  }
+  const { subscription } = finished;
+  const follows =
+    !row.stripeSubscriptionId ||
+    row.stripeSubscriptionId === subscription.subscriptionId ||
+    (ENDED.has(row.subscriptionStatus ?? "") &&
+      PAYING.has(subscription.status));
+  if (!follows) return false;
+  await db.transaction(async (tx) => {
+    await tx
+      .update(workspaceBilling)
+      .set({
+        stripeSubscriptionId: subscription.subscriptionId,
+        subscriptionStatus: subscription.status,
+        problemSince: problemSinceAfter(subscription.status, readAt),
+        currentPeriodEnd: subscription.currentPeriodEnd,
+        ...(subscription.priceId && { stripePriceId: subscription.priceId }),
+        subscriptionEventAt: readAt,
+      })
+      .where(
+        and(
+          eq(workspaceBilling.workspaceId, input.workspaceId),
+          eq(workspaceBilling.livemode, input.livemode),
+          eq(workspaceBilling.stripeCustomerId, row.stripeCustomerId),
+          or(
+            isNull(workspaceBilling.subscriptionEventAt),
+            lte(workspaceBilling.subscriptionEventAt, readAt),
+          ),
+        ),
+      );
+    // A card that pays: any sales held while it was paused are credited
+    // straight away.
+    if (PAYING.has(subscription.status)) {
+      await queueBillingResume(input.boss, input.workspaceId, {
+        db: transactionDb(tx),
+      });
+    }
+  });
+  return true;
 }

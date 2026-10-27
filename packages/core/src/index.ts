@@ -7,6 +7,7 @@ export {
   type BillingMonth,
   type BillingPlan,
   billingMonth,
+  chargedAfterMonth,
   isOverLimit,
   monthBounds,
   monthlyFee,
@@ -14,6 +15,19 @@ export {
   USAGE_BASES,
   type UsageBasis,
 } from "./billing.ts";
+export {
+  BILLING_NOTICES,
+  type BillingNotice,
+  type BillingProblem,
+  type BillingStage,
+  type BillingStanding,
+  billingStanding,
+  LOCK_AFTER_DAYS,
+  noticesDue,
+  type OwedFee,
+  PAUSE_AFTER_DAYS,
+  type UnpaidFee,
+} from "./billing-lock.ts";
 export {
   type BillingTerms,
   type BillingTermsVersion,

@@ -16,6 +16,11 @@ const percentage: BillingPlan = {
   freeUpTo: usd(500_000n),
   basisPoints: 150,
 };
+const monthlyFeePlan: BillingPlan = {
+  model: "monthly_fee",
+  freeUpTo: usd(1_000_000n),
+  fee: usd(4_900n),
+};
 
 describe("billing months", () => {
   it("names the UTC month and its bounds", () => {
@@ -56,6 +61,16 @@ describe("monthlyFee", () => {
     expect(monthlyFee(percentage, usd(500_033n))).toEqual(usd(0n));
     // 1.5% of $1.00 is 1.5 cents.
     expect(monthlyFee(percentage, usd(500_100n))).toEqual(usd(2n));
+  });
+
+  it("charges the fixed fee for a month over the limit, whatever the usage", () => {
+    expect(monthlyFee(monthlyFeePlan, usd(1_000_001n))).toEqual(usd(4_900n));
+    expect(monthlyFee(monthlyFeePlan, usd(90_000_000n))).toEqual(usd(4_900n));
+  });
+
+  it("charges nothing for a month under or at the limit", () => {
+    expect(monthlyFee(monthlyFeePlan, usd(1_000_000n))).toEqual(usd(0n));
+    expect(monthlyFee(monthlyFeePlan, usd(0n))).toEqual(usd(0n));
   });
 
   it("adds nothing for flat plans, which Stripe charges", () => {

@@ -2,14 +2,16 @@
 
 import { dataOrThrow } from "@dop/api-client";
 import { useQuery } from "@tanstack/react-query";
+import { useBilling } from "@/components/billing/queries";
 import { useCommissionTotals } from "@/components/commissions/queries";
 import { programKeys, usePrograms } from "@/components/program/queries";
 import { api } from "@/lib/api";
+import { formatMoney } from "@/lib/money";
 import { useSetupCheck, useStripeConnection } from "./queries";
 import { useSkippedSteps } from "./skipped-steps";
 
 export type SetupStep = {
-  id: "program" | "stripe" | "tracking" | "test_sale" | "promoters";
+  id: "program" | "stripe" | "tracking" | "test_sale" | "promoters" | "card";
   title: string;
   description: string;
   href: string;
@@ -40,10 +42,29 @@ function useHasPromoters(workspaceId: string, programId: string | undefined) {
   });
 }
 
+/** Subscriptions with a card on file being charged. */
+const PAYING = new Set(["active", "trialing"]);
+
+/**
+ * Adding a card, while billing is on: optional, since a workspace only
+ * pays in months its promoters bring in more than the free limit.
+ */
+function useCardStep(workspaceId: string): Omit<SetupStep, "skipped"> | null {
+  const billing = useBilling(workspaceId).data;
+  if (!billing?.enabled || !billing.plan) return null;
+  return {
+    id: "card",
+    title: "Add a card",
+    description: `Only charged in months your promoters bring in over ${formatMoney(billing.plan.freeUpTo)}.`,
+    href: `/workspaces/${workspaceId}/settings/billing`,
+    done: PAYING.has(billing.subscription?.status ?? ""),
+  };
+}
+
 /**
  * The steps from sign-up to a first tracked sale, each worked out from what
- * the workspace has really done. People can skip any of them; nothing in
- * the dashboard waits for them.
+ * the workspace has really done, and adding a card for later. People can
+ * skip any of them; nothing in the dashboard waits for them.
  */
 export function useSetupSteps(workspaceId: string) {
   const base = `/workspaces/${workspaceId}`;
@@ -56,6 +77,7 @@ export function useSetupSteps(workspaceId: string) {
   );
   const totals = useCommissionTotals(workspaceId).data;
   const promoters = useHasPromoters(workspaceId, program?.id);
+  const card = useCardStep(workspaceId);
   const { skipped, skip, unskip } = useSkippedSteps(workspaceId);
 
   const anyCommission = (totals ?? []).some((total) =>
@@ -99,6 +121,7 @@ export function useSetupSteps(workspaceId: string) {
       href: `${base}/affiliates`,
       done: promoters.data === true,
     },
+    ...(card ? [card] : []),
   ];
   const steps: SetupStep[] = facts.map((step) => ({
     ...step,

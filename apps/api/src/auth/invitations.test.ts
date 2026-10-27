@@ -61,8 +61,60 @@ it("invites a teammate by email who can join and see the workspace", async () =>
   expect(view.status).toBe(200);
 });
 
-it("sends a verification email on sign-up", async () => {
-  await signUp(t.app, "new@example.test");
+it("emails a verification code on sign-up, and signs in only with it", async () => {
+  const headers = { "Content-Type": "application/json", Origin: WEB_URL };
+  const signup = await t.app.request("/api/auth/sign-up/email", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      name: "Ada",
+      email: "new@example.test",
+      password: "correct horse battery",
+    }),
+  });
+  expect(signup.status).toBe(200);
+  // No session until the email is confirmed.
+  expect(signup.headers.getSetCookie().join()).not.toContain("session_token");
+
   const email = t.sentEmails.find((e) => e.to === "new@example.test");
-  expect(email?.text).toMatch(/verify-email\?token=/);
+  expect(email?.subject).toBe("Your Day One Partner verification code");
+  const code = email?.text.match(/\b\d{6}\b/)?.[0];
+  expect(code).toBeDefined();
+  // Its link opens the page with the code filled in, after the `#`.
+  expect(email?.html).toContain(
+    `/verify-email?email=new%40example.test#code=${code}`,
+  );
+
+  const verify = (otp: string) =>
+    t.app.request("/api/auth/email-otp/verify-email", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ email: "new@example.test", otp }),
+    });
+  const wrong = code === "000000" ? "111111" : "000000";
+  expect((await verify(wrong)).status).toBe(400);
+  const right = await verify(code ?? "");
+  expect(right.status).toBe(200);
+  expect(right.headers.getSetCookie().join()).toContain("session_token");
+});
+
+it("sends a new code when an unconfirmed account signs in", async () => {
+  const headers = { "Content-Type": "application/json", Origin: WEB_URL };
+  const body = {
+    name: "Ada",
+    email: "later@example.test",
+    password: "correct horse battery",
+  };
+  await t.app.request("/api/auth/sign-up/email", {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body),
+  });
+  const signin = await t.app.request("/api/auth/sign-in/email", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ email: body.email, password: body.password }),
+  });
+  expect(signin.status).toBe(403);
+  expect(t.sentEmails.filter((e) => e.to === body.email)).toHaveLength(2);
 });

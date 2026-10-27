@@ -31,8 +31,8 @@ it.each(templates)(
     const email = renderEmail({ ...base, template });
     expect(email.to).toBe(base.to);
     expect(email.html).toContain("Day One Partner");
-    expect(email.html).toContain("#faf9f5");
-    expect(email.html).toContain("#1b674d");
+    expect(email.html).toContain("#fbfbf9");
+    expect(email.html).toContain("#0a2a66");
     expect(email.html).toContain('role="presentation"');
     expect(email.html).toContain("18 Oct 2026, 14:30 UTC");
     expect(email.text).toContain(template.actionUrl);
@@ -194,5 +194,35 @@ describe("notifications", () => {
     });
     expect(email.subject).not.toMatch(/[\r\n]/);
     expect(email.html).toContain("Bcc: x &lt;b&gt;");
+  });
+});
+
+describe("a verification code", () => {
+  const email = {
+    to: "ada@example.com",
+    expiresAt: "2026-10-27T10:10:00.000Z",
+    template: {
+      kind: "verification-code" as const,
+      name: "Ada",
+      code: "042117",
+      actionUrl:
+        "https://app.example.com/verify-email?email=ada%40example.com#code=042117",
+    },
+  };
+
+  it("shows the code to type, and a link that fills it in", () => {
+    const rendered = renderEmail(email);
+    expect(rendered.html).toContain(">042117</p>");
+    expect(rendered.html).toContain("Confirm email");
+    expect(rendered.html).toContain("#code=042117");
+    expect(rendered.html).toContain("This code and link expire at");
+    expect(rendered.text).toContain("Your code: 042117");
+    expect(rendered.subject).not.toContain("042117");
+  });
+
+  it("refuses anything but six digits", () => {
+    expect(() =>
+      renderEmail({ ...email, template: { ...email.template, code: "<b>" } }),
+    ).toThrow();
   });
 });

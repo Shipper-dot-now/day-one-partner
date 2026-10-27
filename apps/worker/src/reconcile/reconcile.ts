@@ -24,6 +24,11 @@ export type ReconcileDeps = {
   /** A Stripe client acting on the connection's account. */
   stripeFor: (connectionId: string) => Promise<Stripe>;
   now?: (() => Date) | undefined;
+  /**
+   * Whether a workspace's tracking is paused for not paying: it isn't
+   * reconciled then, or the check would credit the sales being held.
+   */
+  paused?: ((workspaceId: string, at: Date) => Promise<boolean>) | undefined;
 };
 
 const DAY_SECONDS = 24 * 60 * 60;
@@ -54,6 +59,9 @@ export async function reconcileConnection(
       ),
     );
   if (!connection) return null;
+  if (deps.paused && (await deps.paused(connection.workspaceId, now()))) {
+    return null;
+  }
 
   const startedAt = now();
   const nowSeconds = Math.floor(startedAt.getTime() / 1000);

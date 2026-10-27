@@ -96,7 +96,14 @@ errors and network failures are retried; inspect failed jobs and fix credentials
 or sender settings when failures persist. Logs include job ID, template, attempt
 and safe HTTP status, never recipient, links, HTML, API keys or provider bodies.
 
-Account verification and reset links last one hour; invitations last 48 hours.
+A new account confirms its email with a 6-digit code (Better Auth's email
+OTP plugin): it has no session until it does, and signing in unconfirmed
+sends a new code. The email also carries a link to the code page with the
+code after `#`, which browsers never send to a server; the page fills it in
+and drops it from the address, and the person still presses Continue, so a
+mail scanner opening the link can't use the code up. Codes last 10 minutes,
+allow 5 tries, and are stored hashed. Reset links last one hour; invitations
+last 48 hours.
 Jobs carry the actual token or invitation expiry. The worker skips links with
 30 seconds or less remaining, and pending-job retention ends at link expiry.
 Approval jobs use the same cutoff against their delivery deadline.

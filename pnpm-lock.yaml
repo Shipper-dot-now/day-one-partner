@@ -536,6 +536,19 @@ importers:
         specifier: 1.64.1
         version: 1.64.1
 
+  tooling/stripe-dev:
+    dependencies:
+      '@dop/stripe':
+        specifier: workspace:*
+        version: link:../../packages/stripe
+      stripe:
+        specifier: ^23.0.0
+        version: 23.0.0(@types/node@24.19.2)
+    devDependencies:
+      vitest:
+        specifier: ^5.0.4
+        version: 5.0.4(@opentelemetry/api@1.9.1)(@types/node@24.19.2)(vite@8.3.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.36.0)(tsx@4.23.15)(yaml@2.9.1))
+
 packages:
 
   '@alchemy.run/cloudflare-runtime@2.0.0-beta.83':

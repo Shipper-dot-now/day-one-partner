@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { PASSWORD, signUpWithWorkspace, uniqueEmail } from "./helpers.ts";
+import {
+  confirmEmail,
+  PASSWORD,
+  signUpWithWorkspace,
+  uniqueEmail,
+} from "./helpers.ts";
 
 test("an affiliate applies, the company approves, and they get their link", async ({
   page,
@@ -32,10 +37,13 @@ test("an affiliate applies, the company approves, and they get their link", asyn
   await affiliate
     .getByRole("button", { name: "Create an account to apply" })
     .click();
+  const adaEmail = uniqueEmail("ada");
   await affiliate.getByLabel("Your name").fill("Ada Lovelace");
-  await affiliate.getByLabel("Work email").fill(uniqueEmail("ada"));
+  await affiliate.getByLabel("Work email").fill(adaEmail);
   await affiliate.getByLabel("Password").fill(PASSWORD);
   await affiliate.getByRole("button", { name: "Create account" }).click();
+  // The code we email brings them back to apply.
+  await confirmEmail(affiliate, adaEmail);
   await affiliate.getByLabel(/How will you promote/).fill("My newsletter");
   await affiliate.getByRole("button", { name: "Apply to join" }).click();
   await expect(

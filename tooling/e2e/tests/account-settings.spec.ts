@@ -129,7 +129,9 @@ test("user menu opens account settings and signed-out visitors must sign in", as
     .getByRole("button", { name: new RegExp(`Olu Owner ${email}`) })
     .click();
   await page.getByRole("menuitem", { name: "Account settings" }).click();
-  await expect(page).toHaveURL("/settings/account");
+  // Opened from a workspace, it stays inside that workspace's sidebar.
+  await expect(page).toHaveURL(/\/workspaces\/[^/]+\/account$/);
+  await expect(page.getByRole("link", { name: "Payouts" })).toBeVisible();
   await expect(page.getByLabel("Your name")).toHaveValue("Olu Owner");
 });
 
@@ -160,15 +162,13 @@ test("Google-only users can request a password instead of changing a missing one
   await expect(page).toHaveURL("/forgot-password");
 });
 
-test("invalid email verification links show an error and keep email disabled", async ({
+test("the sign-in email shows as verified and can't be changed", async ({
   page,
 }) => {
-  await signUp(page, { name: "Ada", email: uniqueEmail("email-error") });
+  await signUp(page, { name: "Ada", email: uniqueEmail("email-settings") });
   await expect(page).toHaveURL(/\/onboarding$/);
-  await page.goto("/settings/account?error=INVALID_TOKEN");
-  await expect(
-    page.getByRole("alert").filter({ hasText: "This email verification link" }),
-  ).toHaveText(/This email verification link is invalid or has expired/);
+  await page.goto("/settings/account");
+  await expect(page.getByText("Verified", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Change email" })).toHaveCount(
     0,
   );
