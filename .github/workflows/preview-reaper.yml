@@ -23,7 +23,7 @@ permissions:
 jobs:
   scan:
     name: Find stale previews
-    if: vars.CLOUDFLARE_ACCOUNT_ID != ''
+    if: vars.CLOUDFLARE_ACCOUNT_ID != '' && vars.NEON_PROJECT_ID != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:

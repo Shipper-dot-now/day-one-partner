@@ -96,6 +96,14 @@ A project with a `staging` branch (previews fork it), and an API key.
 Production can be the same project's main branch or its own project. Leave
 scale-to-zero on: the app only keeps Neon awake while it has work to do.
 
+`phase run "pnpm deploy:preview-setup"` sets previews up: it writes
+`.env.preview` from the local test-mode settings (Stripe in test mode,
+email), creates `staging` if it's missing, schema-only so previews never
+copy production's data, and saves `NEON_PROJECT_ID`, `NEON_API_KEY` and
+`ENV_PREVIEW` to GitHub. It asks for the Neon project and key, the
+workers.dev subdomain and who may open previews. Then run
+`pnpm deploy:access` once.
+
 ### GitHub
 
 | Where | Name | Value |
@@ -108,7 +116,9 @@ scale-to-zero on: the app only keeps Neon awake while it has work to do.
 | Environment `production` | `DEPLOY_ENV` | `.env.production`'s contents |
 | Environment `staging` | `DEPLOY_ENV` | `.env.staging`'s contents |
 
-The workflows stay inert until `CLOUDFLARE_ACCOUNT_ID` exists. Adding
+The workflows stay inert until `CLOUDFLARE_ACCOUNT_ID` exists; previews
+also wait for `NEON_PROJECT_ID`, so production can deploy before they're
+set up. Adding
 required reviewers to the `production` environment turns every production
 deploy into an approve-button one, with no workflow change.
 

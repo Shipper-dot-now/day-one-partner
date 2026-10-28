@@ -7,9 +7,11 @@ name: Preview
 # Every push migrates the branch first, so a broken migration fails here,
 # before anything deploys. How it all fits: docs/deploying.md.
 #
-# Inert until configured. Repository: variables CLOUDFLARE_ACCOUNT_ID and
-# NEON_PROJECT_ID; secrets CLOUDFLARE_API_TOKEN, NEON_API_KEY, and
-# ENV_PREVIEW (tooling/deploy/.env.preview.example's contents, without
+# Inert until configured: both CLOUDFLARE_ACCOUNT_ID and NEON_PROJECT_ID
+# must be set, so production can deploy before previews are. Repository:
+# variables CLOUDFLARE_ACCOUNT_ID and NEON_PROJECT_ID; secrets
+# CLOUDFLARE_API_TOKEN, NEON_API_KEY, and ENV_PREVIEW
+# (tooling/deploy/.env.preview.example's contents, without
 # DATABASE_URL_DIRECT: each preview gets its own branch's).
 
 on:
@@ -42,6 +44,7 @@ jobs:
     if: >-
       github.event.action != 'closed' &&
       vars.CLOUDFLARE_ACCOUNT_ID != '' &&
+      vars.NEON_PROJECT_ID != '' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -118,6 +121,7 @@ jobs:
     if: >-
       github.event.action == 'closed' &&
       vars.CLOUDFLARE_ACCOUNT_ID != '' &&
+      vars.NEON_PROJECT_ID != '' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 15
