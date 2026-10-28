@@ -1,10 +1,13 @@
-import { spawnSync } from "node:child_process";
-import { createInterface } from "node:readline/promises";
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { ask, askHidden, gh, say } from "./prompt.ts";
 
 // `pnpm deploy:ci-token`: creates the Cloudflare API token GitHub deploys
 // with, scoped to what the stack needs (docs/deploying.md), and saves it
-// and the account id to the repository. Cloudflare only lets a Global API
-// Key create tokens, so it's asked for here, hidden, and never stored.
+// and the account id to the repository, with this machine's login to
+// Alchemy's state store. Cloudflare only lets a Global API Key create
+// tokens, so it's asked for here, hidden, and never stored.
 
 const ZONE = "dayonepartner.com";
 const API = "https://api.cloudflare.com/client/v4";
@@ -22,44 +25,6 @@ const ACCOUNT_GROUPS = [
 const ZONE_GROUPS = [["Workers Routes Write"], ["DNS Write"], ["Zone Read"]];
 
 type Credentials = { email: string; key: string };
-
-const say = (line: string) => process.stdout.write(`${line}\n`);
-
-async function ask(question: string): Promise<string> {
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
-  const answer = await rl.question(question);
-  rl.close();
-  return answer.trim();
-}
-
-/** Reads a line without echoing it. */
-function askHidden(question: string): Promise<string> {
-  process.stdout.write(question);
-  return new Promise((resolve) => {
-    let value = "";
-    const done = () => {
-      process.stdin.setRawMode(false);
-      process.stdin.pause();
-      process.stdin.off("data", onData);
-      process.stdout.write("\n");
-      resolve(value.trim());
-    };
-    const onData = (chunk: Buffer) => {
-      for (const char of chunk.toString("utf8")) {
-        if (char === "\u0003") process.exit(1);
-        if (char === "\r" || char === "\n") return done();
-        value = typed(value, char);
-      }
-    };
-    process.stdin.setRawMode(true);
-    process.stdin.resume();
-    process.stdin.on("data", onData);
-  });
-}
-
-/** The line so far after one more key: backspace deletes. */
-const typed = (value: string, char: string) =>
-  char === "\u007f" ? value.slice(0, -1) : value + char;
 
 async function cloudflare<T>(
   credentials: Credentials,
@@ -97,13 +62,35 @@ function pick(groups: Group[], wanted: string[][]): Group[] {
   });
 }
 
-function gh(args: string[], input?: string): void {
-  const result = spawnSync("gh", args, {
-    input,
-    stdio: [input === undefined ? "inherit" : "pipe", "inherit", "inherit"],
-  });
-  if (result.status !== 0)
-    throw new Error(`gh ${args.slice(0, 2).join(" ")} failed`);
+/** Where Alchemy keeps this machine's login to its Cloudflare state store. */
+const STATE_STORE_LOGIN = join(
+  homedir(),
+  ".alchemy/credentials/default/cloudflare-state-store.json",
+);
+
+/**
+ * Saves the state-store login for CI, which can't fetch it with a scoped
+ * token, when it's for this account. A local deploy writes it.
+ */
+function saveStateStoreLogin(accountId: string): void {
+  if (!existsSync(STATE_STORE_LOGIN)) {
+    say(
+      "! No state-store login here yet: deploy once locally, then run this again",
+    );
+    return;
+  }
+  const login = readFileSync(STATE_STORE_LOGIN, "utf8");
+  const { accountId: loginAccount } = JSON.parse(login) as {
+    accountId?: string;
+  };
+  if (loginAccount !== accountId) {
+    say(
+      "! This machine's state-store login is for another account: deploy once locally to this one, then run this again",
+    );
+    return;
+  }
+  gh(["secret", "set", "ALCHEMY_STATE_STORE"], login);
+  say("✓ Saved to GitHub: ALCHEMY_STATE_STORE");
 }
 
 async function main(): Promise<void> {
@@ -156,6 +143,7 @@ async function main(): Promise<void> {
   gh(["variable", "set", "CLOUDFLARE_ACCOUNT_ID", "--body", account.id]);
   gh(["secret", "set", "CLOUDFLARE_API_TOKEN"], token.value);
   say("✓ Saved to GitHub: CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN");
+  saveStateStoreLogin(account.id);
 }
 
 try {

@@ -33,7 +33,8 @@
     "deploy:preview": "node tooling/deploy/src/deploy.ts deploy",
     "destroy:preview": "node tooling/deploy/src/deploy.ts destroy",
     "deploy:access": "node tooling/deploy/src/deploy.ts access",
-    "deploy:ci-token": "node tooling/deploy/src/ci-token.ts"
+    "deploy:ci-token": "node tooling/deploy/src/ci-token.ts",
+    "deploy:preview-setup": "node --env-file-if-exists=.env.local tooling/deploy/src/preview-setup.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.0",

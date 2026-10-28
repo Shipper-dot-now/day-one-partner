@@ -7,9 +7,11 @@ name: Preview
 # Every push migrates the branch first, so a broken migration fails here,
 # before anything deploys. How it all fits: docs/deploying.md.
 #
-# Inert until configured. Repository: variables CLOUDFLARE_ACCOUNT_ID and
-# NEON_PROJECT_ID; secrets CLOUDFLARE_API_TOKEN, NEON_API_KEY, and
-# ENV_PREVIEW (tooling/deploy/.env.preview.example's contents, without
+# Inert until configured: both CLOUDFLARE_ACCOUNT_ID and NEON_PROJECT_ID
+# must be set, so production can deploy before previews are. Repository:
+# variables CLOUDFLARE_ACCOUNT_ID and NEON_PROJECT_ID; secrets
+# CLOUDFLARE_API_TOKEN, NEON_API_KEY, and ENV_PREVIEW
+# (tooling/deploy/.env.preview.example's contents, without
 # DATABASE_URL_DIRECT: each preview gets its own branch's).
 
 on:
@@ -42,6 +44,7 @@ jobs:
     if: >-
       github.event.action != 'closed' &&
       vars.CLOUDFLARE_ACCOUNT_ID != '' &&
+      vars.NEON_PROJECT_ID != '' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -87,6 +90,19 @@ jobs:
             printf 'DATABASE_URL_DIRECT=%s\n' "$DATABASE_URL"
           } > tooling/deploy/.env.preview
 
+      # Alchemy's state-store login, where Alchemy looks for it, so CI never
+      # fetches it through a preview Worker, which a scoped token can't
+      # create. Skipped while the secret isn't set.
+      - name: Write the state store login
+        env:
+          STATE_STORE: ${{ secrets.ALCHEMY_STATE_STORE }}
+        run: |
+          [ -n "$STATE_STORE" ] || exit 0
+          dir="$HOME/.alchemy/credentials/default"
+          mkdir -p "$dir"
+          printf '%s' "$STATE_STORE" > "$dir/cloudflare-state-store.json"
+          chmod 600 "$dir/cloudflare-state-store.json"
+
       # Migrations (the gate), the Cloudflare builds, then the stage.
       - name: Deploy
         run: pnpm deploy:preview "$STAGE"
@@ -118,6 +134,7 @@ jobs:
     if: >-
       github.event.action == 'closed' &&
       vars.CLOUDFLARE_ACCOUNT_ID != '' &&
+      vars.NEON_PROJECT_ID != '' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -162,6 +179,19 @@ jobs:
             printf '%s\n' "$ENV_PREVIEW"
             printf 'DATABASE_URL_DIRECT=%s\n' "$DATABASE_URL"
           } > tooling/deploy/.env.preview
+
+      # Alchemy's state-store login, where Alchemy looks for it, so CI never
+      # fetches it through a preview Worker, which a scoped token can't
+      # create. Skipped while the secret isn't set.
+      - name: Write the state store login
+        env:
+          STATE_STORE: ${{ secrets.ALCHEMY_STATE_STORE }}
+        run: |
+          [ -n "$STATE_STORE" ] || exit 0
+          dir="$HOME/.alchemy/credentials/default"
+          mkdir -p "$dir"
+          printf '%s' "$STATE_STORE" > "$dir/cloudflare-state-store.json"
+          chmod 600 "$dir/cloudflare-state-store.json"
 
       - name: Destroy the stage
         run: pnpm destroy:preview "$STAGE"

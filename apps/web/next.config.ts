@@ -27,6 +27,12 @@ const notEmbed = "/((?!embed/).*)";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   rewrites: () => Promise.resolve(apiRewrites()),
+  // dayonepartner.com links to /login and /signup.
+  redirects: () =>
+    Promise.resolve([
+      { source: "/login", destination: "/sign-in", permanent: false },
+      { source: "/signup", destination: "/sign-up", permanent: false },
+    ]),
   headers: () =>
     Promise.resolve([
       {
