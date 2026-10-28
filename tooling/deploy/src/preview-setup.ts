@@ -20,9 +20,17 @@ const random = (bytes: number) => randomBytes(bytes).toString("base64");
 function fromLocal(): Record<string, string> {
   const env = process.env;
   const key = env.STRIPE_SECRET_KEY ?? "";
-  if (!key.startsWith("sk_test_")) {
+  // Without Phase, only .env.local's placeholders are here.
+  const missing = [
+    !key.startsWith("sk_test_") || key.includes("replace_me")
+      ? "STRIPE_SECRET_KEY (test mode)"
+      : null,
+    env.ENCHARGE_API_KEY ? null : "ENCHARGE_API_KEY",
+    env.EMAIL_FROM_ADDRESS ? null : "EMAIL_FROM_ADDRESS",
+  ].filter((name) => name !== null);
+  if (missing.length > 0) {
     throw new Error(
-      'Run it through Phase, which has the test-mode Stripe key: phase run "pnpm deploy:preview-setup"',
+      `Missing ${missing.join(", ")}. Run it through Phase, which has them: phase run "pnpm deploy:preview-setup"`,
     );
   }
   const copy = (name: string) => env[name] ?? "";
@@ -82,9 +90,6 @@ async function writePreviewEnv(): Promise<string> {
     "",
   ].join("\n");
   writeFileSync(FILE, body);
-  if (!local.ENCHARGE_API_KEY) {
-    say("! No ENCHARGE_API_KEY in Phase: previews won't send sign-up codes");
-  }
   return body;
 }
 
