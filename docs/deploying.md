@@ -111,6 +111,7 @@ workers.dev subdomain and who may open previews. Then run
 | Variable | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare account ID |
 | Variable | `NEON_PROJECT_ID` | The Neon project previews branch from |
 | Secret | `CLOUDFLARE_API_TOKEN` | The CI token above |
+| Secret | `ALCHEMY_STATE_STORE` | This machine's login to Alchemy's state store (saved by `pnpm deploy:ci-token` after a local deploy); a scoped token can't fetch it |
 | Secret | `NEON_API_KEY` | Neon API key |
 | Secret | `ENV_PREVIEW` | `.env.preview`'s contents |
 | Environment `production` | `DEPLOY_ENV` | `.env.production`'s contents |

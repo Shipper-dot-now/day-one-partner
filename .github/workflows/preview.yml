@@ -90,6 +90,19 @@ jobs:
             printf 'DATABASE_URL_DIRECT=%s\n' "$DATABASE_URL"
           } > tooling/deploy/.env.preview
 
+      # Alchemy's state-store login, where Alchemy looks for it, so CI never
+      # fetches it through a preview Worker, which a scoped token can't
+      # create. Skipped while the secret isn't set.
+      - name: Write the state store login
+        env:
+          STATE_STORE: ${{ secrets.ALCHEMY_STATE_STORE }}
+        run: |
+          [ -n "$STATE_STORE" ] || exit 0
+          dir="$HOME/.alchemy/credentials/default"
+          mkdir -p "$dir"
+          printf '%s' "$STATE_STORE" > "$dir/cloudflare-state-store.json"
+          chmod 600 "$dir/cloudflare-state-store.json"
+
       # Migrations (the gate), the Cloudflare builds, then the stage.
       - name: Deploy
         run: pnpm deploy:preview "$STAGE"
@@ -166,6 +179,19 @@ jobs:
             printf '%s\n' "$ENV_PREVIEW"
             printf 'DATABASE_URL_DIRECT=%s\n' "$DATABASE_URL"
           } > tooling/deploy/.env.preview
+
+      # Alchemy's state-store login, where Alchemy looks for it, so CI never
+      # fetches it through a preview Worker, which a scoped token can't
+      # create. Skipped while the secret isn't set.
+      - name: Write the state store login
+        env:
+          STATE_STORE: ${{ secrets.ALCHEMY_STATE_STORE }}
+        run: |
+          [ -n "$STATE_STORE" ] || exit 0
+          dir="$HOME/.alchemy/credentials/default"
+          mkdir -p "$dir"
+          printf '%s' "$STATE_STORE" > "$dir/cloudflare-state-store.json"
+          chmod 600 "$dir/cloudflare-state-store.json"
 
       - name: Destroy the stage
         run: pnpm destroy:preview "$STAGE"

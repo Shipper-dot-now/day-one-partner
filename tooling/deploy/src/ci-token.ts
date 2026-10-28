@@ -1,9 +1,13 @@
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { ask, askHidden, gh, say } from "./prompt.ts";
 
 // `pnpm deploy:ci-token`: creates the Cloudflare API token GitHub deploys
 // with, scoped to what the stack needs (docs/deploying.md), and saves it
-// and the account id to the repository. Cloudflare only lets a Global API
-// Key create tokens, so it's asked for here, hidden, and never stored.
+// and the account id to the repository, with this machine's login to
+// Alchemy's state store. Cloudflare only lets a Global API Key create
+// tokens, so it's asked for here, hidden, and never stored.
 
 const ZONE = "dayonepartner.com";
 const API = "https://api.cloudflare.com/client/v4";
@@ -58,6 +62,37 @@ function pick(groups: Group[], wanted: string[][]): Group[] {
   });
 }
 
+/** Where Alchemy keeps this machine's login to its Cloudflare state store. */
+const STATE_STORE_LOGIN = join(
+  homedir(),
+  ".alchemy/credentials/default/cloudflare-state-store.json",
+);
+
+/**
+ * Saves the state-store login for CI, which can't fetch it with a scoped
+ * token, when it's for this account. A local deploy writes it.
+ */
+function saveStateStoreLogin(accountId: string): void {
+  if (!existsSync(STATE_STORE_LOGIN)) {
+    say(
+      "! No state-store login here yet: deploy once locally, then run this again",
+    );
+    return;
+  }
+  const login = readFileSync(STATE_STORE_LOGIN, "utf8");
+  const { accountId: loginAccount } = JSON.parse(login) as {
+    accountId?: string;
+  };
+  if (loginAccount !== accountId) {
+    say(
+      "! This machine's state-store login is for another account: deploy once locally to this one, then run this again",
+    );
+    return;
+  }
+  gh(["secret", "set", "ALCHEMY_STATE_STORE"], login);
+  say("✓ Saved to GitHub: ALCHEMY_STATE_STORE");
+}
+
 async function main(): Promise<void> {
   const email = await ask("Cloudflare account email: ");
   const key = await askHidden(
@@ -108,6 +143,7 @@ async function main(): Promise<void> {
   gh(["variable", "set", "CLOUDFLARE_ACCOUNT_ID", "--body", account.id]);
   gh(["secret", "set", "CLOUDFLARE_API_TOKEN"], token.value);
   say("✓ Saved to GitHub: CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN");
+  saveStateStoreLogin(account.id);
 }
 
 try {

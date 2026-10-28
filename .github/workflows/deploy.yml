@@ -67,6 +67,19 @@ jobs:
         env:
           DEPLOY_ENV: ${{ secrets.DEPLOY_ENV }}
 
+      # Alchemy's state-store login, where Alchemy looks for it, so CI never
+      # fetches it through a preview Worker, which a scoped token can't
+      # create. Skipped while the secret isn't set.
+      - name: Write the state store login
+        env:
+          STATE_STORE: ${{ secrets.ALCHEMY_STATE_STORE }}
+        run: |
+          [ -n "$STATE_STORE" ] || exit 0
+          dir="$HOME/.alchemy/credentials/default"
+          mkdir -p "$dir"
+          printf '%s' "$STATE_STORE" > "$dir/cloudflare-state-store.json"
+          chmod 600 "$dir/cloudflare-state-store.json"
+
       # Migrations, the Cloudflare builds, then the stack.
       - name: Deploy
         run: pnpm "deploy:$STAGE"
