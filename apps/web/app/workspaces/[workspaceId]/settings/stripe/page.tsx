@@ -4,7 +4,10 @@ import { useParams } from "next/navigation";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
 import { ConnectResult } from "@/components/workspace/connect-result";
-import { StripeConnectionCard } from "@/components/workspace/stripe-connection-card";
+import {
+  STRIPE_APP_LISTED,
+  StripeConnectionCard,
+} from "@/components/workspace/stripe-connection-card";
 
 export default function StripeSettingsPage() {
   const { workspaceId } = useParams<{ workspaceId: string }>();
@@ -12,7 +15,11 @@ export default function StripeSettingsPage() {
     <>
       <PageHeader
         title="Stripe"
-        description="Connect the Stripe account your customers pay through, with our Stripe App or a read-only key."
+        description={
+          STRIPE_APP_LISTED
+            ? "Connect the Stripe account your customers pay through, with our Stripe App or a read-only key."
+            : "Connect the Stripe account your customers pay through, with a read-only key."
+        }
       />
       <Suspense>
         <ConnectResult />
