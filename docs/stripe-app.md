@@ -28,6 +28,14 @@ daily check against Stripe (see `docs/commissions.md`).
 
 ## The Stripe App
 
+**Hidden for now.** Until Stripe publishes the app, its install link only
+works for test accounts, so the dashboard offers restricted keys alone
+(`STRIPE_APP_LISTED` in `apps/web/components/workspace/stripe-connection-card.tsx`).
+Once it's published, set that to `true`, set production's
+`STRIPE_APP_INSTALL_URL` to the public install link, and click "Install the
+app" again in `tooling/e2e/tests/stripe.spec.ts`. The API route and any
+existing app connections are unaffected.
+
 We use **our Stripe App** with OAuth, not Stripe Connect. Connect only allows one platform per Stripe account, so a
 company already using another Stripe tool couldn't connect us; Stripe Apps
 install on any account. Stripe marks OAuth as the recommended method for

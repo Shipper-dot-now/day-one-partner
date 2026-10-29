@@ -18,7 +18,7 @@ const panels = [
     path: "settings/stripe",
     endpoint: "stripe",
     error: "Couldn't load the Stripe connection",
-    recovered: "Install the app",
+    recovered: "Connect with key",
   },
 ];
 

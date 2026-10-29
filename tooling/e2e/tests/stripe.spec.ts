@@ -1,24 +1,28 @@
 import { expect, test } from "@playwright/test";
 import { signUpWithWorkspace, uniqueEmail } from "./helpers.ts";
 
-test("connecting sends the owner to Stripe with signed state", async ({
+test("the Stripe App isn't offered until it's published, and its hand-off is signed", async ({
   page,
 }) => {
   const workspaceId = await signUpWithWorkspace(page, {
     email: uniqueEmail("stripe"),
     company: "Stripe Co",
   });
-  // Stand in for Stripe's install page; the test only checks the hand-off.
-  await page.route("https://marketplace.stripe.com/**", (route) =>
-    route.fulfill({ contentType: "text/html", body: "<h1>Stripe</h1>" }),
-  );
 
   await page.goto(`/workspaces/${workspaceId}/settings/stripe`);
   await expect(page.getByText("Not connected")).toBeVisible();
-  await page.getByRole("button", { name: "Install the app" }).click();
+  await expect(page.getByText("Paste a restricted key")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Install the app" }),
+  ).toHaveCount(0);
 
-  await expect(page).toHaveURL(/^https:\/\/marketplace\.stripe\.com\//);
-  const target = new URL(page.url());
+  // The route behind the button still works for when it comes back.
+  const response = await page.request.post(
+    `/v1/workspaces/${workspaceId}/stripe/connect`,
+  );
+  expect(response.ok()).toBe(true);
+  const target = new URL((await response.json()).url);
+  expect(target.origin).toBe("https://marketplace.stripe.com");
   expect(target.searchParams.get("state")).toBeTruthy();
   expect(target.searchParams.get("redirect_uri")).toBe(
     "http://localhost:3200/v1/stripe/oauth/callback",

@@ -30,6 +30,13 @@ type StripeConnection = Schemas["StripeConnection"];
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
+/**
+ * Whether companies are offered our Stripe App. Off until Stripe publishes
+ * it (docs/stripe-app.md): before then its install link only works for test
+ * accounts. Connections made with it keep working either way.
+ */
+export const STRIPE_APP_LISTED = false;
+
 const methodLabels: Record<StripeConnection["method"], string> = {
   app: "Stripe App",
   restricted_key: "Restricted key",
@@ -141,6 +148,14 @@ function ConnectOptions({
   workspaceId: string;
   setup: Schemas["StripeKeySetup"];
 }) {
+  if (!STRIPE_APP_LISTED) {
+    return (
+      <section className="space-y-2 border-t pt-6">
+        <h3 className="font-medium text-sm">Paste a restricted key</h3>
+        <StripeKeyForm workspaceId={workspaceId} setup={setup} />
+      </section>
+    );
+  }
   return (
     <div className="grid gap-6 border-t pt-6 lg:grid-cols-[1fr_auto_1.4fr]">
       <AppOption workspaceId={workspaceId} />
