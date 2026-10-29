@@ -19,6 +19,7 @@ export const session = (auth: Auth) =>
   createMiddleware<AppEnv>(async (c, next) => {
     const current = await auth.api.getSession({ headers: c.req.raw.headers });
     c.set("session", current?.user.emailVerified ? current : null);
+    c.set("bearer", null);
     await next();
   });
 
@@ -59,6 +60,12 @@ export const requireWorkspace = (
     if (!current) return c.json({ error: "unauthenticated" }, 401);
 
     const workspaceId = c.req.param("workspaceId") ?? "";
+    // workspaceSession already refuses a credential outside its
+    // workspace; this keeps that true for any route mounted another way.
+    const bearer = c.get("bearer");
+    if (bearer && bearer.workspaceId !== workspaceId) {
+      return c.json({ error: "workspace_not_found" }, 404);
+    }
     const roles = await workspaceRoles(db, workspaceId, current.user.id);
     if (roles.length === 0)
       return c.json({ error: "workspace_not_found" }, 404);

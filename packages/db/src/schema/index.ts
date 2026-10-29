@@ -1,5 +1,6 @@
 import * as affiliates from "./affiliates.ts";
 import * as aiCredentials from "./ai-credentials.ts";
+import { apiKeys } from "./api-keys.ts";
 import * as auth from "./auth.ts";
 import * as billing from "./billing.ts";
 import * as commissions from "./commissions.ts";
@@ -34,6 +35,7 @@ import * as tracking from "./tracking.ts";
 export const schema = {
   ...affiliates,
   aiCredentials: aiCredentials.aiCredentials,
+  apiKeys,
   ...auth,
   ...billing,
   ...commissions,

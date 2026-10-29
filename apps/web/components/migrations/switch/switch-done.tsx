@@ -63,7 +63,7 @@ function LastSteps({
   const info = sources[connector.source];
   const [origin, setOrigin] = useState("https://app.dayonepartner.com");
   useEffect(() => setOrigin(window.location.origin), []);
-  const agentInstructions = `Finish tracking for Day One Partner workspace ${workspaceId} using its existing import. Read the day-one-partner-setup skill or get_setup_guide on the MCP server. Install tracking and the checkout handoff in my app, then verify an original affiliate link and referred Stripe test payment. Keep customer subscriptions billing normally and report unresolved records.`;
+  const agentInstructions = `Finish tracking for Day One Partner workspace ${workspaceId} using its existing import. Use the Day One Partner MCP server: call get_setup_guide and follow it. Install tracking and the checkout handoff in my app, then verify an original affiliate link and referred Stripe test payment. Keep customer subscriptions billing normally and report unresolved records.`;
   const snippet = `<script src="${origin}/t.js" data-key="${workspaceId}" defer></script>`;
   const [copied, setCopied] = useState<string | null>(null);
   async function copy(text: string, label: string) {

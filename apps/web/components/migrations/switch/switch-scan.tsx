@@ -1,6 +1,8 @@
 "use client";
 import type { Schemas } from "@dop/api-client";
+import { LoaderCircleIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { formatMoney } from "@/lib/money";
 import { ConnectorSwitch } from "../connector-switch";
 import { AffiliateStream } from "./affiliate-stream";
@@ -77,22 +79,32 @@ function Found({ connector }: { connector: Connector }) {
   );
 }
 
+/**
+ * What discovery has found so far. While it's still reading, nothing found
+ * yet is a shimmer and a growing count carries a spinner, so a 0 is only
+ * ever shown once it's the real answer.
+ */
 function Counts({ connector }: { connector: Connector }) {
+  const reading = connector.status === "discovering";
   return (
-    <div role="status" aria-live="polite">
+    <div role="status" aria-live="polite" aria-busy={reading}>
       <dl className="grid grid-cols-1 divide-y rounded-xl border bg-card sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        <Count label="Affiliates" value={connector.counts.promoters} />
-        <Count label="Referrals" value={connector.counts.customers} />
+        <Count
+          label="Affiliates"
+          value={connector.counts.promoters}
+          reading={reading}
+        />
+        <Count
+          label="Referrals"
+          value={connector.counts.customers}
+          reading={reading}
+        />
         <div className="min-w-0 px-4 py-3">
           <dt className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
             Owed to affiliates
           </dt>
           <dd className="break-words text-2xl font-semibold tabular-nums tracking-tight">
-            {connector.totals.length
-              ? connector.totals.map((total) => (
-                  <p key={total.currency}>{formatMoney(total)}</p>
-                ))
-              : "Not verified"}
+            <Owed connector={connector} reading={reading} />
           </dd>
         </div>
       </dl>
@@ -100,15 +112,60 @@ function Counts({ connector }: { connector: Connector }) {
   );
 }
 
-function Count({ label, value }: { label: string; value: number }) {
+function Owed({
+  connector,
+  reading,
+}: {
+  connector: Connector;
+  reading: boolean;
+}) {
+  if (connector.totals.length > 0) {
+    return connector.totals.map((total) => (
+      <p key={total.currency}>{formatMoney(total)}</p>
+    ));
+  }
+  return reading ? <Reading /> : "Not verified";
+}
+
+/** A figure discovery hasn't reached yet. */
+function Reading() {
+  return (
+    <>
+      <Skeleton className="mt-1.5 h-7 w-16" />
+      <span className="sr-only">Still counting</span>
+    </>
+  );
+}
+
+function Count({
+  label,
+  value,
+  reading,
+}: {
+  label: string;
+  value: number;
+  reading: boolean;
+}) {
   const shown = useTicker(value);
   return (
     <div className="min-w-0 px-4 py-3">
       <dt className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
         {label}
       </dt>
-      <dd className="break-words text-2xl font-semibold tabular-nums tracking-tight">
-        {shown.toLocaleString()}
+      <dd className="flex items-center gap-2 break-words text-2xl font-semibold tabular-nums tracking-tight">
+        {reading && value === 0 ? (
+          <Reading />
+        ) : (
+          <>
+            {shown.toLocaleString()}
+            {reading && (
+              <LoaderCircleIcon
+                aria-hidden="true"
+                className="size-4 animate-spin text-muted-foreground"
+              />
+            )}
+          </>
+        )}
       </dd>
     </div>
   );

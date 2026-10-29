@@ -1,7 +1,15 @@
 import { env, exports } from "cloudflare:workers";
-import { createDb, queueJobs } from "@dop/db";
+import {
+  apiKeys,
+  createDb,
+  member,
+  organization,
+  queueJobs,
+  user,
+} from "@dop/db";
 import { and, eq, sql } from "drizzle-orm";
 import { beforeAll, expect, it } from "vitest";
+import { hashApiKey } from "./api-keys/keys.ts";
 
 const WEB = "https://app.example.test";
 const api = (path: string, init?: RequestInit) =>
@@ -57,4 +65,90 @@ it("rate-limits public endpoints per visitor IP, as Cloudflare reports it", asyn
   }
   expect((await from(ip)).status).toBe(429);
   expect((await from("192.0.2.77")).status).not.toBe(429);
+});
+
+it("answers an AI agent's MCP call with the API's own data", async () => {
+  const id = crypto.randomUUID();
+  const now = new Date();
+  await database.db.insert(user).values({
+    id,
+    name: "Ada",
+    email: `${id}@example.test`,
+    emailVerified: true,
+  });
+  await database.db
+    .insert(organization)
+    .values({ id, name: "Acme", slug: `acme-${id}`, createdAt: now });
+  await database.db.insert(member).values({
+    id,
+    organizationId: id,
+    userId: id,
+    role: "owner",
+    createdAt: now,
+  });
+  const key = `dop_api_${id}`;
+  await database.db.insert(apiKeys).values({
+    workspaceId: id,
+    createdByUserId: id,
+    name: "Agent",
+    start: key.slice(0, 12),
+    keyHash: hashApiKey(key),
+  });
+
+  const response = await api("/v1/mcp", {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${key}`,
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: "get_setup_status", arguments: {} },
+    }),
+  });
+  expect(response.status).toBe(200);
+  const { result } = (await response.json()) as {
+    result: { content: { text: string }[]; isError?: boolean };
+  };
+  expect(result.isError).toBeUndefined();
+  expect(JSON.parse(result.content[0]?.text ?? "")).toMatchObject({
+    workspaceId: id,
+    tracker: { src: `${WEB}/t.js`, dataKey: id },
+    stripe: { connection: null },
+  });
+});
+
+it("lets an agent find the authorization server, register and be challenged", async () => {
+  const server = await api("/.well-known/oauth-authorization-server/api/auth");
+  expect(server.status).toBe(200);
+  const metadata = (await server.json()) as { issuer: string };
+  expect(metadata.issuer).toBe(`${WEB}/api/auth`);
+
+  const registered = await api("/api/auth/oauth2/register", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      client_name: "Workers Agent",
+      redirect_uris: ["https://agent.example.test/callback"],
+      token_endpoint_auth_method: "none",
+    }),
+  });
+  expect(registered.status).toBe(201);
+
+  // Checking a token reads the signing keys and runs jose in workerd.
+  const challenged = await api("/v1/mcp", {
+    method: "POST",
+    headers: {
+      authorization: "Bearer eyJhbGciOiJFZERTQSJ9.eyJzdWIiOiJ4In0.c2ln",
+      "content-type": "application/json",
+    },
+    body: "{}",
+  });
+  expect(challenged.status).toBe(401);
+  expect(challenged.headers.get("www-authenticate")).toBe(
+    `Bearer resource_metadata="${WEB}/.well-known/oauth-protected-resource/v1/mcp"`,
+  );
 });

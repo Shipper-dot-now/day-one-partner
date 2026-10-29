@@ -2,8 +2,11 @@ import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import type { Database, RateLimiter } from "@dop/db";
 import { authTables } from "@dop/db";
 import type { Mailer } from "@dop/email";
+import type { Logger } from "@dop/logger";
 import { betterAuth } from "better-auth";
 import { captcha, emailOTP, organization } from "better-auth/plugins";
+import { agentOAuthPlugins } from "./agent-oauth.ts";
+import { authLogger } from "./auth-logger.ts";
 import {
   AUTH_LINK_SECONDS,
   INVITATION_SECONDS,
@@ -35,6 +38,8 @@ export type AuthDeps = {
   rateLimiter?: RateLimiter | undefined;
   /** Turns on Cloudflare Turnstile for sign-up, sign-in and password reset. */
   turnstileSecretKey?: string | undefined;
+  /** Where Better Auth's own log lines go; the console when unset. */
+  logger?: Logger | undefined;
 };
 
 export type GoogleClient = { clientId: string; clientSecret: string };
@@ -60,9 +65,11 @@ export function createAuth({
   google,
   rateLimiter,
   turnstileSecretKey,
+  logger,
 }: AuthDeps) {
   return betterAuth({
     appName: "Day One Partner",
+    ...(logger ? { logger: authLogger(logger) } : {}),
     secret,
     baseURL: webUrl,
     basePath: "/api/auth",
@@ -87,7 +94,15 @@ export function createAuth({
       ? { google: { ...google, prompt: "select_account" } }
       : {},
     account: { encryptOAuthTokens: true },
-    ...(rateLimiter ? { rateLimit: { customStorage: rateLimiter } } : {}),
+    ...(rateLimiter
+      ? {
+          rateLimit: {
+            customStorage: rateLimiter,
+            // Anyone may register an agent (agent-oauth.ts); few need to.
+            customRules: { "/oauth2/register": { window: 60, max: 10 } },
+          },
+        }
+      : {}),
     user: { changeEmail: { enabled: false } },
     hooks: { before: validateProfileUpdate },
     advanced: {
@@ -113,6 +128,9 @@ export function createAuth({
     // password or changing email by code) aren't offered: they'd skip the
     // password, Turnstile and the rules above.
     disabledPaths: [
+      // The JWT plugin's session-to-JWT exchange: agents get tokens through
+      // OAuth (agent-oauth.ts), and nothing else needs one.
+      "/token",
       "/sign-in/email-otp",
       "/email-otp/request-password-reset",
       "/forget-password/email-otp",
@@ -142,6 +160,7 @@ export function createAuth({
         invitationExpiresIn: INVITATION_SECONDS,
         sendInvitationEmail: invitationEmail(mailer, webUrl),
       }),
+      ...agentOAuthPlugins(webUrl),
       // Checks the token the dashboard's Turnstile widget sends with
       // sign-up, sign-in and password-reset requests (Better Auth's defaults).
       ...(turnstileSecretKey

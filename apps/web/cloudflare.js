@@ -10,7 +10,15 @@ import openNext from "./.open-next/worker.js";
  * and returns the API's response as it is, redirects and cookies included.
  * Requests for files in the assets (such as /t.js) never reach this Worker.
  */
-const API_PREFIXES = ["/api/auth/", "/v1/", "/health/"];
+const API_PREFIXES = [
+  "/api/auth/",
+  "/v1/",
+  "/health/",
+  // OAuth discovery for AI agents (docs/ai-agents.md).
+  "/.well-known/oauth-protected-resource",
+  "/.well-known/oauth-authorization-server",
+  "/.well-known/openid-configuration",
+];
 
 /** @param {string} pathname */
 const isApiPath = (pathname) =>

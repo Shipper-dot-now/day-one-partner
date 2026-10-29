@@ -10,6 +10,13 @@ import type { NextConfig } from "next";
  * Worker itself, so there are no rewrites. Elsewhere (local development,
  * the end-to-end tests) they're rewritten to the API's own address.
  */
+/** OAuth discovery documents the API serves for AI agents (docs/ai-agents.md). */
+const WELL_KNOWN = [
+  "oauth-protected-resource",
+  "oauth-authorization-server",
+  "openid-configuration",
+];
+
 function apiRewrites() {
   if (process.env.DOP_HOST === "cloudflare") return [];
   const api = new URL(process.env.API_INTERNAL_URL ?? "http://localhost:3001")
@@ -18,6 +25,10 @@ function apiRewrites() {
     { source: "/api/auth/:path*", destination: `${api}/api/auth/:path*` },
     { source: "/v1/:path*", destination: `${api}/v1/:path*` },
     { source: "/t.js", destination: `${api}/t.js` },
+    ...WELL_KNOWN.map((name) => ({
+      source: `/.well-known/${name}/:path*`,
+      destination: `${api}/.well-known/${name}/:path*`,
+    })),
   ];
 }
 

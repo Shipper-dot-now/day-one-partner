@@ -211,6 +211,20 @@
       "when": 1793071372494,
       "tag": "0029_billing_monthly_fee",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1793255028280,
+      "tag": "0030_api_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1793272148014,
+      "tag": "0031_agent_oauth",
+      "breakpoints": true
     }
   ]
 }
