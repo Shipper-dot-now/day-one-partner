@@ -38,7 +38,7 @@ export function MoneyBack({
   return (
     <div
       ref={refs.card}
-      className="relative flex flex-col gap-4 overflow-hidden rounded-xl bg-[color-mix(in_oklch,var(--sun),var(--card)_80%)] p-5"
+      className="@container relative flex flex-col gap-4 overflow-hidden rounded-xl bg-[color-mix(in_oklch,var(--sun),var(--card)_80%)] p-5"
     >
       <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
         Your {info.name} bill, given back
@@ -50,7 +50,7 @@ export function MoneyBack({
           : `Over 1 year, that's ${usdFrom(info.monthlyFrom * 12)}. Here it's $0.`}
       </p>
       <div
-        className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 rounded-xl border-2 border-dashed border-sun bg-card px-5 py-4 max-sm:grid-cols-1"
+        className="grid grid-cols-1 items-center gap-x-4 gap-y-3 rounded-xl border-2 border-dashed border-sun bg-card px-5 py-4 @sm:grid-cols-[minmax(0,1fr)_auto]"
         role="status"
         aria-live="polite"
       >
@@ -58,17 +58,21 @@ export function MoneyBack({
           <div className="text-sm text-muted-foreground">
             Back in your pocket
           </div>
-          <div className="flex items-center gap-2.5 font-serif text-5xl tabular-nums tracking-tight whitespace-nowrap lg:text-6xl">
-            <span
-              aria-hidden="true"
-              className={cn(
-                "grid size-7.5 place-items-center rounded-full bg-primary font-sans text-base font-bold text-primary-foreground transition-transform duration-300",
-                landed > 0 ? "scale-100" : "scale-0",
-              )}
-            >
-              ✓
+          {/* Beside the bills (a wide card) the amount is smaller, so it never
+              runs under them; a narrow card puts the bills below instead. */}
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-serif text-5xl tabular-nums tracking-tight @sm:text-4xl @lg:text-5xl">
+            <span className="flex items-center gap-2.5 whitespace-nowrap">
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "grid size-7.5 shrink-0 place-items-center rounded-full bg-primary font-sans text-base font-bold leading-none text-primary-foreground transition-transform duration-300",
+                  landed > 0 ? "scale-100" : "scale-0",
+                )}
+              >
+                ✓
+              </span>
+              {landed === 12 ? usdFrom(total) : usd(total)}
             </span>
-            {landed === 12 ? usdFrom(total) : usd(total)}
             <span className="font-sans text-base text-muted-foreground">
               a year
             </span>
@@ -114,7 +118,7 @@ function BillStack({
     <div
       ref={ref}
       aria-hidden="true"
-      className="relative aspect-[960/409] w-36 shrink-0 max-sm:mt-3 max-sm:ml-2"
+      className="relative mt-3 ml-2 aspect-[960/409] w-36 shrink-0 @sm:mt-0 @sm:ml-0"
     >
       {Array.from({ length: count }, (_, i) => (
         // biome-ignore lint/performance/noImgElement: stacked static bills
