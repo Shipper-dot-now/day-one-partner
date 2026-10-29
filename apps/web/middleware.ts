@@ -66,6 +66,7 @@ export const config = {
     "/portal",
     "/workspaces/:path*",
     "/invitations/:path*",
+    "/oauth/:path*",
     "/embed/:path*",
     "/api/auth/:path*",
     "/v1/track/:path*",

@@ -2,6 +2,7 @@
 
 import {
   BanknoteIcon,
+  BotIcon,
   ChartColumnIcon,
   CodeIcon,
   CreditCardIcon,
@@ -40,6 +41,7 @@ const setup: NavItem[] = [
   { title: "Stripe", path: "/settings/stripe", icon: CreditCardIcon },
   { title: "Import", path: "/migrations", icon: UsersRoundIcon },
   { title: "Tracking", path: "/tracking", icon: CodeIcon },
+  { title: "AI agents", path: "/agents", icon: BotIcon },
   { title: "Team", path: "/team", icon: UsersIcon },
   { title: "Billing", path: "/settings/billing", icon: WalletIcon },
   { title: "Settings", path: "/settings", icon: SettingsIcon },

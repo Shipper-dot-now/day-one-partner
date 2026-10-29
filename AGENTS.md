@@ -5,7 +5,8 @@ handles other people's money, so correctness beats speed everywhere.
 
 ## Layout
 
-- `apps/api` — Hono HTTP API: public REST API, provider webhooks, click tracking.
+- `apps/api` — Hono HTTP API: public REST API, provider webhooks, click tracking,
+  and the MCP server for AI agents (`docs/ai-agents.md`).
 - `apps/worker` — background jobs: event processing, commissions, reconciliation.
 - `apps/web` — Next.js + shadcn/ui frontend. Display only.
 - `packages/core` — pure domain logic (money, commissions, ledger rules).

@@ -10,6 +10,7 @@ import { submitWith } from "@/components/form/submit";
 import { useAppForm } from "@/components/form/use-app-form";
 import { FieldGroup } from "@/components/ui/field";
 import { AuthError, authClient, unwrap } from "@/lib/auth-client";
+import { oauthResumePath } from "@/lib/oauth-flow";
 import { passwordSchema } from "@/lib/password-schema";
 import { safeNext } from "@/lib/safe-next";
 import { signInErrorMessage } from "@/lib/sign-in-errors";
@@ -107,7 +108,9 @@ function SwitchMode({ mode, next }: { mode: Mode; next: string }) {
 /** Email and password sign-in or sign-up, returning to `?next=` afterwards. */
 export function AuthForm({ mode }: { mode: Mode }) {
   const params = useSearchParams();
-  const next = safeNext(params.get("next"));
+  // An AI agent's authorization sends people here with its own query, to
+  // be resumed once they're signed in.
+  const next = oauthResumePath(params) ?? safeNext(params.get("next"));
   const googleError = signInErrorMessage(params.get("error"));
   const text = copy[mode];
   const turnstile = useTurnstile();

@@ -65,6 +65,7 @@ export {
   referralCodes,
 } from "./schema/affiliates.ts";
 export { AI_PROVIDERS, aiCredentials } from "./schema/ai-credentials.ts";
+export { type ApiKey, apiKeys } from "./schema/api-keys.ts";
 export {
   invitation,
   member,

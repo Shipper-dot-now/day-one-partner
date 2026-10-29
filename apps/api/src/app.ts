@@ -3,14 +3,17 @@ import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import { requestId } from "hono/request-id";
+import { workspaceSession } from "./auth/bearer.ts";
 import { handleAuthRequest } from "./auth/handler.ts";
 import { session } from "./auth/middleware.ts";
 import { refuseLocked } from "./billing/guard.ts";
 import type { AppDeps, AppEnv } from "./context.ts";
+import { mcpRoutes } from "./mcp/route.ts";
 import { clientIp, withTrustedIp } from "./middleware/client-ip.ts";
 import { rateLimit } from "./middleware/rate-limit.ts";
 import { requestLogger } from "./middleware/request-logger.ts";
 import { affiliateRoutes } from "./routes/affiliates.ts";
+import { apiKeyRoutes } from "./routes/api-keys.ts";
 import { authProviderRoutes } from "./routes/auth-providers.ts";
 import { billingRoutes } from "./routes/billing.ts";
 import { billingCheckoutRoutes } from "./routes/billing-checkout.ts";
@@ -85,7 +88,7 @@ export function createApp(deps: AppDeps) {
   app.all("/api/auth/*", (c) =>
     handleAuthRequest(auth, withTrustedIp(c.req.raw, c.get("clientIp"))),
   );
-  app.use("/v1/workspaces/*", session(auth));
+  app.use("/v1/workspaces/*", workspaceSession(deps));
   app.use("/v1/stripe/*", session(auth));
   app.use("/v1/programs/*", session(auth));
   app.use("/v1/me/*", session(auth));
@@ -99,6 +102,7 @@ export function createApp(deps: AppDeps) {
   app.route("/", stripeDisconnectRoutes(deps));
   app.route("/", programRoutes(deps));
   app.route("/", affiliateRoutes(deps));
+  app.route("/", apiKeyRoutes(deps));
   app.route("/", embedSettingsRoutes(deps));
   app.route("/", embedRoutes(deps));
   app.route("/", embedInvitationRoutes(deps));
@@ -131,6 +135,10 @@ export function createApp(deps: AppDeps) {
   app.route("/", stripeWebhookRoutes(deps));
   app.route("/", billingWebhookRoutes(deps));
   app.route("/", trackingRoutes(deps));
+  app.route(
+    "/",
+    mcpRoutes(deps, (request) => app.fetch(request)),
+  );
 
   app.doc31("/openapi.json", {
     openapi: "3.1.0",

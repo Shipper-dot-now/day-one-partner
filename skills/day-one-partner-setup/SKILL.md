@@ -10,11 +10,13 @@ application's architecture, installed dependencies, and test commands. This
 skill contains the tracking and Stripe contracts needed for the integration;
 it does not require access to the Day One Partner source repository.
 
-If the Day One Partner MCP server is available, use `get_setup_status` and
-`list_programs` to read the configured workspace's public tracker settings,
-Stripe connection, and programs. These tools require a configured session.
-Otherwise collect the same values from the dashboard. MCP availability is
-optional and its status response does not verify the deployed application.
+If the Day One Partner MCP server is connected (the dashboard origin's
+`/v1/mcp`, by signing in or with an API key from the dashboard's AI agents
+page), use
+`get_setup_status` and `list_programs` to read the workspace's public tracker
+settings, Stripe connection, and programs. Otherwise collect the same values
+from the dashboard. MCP availability is optional and its status response does
+not verify the deployed application.
 
 ## Collect the integration inputs
 
@@ -253,15 +255,15 @@ checkout redirect alone does not prove that attribution reached Day One Partner.
 
 ## Connect an existing affiliate platform
 
-Use `connect_migration_source` to discover Rewardful, FirstPromoter, Tolt or Dub.
-Configure the corresponding secret in the MCP process environment:
-`DOP_REWARDFUL_API_KEY`, `DOP_FIRSTPROMOTER_API_KEY`, `DOP_TOLT_API_KEY` or
-`DOP_DUB_API_KEY`. FirstPromoter also needs `DOP_FIRSTPROMOTER_ACCOUNT_ID`.
-Use a FirstPromoter v2 key created by a Super Admin or Admin Plus team member.
-Never request source keys in chat or commit them. An owner/admin session and
-an active Stripe connection are required. The dashboard offers the same flow.
+The owner connects Rewardful, FirstPromoter, Tolt or Dub on the dashboard's
+Import page, entering the source's API key there; `get_setup_status` gives the
+page's address. Use a FirstPromoter v2 key created by a Super Admin or Admin
+Plus team member. Never request source keys in chat or commit them. The
+MCP server must be connected as an owner or admin, and Stripe must be
+connected.
 
-Poll `get_migration_connector`. Show the owner the discovered counts, currencies
+Find the connected source with `list_migration_connectors`, then poll
+`get_migration_connector`. Show the owner the discovered counts, currencies
 and unresolved settings. Source attribution is preserved when supplied; otherwise
 the preview uses Day One Partner's last-click default. Advanced corrections use
 `confirm_migration_attribution`. Use `map_migration_program` only after the owner
@@ -305,8 +307,8 @@ Rewardful referral JSON carries the affiliate and referred customer's Stripe ID.
 An application UID is not a Stripe customer ID. Never use the affiliate's own
 Stripe customer ID as the referred customer's billing identity.
 
-Use `list_imported_customers` when the configured MCP session has owner/admin
-access. Follow `nextCursor` until null; counts cover the workspace, while each
+Use `list_imported_customers` when the MCP server is connected as an owner
+or admin. Follow `nextCursor` until null; counts cover the workspace, while each
 page contains at most 50 records. The tool is read-only. Review and activation
 use the dashboard or the same authenticated workspace API:
 

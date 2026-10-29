@@ -1,5 +1,6 @@
 "use client";
 import { ChevronDownIcon } from "lucide-react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -35,7 +36,7 @@ export function SwitchStart({ workspaceId }: { workspaceId: string }) {
         </p>
       </div>
       <div className="grid items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-        <AgentWay />
+        <AgentWay workspaceId={workspaceId} />
         <span
           className="grid place-items-center font-mono text-xs uppercase tracking-widest text-muted-foreground"
           aria-hidden="true"
@@ -86,7 +87,7 @@ function SourcePicker({
   );
 }
 
-function AgentWay() {
+function AgentWay({ workspaceId }: { workspaceId: string }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   async function copy() {
     try {
@@ -102,8 +103,14 @@ function AgentWay() {
       <h3 className="text-lg font-semibold">Let your AI agent do it</h3>
       <AgentLogos />
       <p className="text-sm text-muted-foreground">
-        Give your agent the migration instructions. It can connect your program
-        and update tracking with access to your application.
+        Give your agent the migration instructions. Once you&apos;ve{" "}
+        <Link
+          href={`/workspaces/${workspaceId}/agents`}
+          className="underline underline-offset-2"
+        >
+          connected it
+        </Link>
+        , it can review your program, import it and update tracking in your app.
       </p>
       <div className="mt-auto flex flex-wrap items-center gap-3">
         <Button

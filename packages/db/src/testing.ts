@@ -79,8 +79,11 @@ export async function prepareHyperdriveTestDatabase(
 export async function resetDatabase(url: string): Promise<void> {
   const client = postgres(url, { max: 1, onnotice: () => {} });
   try {
+    // oauth_resource is configuration Better Auth writes once per process
+    // (the MCP server, see apps/api's agent-oauth.ts), not test data.
     const tables = await client<{ name: string }[]>`
-      select quote_ident(tablename) as name from pg_tables where schemaname = 'public'`;
+      select quote_ident(tablename) as name from pg_tables
+      where schemaname = 'public' and tablename <> 'oauth_resource'`;
     if (tables.length > 0) {
       await client.unsafe(
         `truncate ${tables.map((t) => t.name).join(", ")} restart identity cascade`,

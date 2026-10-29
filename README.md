@@ -64,7 +64,8 @@ See [AGENTS.md](AGENTS.md) for architecture rules,
 [docs/commissions.md](docs/commissions.md) for commissions, the ledger and the daily Stripe check,
 [docs/payouts.md](docs/payouts.md) for paying promoters and the PayPal and Wise files,
 [docs/billing.md](docs/billing.md) for how workspaces are billed,
-[the setup skill](skills/day-one-partner-setup/SKILL.md) for AI-assisted application integration, and
+[the setup skill](skills/day-one-partner-setup/SKILL.md) for AI-assisted application integration,
+[docs/ai-agents.md](docs/ai-agents.md) for API keys and the MCP server agents connect to, and
 [docs/deploying.md](docs/deploying.md) for deploying to Cloudflare: production, staging and per-PR previews.
 
 ## Install the integration skill

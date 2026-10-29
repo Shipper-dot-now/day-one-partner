@@ -70,9 +70,22 @@ export type AppDeps = {
 
 export type WorkspaceRole = "owner" | "admin" | "member";
 
+/**
+ * Who is calling: a user signed in through Better Auth, or the member an
+ * credential acts as: an API key or an agent's OAuth token (see
+ * auth/bearer.ts). Routes read only `user`.
+ */
+export type Caller = Pick<AuthSession, "user">;
+
 export type AppEnv = {
   Variables: RequestIdVariables & {
-    session: AuthSession | null;
+    session: Caller | null;
+    /**
+     * The API key or agent token the request was made with; null for a
+     * browser session. Set only on /v1/workspaces routes, the only ones a
+     * bearer credential may call.
+     */
+    bearer: { id: string; workspaceId: string } | null;
     /** The visitor's IP when the dashboard vouched for it; see client-ip.ts. */
     clientIp: string | null;
   };
@@ -80,13 +93,13 @@ export type AppEnv = {
 
 /** Context for routes any signed-in user may call, affiliates included. */
 export type SignedInEnv = {
-  Variables: AppEnv["Variables"] & { session: AuthSession };
+  Variables: AppEnv["Variables"] & { session: Caller };
 };
 
 /** Context for routes under /v1/workspaces/:workspaceId. */
 export type WorkspaceEnv = {
   Variables: AppEnv["Variables"] & {
-    session: AuthSession;
+    session: Caller;
     workspace: { id: string; roles: WorkspaceRole[] };
   };
 };

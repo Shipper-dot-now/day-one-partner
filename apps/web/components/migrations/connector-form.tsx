@@ -114,7 +114,7 @@ export function ConnectorForm({ workspaceId }: { workspaceId: string }) {
             </Link>
           </div>
         )}
-      <ConnectorAgent />
+      <ConnectorAgent workspaceId={workspaceId} />
       {stripe.data?.connection?.status === "active" && (
         <form.AppForm>
           <form.Form className="space-y-5" autoComplete="off">
