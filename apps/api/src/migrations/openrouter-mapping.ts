@@ -23,6 +23,7 @@ export async function openrouterMapping(
     "https://openrouter.ai/api/v1/chat/completions",
     {
       method: "POST",
+      redirect: "error",
       signal: AbortSignal.timeout(30_000),
       headers: {
         "content-type": "application/json",

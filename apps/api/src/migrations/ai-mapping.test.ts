@@ -26,7 +26,7 @@ it("sends only headers and accepts only canonical fields pointing to supplied he
   expect(request).toHaveBeenCalledWith(
     "https://api.anthropic.com/v1/messages",
     expect.objectContaining({
-      redirect: "manual",
+      redirect: "error",
       headers: expect.objectContaining({ "x-api-key": "company-key" }),
     }),
   );
@@ -86,7 +86,7 @@ it("uses OpenAI structured output with storage disabled and validates the mappin
   expect(request).toHaveBeenCalledWith(
     "https://api.openai.com/v1/responses",
     expect.objectContaining({
-      redirect: "manual",
+      redirect: "error",
       headers: expect.objectContaining({ authorization: "Bearer company-key" }),
     }),
   );

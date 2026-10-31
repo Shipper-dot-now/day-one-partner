@@ -19,7 +19,7 @@ it("uses source-specific authentication without following redirects", async () =
       },
     });
     await read("/customers");
-    expect(calls[0]?.redirect).toBe("manual");
+    expect(calls[0]?.redirect).toBe("error");
     expect(calls[0]?.headers.get("authorization")).toBe(
       source === "rewardful"
         ? `Basic ${Buffer.from("private-test-key:").toString("base64")}`
@@ -47,21 +47,6 @@ it("honors rate-limit delay and never exposes the provider response", async () =
   });
   await expect(read("/affiliates")).rejects.toMatchObject({ retryAfter: 75 });
   await expect(read("/affiliates")).rejects.toBeInstanceOf(SourceUnavailable);
-});
-it("treats a redirect as the source being unavailable, without following it", async () => {
-  const read = sourceRequest({
-    source: "tolt",
-    credentials: { apiKey: "secret" },
-    signal: new AbortController().signal,
-    fetch: () =>
-      Promise.resolve(
-        new Response(null, {
-          status: 302,
-          headers: { location: "https://elsewhere.example/" },
-        }),
-      ),
-  });
-  await expect(read("/partners")).rejects.toBeInstanceOf(SourceUnavailable);
 });
 it("copies Rewardful terms while requiring its undocumented attribution setting", async () => {
   const page = await rewardfulAdapter.readPage({

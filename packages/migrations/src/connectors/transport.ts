@@ -61,8 +61,7 @@ async function requestPage(
   try {
     response = await (input.fetch ?? fetch)(url, {
       headers,
-      // Cloudflare's fetch refuses "error"; a redirect comes back as a 3xx.
-      redirect: "manual",
+      redirect: "error",
       signal: AbortSignal.any([input.signal, AbortSignal.timeout(20_000)]),
     });
   } catch {
@@ -72,12 +71,7 @@ async function requestPage(
     throw new MigrationConflict(
       "The source rejected these credentials or this API permission. Check the API key, account and plan access.",
     );
-  // A redirect is treated as an outage, as a refused redirect always was.
-  if (
-    response.status === 429 ||
-    response.status >= 500 ||
-    (response.status >= 300 && response.status < 400)
-  )
+  if (response.status === 429 || response.status >= 500)
     throw new SourceUnavailable(
       retryDelay(response.headers.get("retry-after")),
     );

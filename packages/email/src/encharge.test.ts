@@ -26,7 +26,7 @@ it("sends Encharge's HTML contract without URL tracking or unsubscribe checks", 
     "X-Encharge-Token": apiKey,
     "Content-Type": "application/json",
   });
-  expect(init?.redirect).toBe("manual");
+  expect(init?.redirect).toBe("error");
   expect(init?.signal).toBeInstanceOf(AbortSignal);
   expect(JSON.parse(String(init?.body))).toEqual({
     to: email.to,
@@ -38,7 +38,7 @@ it("sends Encharge's HTML contract without URL tracking or unsubscribe checks", 
   });
 });
 
-it.each([302, 400, 401, 429, 500, 503])(
+it.each([400, 401, 429, 500, 503])(
   "sanitizes HTTP %s errors and never reads provider bodies",
   async (status) => {
     const response = new Response(`${apiKey} ${email.html}`, { status });

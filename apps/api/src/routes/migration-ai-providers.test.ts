@@ -59,7 +59,7 @@ it("verifies before storing encrypted keys and never returns a credential", asyn
   expect(text).not.toContain("company-private-key");
   expect(request).toHaveBeenCalledWith(
     "https://api.openai.com/v1/models",
-    expect.objectContaining({ redirect: "manual" }),
+    expect.objectContaining({ redirect: "error" }),
   );
   const [stored] = await t.deps.db.select().from(aiCredentials);
   expect(stored?.apiKeyCiphertext).not.toContain("company-private-key");

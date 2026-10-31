@@ -27,7 +27,7 @@ it("uses OpenRouter structured outputs and requires compatible endpoints", async
   expect(request).toHaveBeenCalledWith(
     "https://openrouter.ai/api/v1/chat/completions",
     expect.objectContaining({
-      redirect: "manual",
+      redirect: "error",
       signal: expect.any(AbortSignal),
       headers: expect.objectContaining({
         authorization: "Bearer company-router-key",

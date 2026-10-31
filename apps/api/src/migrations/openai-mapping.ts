@@ -23,6 +23,7 @@ export async function openaiMapping(
     "https://api.openai.com/v1/responses",
     {
       method: "POST",
+      redirect: "error",
       signal: AbortSignal.timeout(30_000),
       headers: {
         "content-type": "application/json",
