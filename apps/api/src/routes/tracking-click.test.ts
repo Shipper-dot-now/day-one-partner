@@ -1,18 +1,13 @@
 import { clicks } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { createTestApp, type TestApp } from "../test/harness.ts";
 import {
-  createTestApp,
-  createWorkspace,
-  signUp,
-  type TestApp,
-} from "../test/harness.ts";
-import { asUser, newProgram } from "../test/programs.ts";
-
-/** The dashboard's proxy vouches for the visitor's IP with this. */
-const PROXY_SECRET = "proxy-secret-for-tests";
-const BROWSER =
-  "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 Safari/605.1.15";
+  BROWSER,
+  companyWithAffiliate as company,
+  PROXY_SECRET,
+  track,
+} from "../test/tracking.ts";
 
 let t: TestApp;
 beforeAll(async () => {
@@ -21,47 +16,14 @@ beforeAll(async () => {
 beforeEach(() => resetDatabase(t.databaseUrl));
 afterAll(() => t.close());
 
-/** A company whose program has one affiliate, "ada-lovelace". */
-async function companyWithAffiliate(settings: Record<string, unknown> = {}) {
-  const cookie = await signUp(t.app, `owner-${crypto.randomUUID()}@x.test`);
-  const workspaceId = await createWorkspace(
-    t.app,
-    cookie,
-    `ws-${crypto.randomUUID()}`,
-  );
-  const program = await (
-    await t.app.request(
-      `/v1/workspaces/${workspaceId}/programs`,
-      asUser(cookie, "POST", newProgram({ approval: "auto", ...settings })),
-    )
-  ).json();
-  const affiliate = await signUp(
-    t.app,
-    `ada-${crypto.randomUUID()}@x.test`,
-    "Ada Lovelace",
-  );
-  await t.app.request(
-    `/v1/programs/${(program as { slug: string }).slug}/applications`,
-    asUser(affiliate, "POST", {}),
-  );
-  return { workspaceId };
-}
+const companyWithAffiliate = (settings: Record<string, unknown> = {}) =>
+  company(t, settings);
 
 async function click(
   body: Record<string, unknown>,
   { ip = "203.0.113.7", agent = BROWSER } = {},
 ) {
-  const res = await t.app.request("/v1/track/click", {
-    method: "POST",
-    headers: {
-      "Content-Type": "text/plain",
-      Origin: "https://acme.example",
-      "User-Agent": agent,
-      "X-Dop-Client-Ip": ip,
-      "X-Dop-Proxy-Secret": PROXY_SECRET,
-    },
-    body: JSON.stringify(body),
-  });
+  const res = await track(t, "/v1/track/click", body, { ip, agent });
   return {
     res,
     body: (await res.json()) as {

@@ -15,6 +15,8 @@ export function trackingPrompt(input: { snippet: string }): string {
     "- Stripe Payment Links, Pricing Tables and Buy Buttons need nothing more; the script handles them.",
     "- If my code creates Stripe Checkout Sessions, read the referral in the browser with window.DayOnePartner.ready((referral) => { ... }), send it to my server with the checkout request, and set client_reference_id: referral and metadata: { dop_referral: referral } when creating the session.",
     "",
+    "3. If my app has sign-up, call window.DayOnePartner.signup(email) in the browser right after an account is created, with the new account's email. It credits later payments from that email, even from another device.",
+    "",
     "If my site is built with Webflow, Framer, WordPress, Shopify or a similar builder, walk me through where to paste the script instead of writing code.",
     "Change nothing else. When you're done, list what you changed.",
   ].join("\n");

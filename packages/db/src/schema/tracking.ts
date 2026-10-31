@@ -57,6 +57,35 @@ export const clicks = pgTable(
 );
 
 /**
+ * A visitor who signed up on the company's site after clicking an
+ * affiliate's link, as the tracking script reported it. Only a hash of the
+ * email is kept (signupEmailHash), so a payment under that email from any
+ * device or browser can still be traced to the click. One sign-up per
+ * click, and the first one for an address wins.
+ */
+export const signups = pgTable(
+  "signups",
+  {
+    id: uuid().primaryKey().default(sql`uuidv7()`),
+    workspaceId: text()
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    clickId: uuid()
+      .notNull()
+      .references(() => clicks.id, { onDelete: "cascade" }),
+    emailHash: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("signups_workspace_email_key").on(
+      table.workspaceId,
+      table.emailHash,
+    ),
+    uniqueIndex("signups_click_key").on(table.clickId),
+  ],
+);
+
+/**
  * Who referred a paying customer: the link between a Stripe customer (or,
  * for a guest checkout, a single payment) and the affiliate credited for
  * it. Written once, at the first conversion, and never changed, so later
@@ -87,6 +116,7 @@ export const referrals = pgTable(
         "subscription_metadata",
         "import",
         "promotion_code",
+        "signup",
       ],
     }).notNull(),
     promotionCodeAssignmentId: uuid().references(

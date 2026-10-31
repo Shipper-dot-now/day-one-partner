@@ -6,6 +6,7 @@ import { trackingIsPaused } from "../billing/status.ts";
 import type { AppDeps, AppEnv } from "../context.ts";
 import { recordClick } from "../tracking/record-click.ts";
 import { originHost, recordSighting } from "../tracking/record-sighting.ts";
+import { recordSignup } from "../tracking/record-signup.ts";
 
 const ClickRequest = z.object({
   key: z.string().min(1).max(100),
@@ -16,6 +17,12 @@ const ClickRequest = z.object({
 });
 
 const SeenRequest = z.object({ key: z.string().min(1).max(100) });
+
+const SignupRequest = z.object({
+  key: z.string().min(1).max(100),
+  email: z.email().max(254),
+  referral: z.string().min(1).max(64),
+});
 
 /** Bodies over this are refused before parsing. */
 const MAX_BODY_BYTES = 8 * 1024;
@@ -49,71 +56,95 @@ function parseBody<T extends z.ZodType>(
  */
 export function trackingRoutes(deps: AppDeps) {
   const { db, hashIp, trackerSource } = deps;
-  return new Hono<AppEnv>()
-    .get("/t.js", (c) =>
-      trackerSource === null
-        ? c.notFound()
-        : c.body(trackerSource, 200, {
-            "Content-Type": "application/javascript; charset=utf-8",
-            // Short browser cache, longer CDN cache: fixes still roll out
-            // quickly. On Cloudflare, apps/web/scripts/tracker-asset.ts
-            // serves it with the same headers.
-            "Cache-Control": "public, max-age=300, s-maxage=3600",
-            "Access-Control-Allow-Origin": "*",
-          }),
-    )
-    .use("/v1/track/*", cors({ origin: "*" }))
-    .use("/v1/track/*", bodyLimit({ maxSize: MAX_BODY_BYTES }))
-    .post("/v1/track/click", async (c) => {
-      const parsed = parseBody(await c.req.text(), ClickRequest);
-      if (!parsed.ok) {
-        return c.json(
-          { error: parsed.error },
-          parsed.error === "too_large" ? 413 : 400,
-        );
-      }
+  return (
+    new Hono<AppEnv>()
+      .get("/t.js", (c) =>
+        trackerSource === null
+          ? c.notFound()
+          : c.body(trackerSource, 200, {
+              "Content-Type": "application/javascript; charset=utf-8",
+              // Short browser cache, longer CDN cache: fixes still roll out
+              // quickly. On Cloudflare, apps/web/scripts/tracker-asset.ts
+              // serves it with the same headers.
+              "Cache-Control": "public, max-age=300, s-maxage=3600",
+              "Access-Control-Allow-Origin": "*",
+            }),
+      )
+      .use("/v1/track/*", cors({ origin: "*" }))
+      .use("/v1/track/*", bodyLimit({ maxSize: MAX_BODY_BYTES }))
+      .post("/v1/track/click", async (c) => {
+        const parsed = parseBody(await c.req.text(), ClickRequest);
+        if (!parsed.ok) {
+          return c.json(
+            { error: parsed.error },
+            parsed.error === "too_large" ? 413 : 400,
+          );
+        }
 
-      // While the workspace's tracking is paused for not paying, the click
-      // isn't recorded. The script then remembers the code itself, so the
-      // sale still names the affiliate, and is credited once it pays.
-      const paused = await trackingIsPaused(deps, parsed.data.key);
-      if (paused) return c.json({ clickId: null, expiresAt: null });
-      const result = await recordClick(db, {
-        hashIp,
-        input: {
-          workspaceKey: parsed.data.key,
-          code: parsed.data.code,
-          landingUrl: parsed.data.url ?? null,
-          referrer: parsed.data.referrer || null,
-          current: parsed.data.current ?? null,
-          ip: c.get("clientIp"),
-          userAgent: c.req.header("user-agent")?.slice(0, 512) ?? null,
-          now: new Date(),
-        },
-      });
-      return c.json({
-        clickId: result?.clickId ?? null,
-        expiresAt: result?.expiresAt.toISOString() ?? null,
-      });
-    })
-    .post("/v1/track/seen", async (c) => {
-      const parsed = parseBody(await c.req.text(), SeenRequest);
-      if (!parsed.ok) {
-        return c.json(
-          { error: parsed.error },
-          parsed.error === "too_large" ? 413 : 400,
-        );
-      }
-
-      // The browser sets Origin to the page the script runs on.
-      const host = originHost(c.req.header("origin"));
-      if (host) {
-        await recordSighting(db, {
-          workspaceKey: parsed.data.key,
-          host,
-          now: new Date(),
+        // While the workspace's tracking is paused for not paying, the click
+        // isn't recorded. The script then remembers the code itself, so the
+        // sale still names the affiliate, and is credited once it pays.
+        const paused = await trackingIsPaused(deps, parsed.data.key);
+        if (paused) return c.json({ clickId: null, expiresAt: null });
+        const result = await recordClick(db, {
+          hashIp,
+          input: {
+            workspaceKey: parsed.data.key,
+            code: parsed.data.code,
+            landingUrl: parsed.data.url ?? null,
+            referrer: parsed.data.referrer || null,
+            current: parsed.data.current ?? null,
+            ip: c.get("clientIp"),
+            userAgent: c.req.header("user-agent")?.slice(0, 512) ?? null,
+            now: new Date(),
+          },
         });
-      }
-      return c.body(null, 204);
-    });
+        return c.json({
+          clickId: result?.clickId ?? null,
+          expiresAt: result?.expiresAt.toISOString() ?? null,
+        });
+      })
+      .post("/v1/track/seen", async (c) => {
+        const parsed = parseBody(await c.req.text(), SeenRequest);
+        if (!parsed.ok) {
+          return c.json(
+            { error: parsed.error },
+            parsed.error === "too_large" ? 413 : 400,
+          );
+        }
+
+        // The browser sets Origin to the page the script runs on.
+        const host = originHost(c.req.header("origin"));
+        if (host) {
+          await recordSighting(db, {
+            workspaceKey: parsed.data.key,
+            host,
+            now: new Date(),
+          });
+        }
+        return c.body(null, 204);
+      })
+      // The company's sign-up page reports the new account's email (see
+      // DayOnePartner.signup). The answer is the same either way, so it can't
+      // be used to find out who signed up.
+      .post("/v1/track/signup", async (c) => {
+        const parsed = parseBody(await c.req.text(), SignupRequest);
+        if (!parsed.ok) {
+          return c.json(
+            { error: parsed.error },
+            parsed.error === "too_large" ? 413 : 400,
+          );
+        }
+        if (!(await trackingIsPaused(deps, parsed.data.key))) {
+          await recordSignup(db, {
+            workspaceKey: parsed.data.key,
+            referral: parsed.data.referral,
+            email: parsed.data.email,
+            userAgent: c.req.header("user-agent")?.slice(0, 512) ?? null,
+            now: new Date(),
+          });
+        }
+        return c.body(null, 204);
+      })
+  );
 }

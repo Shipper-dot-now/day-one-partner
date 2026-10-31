@@ -24,9 +24,15 @@ const CheckoutCompleted = eventOf({
   customer: id,
   payment_intent: id,
   metadata: Metadata,
+  customer_details: z.object({ email: z.string().nullish() }).nullish(),
+  customer_email: z.string().nullish(),
 });
 
-const CustomerChanged = eventOf({ id: z.string(), metadata: Metadata });
+const CustomerChanged = eventOf({
+  id: z.string(),
+  metadata: Metadata,
+  email: z.string().nullish(),
+});
 
 const SubscriptionCreated = eventOf({
   customer: z.string(),
@@ -64,11 +70,15 @@ export async function attributeCheckout(context: EventContext): Promise<void> {
     stripeCustomerId: session.customer ?? null,
     stripePaymentIntentId: session.payment_intent ?? null,
     promotion: promotionOf(context),
+    email: session.customer_details?.email ?? session.customer_email ?? null,
     source: "checkout",
   });
 }
 
-/** A customer the company created with metadata.dop_referral set. */
+/**
+ * A customer the company created with metadata.dop_referral set, or whose
+ * email someone signed up with after clicking an affiliate's link.
+ */
 export async function attributeCustomer(context: EventContext): Promise<void> {
   const { event, workspaceId } = context;
   if (!workspaceId) return;
@@ -78,6 +88,7 @@ export async function attributeCustomer(context: EventContext): Promise<void> {
     referral: customer.metadata?.dop_referral ?? null,
     stripeCustomerId: customer.id,
     stripePaymentIntentId: null,
+    email: customer.email ?? null,
     source: "customer_metadata",
   });
 }
@@ -124,12 +135,17 @@ function promotionOf(context: EventContext) {
   };
 }
 
-/** Invoices can be the first event carrying a customer's promotion code. */
+/**
+ * Invoices can be the first event carrying a customer's promotion code, or
+ * their email (a Chargebee-style invoice, say).
+ */
 export async function attributeInvoice(context: EventContext): Promise<void> {
   if (!context.workspaceId) return;
-  const invoice = eventOf({ customer: id, payment_intent: id }).parse(
-    context.event.payload,
-  ).data.object;
+  const invoice = eventOf({
+    customer: id,
+    payment_intent: id,
+    customer_email: z.string().nullish(),
+  }).parse(context.event.payload).data.object;
   await credit(context, {
     workspaceId: context.workspaceId,
     referral: null,
@@ -137,5 +153,6 @@ export async function attributeInvoice(context: EventContext): Promise<void> {
     stripePaymentIntentId: invoice.payment_intent,
     source: "checkout",
     promotion: promotionOf(context),
+    email: invoice.customer_email ?? null,
   });
 }

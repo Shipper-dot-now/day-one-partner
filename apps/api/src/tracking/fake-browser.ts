@@ -11,6 +11,7 @@ type Tracker = {
   referral: () => string | null;
   decorate: () => void;
   ready: (callback: (referral: string | null) => void) => void;
+  signup: (email: unknown) => Promise<boolean>;
   workspaceKey: string | null;
 };
 

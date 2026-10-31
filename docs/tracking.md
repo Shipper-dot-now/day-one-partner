@@ -63,7 +63,32 @@ or checkouts through another affiliate don't move them.
 The script also emits a `dayonepartner:ready` event on `window` with
 `event.detail.referral`.
 
-## 3. Check your setup
+## 3. Record sign-ups (recommended)
+
+If people create an account before they pay, call this in the browser right
+after an account is created, with its email:
+
+```js
+window.DayOnePartner.signup(user.email);
+```
+
+A later payment whose Stripe email matches is then credited to the affiliate,
+even when the person pays from another device or browser and the checkout
+carries no referral. This is the standard "lead" tracking of Rewardful,
+FirstPromoter and Dub.
+
+- **What's stored:** a hash of the email, salted per workspace
+  (`signupEmailHash`), against the click. Never the address.
+- **What counts:** only a click the browser really made, through an approved
+  affiliate, within the program's cookie window. One sign-up per click, and
+  the first one for an address wins, so an affiliate can't claim addresses.
+- **When it credits:** a checkout, customer or invoice with no referral link
+  and no affiliate discount code, whose email matches, within the program's
+  cookie window of the sign-up. A referral on the checkout always wins.
+- **Endpoint:** `POST /v1/track/signup` with `{ key, email, referral }`. It
+  answers 204 either way, so it can't reveal who signed up.
+
+## 4. Check your setup
 
 The dashboard's overview has a **Check my setup** card. It confirms that:
 

@@ -28,6 +28,9 @@ await stripe.checkout.sessions.create({
   ...(referral && { metadata: { dop_referral: referral } }),
 });`;
 
+const signupCall = `// Right after someone creates an account:
+window.DayOnePartner.signup(user.email);`;
+
 function Step({
   number,
   title,
@@ -81,6 +84,15 @@ function ScriptSteps({ snippet }: { snippet: string }) {
           Checkout Session:
         </CardDescription>
         <CodeBlock code={customCheckout} />
+      </Step>
+      <Step number={3} title="Record sign-ups (recommended)">
+        <CardDescription>
+          If people create an account before they pay, call this when they sign
+          up. A later payment under that email is credited to the affiliate,
+          even from another device or browser. Only a hash of the email is
+          stored.
+        </CardDescription>
+        <CodeBlock code={signupCall} />
       </Step>
     </div>
   );
