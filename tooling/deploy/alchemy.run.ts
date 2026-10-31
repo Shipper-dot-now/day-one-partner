@@ -126,9 +126,8 @@ export default Alchemy.Stack(
       ...bundle("web"),
       assets: { directory: repoPath("apps/web/.open-next/assets") },
       // Production, and staging when it has APP_DOMAIN, serve their own
-      // domain only; other stages serve workers.dev (previews behind the
-      // Access gate, access.run.ts). Every stage but production asks
-      // search engines not to index it.
+      // domain only; other stages serve workers.dev. Every stage but
+      // production asks search engines not to index it.
       ...(domain ? { domain, workersDev: false } : { workersDev: true }),
       env: {
         API: api,

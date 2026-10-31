@@ -3,7 +3,7 @@ name: Preview
 # One isolated copy of the app per pull request, removed when it closes:
 #   Neon branch  preview/pr-<n>  a copy-on-write fork of the staging database
 #   Alchemy stage pr-<n>         its own Workers, queue, KV and Hyperdrive,
-#                                at dop-web-pr-<n>.<subdomain>, behind Access
+#                                at dop-web-pr-<n>.<subdomain>
 # Every push migrates the branch first, so a broken migration fails here,
 # before anything deploys. How it all fits: docs/deploying.md.
 #
@@ -107,12 +107,16 @@ jobs:
       - name: Deploy
         run: pnpm deploy:preview "$STAGE"
 
-      - name: Check it's behind the Access login
+      # The body, not just the status, and a couple of minutes for a new
+      # workers.dev hostname to appear.
+      - name: Check it answers
         id: url
         run: |
-          subdomain=$(grep '^WORKERS_SUBDOMAIN=' tooling/deploy/.env.preview | cut -d= -f2-)
+          set -euo pipefail
+          subdomain=$(grep '^WORKERS_SUBDOMAIN=' tooling/deploy/.env.preview | cut -d= -f2- | tr -d '"')
           url="https://dop-web-$STAGE.$subdomain"
-          node tooling/deploy/src/check-access.ts "$url"
+          curl -sSf -m 15 --retry 24 --retry-delay 5 --retry-all-errors \
+            "$url/health/ready" | grep -q '"status":"ok"'
           echo "url=$url" >> "$GITHUB_OUTPUT"
 
       - name: Comment the preview URL
@@ -125,7 +129,7 @@ jobs:
             --edit-last --create-if-none --body "$(cat <<EOF
           **Preview ready** for \`${SHA:0:7}\`: $URL
 
-          Its own Workers on Neon branch \`preview/$STAGE\` (a copy of staging), behind the team's Access login. Rebuilt on every push; removed when this PR closes.
+          Its own Workers on Neon branch \`preview/$STAGE\` (a copy of staging), in Stripe test mode. Rebuilt on every push; removed when this PR closes.
           EOF
           )"
 
