@@ -68,8 +68,8 @@ async function writePreviewEnv(): Promise<string> {
     before.WORKERS_SUBDOMAIN ?? "dayonepartner.workers.dev",
   );
   const emails = await askWithDefault(
-    "Who can open previews and change billing terms (comma-separated emails)",
-    before.ACCESS_ALLOWED_EMAILS ?? "",
+    "Who can change billing terms (comma-separated emails)",
+    before.STAFF_EMAILS ?? "",
   );
   if (!emails) throw new Error("At least one email is needed");
   const values: Record<string, string> = {
@@ -81,7 +81,6 @@ async function writePreviewEnv(): Promise<string> {
     STRIPE_WEBHOOK_SECRET: NO_WEBHOOK,
     BILLING_WEBHOOK_SECRET: NO_WEBHOOK,
     STAFF_EMAILS: emails,
-    ACCESS_ALLOWED_EMAILS: emails,
   };
   const body = [
     "# PR previews' settings, written by pnpm deploy:preview-setup; GitHub's",
@@ -112,7 +111,6 @@ async function main(): Promise<void> {
   gh(["secret", "set", "NEON_API_KEY"], neonKey);
   gh(["secret", "set", "ENV_PREVIEW"], env);
   say("✓ Saved to GitHub: NEON_PROJECT_ID, NEON_API_KEY, ENV_PREVIEW");
-  say("\nLast step, once: pnpm deploy:access (the login in front of previews)");
 }
 
 try {

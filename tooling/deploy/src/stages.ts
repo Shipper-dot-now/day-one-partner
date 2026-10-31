@@ -18,16 +18,6 @@ export const isProduction = (stage: string) => stage === PRODUCTION;
 export const nameFor = (base: string, stage: string) =>
   isProduction(stage) ? base : `${base}-${stage}`;
 
-/**
- * Every PR preview's dashboard hostname, and nothing else: the one
- * Cloudflare Access gate (access.run.ts) covers them all. Staging
- * (`dop-web-staging`) is public, in Stripe test mode only, so the whole
- * flow can be tested from outside: webhooks, tracking, affiliates, agents.
- * Production's dashboard serves only its custom domain, so it never matches.
- */
-export const previewHostnames = (subdomain: string) =>
-  `dop-web-pr-*.${subdomain}`;
-
 /** The account's workers.dev subdomain, e.g. `dayonepartner.workers.dev`. */
 export const workersSubdomain = Effect.gen(function* () {
   const subdomain = (yield* Config.String("WORKERS_SUBDOMAIN")).trim();
