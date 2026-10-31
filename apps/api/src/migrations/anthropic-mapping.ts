@@ -22,7 +22,6 @@ export async function anthropicMapping(
     "https://api.anthropic.com/v1/messages",
     {
       method: "POST",
-      redirect: "error",
       signal: AbortSignal.timeout(30_000),
       headers: {
         "content-type": "application/json",

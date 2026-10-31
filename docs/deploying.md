@@ -8,7 +8,7 @@ database.
 | When | Stage | Database | Address |
 | --- | --- | --- | --- |
 | CI passes on `main` | `production` | Neon production | The app's own domain |
-| CI passes on the `staging` branch | `staging` | Neon `staging` branch | `dop-web-staging.<subdomain>`, public, Stripe test mode |
+| CI passes on the `staging` branch | `staging` | Neon `staging` branch | Its `APP_DOMAIN` (staging.example.com) or `dop-web-staging.<subdomain>`; public, Stripe test mode |
 | A PR is opened or pushed | `pr-<n>` | Neon branch `preview/pr-<n>`, a copy of staging | `dop-web-pr-<n>.<subdomain>`, behind Access |
 | The PR closes | `pr-<n>` destroyed | Branch deleted | — |
 
@@ -118,8 +118,13 @@ workers.dev subdomain and who may open previews. Then run
    the Neon `staging` branch's direct connection string; the rest can match
    `.env.preview` (previews copy staging's database, so they need the same
    `TOKEN_ENCRYPTION_KEY` to read its encrypted keys).
+   Set `APP_DOMAIN` (e.g. `staging.example.com`) to serve staging
+   on its own domain; the stack adds the DNS record. Its cookies are
+   host-only, so a staging session never reaches production.
 2. `pnpm stripe:setup:staging`: the test-mode price, portal and both
-   webhooks pointing at staging, written back to `.env.staging`.
+   webhooks pointing at staging, written back to `.env.staging`. Run it
+   again after changing `APP_DOMAIN`, and add the domain to Google
+   sign-in's OAuth client (`docs/google-sign-in.md`).
 3. Save `.env.staging`'s contents as `DEPLOY_ENV` in a GitHub environment
    named `staging`, then push the `staging` branch.
 

@@ -37,7 +37,9 @@ export function createEnchargeTransport(
             "Content-Type": "application/json",
           },
           signal: AbortSignal.timeout(timeoutMs),
-          redirect: "error",
+          // Cloudflare's fetch refuses "error". A redirect comes back as a
+          // 3xx response instead, which isn't ok, so it still fails below.
+          redirect: "manual",
           body: JSON.stringify({
             to: email.to,
             from,

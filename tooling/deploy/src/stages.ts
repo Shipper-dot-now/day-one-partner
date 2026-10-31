@@ -41,15 +41,31 @@ export const workersSubdomain = Effect.gen(function* () {
   return subdomain;
 });
 
+export const STAGING = "staging";
+
+/**
+ * The domain a stage's dashboard serves instead of workers.dev, from its
+ * `APP_DOMAIN`: required for production, optional for staging (e.g.
+ * staging.example.com), never for previews.
+ */
+export const customDomain = (stage: string) =>
+  Effect.gen(function* () {
+    if (isProduction(stage)) return yield* Config.String("APP_DOMAIN");
+    if (stage !== STAGING) return undefined;
+    const domain = yield* Config.String("APP_DOMAIN").pipe(
+      Config.withDefault(""),
+    );
+    return domain.trim() || undefined;
+  });
+
 /**
  * The dashboard's address in a stage, which is also the public address of
  * the whole app: the API's paths are served on it too.
  */
 export const dashboardUrl = (stage: string) =>
   Effect.gen(function* () {
-    if (isProduction(stage)) {
-      return `https://${yield* Config.String("APP_DOMAIN")}`;
-    }
+    const domain = yield* customDomain(stage);
+    if (domain) return `https://${domain}`;
     return `https://${nameFor("dop-web", stage)}.${yield* workersSubdomain}`;
   });
 

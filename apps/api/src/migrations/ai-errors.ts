@@ -29,7 +29,9 @@ export async function aiRequest(
   try {
     response = await request(url, {
       ...init,
-      redirect: "error",
+      // Cloudflare's fetch refuses "error". A redirect comes back as a 3xx
+      // response instead, which isn't ok, so it fails below.
+      redirect: "manual",
       signal: AbortSignal.timeout(30_000),
     });
   } catch (error) {
