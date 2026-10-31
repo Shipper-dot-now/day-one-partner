@@ -46,12 +46,19 @@ export const stripeEventHandlers: Readonly<Record<string, EventHandler>> = {
   "charge.dispute.funds_withdrawn": onTakeBack,
   "charge.dispute.funds_reinstated": onTakeBack,
   "charge.dispute.closed": onTakeBack,
+  // Every payment, however it was billed, counts towards the workspace's
+  // revenue (billing/total-revenue.ts). Nothing to do here: being handled
+  // is what gets them recovered and the workspace's usage counted again.
+  "charge.succeeded": countsTowardUsage,
+  "charge.captured": countsTowardUsage,
   // An account uninstalled our app. Stripe sends both: the app-install event
   // (named apps.install.deleted from API version 2026-09-30) and the
   // long-standing account.application.deauthorized.
   "apps.install.deleted": revokeInstall,
   "account.application.deauthorized": revokeInstall,
 };
+
+async function countsTowardUsage(): Promise<void> {}
 
 async function revokeInstall({ db, event, now }: EventContext): Promise<void> {
   if (!event.providerAccountId) return;

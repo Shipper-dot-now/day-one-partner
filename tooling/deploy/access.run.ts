@@ -4,8 +4,8 @@ import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import { previewHostnames, workersSubdomain } from "./src/stages.ts";
 
-// The Cloudflare Access login in front of every non-production dashboard
-// (staging and PR previews), which hold copies of real data. Its own stack,
+// The Cloudflare Access login in front of every PR preview's dashboard
+// (staging is public: see stages.ts). Its own stack,
 // deployed once (`pnpm deploy:access`), so it exists before any preview
 // does and destroying a preview can never remove it. CI checks after every
 // preview deploy that the gate answers.

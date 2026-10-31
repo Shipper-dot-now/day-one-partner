@@ -32,6 +32,8 @@ export const APP_EVENTS = [
   "charge.dispute.funds_withdrawn",
   "charge.dispute.funds_reinstated",
   "charge.dispute.closed",
+  "charge.succeeded",
+  "charge.captured",
   "apps.install.deleted",
   "account.application.deauthorized",
 ];

@@ -118,7 +118,8 @@ export default Alchemy.Stack(
       ...bundle("web"),
       assets: { directory: repoPath("apps/web/.open-next/assets") },
       // Production serves its own domain only; other stages serve
-      // workers.dev, behind the Access gate (access.run.ts).
+      // workers.dev (previews behind the Access gate, access.run.ts) and
+      // ask search engines not to index them.
       ...(production
         ? { domain: new URL(webUrl).hostname, workersDev: false }
         : { workersDev: true }),
@@ -126,6 +127,7 @@ export default Alchemy.Stack(
         API: api,
         WORKER_SELF_REFERENCE: Cloudflare.Workers.Self,
         NODE_ENV: "production",
+        ...(production ? {} : { NOINDEX: "1" }),
       },
     }).pipe(keep);
 

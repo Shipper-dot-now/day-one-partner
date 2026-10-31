@@ -25,17 +25,28 @@ const isApiPath = (pathname) =>
   pathname === "/health" ||
   API_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 
+/**
+ * Staging and previews (env NOINDEX): asks search engines to leave every
+ * page out. Files in the assets never reach this Worker.
+ * @param {Response} response
+ */
+function noindex(response) {
+  const copy = new Response(response.body, response);
+  copy.headers.set("X-Robots-Tag", "noindex, nofollow");
+  return copy;
+}
+
 export default {
   /**
    * @param {Request} request
-   * @param {{ API: { fetch(request: Request): Promise<Response> } }} env
+   * @param {{ API: { fetch(request: Request): Promise<Response> }, NOINDEX?: string }} env
    * @param {unknown} context
    */
-  fetch(request, env, context) {
+  async fetch(request, env, context) {
     const { pathname } = new URL(request.url);
-    if (isApiPath(pathname)) {
-      return env.API.fetch(request);
-    }
-    return openNext.fetch(request, env, context);
+    const response = isApiPath(pathname)
+      ? await env.API.fetch(request)
+      : await openNext.fetch(request, env, context);
+    return env.NOINDEX ? noindex(response) : response;
   },
 };

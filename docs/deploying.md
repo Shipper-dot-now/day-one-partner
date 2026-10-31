@@ -8,12 +8,20 @@ database.
 | When | Stage | Database | Address |
 | --- | --- | --- | --- |
 | CI passes on `main` | `production` | Neon production | The app's own domain |
-| CI passes on the `staging` branch | `staging` | Neon `staging` branch | `dop-web-staging.<subdomain>`, behind Access |
+| CI passes on the `staging` branch | `staging` | Neon `staging` branch | `dop-web-staging.<subdomain>`, public, Stripe test mode |
 | A PR is opened or pushed | `pr-<n>` | Neon branch `preview/pr-<n>`, a copy of staging | `dop-web-pr-<n>.<subdomain>`, behind Access |
 | The PR closes | `pr-<n>` destroyed | Branch deleted | — |
 
 The `staging` branch is a sandbox: push anything to it to update staging. It
 doesn't feed `main`.
+
+Staging is public so the whole product can be tested end to end from
+outside: Stripe's webhooks, the tracking script on a test site, affiliates
+signing up, the refer-a-friend embed and AI agents connecting all need to
+reach it, and an Access login would stop them. It's safe to leave open
+because its Stripe key is a test-mode one (a real company's live key can't
+connect to it) and its database started empty. Its pages ask search
+engines not to index them.
 
 ## What a stage is
 
@@ -54,8 +62,8 @@ cache without running a Worker.
 destroyed from here, and its resources are kept even if its state is lost.
 
 CI does all of this (`.github/workflows/deploy.yml`, `preview.yml`), and
-checks afterwards that production answers `/health/ready` and that staging
-and previews answer only with the Access login.
+checks afterwards that production and staging answer `/health/ready` and
+that previews answer only with the Access login.
 
 ## Settings
 
@@ -80,7 +88,7 @@ connection. Previews get their branch's from CI.
    the account, then `pnpm exec alchemy provider cloudflare bootstrap` once:
    it creates the state store every machine and CI share.
 4. `pnpm deploy:access` once, with `.env.preview` filled in: the Access
-   login for staging and every preview, kept in its own stack so destroying
+   login for every preview, kept in its own stack so destroying
    a preview can never remove it. Re-run it to change who's allowed in.
 5. A scoped API token for CI: `pnpm deploy:ci-token` creates one and saves
    it and the account id to GitHub (`CLOUDFLARE_API_TOKEN`,
@@ -103,6 +111,17 @@ copy production's data, and saves `NEON_PROJECT_ID`, `NEON_API_KEY` and
 `ENV_PREVIEW` to GitHub. It asks for the Neon project and key, the
 workers.dev subdomain and who may open previews. Then run
 `pnpm deploy:access` once.
+
+### Staging
+
+1. Copy `.env.staging.example` to `.env.staging`. `DATABASE_URL_DIRECT` is
+   the Neon `staging` branch's direct connection string; the rest can match
+   `.env.preview` (previews copy staging's database, so they need the same
+   `TOKEN_ENCRYPTION_KEY` to read its encrypted keys).
+2. `pnpm stripe:setup:staging`: the test-mode price, portal and both
+   webhooks pointing at staging, written back to `.env.staging`.
+3. Save `.env.staging`'s contents as `DEPLOY_ENV` in a GitHub environment
+   named `staging`, then push the `staging` branch.
 
 ### GitHub
 
@@ -137,7 +156,7 @@ Once production is up on its domain:
 
 - Fork PRs never deploy: their code must not run with deploy secrets.
 - A preview's teardown runs the default branch's code, not the PR's.
-- Every non-production dashboard sits behind the Access login. Production's
+- Every preview's dashboard sits behind the Access login. Production's
   serves only its own domain, which the login's wildcard can't match.
 - `preview-reaper.yml` removes previews whose PR closed but whose teardown
   didn't finish, so they can't pile up against Neon's branch limit.

@@ -1,13 +1,14 @@
-// Checks that a staging or preview dashboard answers only with the
-// Cloudflare Access login: its data is a copy of real data, so a public
-// answer fails the deploy. Usage: node src/check-access.ts <url>
+// Checks that a preview's dashboard answers only with the Cloudflare
+// Access login: its data is a copy of staging's, so a public answer fails
+// the deploy. Usage: node src/check-access.ts <url>
 //
 // A workers.dev hostname whose Worker hasn't propagated yet is answered by
 // Cloudflare's edge with a 404 and no redirect, before Access runs. That
 // isn't public (there's no app there yet), so it's retried.
 
 const url = process.argv[2] ?? "";
-const ATTEMPTS = 10;
+// A new workers.dev hostname can take a couple of minutes to appear.
+const ATTEMPTS = 25;
 
 function fail(message: string): never {
   process.stderr.write(`${message}\n`);
