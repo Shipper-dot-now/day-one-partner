@@ -65,7 +65,7 @@ describe("affiliate revenue", () => {
 });
 
 describe("total revenue", () => {
-  it("counts every payment once, before tax, less refunds and lost disputes", async () => {
+  it("counts paid invoices and Checkout once, tax included, less refunds and lost disputes", async () => {
     const seeded = await seedProgram(db);
     const ws = seeded.workspaceId;
     const paid = {
@@ -132,8 +132,9 @@ describe("total revenue", () => {
         status: "needs_response",
       },
     });
+    // 12,000 invoice + 5,000 checkout − 2,000 refund − 1,000 dispute.
     expect(await usage(ws, "total_revenue")).toEqual({
-      usd: 12_000n,
+      usd: 14_000n,
       other: {},
     });
 
@@ -144,7 +145,69 @@ describe("total revenue", () => {
       created: october(8),
       object: refund("failed"),
     });
-    expect((await usage(ws, "total_revenue")).usd).toBe(14_000n);
+    expect((await usage(ws, "total_revenue")).usd).toBe(16_000n);
+  });
+
+  it("counts charges, so payments billed outside Stripe invoices count too", async () => {
+    const seeded = await seedProgram(db);
+    const ws = seeded.workspaceId;
+    const charge = (input: {
+      id: string;
+      amount: number;
+      captured?: boolean;
+      status?: string;
+      day?: number;
+    }) => ({
+      id: input.id,
+      payment_intent: `pi_${input.id}`,
+      currency: "usd",
+      amount_captured: input.captured === false ? 0 : input.amount,
+      captured: input.captured ?? true,
+      status: input.status ?? "succeeded",
+      created: Math.floor(october(input.day ?? 5).getTime() / 1000),
+    });
+    const event = (type: string, object: Record<string, unknown>) =>
+      accountEvent(db, { workspaceId: ws, type, created: october(5), object });
+    // A Chargebee renewal: a charge with no Stripe invoice, sent twice.
+    await event("charge.succeeded", charge({ id: "ch_cb", amount: 20_000 }));
+    await event("charge.succeeded", charge({ id: "ch_cb", amount: 20_000 }));
+    // Authorized first, captured later: counted once, when captured.
+    await event(
+      "charge.succeeded",
+      charge({ id: "ch_auth", amount: 3_000, captured: false }),
+    );
+    await event("charge.captured", charge({ id: "ch_auth", amount: 3_000 }));
+    // A failed charge, and one from next month.
+    await event(
+      "charge.succeeded",
+      charge({ id: "ch_fail", amount: 9_000, status: "failed" }),
+    );
+    await event(
+      "charge.succeeded",
+      charge({ id: "ch_nov", amount: 7_000, day: 40 }),
+    );
+    // The invoice behind a charge isn't counted again.
+    await event("invoice.paid", {
+      id: "in_2",
+      status: "paid",
+      currency: "usd",
+      customer: "cus_any",
+      amount_paid: 20_000,
+      total: 20_000,
+      status_transitions: { paid_at: Math.floor(october(5).getTime() / 1000) },
+      created: Math.floor(october(5).getTime() / 1000),
+    });
+    await event("refund.created", {
+      id: "re_cb",
+      payment_intent: "pi_ch_cb",
+      amount: 5_000,
+      currency: "usd",
+      status: "succeeded",
+    });
+    expect(await usage(ws, "total_revenue")).toEqual({
+      usd: 18_000n,
+      other: {},
+    });
   });
 });
 

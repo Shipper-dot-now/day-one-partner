@@ -126,7 +126,8 @@ In the app's account: **Developers → Webhooks → Add destination**.
   `customer.created`, `customer.updated`, `customer.subscription.created`,
   `invoice.paid`, `invoice_payment.paid`, `refund.created`,
   `refund.updated`, `refund.failed`, `charge.dispute.funds_withdrawn`,
-  `charge.dispute.funds_reinstated`, `charge.dispute.closed`. Don't add
+  `charge.dispute.funds_reinstated`, `charge.dispute.closed`,
+  `charge.succeeded`, `charge.captured`. Don't add
   `invoice.created`: Stripe holds a merchant's invoices until every
   connected endpoint answers it.
 

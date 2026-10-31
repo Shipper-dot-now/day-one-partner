@@ -8,23 +8,30 @@ so self-hosted installs charge nothing.
 
 ## Usage
 
-Usage is measured per calendar month (UTC), in US dollars. Referred
-revenue (the default) is added up from what's recorded each time the Billing
-page loads, so a sale shows as soon as it's saved; the page has a Refresh
-button. All revenue reads weeks of raw Stripe events, too heavy for every
-page view, so the worker keeps a saved count (`billing_usage`): any Stripe
+Usage is measured per calendar month (UTC), in US dollars. Gross revenue
+(the default) reads weeks of raw Stripe events, too heavy for every page
+view, so the worker keeps a saved count (`billing_usage`): any Stripe
 payment, refund or dispute, or a commission review, queues a `usage-recount`
 job in the same transaction (a burst shares one), and every workspace is
-counted once a day as a safety net. Either way, a month's bill is worked out
-fresh when it's charged. It's one of two things, chosen by
+counted once a day as a safety net. Referred revenue is added up from
+what's recorded each time the Billing page loads, so a sale shows as soon
+as it's saved; the page has a Refresh button. Either way, a month's bill is
+worked out fresh when it's charged. It's one of two things, chosen by
 `BILLING_USAGE_BASIS`:
 
-- `affiliate_revenue` (default): what referred customers paid, before tax.
-  Each sale is reduced in the same proportion refunds and disputes reduced
-  its commission, and rejected commissions don't count.
-- `total_revenue`: everything the workspace's customers paid, before tax,
-  from the Stripe events we store for its connected account, minus refunds
-  and lost disputes.
+- `total_revenue` (default): gross revenue, everything the workspace's
+  customers paid, tax included, from the Stripe events we store for its
+  connected account, minus refunds and lost disputes. Payments are counted
+  from charges (`charge.succeeded`, `charge.captured`), so a company that
+  bills through a tool such as Chargebee, Recurly or its own code, which
+  charge through Stripe without Stripe invoices, is counted too. A company
+  whose payments don't go through Stripe at all (Paddle, Lemon Squeezy)
+  isn't. Before charges were stored, only paid invoices and Checkout
+  payments were: a stretch of events with no charges counts those instead,
+  never both, so a month straddling the switch can only be undercounted.
+- `affiliate_revenue`: what referred customers paid, before tax. Each sale
+  is reduced in the same proportion refunds and disputes reduced its
+  commission, and rejected commissions don't count.
 
 Both round down, so usage is never overstated. Revenue in other currencies
 is shown on the Billing page but not counted (no exchange rates are
@@ -200,7 +207,7 @@ Set on **both** the API and the worker:
 | `BILLING_FREE_UP_TO_USD` | Free monthly usage in dollars, e.g. `10000` (the default) |
 | `BILLING_RATE_PERCENT` | Percentage plans: e.g. `1.5` |
 | `BILLING_MONTHLY_FEE_USD` | Monthly-fee plans: the fee in dollars for each month over, e.g. `49` |
-| `BILLING_USAGE_BASIS` | `affiliate_revenue` (default) or `total_revenue` |
+| `BILLING_USAGE_BASIS` | `total_revenue` (default) or `affiliate_revenue` |
 
 And on the API only: `BILLING_WEBHOOK_SECRET`, the endpoint's signing
 secret (billing stays off without it), and `STAFF_EMAILS`, the

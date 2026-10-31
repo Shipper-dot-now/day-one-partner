@@ -54,9 +54,11 @@ export {
   StripeOAuthError,
 } from "./oauth.ts";
 export {
+  type CapturedCharge,
   type MoneyTakenBack,
   type OneOffPayment,
   type PaidInvoice,
+  readCapturedCharge,
   readInvoicePayment,
   readMoneyTakenBack,
   readOneOffCheckout,

@@ -117,6 +117,42 @@ export function readOneOffCheckout(object: unknown): OneOffPayment | null {
   };
 }
 
+export type CapturedCharge = {
+  chargeId: string;
+  paymentIntentId: string | null;
+  currency: string;
+  /** What was taken from the customer, tax included. */
+  amount: bigint;
+  paidAt: Date;
+};
+
+const Charge = z.object({
+  id: z.string(),
+  payment_intent: ref,
+  currency: z.string(),
+  amount_captured: amount,
+  captured: z.boolean(),
+  status: z.string(),
+  created: amount,
+});
+
+/**
+ * A charge that took money, however it was made: Stripe's invoices and
+ * Checkout, or a billing tool such as Chargebee charging through Stripe.
+ * Null for a charge that's only authorized or failed.
+ */
+export function readCapturedCharge(object: unknown): CapturedCharge | null {
+  const charge = Charge.parse(object);
+  if (!charge.captured || charge.status !== "succeeded") return null;
+  return {
+    chargeId: charge.id,
+    paymentIntentId: charge.payment_intent,
+    currency: charge.currency.toUpperCase(),
+    amount: BigInt(charge.amount_captured),
+    paidAt: toDate(charge.created),
+  };
+}
+
 export type MoneyTakenBack = {
   /** The refund or dispute id. */
   id: string;

@@ -52,7 +52,7 @@ async function setUp(): Promise<void> {
     BILLING_MODEL: "monthly_fee",
     BILLING_MONTHLY_FEE_USD: "49",
     BILLING_FREE_UP_TO_USD: "10000",
-    BILLING_USAGE_BASIS: "affiliate_revenue",
+    BILLING_USAGE_BASIS: "total_revenue",
   };
   writeFileSync(ENV_FILE, setEnvValues(readFileSync(ENV_FILE, "utf8"), values));
   say(`✓ .env.local: ${Object.keys(values).join(", ")}`);

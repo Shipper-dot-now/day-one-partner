@@ -46,7 +46,7 @@ export const billingEnv = {
       .optional(),
   ),
   /** What usage is measured on. */
-  BILLING_USAGE_BASIS: z.enum(USAGE_BASES).default("affiliate_revenue"),
+  BILLING_USAGE_BASIS: z.enum(USAGE_BASES).default("total_revenue"),
 };
 
 export type BillingEnv = z.infer<z.ZodObject<typeof billingEnv>>;

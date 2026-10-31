@@ -1,11 +1,7 @@
-import {
-  type BillingMonth,
-  commissionableAmount,
-  money,
-  monthBounds,
-} from "@dop/core";
+import { type BillingMonth, monthBounds } from "@dop/core";
 import { type Executor, providerEvents, type RevenueByCurrency } from "@dop/db";
 import {
+  readCapturedCharge,
   readMoneyTakenBack,
   readOneOffCheckout,
   readPaidInvoice,
@@ -14,6 +10,9 @@ import { and, eq, gte, inArray, lt } from "drizzle-orm";
 import { z } from "zod";
 
 const DAY = 86_400_000;
+/** Every payment, whatever billed it; see totalRevenue. */
+const CHARGES = ["charge.succeeded", "charge.captured"];
+/** Payments from Stripe's own invoices and Checkout, for older months. */
 const PAYMENTS = [
   "invoice.paid",
   "checkout.session.completed",
@@ -40,9 +39,17 @@ type StoredEvent = {
 };
 
 /**
- * Everything the workspace's customers paid in the month, before tax, from
- * the Stripe events we stored (referred or not), minus refunds and money
- * lost to disputes. Each payment counts once however many events name it.
+ * The workspace's gross revenue for the month: everything its customers
+ * paid, tax included, from the Stripe events we stored (referred or not),
+ * minus refunds and money lost to disputes. Each payment counts once
+ * however many events name it.
+ *
+ * Payments are counted from charges, so a company billing through a tool
+ * such as Chargebee, which charges through Stripe without Stripe invoices,
+ * is counted too. Before we stored charges, only paid invoices and
+ * Checkout payments were stored: a window with no charges counts those
+ * instead. Never both, so nothing counts twice; a month that straddles the
+ * switch can only be undercounted.
  */
 export async function totalRevenue(
   db: Executor,
@@ -57,7 +64,7 @@ export async function totalRevenue(
         eq(providerEvents.provider, "stripe"),
         eq(providerEvents.workspaceId, input.workspaceId),
         eq(providerEvents.livemode, input.livemode),
-        inArray(providerEvents.type, [...PAYMENTS, ...TAKEN_BACK]),
+        inArray(providerEvents.type, [...CHARGES, ...PAYMENTS, ...TAKEN_BACK]),
         // Late arrivals (recovered events) still land within a few weeks.
         gte(providerEvents.receivedAt, new Date(start.getTime() - 3 * DAY)),
         lt(providerEvents.receivedAt, new Date(end.getTime() + 40 * DAY)),
@@ -76,9 +83,11 @@ export async function totalRevenue(
     totals.set(currency, (totals.get(currency) ?? 0n) + amount);
   const inMonth = (date: Date) => date >= start && date < end;
 
+  const fromCharges = events.some((event) => CHARGES.includes(event.type));
   const paid = new Map<string, { currency: string; amount: bigint }>();
   for (const event of events) {
-    if (!PAYMENTS.includes(event.type)) continue;
+    const counted = fromCharges ? CHARGES : PAYMENTS;
+    if (!counted.includes(event.type)) continue;
     const payment = paymentOf(event);
     if (payment && inMonth(payment.paidAt)) paid.set(payment.key, payment);
   }
@@ -94,7 +103,18 @@ export async function totalRevenue(
   return totals;
 }
 
+/** What one payment event paid, tax included; null if it paid nothing. */
 function paymentOf(event: StoredEvent) {
+  if (CHARGES.includes(event.type)) {
+    const charge = readCapturedCharge(event.object);
+    if (!charge) return null;
+    return {
+      key: `charge:${charge.chargeId}`,
+      paidAt: charge.paidAt,
+      currency: charge.currency,
+      amount: charge.amount,
+    };
+  }
   if (event.type === "invoice.paid") {
     const invoice = readPaidInvoice(event.object);
     if (!invoice) return null;
@@ -102,11 +122,7 @@ function paymentOf(event: StoredEvent) {
       key: `invoice:${invoice.invoiceId}`,
       paidAt: invoice.paidAt,
       currency: invoice.currency,
-      amount: commissionableAmount({
-        paid: money(invoice.paid, invoice.currency),
-        total: invoice.total,
-        totalExcludingTax: invoice.totalExcludingTax,
-      }).amount,
+      amount: invoice.paid,
     };
   }
   const checkout = readOneOffCheckout(event.object);
@@ -115,11 +131,7 @@ function paymentOf(event: StoredEvent) {
     key: `payment:${checkout.paymentIntentId}`,
     paidAt: checkout.paidAt,
     currency: checkout.currency,
-    amount: commissionableAmount({
-      paid: money(checkout.paid, checkout.currency),
-      total: checkout.total,
-      totalExcludingTax: checkout.totalExcludingTax,
-    }).amount,
+    amount: checkout.paid,
   };
 }
 

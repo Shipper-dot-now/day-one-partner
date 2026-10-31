@@ -81,7 +81,7 @@ async function setUp(expectedAccount: string | undefined): Promise<void> {
     BILLING_MODEL: "monthly_fee",
     BILLING_MONTHLY_FEE_USD: "49",
     BILLING_FREE_UP_TO_USD: "10000",
-    BILLING_USAGE_BASIS: "affiliate_revenue",
+    BILLING_USAGE_BASIS: "total_revenue",
     ...(billing.secret && { BILLING_WEBHOOK_SECRET: billing.secret }),
     ...(installs.secret && { STRIPE_WEBHOOK_SECRET: installs.secret }),
   };
