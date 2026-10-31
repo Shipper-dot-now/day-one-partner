@@ -15,6 +15,7 @@
     "stripe:setup": "node --env-file-if-exists=.env.local tooling/stripe-dev/src/setup.ts",
     "stripe:listen": "node --env-file-if-exists=.env.local tooling/stripe-dev/src/listen.ts",
     "stripe:setup:live": "node --env-file=tooling/deploy/.env.production tooling/stripe-dev/src/setup-live.ts",
+    "stripe:setup:staging": "node --env-file=tooling/deploy/.env.staging tooling/stripe-dev/src/setup-staging.ts",
     "build": "turbo run build",
     "test": "turbo run test",
     "test:e2e": "pnpm --filter @dop/e2e test:e2e",

@@ -3,7 +3,7 @@ name: Deploy
 # Deploys a pushed commit once CI has passed on it, so a red commit never
 # deploys:
 #   main     → production  (the app's own domain)
-#   staging  → staging     (dop-web-staging.<subdomain>, behind Access)
+#   staging  → staging     (dop-web-staging.<subdomain>, public, Stripe test mode)
 # The staging branch is a sandbox: push anything to it to update staging.
 # PR previews are preview.yml. How it all fits: docs/deploying.md.
 #
@@ -84,17 +84,19 @@ jobs:
       - name: Deploy
         run: pnpm "deploy:$STAGE"
 
-      # Production must answer publicly, database included; staging must
-      # answer only with the Access login.
+      # Both must answer publicly, database included. A new workers.dev
+      # hostname can take a couple of minutes to appear.
       - name: Check it answers
         run: |
           set -euo pipefail
           env_file="tooling/deploy/.env.$STAGE"
           if [ "$STAGE" = production ]; then
             domain=$(grep '^APP_DOMAIN=' "$env_file" | cut -d= -f2-)
-            curl -sSf -m 15 --retry 5 --retry-delay 5 --retry-all-errors \
-              "https://$domain/health/ready"
+            url="https://$domain"
           else
             subdomain=$(grep '^WORKERS_SUBDOMAIN=' "$env_file" | cut -d= -f2-)
-            node tooling/deploy/src/check-access.ts "https://dop-web-staging.$subdomain"
+            url="https://dop-web-staging.$subdomain"
           fi
+          # The body, not just the status: a redirect to a login is a 302.
+          curl -sSf -m 15 --retry 24 --retry-delay 5 --retry-all-errors \
+            "$url/health/ready" | grep -q '"status":"ok"'
