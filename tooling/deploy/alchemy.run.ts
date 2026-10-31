@@ -8,7 +8,14 @@ import {
   settings,
   WORKER_SETTINGS,
 } from "./src/settings.ts";
-import { dashboardUrl, isProduction, nameFor, repoPath } from "./src/stages.ts";
+import {
+  customDomain,
+  dashboardUrl,
+  isProduction,
+  nameFor,
+  repoPath,
+  STAGING,
+} from "./src/stages.ts";
 
 // Day One Partner on Cloudflare, one stage at a time: `production`,
 // `staging`, and `pr-<n>` previews. Each stage gets its own Workers, queue,
@@ -52,6 +59,7 @@ export default Alchemy.Stack(
     // Production's resources outlive a `destroy`; every other stage's go.
     const keep = Alchemy.RemovalPolicy.retain(production);
     const webUrl = yield* dashboardUrl(stage);
+    const domain = yield* customDomain(stage);
     const shared = yield* common(webUrl);
 
     const database = yield* Cloudflare.Hyperdrive.Connection("Database", {
@@ -92,7 +100,7 @@ export default Alchemy.Stack(
       // Previews run jobs as they're queued, but no schedules: those fetch
       // from Stripe and send emails on a clock nobody is watching.
       crons:
-        production || stage === "staging"
+        production || stage === STAGING
           ? (wranglerConfig("worker").triggers.crons ?? [])
           : [],
       env: {
@@ -117,12 +125,11 @@ export default Alchemy.Stack(
       name: nameFor("dop-web", stage),
       ...bundle("web"),
       assets: { directory: repoPath("apps/web/.open-next/assets") },
-      // Production serves its own domain only; other stages serve
-      // workers.dev (previews behind the Access gate, access.run.ts) and
-      // ask search engines not to index them.
-      ...(production
-        ? { domain: new URL(webUrl).hostname, workersDev: false }
-        : { workersDev: true }),
+      // Production, and staging when it has APP_DOMAIN, serve their own
+      // domain only; other stages serve workers.dev (previews behind the
+      // Access gate, access.run.ts). Every stage but production asks
+      // search engines not to index it.
+      ...(domain ? { domain, workersDev: false } : { workersDev: true }),
       env: {
         API: api,
         WORKER_SELF_REFERENCE: Cloudflare.Workers.Self,

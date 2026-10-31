@@ -3,8 +3,8 @@ import { setUpDeployed } from "./setup-deployed.ts";
 
 // `pnpm stripe:setup:staging`: sets up the test mode of the Stripe account
 // in tooling/deploy/.env.staging for staging (setup-deployed.ts), webhooks
-// pointing at dop-web-staging.<WORKERS_SUBDOMAIN>, and writes what staging
-// needs back to that file.
+// pointing at its APP_DOMAIN or dop-web-staging.<WORKERS_SUBDOMAIN>, and
+// writes what staging needs back to that file.
 
 const ENV_FILE = new URL("../../deploy/.env.staging", import.meta.url);
 
@@ -19,6 +19,8 @@ function testKey(): string {
 }
 
 function appUrl(): string {
+  const domain = (process.env.APP_DOMAIN ?? "").trim();
+  if (domain) return `https://${domain}`;
   const subdomain = (process.env.WORKERS_SUBDOMAIN ?? "").trim();
   if (!subdomain.endsWith(".workers.dev")) {
     throw new Error(

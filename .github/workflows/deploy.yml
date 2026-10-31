@@ -3,7 +3,7 @@ name: Deploy
 # Deploys a pushed commit once CI has passed on it, so a red commit never
 # deploys:
 #   main     → production  (the app's own domain)
-#   staging  → staging     (dop-web-staging.<subdomain>, public, Stripe test mode)
+#   staging  → staging     (its APP_DOMAIN or dop-web-staging.<subdomain>, public, Stripe test mode)
 # The staging branch is a sandbox: push anything to it to update staging.
 # PR previews are preview.yml. How it all fits: docs/deploying.md.
 #
@@ -90,11 +90,11 @@ jobs:
         run: |
           set -euo pipefail
           env_file="tooling/deploy/.env.$STAGE"
-          if [ "$STAGE" = production ]; then
-            domain=$(grep '^APP_DOMAIN=' "$env_file" | cut -d= -f2-)
+          domain=$(grep '^APP_DOMAIN=' "$env_file" | cut -d= -f2- | tr -d '"' || true)
+          if [ -n "$domain" ]; then
             url="https://$domain"
           else
-            subdomain=$(grep '^WORKERS_SUBDOMAIN=' "$env_file" | cut -d= -f2-)
+            subdomain=$(grep '^WORKERS_SUBDOMAIN=' "$env_file" | cut -d= -f2- | tr -d '"')
             url="https://dop-web-staging.$subdomain"
           fi
           # The body, not just the status: a redirect to a login is a 302.
