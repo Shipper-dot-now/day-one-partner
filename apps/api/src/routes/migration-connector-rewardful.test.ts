@@ -35,12 +35,14 @@ async function importAccount(source: typeof fetch) {
   return ctx;
 }
 
-it("asks whether a campaign credits the first or last click, never assuming", async () => {
+it("shows last click for a campaign until the owner chooses otherwise", async () => {
   const ctx = await connectorContext(t);
   await driveConnector(t, ctx.id, rewardfulSource());
   const [campaign] = (await status(t, ctx)).programs;
-  expect(campaign?.rule?.attribution).toBeNull();
-  expect(campaign?.issues.join(" ")).toContain("first or last click");
+  expect(campaign).toMatchObject({
+    issues: [],
+    rule: expect.objectContaining({ attribution: "last_click" }),
+  });
 
   await confirmAttribution(t, ctx, rewardfulSource());
   const [confirmed] = (await status(t, ctx)).programs;
