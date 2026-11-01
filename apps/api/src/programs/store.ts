@@ -17,6 +17,7 @@ export type ProgramSettings = {
   attribution: Program["attribution"];
   cookieDays: number;
   holdDays: number;
+  customerCouponId: string | null;
   commission: CommissionRule;
 };
 

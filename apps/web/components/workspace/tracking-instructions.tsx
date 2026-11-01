@@ -2,6 +2,7 @@
 
 import { ZapIcon } from "lucide-react";
 import { CodeBlock } from "@/components/code-block";
+import { usePrograms } from "@/components/program/queries";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Card,
@@ -16,7 +17,12 @@ import { DiscountCodeTracking } from "./discount-code-tracking";
 import { TestSale } from "./test-sale";
 import { useTrackingSnippet } from "./tracking-snippet";
 
-const customCheckout = `// In the browser: read who referred this visitor.
+/** The server checkout code, with the referred-customer discount if set. */
+function customCheckout(couponId: string | null) {
+  const discount = couponId
+    ? `\n  // Referred customers get your program's discount.\n  ...(referral && { discounts: [{ coupon: "${couponId}" }] }),`
+    : "";
+  return `// In the browser: read who referred this visitor.
 window.DayOnePartner.ready((referral) => {
   // Send \`referral\` along with your "create checkout" request.
 });
@@ -25,8 +31,9 @@ window.DayOnePartner.ready((referral) => {
 await stripe.checkout.sessions.create({
   // ...your existing options
   ...(referral && { client_reference_id: referral }),
-  ...(referral && { metadata: { dop_referral: referral } }),
+  ...(referral && { metadata: { dop_referral: referral } }),${discount}
 });`;
+}
 
 const signupCall = `// Right after someone creates an account:
 window.DayOnePartner.signup(user.email);`;
@@ -55,7 +62,13 @@ function Step({
   );
 }
 
-function ScriptSteps({ snippet }: { snippet: string }) {
+function ScriptSteps({
+  snippet,
+  couponId,
+}: {
+  snippet: string;
+  couponId: string | null;
+}) {
   return (
     <div className="flex flex-col gap-6">
       <AiSetup snippet={snippet} />
@@ -83,7 +96,7 @@ function ScriptSteps({ snippet }: { snippet: string }) {
           Building your own checkout? Include the referral when you create the
           Checkout Session:
         </CardDescription>
-        <CodeBlock code={customCheckout} />
+        <CodeBlock code={customCheckout(couponId)} />
       </Step>
       <Step number={3} title="Record sign-ups (recommended)">
         <CardDescription>
@@ -105,6 +118,10 @@ function ScriptSteps({ snippet }: { snippet: string }) {
  */
 export function TrackingInstructions({ workspaceId }: { workspaceId: string }) {
   const snippet = useTrackingSnippet(workspaceId);
+  const programs = usePrograms(workspaceId);
+  const couponId =
+    programs.data?.find((program) => program.customerCouponId)
+      ?.customerCouponId ?? null;
   return (
     <div className="flex flex-col gap-6">
       <Tabs defaultValue="links">
@@ -113,7 +130,7 @@ export function TrackingInstructions({ workspaceId }: { workspaceId: string }) {
           <TabsTrigger value="codes">Discount codes</TabsTrigger>
         </TabsList>
         <TabsContent value="links" className="pt-4">
-          <ScriptSteps snippet={snippet} />
+          <ScriptSteps snippet={snippet} couponId={couponId} />
         </TabsContent>
         <TabsContent value="codes" className="pt-4">
           <DiscountCodeTracking workspaceId={workspaceId} />

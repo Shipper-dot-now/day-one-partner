@@ -9,7 +9,9 @@ import {
 import type { JobQueue } from "@dop/queue";
 import { and, asc, eq, gt } from "drizzle-orm";
 import { balanceFingerprint } from "./approval-balances.ts";
-import { withAttributionDefault } from "./default-terms.ts";
+import { withConfirmedAttribution } from "./confirmed-attribution.ts";
+import { flagDubRewardGroups } from "./dub-groups.ts";
+import { flagFirstpromoterRewardOverrides } from "./firstpromoter-overrides.ts";
 import { deriveFirstpromoterProgram } from "./firstpromoter-programs.ts";
 import { canonicalFingerprint, stableRecord } from "./stable-terms.ts";
 import {
@@ -102,7 +104,9 @@ async function hashRows(
       const previousTerms = row.data.termsFingerprint;
       row.data = await deriveToltProgram(tx, item, row.data);
       row.data = await deriveFirstpromoterProgram(tx, item, row.data);
-      row.data = withAttributionDefault(row.data, row.confirmedAttribution);
+      await flagFirstpromoterRewardOverrides(tx, item, row.data);
+      row.data = await flagDubRewardGroups(tx, item, row.data);
+      row.data = withConfirmedAttribution(row.data, row.confirmedAttribution);
       if (row.data.termsFingerprint !== previousTerms) {
         row.destinationId = null;
         row.destinationFingerprint = null;

@@ -2,6 +2,7 @@ import { affiliates, importedCustomers, ledgerEntries } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import {
+  confirmAttribution,
   connectorContext,
   driveConnector,
   rewardfulSource,
@@ -20,6 +21,7 @@ afterAll(() => t.close());
 async function switchAfter(change: Parameters<typeof rewardfulSource>[0]) {
   const ctx = await connectorContext(t);
   await driveConnector(t, ctx.id, rewardfulSource());
+  await confirmAttribution(t, ctx, rewardfulSource());
   const response = await t.app.request(
     `${ctx.base}/connectors/${ctx.id}/switch`,
     asUser(ctx.cookie, "POST", {

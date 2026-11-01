@@ -1,12 +1,16 @@
 import type { MigrationRawRow, SourceRule } from "@dop/db";
 import { z } from "zod";
 
-const condition = z.object({
-  kind: z.literal("condition"),
-  type: z.literal("customer_transaction_count"),
-  operator: z.literal("equals"),
-  value: z.union([z.literal("1"), z.literal(1)]),
-});
+// Strict: a condition or option Tolt adds later could change what a flow
+// pays, so anything unrecognised sends the flow to review.
+const condition = z
+  .object({
+    kind: z.literal("condition"),
+    type: z.literal("customer_transaction_count"),
+    operator: z.literal("equals"),
+    value: z.union([z.literal("1"), z.literal(1)]),
+  })
+  .strict();
 const conditions = z.union([
   z.null(),
   condition,
@@ -28,14 +32,16 @@ const flow = z.object({
   conditions,
   partner_overrides: z.array(z.json()).length(0),
   link_overrides: z.array(z.json()).length(0),
-  options: z.object({
-    auto_approval: z.object({
-      type: z.enum(["immediate", "delay"]),
-      delay_days: z.number().int().min(0).max(365),
-    }),
-    product_limits: z.object({ enabled: z.literal(false) }),
-    prorate_yearly_subscription: z.object({ enabled: z.literal(false) }),
-  }),
+  options: z
+    .object({
+      auto_approval: z.object({
+        type: z.enum(["immediate", "delay"]),
+        delay_days: z.number().int().min(0).max(365),
+      }),
+      product_limits: z.object({ enabled: z.literal(false) }),
+      prorate_yearly_subscription: z.object({ enabled: z.literal(false) }),
+    })
+    .strict(),
 });
 export function toltRule(
   program: MigrationRawRow,

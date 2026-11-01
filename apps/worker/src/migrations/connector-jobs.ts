@@ -1,7 +1,10 @@
 import type { Database } from "@dop/db";
 import type { Logger } from "@dop/logger";
 import { MigrationConflict } from "@dop/migrations/background";
-import { processConnector } from "@dop/migrations/connectors";
+import {
+  type PromotionCodeLookup,
+  processConnector,
+} from "@dop/migrations/connectors";
 import { type JobQueue, type JobRegistry, jobs } from "@dop/queue";
 import { type Stripe, stripeErrorKind, type TokenCipher } from "@dop/stripe";
 import { connectorJobError } from "./connector-errors.ts";
@@ -29,6 +32,8 @@ export function registerConnectorJobs(runner: JobRegistry, deps: Dependencies) {
               decrypt: deps.cipher.decrypt,
               verifyStripeCustomer: (connectionId, customerId) =>
                 verifyCustomer(deps, connectionId, customerId),
+              findStripePromotionCode: (connectionId, code) =>
+                findPromotionCode(deps, connectionId, code),
             },
             input,
             job.signal,
@@ -40,6 +45,35 @@ export function registerConnectorJobs(runner: JobRegistry, deps: Dependencies) {
     },
   );
 }
+/** The active promotion code customers type as `code`, if Stripe has one. */
+async function findPromotionCode(
+  deps: Dependencies,
+  connectionId: string,
+  code: string,
+): Promise<PromotionCodeLookup> {
+  const stripe = await deps.stripeFor(connectionId);
+  try {
+    const { data } = await stripe.promotionCodes.list({
+      code,
+      active: true,
+      limit: 1,
+    });
+    const [found] = data;
+    return found
+      ? {
+          status: "found",
+          id: found.id,
+          code: found.code,
+          livemode: found.livemode,
+        }
+      : { status: "missing" };
+  } catch (error) {
+    if (stripeErrorKind(error) === "permission")
+      return { status: "unreadable" };
+    throw new Error("Stripe promotion code lookup temporarily failed");
+  }
+}
+
 async function verifyCustomer(
   deps: Dependencies,
   connectionId: string,

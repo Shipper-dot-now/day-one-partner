@@ -28,6 +28,12 @@ class FakeElement {
   setAttribute(name: string, value: string) {
     this.attributes.set(name, value);
   }
+  removeAttribute(name: string) {
+    this.attributes.delete(name);
+  }
+  closest(selector: string) {
+    return selector === "a[href]" && this.href ? this : null;
+  }
 }
 
 type BrowserOptions = {
@@ -68,6 +74,7 @@ export function browser(url: string, options: BrowserOptions = {}) {
   if (options.dataReferralParam)
     scriptTag.setAttribute("data-referral-param", options.dataReferralParam);
   const domListeners: (() => void)[] = [];
+  const clickListeners: ((event: { target: FakeElement }) => void)[] = [];
   const events: CustomEvent[] = [];
 
   const visible = (domain: string) =>
@@ -93,8 +100,12 @@ export function browser(url: string, options: BrowserOptions = {}) {
     },
     querySelectorAll: (selector: string) =>
       selector === "a[href]" ? anchors : elements,
-    addEventListener: (_type: string, listener: () => void) => {
-      domListeners.push(listener);
+    addEventListener: (
+      type: string,
+      listener: (event: { target: FakeElement }) => void,
+    ) => {
+      if (type === "click") clickListeners.push(listener);
+      else domListeners.push(() => listener({ target: scriptTag }));
     },
   };
   const window: Record<string, unknown> = {
@@ -102,6 +113,7 @@ export function browser(url: string, options: BrowserOptions = {}) {
     localStorage: {
       getItem: (key: string) => storage.get(key) ?? null,
       setItem: (key: string, value: string) => void storage.set(key, value),
+      removeItem: (key: string) => void storage.delete(key),
     },
     dispatchEvent: (event: CustomEvent) => void events.push(event),
   };
@@ -121,6 +133,11 @@ export function browser(url: string, options: BrowserOptions = {}) {
     events,
     finishLoading: () => {
       for (const listener of domListeners) listener();
+    },
+    /** Clicks an anchor, returning where the browser would go. */
+    click: (anchor: FakeElement) => {
+      for (const listener of clickListeners) listener({ target: anchor });
+      return anchor.href;
     },
     /** Lets the script's pending click request and start-up finish. */
     settle: () => new Promise((resolve) => setTimeout(resolve, 0)),

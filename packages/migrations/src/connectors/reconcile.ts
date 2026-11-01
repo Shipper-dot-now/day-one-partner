@@ -5,6 +5,7 @@ import {
 } from "@dop/db";
 import type { JobQueue } from "@dop/queue";
 import { and, eq, sql } from "drizzle-orm";
+import { checkFirstpromoterBalances } from "./firstpromoter-balances.ts";
 import { checkAuthority, enqueueConnector, findConnector } from "./store.ts";
 export async function reconcileSourceSnapshot(
   deps: { db: Database; boss: JobQueue },
@@ -14,6 +15,8 @@ export async function reconcileSourceSnapshot(
     const current = await findConnector(tx, item);
     if (current.step !== item.step) return;
     await checkAuthority(tx, current);
+    if (item.source === "firstpromoter")
+      await checkFirstpromoterBalances(tx, item);
     await tx.execute(sql`update migration_connector_records c set
       data = jsonb_set(c.data, '{status}', case when exists (
         select 1 from migration_connector_records p where p.connector_id = c.connector_id and p.kind = 'payout'
@@ -39,7 +42,7 @@ export async function reconcileSourceSnapshot(
         and(
           eq(migrationConnectorRecords.connectorId, item.id),
           eq(migrationConnectorRecords.kind, "commission"),
-          sql`${migrationConnectorRecords.data}->>'status' in ('payable','held') and (coalesce(${migrationConnectorRecords.data}->>'amount', '') !~ '^[0-9]+$' or coalesce(${migrationConnectorRecords.data}->>'currency', '') !~ '^[A-Z]{3}$' or coalesce(${migrationConnectorRecords.data}->>'createdAt', ${migrationConnectorRecords.data}->>'paidAt') is null)`,
+          sql`${migrationConnectorRecords.data}->>'status' in ('payable','held') and (coalesce(${migrationConnectorRecords.data}->>'amount', '') !~ '^-?[0-9]+$' or coalesce(${migrationConnectorRecords.data}->>'currency', '') !~ '^[A-Z]{3}$' or coalesce(${migrationConnectorRecords.data}->>'createdAt', ${migrationConnectorRecords.data}->>'paidAt') is null)`,
         ),
       );
     await tx.execute(

@@ -41,27 +41,6 @@ it("imports campaign destination and cookie metadata without inventing rules", a
   });
 });
 
-it("preserves payout evidence without claiming it reconciles commissions", () => {
-  const records = firstpromoterMetadataRecords("payouts", [
-    {
-      id: 17,
-      status: "pending",
-      amount: 9000,
-      unit: "USD",
-      promoter: { id: 3 },
-      campaign: { id: 8 },
-    },
-  ]);
-  expect(records[0]).toMatchObject({
-    kind: "configuration",
-    id: "payouts:17",
-    original: { amount: 9000, unit: "USD" },
-  });
-  expect(records[0]?.issues[0]).toContain(
-    "do not identify included commissions",
-  );
-});
-
 it("preserves malformed campaign metadata as a review record", async () => {
   const page = await firstpromoterAdapter.readPage({
     task: { resource: "campaigns", cursor: null },
@@ -151,17 +130,28 @@ it("preserves malformed reward rows instead of aborting discovery", () => {
   });
 });
 
-it("blocks tier rewards even when only one schema is returned", () => {
+it("leaves a single tier reward for the company to confirm, not blocked", () => {
+  const tier = {
+    id: "12",
+    promoter_reward_type: "tier",
+    schemas: [
+      {
+        unit: "cash",
+        flat_amount: false,
+        rules: [{ type: "customer_sales_count", value: 1 }],
+      },
+    ],
+  };
   expect(
     firstpromoterUnsupportedReasons(
       { rewards_for_promoters: [{ reward_id: 12 }] },
-      [
-        {
-          id: "12",
-          promoter_reward_type: "tier",
-          schemas: [{ unit: "cash", flat_amount: false }],
-        },
-      ],
+      [tier],
     ),
-  ).toContain("reward 12 uses tier rewards");
+  ).toEqual([]);
+  expect(
+    firstpromoterUnsupportedReasons(
+      { rewards_for_promoters: [{ reward_id: 12 }, { reward_id: 13 }] },
+      [tier, { ...tier, id: "13" }],
+    ),
+  ).toContain("multiple campaign rewards are active");
 });

@@ -6,6 +6,7 @@ import {
   type BillingVerifier,
 } from "./activation.ts";
 import { commitConnectorBalances } from "./balances.ts";
+import { assignConnectorCodes, type PromotionCodeFinder } from "./codes.ts";
 import { commitConnectorBatch } from "./commit.ts";
 import { discoverPage } from "./discovery.ts";
 import { finishConnector } from "./finish.ts";
@@ -16,6 +17,7 @@ export type ConnectorWorkerDeps = {
   boss: JobQueue;
   decrypt: (value: string) => string;
   verifyStripeCustomer: BillingVerifier;
+  findStripePromotionCode: PromotionCodeFinder;
   webUrl: string;
   fetch?: typeof fetch;
 };
@@ -40,6 +42,7 @@ export async function processConnector(
   if (item.phase === "prepare") return prepareConnector(deps, item);
   if (["programs", "promoters", "customers"].includes(item.phase))
     return commitConnectorBatch(deps, item);
+  if (item.phase === "codes") return assignConnectorCodes(deps, item);
   if (item.phase === "balances") return commitConnectorBalances(deps, item);
   if (item.phase === "activate") return activateConnectorCustomer(deps, item);
   return finishConnector(deps, item);

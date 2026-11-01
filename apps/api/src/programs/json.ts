@@ -43,6 +43,15 @@ const settings = {
   attribution: z.enum(["last_click", "first_click"]),
   cookieDays: z.int().min(1).max(365),
   holdDays: z.int().min(0).max(365),
+  customerCouponId: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9_-]{1,255}$/)
+    .nullable()
+    .openapi({
+      description:
+        "A Stripe coupon ID referred customers get. The company's checkout applies it when there's a referral.",
+    }),
   commission: CommissionRuleJson,
 };
 
@@ -62,6 +71,7 @@ export const NewProgramJson = z
     attribution: settings.attribution.default("last_click"),
     cookieDays: settings.cookieDays.default(60),
     holdDays: settings.holdDays.default(30),
+    customerCouponId: settings.customerCouponId.default(null),
   })
   .openapi("NewProgram");
 

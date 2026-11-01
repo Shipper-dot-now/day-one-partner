@@ -1,6 +1,7 @@
 import type { MigrationRawRow, SourceProgram } from "@dop/db";
 import { z } from "zod";
 import { MigrationConflict } from "../records.ts";
+import { firstpromoterPayouts } from "./provider-firstpromoter-payouts.ts";
 import { safeSourceRows, sourceId, sourceRecords } from "./provider-shared.ts";
 import type { SourcePageInput, SourceRecord, SourceTask } from "./types.ts";
 
@@ -13,12 +14,32 @@ export async function firstpromoterMetadataPage({
     `/${task.resource}`,
     paginated ? { page: task.cursor ?? "1", per_page: "50" } : undefined,
   );
+  const records =
+    task.resource === "payouts"
+      ? await firstpromoterPayouts(body, request)
+      : firstpromoterMetadataRecords(task.resource, body);
   return {
-    records: firstpromoterMetadataRecords(task.resource, body),
+    records,
+    tasks: task.resource === "payouts" ? payoutMethodTasks(records) : [],
     next: paginated
       ? nextMetadataTask(task, headers, safeSourceRows(body).length)
       : null,
   };
+}
+
+/**
+ * FirstPromoter only lists payout methods one promoter at a time, so they're
+ * read for promoters who've been paid: the ones who have set one up.
+ */
+function payoutMethodTasks(records: SourceRecord[]): SourceTask[] {
+  const promoters = new Set(
+    records.flatMap((r) => (r.kind === "payout" ? [r.promoterId] : [])),
+  );
+  return [...promoters].map((parentId) => ({
+    resource: "payout_methods",
+    parentId,
+    cursor: null,
+  }));
 }
 
 function nextMetadataTask(task: SourceTask, headers: Headers, length: number) {
@@ -67,23 +88,13 @@ function program(row: MigrationRawRow): SourceProgram {
   };
 }
 
-function config(
-  resource: "rewards" | "payouts",
-  row: MigrationRawRow,
-): SourceRecord {
-  const id = sourceId.parse(row.id);
+function rewardConfig(row: MigrationRawRow): SourceRecord {
   return {
     kind: "configuration",
-    id: `${resource}:${id}`,
-    programId:
-      typeof row.campaign_id === "string" ? row.campaign_id : "unresolved",
+    id: `rewards:${sourceId.parse(row.id)}`,
+    programId: "unresolved",
     original: row,
-    issues:
-      resource === "payouts"
-        ? [
-            "FirstPromoter payout records do not identify included commissions; reconcile payout totals with the source report before importing balances.",
-          ]
-        : [],
+    issues: [],
   };
 }
 
@@ -110,46 +121,46 @@ export function firstpromoterMetadataRecords(
     return rows.flatMap((row) =>
       sourceRecords("campaign", row, campaignRecords),
     );
-  if (resource === "rewards" || resource === "payouts")
+  if (resource === "rewards")
     return rows.flatMap((row) =>
-      sourceRecords(resource.slice(0, -1), row, (record) => [
-        config(resource, record),
-      ]),
+      sourceRecords("reward", row, (record) => [rewardConfig(record)]),
     );
   return [];
 }
 
+/** A campaign's reward links; null fields mean "all", as absent ones do. */
+const rewardAssociations = z.object({
+  rewards_for_promoters: z
+    .array(
+      z.object({
+        reward_id: sourceId,
+        apply_on: z.string().nullish(),
+        product_ids: z.array(z.number().int()).nullish(),
+        reward: z.object({ name: z.string().nullish() }).nullish(),
+      }),
+    )
+    .nullish(),
+});
+
+function associations(row: MigrationRawRow) {
+  return rewardAssociations.parse(row).rewards_for_promoters ?? [];
+}
+
 export function campaignRewardIds(row: MigrationRawRow): string[] {
-  const associations = z
-    .object({
-      rewards_for_promoters: z
-        .array(
-          z.object({
-            reward_id: sourceId,
-            apply_on: z.string().optional(),
-            product_ids: z.array(z.number().int()).optional(),
-          }),
-        )
-        .optional(),
-    })
-    .parse(row).rewards_for_promoters;
-  return [...new Set(associations?.map((reward) => reward.reward_id) ?? [])];
+  return [...new Set(associations(row).map((reward) => reward.reward_id))];
+}
+
+/** The reward's name as the company sees it in FirstPromoter, if given. */
+export function campaignRewardName(
+  row: MigrationRawRow,
+  rewardId: string,
+): string | null {
+  const found = associations(row).find((r) => r.reward_id === rewardId);
+  return found?.reward?.name?.trim() || null;
 }
 
 export function campaignRewardScopeIssues(row: MigrationRawRow): string[] {
-  const associations = z
-    .object({
-      rewards_for_promoters: z
-        .array(
-          z.object({
-            apply_on: z.string().optional(),
-            product_ids: z.array(z.number().int()).optional(),
-          }),
-        )
-        .optional(),
-    })
-    .parse(row).rewards_for_promoters;
-  return (associations ?? []).flatMap((association) => [
+  return associations(row).flatMap((association) => [
     ...(association.apply_on && association.apply_on !== "all"
       ? ["FirstPromoter reward applies to a specific billing interval."]
       : []),

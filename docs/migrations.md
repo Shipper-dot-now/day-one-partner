@@ -16,10 +16,10 @@ never returned in status responses, and deleted when processing finishes.
 
 | Source | Credentials and documented behavior |
 | --- | --- |
-| [Rewardful](https://developers.rewardful.com/rest-api/overview) | Company API secret using Basic authentication. Campaigns expose commission, duration, cookie and hold settings. Confirm first/last-click attribution when the API omits it. |
-| [FirstPromoter](https://docs.firstpromoter.com/api-reference-v2/api-admin/authentication) | A v2 Bearer API key plus Account ID; key creation requires Super Admin or Admin Plus access. Campaigns, rewards and payout snapshots are read alongside memberships, links and referrals. Unsupported schedules and missing hold evidence stay available for review without stopping the import. Missing commission currency or payout evidence blocks automatic balance import. |
-| [Tolt](https://docs.tolt.com/api-reference/authentication) | Secret Bearer API key for v2. Groups map to programs. Simple percentage flows copy automatically; overlapping flows, overrides, product limits and other unsupported conditions need review. |
-| [Dub](https://dub.co/docs/api-reference/introduction) | Workspace Bearer API key with read access. Its public API omits reward definitions, so confirm a matching destination program. Keep hosted short links active or arrange redirects before retiring Dub. |
+| [Rewardful](https://developers.rewardful.com/rest-api/overview) | Company API secret using Basic authentication. Campaigns expose commission, duration, cookie and hold settings; the owner confirms each campaign's first/last-click setting, which the API omits (nothing is assumed). A cap of at least as many payments as months ("12 payments within 12 months") copies as the months limit, since with at most one payment a month it never binds first; a tighter cap needs review. Only referrals that signed up or converted are read, not visitors. A confirmed PayPal or Wise email becomes the payout details of a person new to Day One Partner, never of someone already here. |
+| [FirstPromoter](https://docs.firstpromoter.com/api-reference-v2/api-admin/authentication) | A v2 Bearer API key plus Account ID; key creation requires Super Admin or Admin Plus access. Campaigns, rewards and payouts are read alongside memberships (archived promoters included), links, referrals and commissions. Unsupported schedules and missing hold evidence stay available for review without stopping the import. Balances import when the commissions add up to FirstPromoter's own figure (see below). |
+| [Tolt](https://docs.tolt.com/api-reference/authentication) | Secret Bearer API key for v2. Groups map to programs, and a group without its own website uses the program's. Simple percentage flows copy automatically; overlapping flows, overrides, product limits, unknown options and other unsupported conditions need review. Paid commissions are settled; refunded and rejected ones never become a balance; an unpaid commission already in a payout run is held back (Tolt has no payout API). Disabled links aren't imported, and a link whose parameter the tracking script doesn't read is flagged. |
+| [Dub](https://dub.co/docs/api-reference/introduction) | Workspace Bearer API key with read access. Its public API omits reward definitions, so confirm a matching destination program. Partners outside the program's largest reward group are held for review, since one program pays one rate. A commission Dub has put in a payout (`processed`) is held back. Keep hosted short links active or arrange redirects before retiring Dub. |
 
 Discovery writes no affiliate memberships or money. The primary screen shows
 counts, a live affiliate preview and one switch button. Missing attribution uses
@@ -36,10 +36,59 @@ membership or opening balance is created.
 FirstPromoter campaign rewards can depend on payment count, customer age,
 products, billing intervals or multiple reward steps. These configurations
 cannot be replaced with a flat destination rule through manual confirmation.
-Changed reward evidence clears the previous program mapping and requires review.
-Unsupported records remain paused for review while supported records import.
-No substitute commission rule is invented. Payout snapshots alone do not identify the commissions they contain. The
-connector preserves that evidence without treating unknown balances as payable.
+A single **tier** reward is different: its API description covers one tier
+level only and doesn't match what it pays, so it's never copied, but the
+company confirms a program with the terms it knows (the summary names the
+reward as FirstPromoter shows it). Changed reward evidence clears the previous
+program mapping and requires review. A promoter whose membership earns under
+another reward than its campaign is paused for review, whether or not
+FirstPromoter marks it customized. Unsupported records remain paused for
+review while supported records import. No substitute commission rule is
+invented.
+
+FirstPromoter commissions are integer cents in the account's currency, which
+the API doesn't name: a sale FirstPromoter didn't convert (its amount equals
+the original) gives it; a converted one leaves the currency unknown. Approved
+and unpaid is owed; pending is held, unless FirstPromoter flagged it as
+suspected fraud or a self-referral (its own balances leave those out); paid
+and denied, and credits, points or free months, never become a balance. Each promoter's owed commissions must
+add up to FirstPromoter's own `balances.current_balance`, or none of that
+promoter's balance imports. A payout being processed (or in a state we don't
+know) holds back the commissions FirstPromoter lists in it; a pending one is
+FirstPromoter's next scheduled payout, so the company must cancel it there
+before confirming payouts are off, or those promoters are paid twice.
+
+For every source, clawbacks (negative commissions) net against what a
+promoter is owed; more taken back than owed blocks that promoter's balance.
+
+### Discount codes, payout details and the referred customer's discount
+
+**Discount codes.** Each source's affiliate codes are read (Rewardful
+`affiliate_coupons`, FirstPromoter memberships' `promo_codes`, Tolt
+`promotion-codes` on a partner, Dub `discount-codes`); archived, disabled and
+inactive ones are left behind. After the promoters are imported, the
+**codes** step looks each code up in the connected Stripe account and assigns
+it to the affiliate only if Stripe has it as an active promotion code in the
+connector's mode (docs/discount-codes.md). A code Stripe doesn't have, one
+another affiliate already holds, or a key that can't read promotion codes
+leaves a note on the promoter instead. New restricted keys are asked for
+**Promotion Codes** and **Coupons** read access.
+
+**Payout details.** Where the source says how a promoter is paid, a PayPal or
+Wise email becomes the payout details of a person new to Day One Partner,
+never of someone already here (their details serve every company they
+promote). Rewardful: a confirmed PayPal or Wise, the login email when its own
+field is empty. FirstPromoter: the selected PayPal or Wise method (else another
+one added), read for promoters who've been paid, since the API lists methods
+one promoter at a time. Dub: the PayPal email when PayPal is the default
+method. Tolt's API has none. Bank details are never copied.
+
+**The referred customer's discount.** A program can name a Stripe coupon
+referred customers get (`customerCouponId`); the company's checkout applies it
+when there's a referral, and the Tracking page shows how. A Rewardful
+campaign's `stripe_coupon_id` carries over to the program it creates. Dub sets
+discounts per reward group and FirstPromoter's API doesn't say what its
+referral coupon refers to, so those are set by hand.
 
 After import, finish tracking and turn off source commission processing and
 payouts. The completion screen saves **Done, payouts are off** to the server.
@@ -130,7 +179,7 @@ partner_1,ada@example.test,Ada Lovelace,approved,ada,https://company.example/?vi
 
 `codes` and `links` accept `|` separated values in CSV and string arrays in JSON.
 Imported codes may contain 1 to 32 letters, numbers, underscores or hyphens,
-including an initial underscore or hyphen. Source export codes are stored
+including an initial underscore or hyphen. Source codes, from exports or a connected platform, are stored
 lowercase to match tracking; original link URLs stay unchanged. New code creation
 keeps its existing 2 to 32 character rules. Unsupported codes stop the import. JSON exports from Rewardful can also use
 `first_name`, `last_name`, `state`, and `links: [{token, url}]`.

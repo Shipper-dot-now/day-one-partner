@@ -3,7 +3,6 @@
 //
 //   pnpm deploy:production | deploy:staging | deploy:preview <stage>
 //   pnpm destroy:preview <stage>
-//   pnpm deploy:access
 //
 // Each stage reads its settings from one env file in this package:
 // .env.production, .env.staging, or .env.preview for every preview.
@@ -47,7 +46,7 @@ const alchemy = (args: string[]) =>
   run(["exec", "alchemy", ...args, "--yes"], repoPath("tooling/deploy"));
 
 // Stage names become part of Worker names and hostnames.
-if (command !== "access" && !/^[a-z][a-z0-9-]{0,24}$/.test(stage)) {
+if (!/^[a-z][a-z0-9-]{0,24}$/.test(stage)) {
   fail("Name a stage: production, staging, or a preview such as pr-12");
 }
 
@@ -63,16 +62,6 @@ switch (command) {
     if (isProduction(stage)) fail("Production is never destroyed from here.");
     alchemy(["destroy", "--stage", stage, "--env-file", envFileFor(stage)]);
     break;
-  case "access":
-    alchemy([
-      "deploy",
-      "access.run.ts",
-      "--stage",
-      "shared",
-      "--env-file",
-      envFileFor("preview"),
-    ]);
-    break;
   default:
-    fail("Usage: deploy.ts deploy|destroy <stage>, or deploy.ts access");
+    fail("Usage: deploy.ts deploy|destroy <stage>");
 }
