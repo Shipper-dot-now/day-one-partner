@@ -25,8 +25,9 @@ export function registerConnectorJobs(runner: JobRegistry, deps: Dependencies) {
     async (batch) => {
       for (const job of batch) {
         const input = jobs.migrationConnector.payload.parse(job.data);
+        const started = Date.now();
         try {
-          await processConnector(
+          const phase = await processConnector(
             {
               ...deps,
               decrypt: deps.cipher.decrypt,
@@ -38,6 +39,18 @@ export function registerConnectorJobs(runner: JobRegistry, deps: Dependencies) {
             input,
             job.signal,
           );
+          // Where an import's time goes: queue wait versus work, per phase.
+          if (phase)
+            deps.logger.info(
+              {
+                connectorId: input.connectorId,
+                step: input.step,
+                phase,
+                waitedMs: Math.max(0, started - job.dueAt.getTime()),
+                durationMs: Date.now() - started,
+              },
+              "connector step finished",
+            );
         } catch (error) {
           await connectorJobError(deps, { ...job, data: input }, error);
         }

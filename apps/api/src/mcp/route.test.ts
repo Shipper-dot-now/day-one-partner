@@ -124,6 +124,7 @@ describe("MCP server", () => {
       "list_migration_connectors",
       "list_programs",
       "map_migration_program",
+      "restart_migration_connector",
       "retry_migration_connector",
       "switch_migration_source",
     ]);

@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { firstpromoterAdapter } from "./provider-firstpromoter.ts";
+import { sourceRequest } from "./transport.ts";
 
 it("reads FirstPromoter API referral links with each campaign's parameter", async () => {
   const page = await firstpromoterAdapter.readPage({
@@ -26,4 +27,33 @@ it("reads FirstPromoter API referral links with each campaign's parameter", asyn
     { kind: "link", code: "ada", parameter: "_by" },
     { kind: "link", code: "ada-vip", parameter: "fp_ref" },
   ]);
+});
+
+/** FirstPromoter's API, answering every request with `status`. */
+function answering(status: number) {
+  return sourceRequest({
+    source: "firstpromoter",
+    credentials: { apiKey: "key", accountId: "account" },
+    signal: new AbortController().signal,
+    fetch: () => Promise.resolve(Response.json({}, { status })),
+  });
+}
+
+it("reads no links or payout methods for an archived or deleted promoter", async () => {
+  for (const resource of ["links", "payout_methods"])
+    expect(
+      await firstpromoterAdapter.readPage({
+        task: { resource, parentId: "archived-1", cursor: null },
+        request: answering(404),
+      }),
+    ).toEqual({ records: [], next: null });
+});
+
+it("stops on a list the source can't provide, naming it", async () => {
+  await expect(
+    firstpromoterAdapter.readPage({
+      task: { resource: "referrals", cursor: null },
+      request: answering(404),
+    }),
+  ).rejects.toThrow("could not provide referrals (HTTP 404)");
 });

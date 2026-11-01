@@ -35,6 +35,7 @@ it("bounds deferred source retries, saves their position and lets old claims fin
     name: jobs.migrationConnector.name,
     retryCount: 0,
     retryLimit: 12,
+    dueAt: new Date(),
   };
   const deps = { db, boss, logger: createLogger("test", "silent") };
   const signal = new AbortController().signal;

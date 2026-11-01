@@ -1,7 +1,7 @@
 import { dataOrThrow } from "@dop/api-client";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { apiResult, changes, readOnly } from "./result.ts";
+import { apiResult, changes, destructive, readOnly } from "./result.ts";
 import type { McpContext } from "./setup-tools.ts";
 
 const connectorPath = "/v1/workspaces/{workspaceId}/migrations/connectors";
@@ -125,6 +125,23 @@ function registerSwitchTools(
       apiResult(() =>
         dataOrThrow(
           api.POST(`${connectorPath}/{connectorId}/retry`, {
+            params: { path: { workspaceId, connectorId } },
+          }),
+        ),
+      ),
+  );
+  server.registerTool(
+    "restart_migration_connector",
+    {
+      description:
+        "Start a migration over before the switch: forgets what was read and confirmed and reads the source account again. Refused after the switch; use retry_migration_connector then.",
+      inputSchema: { connectorId: z.uuid() },
+      annotations: destructive,
+    },
+    ({ connectorId }) =>
+      apiResult(() =>
+        dataOrThrow(
+          api.POST(`${connectorPath}/{connectorId}/restart`, {
             params: { path: { workspaceId, connectorId } },
           }),
         ),

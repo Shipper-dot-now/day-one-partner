@@ -8,6 +8,7 @@ import type { JobQueue } from "@dop/queue";
 import { and, asc, count, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { connectorAffiliateStream } from "./affiliate-stream.ts";
 import { ConnectorStatus } from "./contracts.ts";
+import { connectorProgress } from "./progress.ts";
 import { connectorRecordGroups } from "./record-counts.ts";
 import { findConnector } from "./store.ts";
 import { connectorReviewCounts } from "./summary-counts.ts";
@@ -65,6 +66,7 @@ export async function connectorStatus(
     },
     totals: amounts,
     recentAffiliates: await connectorAffiliateStream(db, scope),
+    progress: await connectorProgress(db, item, total),
     issueCount: issueCount?.total ?? 0,
     issues: issues.flatMap((r) =>
       r.issues.map((message) => ({

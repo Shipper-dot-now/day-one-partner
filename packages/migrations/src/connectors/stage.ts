@@ -1,30 +1,121 @@
 import {
   type Executor,
   type MigrationConnector,
+  type MigrationConnectorRecord,
   migrationConnectorRecords,
   type SourceLink,
   type SourceRecord,
 } from "@dop/db";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { canonicalFingerprint, stableRecord } from "./stable-terms.ts";
-export async function stageSourceRecord(
+
+type Row = typeof migrationConnectorRecords.$inferInsert & {
+  sourceFingerprint: string;
+};
+type Prior = Pick<
+  MigrationConnectorRecord,
+  | "data"
+  | "seen"
+  | "sourceFingerprint"
+  | "confirmedAttribution"
+  | "destinationId"
+>;
+
+const keyOf = (kind: string, externalId: string, programKey: string) =>
+  JSON.stringify([kind, externalId, programKey]);
+
+/**
+ * Saves one page of source records: one query for what's already stored
+ * and one write for the page, instead of two round trips per record. Each
+ * record is treated exactly as if saved on its own, in order, so a later
+ * one in the page sees an earlier one as already stored.
+ */
+export async function stageSourceRecords(
   tx: Executor,
   item: MigrationConnector,
-  input: SourceRecord,
+  inputs: SourceRecord[],
 ) {
-  let data = await bindSourceProgram(tx, item, input);
-  const programKey = data.kind === "program" ? data.id : data.programId;
-  const [prior] = await tx
+  if (!inputs.length) return;
+  const bound: SourceRecord[] = [];
+  for (const input of inputs)
+    bound.push(await bindSourceProgram(tx, item, input));
+  const state = await storedRecords(tx, item, bound);
+  const rows = new Map<string, Row>();
+  for (const data of bound) {
+    const programKey = data.kind === "program" ? data.id : data.programId;
+    const key = keyOf(data.kind, data.id, programKey);
+    const row = stagedRow(item, data, programKey, state.get(key));
+    if (!row) continue;
+    rows.set(key, row);
+    state.set(key, {
+      data: row.data,
+      seen: true,
+      sourceFingerprint: row.sourceFingerprint,
+      confirmedAttribution: row.confirmedAttribution ?? null,
+      destinationId: row.destinationId ?? null,
+    });
+  }
+  if (!rows.size) return;
+  await tx
+    .insert(migrationConnectorRecords)
+    .values([...rows.values()])
+    .onConflictDoUpdate({
+      target: [
+        migrationConnectorRecords.connectorId,
+        migrationConnectorRecords.kind,
+        migrationConnectorRecords.externalId,
+        migrationConnectorRecords.programKey,
+      ],
+      // A stored record takes the page's values for these.
+      set: {
+        data: sql`excluded.data`,
+        sourceFingerprint: sql`excluded.source_fingerprint`,
+        issues: sql`excluded.issues`,
+        seen: true,
+        confirmedAttribution: sql`excluded.confirmed_attribution`,
+        destinationId: sql`excluded.destination_id`,
+      },
+    });
+}
+
+/** What's already stored for these records, by kind, id and program. */
+async function storedRecords(
+  tx: Executor,
+  item: MigrationConnector,
+  records: SourceRecord[],
+) {
+  const keys = records.map((data) => [
+    data.kind,
+    data.id,
+    data.kind === "program" ? data.id : data.programId,
+  ]);
+  const found = await tx
     .select()
     .from(migrationConnectorRecords)
     .where(
       and(
         eq(migrationConnectorRecords.connectorId, item.id),
-        eq(migrationConnectorRecords.kind, data.kind),
-        eq(migrationConnectorRecords.externalId, data.id),
-        eq(migrationConnectorRecords.programKey, programKey),
+        sql`(${migrationConnectorRecords.kind}, ${migrationConnectorRecords.externalId}, ${migrationConnectorRecords.programKey}) in (${sql.join(
+          keys.map(
+            ([kind, id, programKey]) => sql`(${kind}, ${id}, ${programKey})`,
+          ),
+          sql`, `,
+        )})`,
       ),
     );
+  return new Map<string, Prior>(
+    found.map((row) => [keyOf(row.kind, row.externalId, row.programKey), row]),
+  );
+}
+
+/** The row to store for a record, given what's stored; null to keep that. */
+function stagedRow(
+  item: MigrationConnector,
+  input: SourceRecord,
+  programKey: string,
+  prior: Prior | undefined,
+): Row | null {
+  let data = input;
   // Membership APIs repeat program placeholders. Keep the first occurrence
   // in each scan so later, less detailed references cannot reset approval.
   if (
@@ -32,9 +123,10 @@ export async function stageSourceRecord(
     prior?.seen &&
     ["firstpromoter", "dub"].includes(item.source)
   )
-    return;
+    return null;
   const sourceFingerprint = canonicalFingerprint(stableRecord(data));
-  const changed = prior && prior.sourceFingerprint !== sourceFingerprint;
+  const changed =
+    Boolean(prior) && prior?.sourceFingerprint !== sourceFingerprint;
   if (
     data.kind === "program" &&
     prior?.data.kind === "program" &&
@@ -57,40 +149,26 @@ export async function stageSourceRecord(
     };
   const preserveMapping =
     prior?.destinationId && !changed && data.kind === "program";
-  await tx
-    .insert(migrationConnectorRecords)
-    .values({
-      workspaceId: item.workspaceId,
-      connectorId: item.id,
-      kind: data.kind,
-      externalId: data.id,
-      programKey,
-      data,
-      sourceFingerprint,
-      issues: data.issues,
-    })
-    .onConflictDoUpdate({
-      target: [
-        migrationConnectorRecords.connectorId,
-        migrationConnectorRecords.kind,
-        migrationConnectorRecords.externalId,
-        migrationConnectorRecords.programKey,
-      ],
-      set: {
-        sourceFingerprint,
-        confirmedAttribution: changed
-          ? null
-          : (prior?.confirmedAttribution ?? null),
-        data,
-        seen: true,
-        issues: preserveMapping ? [] : data.issues,
-        destinationId:
-          changed && data.kind === "program"
-            ? null
-            : (prior?.destinationId ?? null),
-      },
-    });
+  return {
+    workspaceId: item.workspaceId,
+    connectorId: item.id,
+    kind: data.kind,
+    externalId: data.id,
+    programKey,
+    data,
+    sourceFingerprint,
+    seen: true,
+    issues: preserveMapping ? [] : data.issues,
+    confirmedAttribution: changed
+      ? null
+      : (prior?.confirmedAttribution ?? null),
+    destinationId:
+      changed && data.kind === "program"
+        ? null
+        : (prior?.destinationId ?? null),
+  };
 }
+
 async function bindSourceProgram(
   tx: Executor,
   item: MigrationConnector,

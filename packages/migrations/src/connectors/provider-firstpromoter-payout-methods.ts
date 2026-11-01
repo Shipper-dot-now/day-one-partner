@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { payoutMethodRecord } from "./payout-methods.ts";
 import { safeSourceRows } from "./provider-shared.ts";
+import { unlessMissing } from "./transport.ts";
 import type { SourcePageInput } from "./types.ts";
 
 const method = z.object({
@@ -25,10 +26,12 @@ export async function firstpromoterPayoutMethodPage({
   request,
 }: SourcePageInput) {
   const promoterId = task.parentId ?? "";
-  const { body } = await request("/payout_methods", {
-    "filters[promoter_id]": promoterId,
-  });
-  const usable = safeSourceRows(body).flatMap((row) => {
+  // Nor any payout methods for one deleted since the scan listed them.
+  const page = await unlessMissing(
+    request("/payout_methods", { "filters[promoter_id]": promoterId }),
+  );
+  if (!page) return { records: [], next: null };
+  const usable = safeSourceRows(page.body).flatMap((row) => {
     const m = method.safeParse(row);
     if (!m.success || m.data.is_disabled) return [];
     const emails = {

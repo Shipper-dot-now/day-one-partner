@@ -14,6 +14,8 @@ import {
   useConnectors,
 } from "./connector-queries";
 import { ConnectorSwitch } from "./connector-switch";
+import { ImportProgress } from "./import-progress";
+import { RestartConnector } from "./restart-connector";
 import { SourcePayoutStep } from "./switch/source-payout-step";
 import { sourceOptions } from "./values";
 
@@ -196,10 +198,12 @@ function ConnectorSummary({ item }: { item: Connector }) {
         </p>
       )}
       {working && (
-        <p className="text-sm text-muted-foreground">
-          {item.counts.imported.toLocaleString()} records processed. Work
-          continues when you leave this page.
-        </p>
+        <>
+          {item.progress && <ImportProgress progress={item.progress} />}
+          <p className="text-sm text-muted-foreground">
+            Work continues when you leave this page.
+          </p>
+        </>
       )}
       {item.cutoverAt && (
         <p className="text-xs text-muted-foreground">
@@ -217,7 +221,8 @@ function ConnectorControls({
   item: Connector;
 }) {
   const { retry, visibility } = useConnectorActions(workspaceId, item.id);
-  if (["discovering", "switching"].includes(item.status)) return null;
+  if (item.status === "switching") return null;
+  const reading = item.status === "discovering";
   const retryLabel =
     item.status === "attention"
       ? "Recheck customer activation"
@@ -239,17 +244,20 @@ function ConnectorControls({
             {retry.isPending ? "Retrying…" : retryLabel}
           </Button>
         )}
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          disabled={visibility.isPending}
-          onClick={() => {
-            void submitWith(visibility, !item.dismissedAt);
-          }}
-        >
-          {item.dismissedAt ? "Restore import" : "Dismiss import"}
-        </Button>
+        <RestartConnector workspaceId={workspaceId} connector={item} />
+        {!reading && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={visibility.isPending}
+            onClick={() => {
+              void submitWith(visibility, !item.dismissedAt);
+            }}
+          >
+            {item.dismissedAt ? "Restore import" : "Dismiss import"}
+          </Button>
+        )}
       </div>
     </div>
   );

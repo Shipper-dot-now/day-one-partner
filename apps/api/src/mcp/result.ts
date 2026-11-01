@@ -13,6 +13,13 @@ export const changes = {
   openWorldHint: false,
 };
 
+/** Throws away saved work; agents should ask before calling. */
+export const destructive = {
+  readOnlyHint: false,
+  destructiveHint: true,
+  openWorldHint: false,
+};
+
 export function textResult(text: string): CallToolResult {
   return { content: [{ type: "text", text }] };
 }

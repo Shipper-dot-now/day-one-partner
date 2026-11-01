@@ -82,6 +82,13 @@ export const retryConnectorRoute = createRoute({
   request: { params },
   responses: { 202: response, ...errors },
 });
+export const restartConnectorRoute = createRoute({
+  method: "post",
+  path: `${base}/{connectorId}/restart`,
+  summary: "Start a source migration over before the switch",
+  request: { params },
+  responses: { 202: response, ...errors },
+});
 export const sourceStoppedConnectorRoute = createRoute({
   method: "post",
   path: `${base}/{connectorId}/source-stopped`,

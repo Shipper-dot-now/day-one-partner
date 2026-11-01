@@ -4,14 +4,14 @@ import { discoveryTasks, readDiscoveryPages } from "./discovery-pages.ts";
 import { SourceUnavailable } from "./transport.ts";
 import type { SourceRequest, SourceTask } from "./types.ts";
 
-const links: SourceTask[] = Array.from({ length: 7 }, (_, index) => ({
+const links: SourceTask[] = Array.from({ length: 12 }, (_, index) => ({
   resource: "links",
   parentId: String(index + 1),
   cursor: null,
 }));
 const referral = { resource: "referrals", cursor: null };
 
-it("reads five FirstPromoter link tasks concurrently with their original promoter identities", async () => {
+it("reads ten FirstPromoter link tasks concurrently with their original promoter identities", async () => {
   let active = 0;
   let peak = 0;
   const paths: string[] = [];
@@ -27,11 +27,11 @@ it("reads five FirstPromoter link tasks concurrently with their original promote
       return linkResponse(path);
     },
   });
-  expect(peak).toBe(5);
-  expect(result.consumed).toBe(5);
-  expect(paths).toHaveLength(5);
+  expect(peak).toBe(10);
+  expect(result.consumed).toBe(10);
+  expect(paths).toHaveLength(10);
   expect(result.records).toMatchObject(
-    [1, 2, 3, 4, 5].map((id) => ({
+    Array.from({ length: 10 }, (_, index) => index + 1).map((id) => ({
       kind: "link",
       promoterId: String(id),
       code: `partner${id}`,

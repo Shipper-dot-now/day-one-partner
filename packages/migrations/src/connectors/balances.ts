@@ -14,6 +14,11 @@ import { checkAuthority, enqueueConnector, findConnector } from "./store.ts";
 const UNRECONCILED =
   "This referrer's unpaid or pending commissions need reconciliation before any opening balance can be imported. They remain preserved here and are not payable in Day One Partner.";
 
+/** Affiliates' balances imported per step, in one transaction. */
+const GROUPS_PER_STEP = 25;
+
+type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
 export async function commitConnectorBalances(
   deps: { db: Database; boss: JobQueue },
   item: MigrationConnector,
@@ -23,61 +28,73 @@ export async function commitConnectorBalances(
     const current = await findConnector(tx, item);
     if (current.step !== item.step) return;
     await checkAuthority(tx, current);
-    const scope = and(
-      eq(migrationConnectorRecords.connectorId, item.id),
-      eq(migrationConnectorRecords.kind, "commission"),
-      eq(migrationConnectorRecords.processed, false),
-    );
-    const [first] = await tx
-      .select()
-      .from(migrationConnectorRecords)
-      .where(scope)
-      .limit(1);
-    if (first?.data.kind !== "commission") {
-      await enqueueConnector({ tx, boss: deps.boss }, current, {
-        phase: "activate",
-        cursor: null,
-      });
-      return;
+    for (let n = 0; n < GROUPS_PER_STEP; n++) {
+      if (!(await commitNextGroup(tx, item))) {
+        await enqueueConnector({ tx, boss: deps.boss }, current, {
+          phase: "activate",
+          cursor: null,
+        });
+        return;
+      }
     }
-    const promoter = first.data.promoterId;
-    const group = and(
-      scope,
-      eq(migrationConnectorRecords.programKey, first.programKey),
-      sql`${migrationConnectorRecords.data}->>'promoterId' = ${promoter}`,
-    );
-    const [unsafe] = await tx
-      .select({ id: migrationConnectorRecords.id })
-      .from(migrationConnectorRecords)
-      .where(
-        and(
-          group,
-          sql`(${migrationConnectorRecords.data}->>'status' = 'unknown' or cardinality(${migrationConnectorRecords.issues}) > 0)`,
-        ),
-      )
-      .limit(1);
-    if (unsafe) {
-      // Keeps each commission's own reason (why it needs reconciling).
-      await tx
-        .update(migrationConnectorRecords)
-        .set({
-          processed: true,
-          issues: sql`array_append(array_remove(${migrationConnectorRecords.issues}, ${UNRECONCILED}), ${UNRECONCILED})`,
-        })
-        .where(group);
-    } else
-      await importGroup({
-        tx,
-        item,
-        group,
-        promoter,
-        programKey: first.programKey,
-      });
     await enqueueConnector({ tx, boss: deps.boss }, current);
   });
 }
+
+/**
+ * Imports the next referrer's opening balance (one promoter in one
+ * program), or holds it back for reconciliation. False once none is left.
+ */
+async function commitNextGroup(tx: Tx, item: MigrationConnector) {
+  const scope = and(
+    eq(migrationConnectorRecords.connectorId, item.id),
+    eq(migrationConnectorRecords.kind, "commission"),
+    eq(migrationConnectorRecords.processed, false),
+  );
+  const [first] = await tx
+    .select()
+    .from(migrationConnectorRecords)
+    .where(scope)
+    .limit(1);
+  if (first?.data.kind !== "commission") return false;
+  const promoter = first.data.promoterId;
+  const group = and(
+    scope,
+    eq(migrationConnectorRecords.programKey, first.programKey),
+    sql`${migrationConnectorRecords.data}->>'promoterId' = ${promoter}`,
+  );
+  const [unsafe] = await tx
+    .select({ id: migrationConnectorRecords.id })
+    .from(migrationConnectorRecords)
+    .where(
+      and(
+        group,
+        sql`(${migrationConnectorRecords.data}->>'status' = 'unknown' or cardinality(${migrationConnectorRecords.issues}) > 0)`,
+      ),
+    )
+    .limit(1);
+  if (unsafe) {
+    // Keeps each commission's own reason (why it needs reconciling).
+    await tx
+      .update(migrationConnectorRecords)
+      .set({
+        processed: true,
+        issues: sql`array_append(array_remove(${migrationConnectorRecords.issues}, ${UNRECONCILED}), ${UNRECONCILED})`,
+      })
+      .where(group);
+  } else
+    await importGroup({
+      tx,
+      item,
+      group,
+      promoter,
+      programKey: first.programKey,
+    });
+  return true;
+}
+
 async function importGroup(input: {
-  tx: Parameters<Parameters<Database["transaction"]>[0]>[0];
+  tx: Tx;
   item: MigrationConnector;
   group: ReturnType<typeof and>;
   promoter: string;

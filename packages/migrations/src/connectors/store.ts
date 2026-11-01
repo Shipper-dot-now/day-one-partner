@@ -80,11 +80,16 @@ export async function checkAuthority(tx: Executor, item: MigrationConnector) {
     );
   return connection;
 }
+/**
+ * Queues the connector's next step. Steps that read the source wait a
+ * second, pacing its API; the rest are due at once, so the worker runs them
+ * one after another in the same invocation instead of waiting to be woken.
+ */
 export async function enqueueConnector(
   deps: { tx: Executor; boss: JobQueue },
   item: MigrationConnector,
   patch: Partial<MigrationConnector> = {},
-  delaySeconds = 1,
+  delaySeconds = (patch.phase ?? item.phase) === "discover" ? 1 : 0,
 ) {
   const step = item.step + 1;
   const queueJobId = await deps.boss.send(

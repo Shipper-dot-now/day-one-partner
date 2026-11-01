@@ -115,6 +115,7 @@ for the agent to relay.
 | `map_migration_program`, `confirm_migration_attribution` | Confirm terms the source's API doesn't give |
 | `confirm_migration_source_stopped` | Records the owner's confirmation that the old platform stopped paying |
 | `retry_migration_connector` | Resumes a failed migration |
+| `restart_migration_connector` | Starts a migration over before the switch |
 
 Schemas are validated with `@cfworker/json-schema`: the SDK's default,
 Ajv, compiles them with `new Function`, which Workers refuse.

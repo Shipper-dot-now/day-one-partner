@@ -17,6 +17,18 @@ export class SourceUnavailable extends Error {
     this.retryAfter = retryAfter;
   }
 }
+/** The source has no such resource: an archived or deleted affiliate's. */
+export class SourceNotFound extends MigrationConflict {}
+
+/** What a request returned, or null when the source has no such resource. */
+export async function unlessMissing<T>(read: Promise<T>) {
+  try {
+    return await read;
+  } catch (error) {
+    if (error instanceof SourceNotFound) return null;
+    throw error;
+  }
+}
 export function sourceRequest(input: {
   source: MigrationSource;
   credentials: SourceCredentials;
@@ -75,11 +87,10 @@ async function requestPage(
     throw new SourceUnavailable(
       retryDelay(response.headers.get("retry-after")),
     );
-  if (!response.ok)
-    throw new MigrationConflict(
-      "The source API cannot provide a required resource. Check API access or use exports for this account.",
-    );
-  return response;
+  if (response.ok) return response;
+  const message = `The source API could not provide ${url.pathname.split("/").at(-1)} (HTTP ${response.status}). Check API access or use exports for this account.`;
+  if (response.status === 404) throw new SourceNotFound(message);
+  throw new MigrationConflict(message);
 }
 function retryDelay(value: string | null) {
   if (!value) return 30;

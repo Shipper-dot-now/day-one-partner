@@ -6,6 +6,7 @@ import {
   dismissConnector,
   listConnectors,
   mapConnectorProgram,
+  restartConnector,
   retryConnector,
   switchConnector,
 } from "@dop/migrations/connectors";
@@ -17,6 +18,7 @@ import {
   getConnectorRoute,
   listConnectorRoute,
   mapConnectorRoute,
+  restartConnectorRoute,
   retryConnectorRoute,
   sourceStoppedConnectorRoute,
   switchConnectorRoute,
@@ -25,6 +27,7 @@ import {
 export function migrationConnectorRoutes(deps: AppDeps) {
   return migrationApp(deps, "connectors")
     .route("/", createRoutes(deps))
+    .route("/", recoveryRoutes(deps))
     .openapi(listConnectorRoute, async (c) =>
       c.json(
         await listConnectors(
@@ -71,16 +74,6 @@ export function migrationConnectorRoutes(deps: AppDeps) {
           id: c.req.valid("param").connectorId,
         }),
         200,
-      ),
-    )
-    .openapi(retryConnectorRoute, async (c) =>
-      c.json(
-        await retryConnector(deps, {
-          workspaceId: c.get("workspace").id,
-          userId: c.get("session").user.id,
-          id: c.req.valid("param").connectorId,
-        }),
-        202,
       ),
     )
     .openapi(mapConnectorRoute, async (c) =>
@@ -143,6 +136,31 @@ function createRoutes(deps: AppDeps) {
           },
           c.req.valid("json"),
         ),
+        202,
+      ),
+    );
+}
+
+/** Continuing an import that stopped, or starting one over. */
+function recoveryRoutes(deps: AppDeps) {
+  return migrationApp(deps, "connectors")
+    .openapi(retryConnectorRoute, async (c) =>
+      c.json(
+        await retryConnector(deps, {
+          workspaceId: c.get("workspace").id,
+          userId: c.get("session").user.id,
+          id: c.req.valid("param").connectorId,
+        }),
+        202,
+      ),
+    )
+    .openapi(restartConnectorRoute, async (c) =>
+      c.json(
+        await restartConnector(deps, {
+          workspaceId: c.get("workspace").id,
+          userId: c.get("session").user.id,
+          id: c.req.valid("param").connectorId,
+        }),
         202,
       ),
     );

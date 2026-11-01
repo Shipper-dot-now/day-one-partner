@@ -172,7 +172,7 @@ async function readPage({ task, request }: SourcePageInput) {
     `/${isPromoters ? "promoters" : task.resource}`,
     {
       page: task.cursor ?? "1",
-      per_page: "50",
+      per_page: "100",
       ...(task.resource === "archived_promoters" && {
         "filters[archived]": "true",
       }),
