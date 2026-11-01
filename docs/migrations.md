@@ -16,7 +16,7 @@ never returned in status responses, and deleted when processing finishes.
 
 | Source | Credentials and documented behavior |
 | --- | --- |
-| [Rewardful](https://developers.rewardful.com/rest-api/overview) | Company API secret using Basic authentication. Campaigns expose commission, duration, cookie and hold settings. Confirm first/last-click attribution when the API omits it. |
+| [Rewardful](https://developers.rewardful.com/rest-api/overview) | Company API secret using Basic authentication. Campaigns expose commission, duration, cookie and hold settings; the owner confirms each campaign's first/last-click setting, which the API omits (nothing is assumed). A cap of at least as many payments as months ("12 payments within 12 months") copies as the months limit, since with at most one payment a month it never binds first; a tighter cap needs review. Only referrals that signed up or converted are read, not visitors. A confirmed PayPal or Wise email becomes the payout details of a person new to Day One Partner, never of someone already here. |
 | [FirstPromoter](https://docs.firstpromoter.com/api-reference-v2/api-admin/authentication) | A v2 Bearer API key plus Account ID; key creation requires Super Admin or Admin Plus access. Campaigns, rewards and payouts are read alongside memberships (archived promoters included), links, referrals and commissions. Unsupported schedules and missing hold evidence stay available for review without stopping the import. Balances import when the commissions add up to FirstPromoter's own figure (see below). |
 | [Tolt](https://docs.tolt.com/api-reference/authentication) | Secret Bearer API key for v2. Groups map to programs. Simple percentage flows copy automatically; overlapping flows, overrides, product limits and other unsupported conditions need review. |
 | [Dub](https://dub.co/docs/api-reference/introduction) | Workspace Bearer API key with read access. Its public API omits reward definitions, so confirm a matching destination program. Keep hosted short links active or arrange redirects before retiring Dub. |
@@ -150,7 +150,7 @@ partner_1,ada@example.test,Ada Lovelace,approved,ada,https://company.example/?vi
 
 `codes` and `links` accept `|` separated values in CSV and string arrays in JSON.
 Imported codes may contain 1 to 32 letters, numbers, underscores or hyphens,
-including an initial underscore or hyphen. Source export codes are stored
+including an initial underscore or hyphen. Source codes, from exports or a connected platform, are stored
 lowercase to match tracking; original link URLs stay unchanged. New code creation
 keeps its existing 2 to 32 character rules. Unsupported codes stop the import. JSON exports from Rewardful can also use
 `first_name`, `last_name`, `state`, and `links: [{token, url}]`.

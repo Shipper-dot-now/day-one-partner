@@ -11,6 +11,7 @@ import { resetDatabase } from "@dop/db/testing";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import {
+  confirmAttribution,
   connectorContext,
   driveConnector,
   rewardfulSource,
@@ -33,6 +34,7 @@ afterAll(() => t.close());
 async function connect() {
   const ctx = await connectorContext(t);
   await driveConnector(t, ctx.id, rewardfulSource());
+  await confirmAttribution(t, ctx, rewardfulSource());
   const response = await t.app.request(
     `${ctx.base}/connectors/${ctx.id}/switch`,
     asUser(ctx.cookie, "POST", {

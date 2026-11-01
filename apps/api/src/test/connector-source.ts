@@ -38,6 +38,9 @@ export function rewardfulSource(
     stripeCustomerId?: string;
     campaignPaymentLimit?: number;
     affiliateName?: string;
+    token?: string;
+    /** A PayPal email the affiliate confirmed in Rewardful. */
+    paypalEmail?: string;
   } = {},
 ): typeof fetch {
   return (input) => {
@@ -58,23 +61,7 @@ export function rewardfulSource(
           parameter_type: "query",
         },
       ],
-      affiliates: [
-        {
-          id: "promoter1",
-          first_name: options.affiliateName ?? "Ada",
-          last_name: "Partner",
-          email: "ada@connector.example",
-          state: "active",
-          campaign: { id: "campaign1" },
-          links: [
-            {
-              id: "link1",
-              token: "ada-source",
-              url: "https://merchant.example/?via=ada-source",
-            },
-          ],
-        },
-      ],
+      affiliates: [rewardfulAffiliate(options)],
       referrals: options.customer
         ? [
             {
@@ -125,6 +112,35 @@ export function rewardfulSource(
     );
   };
 }
+
+/** The source's one affiliate, as Rewardful returns it expanded. */
+function rewardfulAffiliate(options: {
+  affiliateName?: string;
+  token?: string;
+  paypalEmail?: string;
+}) {
+  const token = options.token ?? "ada-source";
+  return {
+    id: "promoter1",
+    first_name: options.affiliateName ?? "Ada",
+    last_name: "Partner",
+    email: "ada@connector.example",
+    state: "active",
+    campaign: { id: "campaign1" },
+    links: [
+      {
+        id: "link1",
+        token,
+        url: `https://merchant.example/?via=${token}`,
+      },
+    ],
+    paypal_email: options.paypalEmail ?? null,
+    paypal_email_confirmed_at: options.paypalEmail
+      ? "2025-06-01T00:00:00Z"
+      : null,
+  };
+}
+
 export async function driveConnector(
   t: TestApp,
   id: string,
@@ -160,6 +176,27 @@ export async function driveConnector(
   }
   throw new Error("Connector did not finish");
 }
+/**
+ * Answers the first- or last-click question Rewardful's API leaves open, as
+ * the owner does on the summary, then lets the summary update.
+ */
+export async function confirmAttribution(
+  t: TestApp,
+  ctx: { base: string; cookie: string; id: string },
+  fetch: typeof globalThis.fetch,
+) {
+  const response = await t.app.request(
+    `${ctx.base}/connectors/${ctx.id}/terms`,
+    asUser(ctx.cookie, "POST", {
+      sourceProgramId: "campaign1",
+      attribution: "first_click",
+      confirmMatchingTerms: true,
+    }),
+  );
+  expect(response.status).toBe(200);
+  await driveConnector(t, ctx.id, fetch);
+}
+
 export async function status(
   t: TestApp,
   ctx: { base: string; cookie: string; id: string },

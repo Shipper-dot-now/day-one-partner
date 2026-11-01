@@ -16,6 +16,8 @@ export type MigrationPromoterData = {
   codes: string[];
   links: string[];
   sourceCampaign?: string | undefined;
+  /** Where the source says they're paid; only for people new to us. */
+  payout?: { method: "paypal" | "wise"; email: string } | undefined;
 };
 export type MigrationCustomerData = {
   id: string;

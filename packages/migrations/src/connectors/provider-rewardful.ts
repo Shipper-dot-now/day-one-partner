@@ -29,6 +29,10 @@ const affiliate = z.object({
   links: z
     .array(z.object({ id: sourceId, token: z.string(), url: z.string() }))
     .optional(),
+  paypal_email: z.string().nullish(),
+  paypal_email_confirmed_at: optionalDate,
+  wise_email: z.string().nullish(),
+  wise_email_confirmed_at: optionalDate,
 });
 const campaign = z.object({
   id: sourceId,
@@ -51,23 +55,34 @@ function campaignDuration(
   if (r.max_commissions === 1) return "once";
   return r.max_commission_period_months ? "months" : "lifetime";
 }
+
+/**
+ * A cap on commissions per customer that a supported rule can't express.
+ * Rewardful stops at whichever limit comes first, so with at most one
+ * payment a month a cap of at least as many payments as months never binds:
+ * "12 payments within 12 months" is "12 months".
+ */
+function unsupportedCap(r: z.infer<typeof campaign>): boolean {
+  const cap = r.max_commissions;
+  if (!cap || cap === 1) return false;
+  const months = r.max_commission_period_months;
+  return !months || cap < months;
+}
 function program(row: MigrationRawRow): SourceProgram {
   const r = campaign.parse(row);
   const issues = [];
   if (!r.attribution)
     issues.push(
-      "Rewardful does not expose the account's first-touch or last-touch setting in the documented campaign response. Confirm matching destination terms.",
+      "Rewardful does not expose whether this campaign credits the first or last click. Confirm it from the campaign's settings in Rewardful.",
     );
   if (r.parameter_type !== "query")
     issues.push(
       "This campaign uses fragment tracking, which needs a tracking integration change.",
     );
-  if (r.max_commissions && r.max_commissions > 1)
+  if (unsupportedCap(r))
     issues.push(
       "This campaign limits the number of commissions per customer, which requires an equivalent supported reward rule.",
     );
-  if (r.max_commissions && r.max_commission_period_months)
-    issues.push("This campaign combines commission-count and duration limits.");
   if (
     r.reward_type === "percent" &&
     percentageBasisPoints(r.commission_percent) === null
@@ -111,8 +126,18 @@ function campaignRule(
   };
 }
 
+/** Where the affiliate confirmed they're paid in Rewardful; PayPal first. */
+function payoutDetails(r: z.infer<typeof affiliate>) {
+  if (r.paypal_email && r.paypal_email_confirmed_at)
+    return { method: "paypal" as const, email: r.paypal_email };
+  if (r.wise_email && r.wise_email_confirmed_at)
+    return { method: "wise" as const, email: r.wise_email };
+  return undefined;
+}
+
 function promoters(row: MigrationRawRow): SourceRecord[] {
   const r = affiliate.parse(row);
+  const payout = payoutDetails(r);
   return [
     {
       kind: "promoter",
@@ -124,6 +149,7 @@ function promoters(row: MigrationRawRow): SourceRecord[] {
         status: sourceStatus(r.state),
         codes: (r.links ?? []).map((l) => l.token),
         links: (r.links ?? []).map((l) => l.url),
+        ...(payout && { payout }),
       },
       issues: [],
     },
@@ -236,6 +262,11 @@ async function readPage({ task, request }: SourcePageInput) {
     page: task.cursor ?? "1",
     limit: "100",
     ...rewardfulExpansions(task.resource),
+    // Visitors never became customers and their cookies can't be carried
+    // over; an account can have hundreds of thousands of them.
+    ...(task.resource === "referrals" && {
+      "conversion_state[]": ["lead", "conversion"],
+    }),
   });
   const page = z
     .object({

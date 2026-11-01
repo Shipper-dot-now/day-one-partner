@@ -1,3 +1,4 @@
+import { normalizeTrackingCode } from "@dop/core";
 import {
   type Executor,
   type MigrationConnector,
@@ -91,19 +92,37 @@ async function commitPromoter(
     throw new MigrationConflict(
       "This source promoter needs a valid email address.",
     );
-  for (const code of codes)
-    if (!/^[a-z0-9_-]{1,32}$/.test(code))
+  validateLinkUrls(urls);
+  const { payout, ...promoter } = row.data.promoter;
+  await importPromoter(
+    ctx,
+    {
+      ...promoter,
+      id: membershipId(row.programKey, row.externalId),
+      sourceCampaign: row.programKey,
+      codes: storedCodes(codes),
+      links: [...urls],
+    },
+    { payout },
+  );
+}
+
+/**
+ * Codes are stored lowercase, the way visitors' codes are matched, so a
+ * link with ?via=JohnDoe keeps crediting. A code another promoter already
+ * holds in another case is held for review (reserveCode).
+ */
+function storedCodes(codes: Set<string>): string[] {
+  const stored = new Set<string>();
+  for (const code of codes) {
+    const normalized = normalizeTrackingCode(code);
+    if (!normalized)
       throw new MigrationConflict(
         "A source referral code is unsupported. Resolve it before replacing tracking.",
       );
-  validateLinkUrls(urls);
-  await importPromoter(ctx, {
-    ...row.data.promoter,
-    id: membershipId(row.programKey, row.externalId),
-    sourceCampaign: row.programKey,
-    codes: [...codes],
-    links: [...urls],
-  });
+    stored.add(normalized);
+  }
+  return [...stored];
 }
 
 function validateLinkUrls(urls: Set<string>) {
