@@ -62,6 +62,7 @@ export function connectorSource(input: Parameters<typeof fetch>[0]) {
       },
     ],
     payouts: [],
+    affiliate_coupons: [],
   };
   if (
     url.origin !== "https://api.getrewardful.com" ||
