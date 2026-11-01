@@ -16,6 +16,7 @@ export const dubPartner = z.object({
   name: z.string(),
   status: z.string(),
   links: z.array(dubLink).nullable().optional(),
+  groupId: nullableText,
   clickRewardId: nullableText,
   leadRewardId: nullableText,
   saleRewardId: nullableText,

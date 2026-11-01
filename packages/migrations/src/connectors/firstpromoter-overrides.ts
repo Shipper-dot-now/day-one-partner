@@ -4,8 +4,9 @@ import {
   migrationConnectorRecords,
   type SourceProgram,
 } from "@dop/db";
-import { and, eq, inArray, like, sql } from "drizzle-orm";
+import { and, eq, like } from "drizzle-orm";
 import { z } from "zod";
+import { flagPromoters } from "./flag-promoters.ts";
 import { campaignRewardIds } from "./provider-firstpromoter-metadata.ts";
 
 const OVERRIDE =
@@ -49,20 +50,9 @@ export async function flagFirstpromoterRewardOverrides(
       ? [parsed.data.promoter_id]
       : [];
   });
-  if (!overridden.length) return;
-  await tx
-    .update(migrationConnectorRecords)
-    .set({
-      issues: sql`array_append(${migrationConnectorRecords.issues}, ${OVERRIDE})`,
-      data: sql`jsonb_set(${migrationConnectorRecords.data}, '{issues}', coalesce(${migrationConnectorRecords.data}->'issues', '[]'::jsonb) || to_jsonb(${OVERRIDE}::text))`,
-    })
-    .where(
-      and(
-        eq(migrationConnectorRecords.connectorId, item.id),
-        eq(migrationConnectorRecords.kind, "promoter"),
-        eq(migrationConnectorRecords.programKey, program.id),
-        inArray(migrationConnectorRecords.externalId, overridden),
-        sql`not (${OVERRIDE} = any(${migrationConnectorRecords.issues}))`,
-      ),
-    );
+  await flagPromoters(tx, item, {
+    programKey: program.id,
+    promoterIds: overridden,
+    issue: OVERRIDE,
+  });
 }

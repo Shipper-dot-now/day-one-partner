@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { TRACKING_PARAMETERS } from "@dop/core";
 import { describe, expect, it } from "vitest";
 import { browser } from "./fake-browser.ts";
 
@@ -281,4 +283,10 @@ describe("recording the click", () => {
     await page.settle();
     expect(page.tracker.referral()).toBe("jane");
   });
+});
+
+it("reads the link parameters imports rely on", () => {
+  const source = readFileSync(new URL("./tracker.js", import.meta.url), "utf8");
+  const params = source.match(/const PARAMS = (\[[^\]]*\]);/)?.[1];
+  expect(JSON.parse(params ?? "null")).toEqual([...TRACKING_PARAMETERS]);
 });

@@ -49,6 +49,12 @@ export async function deriveToltProgram(
     row.kind === "configuration" ? [row.original] : [],
   );
   if (!program) return data;
+  // A group without its own website sends links to the program's.
+  const websiteUrl =
+    data.websiteUrl ??
+    (typeof program.website_url === "string" ? program.website_url : null);
   const rule = toltRule(program, flows);
-  return rule ? { ...data, rule, issues: [] } : data;
+  return rule
+    ? { ...data, websiteUrl, rule, issues: [] }
+    : { ...data, websiteUrl };
 }

@@ -1,3 +1,4 @@
+import { normalizeTrackingCode } from "@dop/core";
 import type { MigrationRawRow } from "@dop/db";
 import { z } from "zod";
 import {
@@ -21,6 +22,20 @@ import type {
 
 const ruleIssue =
   "Dub's public API does not expose reward definitions. Confirm the program's commission rules before switching.";
+
+/** What decides a partner's pay in Dub, compared across the program at prepare (dub-groups.ts). */
+function rewardGroup(row: DubPartner): string {
+  return [
+    row.groupId,
+    row.saleRewardId,
+    row.leadRewardId,
+    row.clickRewardId,
+    row.referralRewardId,
+    row.customRewardId,
+  ]
+    .map((id) => id ?? "")
+    .join("|");
+}
 function partnerRecords(row: DubPartner): SourceRecord[] {
   const issues = row.email ? [] : ["This partner has no email address."];
   const statuses: Record<string, SourcePromoter["promoter"]["status"]> = {
@@ -34,10 +49,6 @@ function partnerRecords(row: DubPartner): SourceRecord[] {
     archived: "suspended",
   };
   const status = statuses[row.status] ?? "suspended";
-  if (row.status === "processed")
-    issues.push(
-      "This commission is already assigned to a Dub payout. Reconcile it before importing a balance.",
-    );
   if (!statuses[row.status])
     issues.push("This partner's source status needs review.");
   return [
@@ -62,12 +73,20 @@ function partnerRecords(row: DubPartner): SourceRecord[] {
       },
       issues,
     },
+    {
+      kind: "configuration",
+      id: `rewards:${row.partnerId}`,
+      programId: row.programId,
+      original: { partner_id: row.partnerId, group: rewardGroup(row) },
+      issues: [],
+    },
     ...(row.links ?? []).map((link) => ({
       kind: "link" as const,
       id: link.id,
       programId: row.programId,
       promoterId: row.partnerId,
-      code: /^[a-z0-9_-]{1,32}$/.test(link.key) ? link.key : null,
+      // Stored lowercase, as visitors' codes are matched; null if unusable.
+      code: normalizeTrackingCode(link.key),
       url: link.shortLink,
       issues: [
         "Keep this Dub short link active or configure its redirect before retiring Dub.",
@@ -143,7 +162,7 @@ function commissionRecord(row: DubCommission): SourceCommission {
     promoterId: row.partner.id,
     customerId: row.customer?.id ?? null,
     paymentId: row.type === "sale" ? (row.invoiceId ?? null) : null,
-    paidAt: null,
+    paidAt: row.paidAt,
     createdAt: row.createdAt,
     amount,
     currency: /^[A-Za-z]{3}$/.test(row.currency)
