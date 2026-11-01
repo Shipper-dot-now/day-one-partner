@@ -155,5 +155,6 @@ export {
   type Referral,
   referrals,
   scriptSightings,
+  signups,
 } from "./schema/tracking.ts";
 export { workspaceAdmins } from "./workspace-admins.ts";

@@ -99,6 +99,7 @@ export {
   siteHost,
   timeAgo,
 } from "./setup-check.ts";
+export { signupEmailHash } from "./signup-email.ts";
 export { slugify } from "./slug.ts";
 export {
   addDays,

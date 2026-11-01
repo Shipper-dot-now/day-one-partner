@@ -13,6 +13,8 @@
 // - by the company passing window.DayOnePartner.referral() as
 //   client_reference_id (or metadata.dop_referral) when creating a Checkout
 //   Session, customer or subscription.
+// At sign-up, window.DayOnePartner.signup(email) lets a later payment under
+// that email be credited even from another device (see docs/tracking.md).
 // It also tells us, twice a day at most, that it's live on the site, which
 // powers the dashboard's "Check my setup".
 //
@@ -265,6 +267,37 @@
     else waiting.push(callback);
   };
 
+  const sendSignup = (email, value) =>
+    fetch(`${apiOrigin}/v1/track/signup`, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify({ key: workspaceKey, email, referral: value }),
+      keepalive: true,
+    }).then(
+      (response) => response.ok,
+      () => false,
+    );
+
+  /**
+   * Tells us the visitor just signed up with this email, so a later payment
+   * under it credits their affiliate even from another device or browser.
+   * Sends nothing for a visitor no affiliate referred. Resolves to whether
+   * it was sent; never rejects, so a sign-up flow can call it and move on.
+   */
+  const signup = (email) =>
+    new Promise((resolve) => {
+      ready((value) => {
+        const usable =
+          value &&
+          typeof email === "string" &&
+          email.includes("@") &&
+          workspaceKey &&
+          apiOrigin &&
+          typeof fetch === "function";
+        resolve(usable ? sendSignup(email.trim(), value) : false);
+      });
+    });
+
   const pageLoaded =
     document.readyState === "loading"
       ? new Promise((resolve) =>
@@ -274,7 +307,7 @@
         )
       : Promise.resolve();
 
-  window.DayOnePartner = { referral, decorate, ready, workspaceKey };
+  window.DayOnePartner = { referral, decorate, ready, signup, workspaceKey };
 
   const landingCode = readParam();
   const clickRecorded = landingCode

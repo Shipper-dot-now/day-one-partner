@@ -13,6 +13,7 @@ import {
   type PromotionCreditInput,
   promotionCredit,
 } from "./promotion-code.ts";
+import { signupCredit } from "./signup-credit.ts";
 
 type Credit = {
   affiliateId: string;
@@ -93,6 +94,11 @@ export type SaleInput = {
   /** When Stripe recorded the event carrying the referral. */
   at: Date;
   promotion?: Omit<PromotionCreditInput, "workspaceId" | "livemode">;
+  /**
+   * The paying customer's email, matched against sign-ups the tracking
+   * script reported when nothing else names an affiliate.
+   */
+  email?: string | null;
 };
 
 export type AttributionOutcome =
@@ -102,35 +108,49 @@ export type AttributionOutcome =
   | "unknown_referral";
 
 /**
+ * Who a sale credits, in order: the click or code Stripe carried, the
+ * affiliate's promotion code, then a sign-up under the customer's email.
+ */
+async function findCredit(db: Executor, input: SaleInput) {
+  const { workspaceId, at } = input;
+  const link = await creditFor(db, { workspaceId, value: input.referral, at });
+  if (link) return { ...link, source: input.source };
+  const promotion = input.promotion
+    ? await promotionCredit(db, {
+        ...input.promotion,
+        workspaceId,
+        livemode: input.livemode,
+      })
+    : null;
+  if (promotion) {
+    return { ...promotion, clickedAt: null, source: "promotion_code" as const };
+  }
+  const signup = input.email
+    ? await signupCredit(db, { workspaceId, email: input.email, at })
+    : null;
+  return signup ? { ...signup, source: "signup" as const } : null;
+}
+
+/**
  * Credits a customer (or a guest payment) to the affiliate whose click or
- * code Stripe carried. The first credit wins and is never replaced: a later
+ * code Stripe carried, whose promotion code they used, or whose link they
+ * signed up through. The first credit wins and is never replaced: a later
  * checkout through someone else's link doesn't move an existing customer.
  */
 export async function attributeSale(
   db: Executor,
   input: SaleInput,
 ): Promise<AttributionOutcome> {
-  if (!input.referral && !input.promotion) return "no_referral";
+  if (!input.referral && !input.promotion && !input.email) {
+    return "no_referral";
+  }
   if (!input.stripeCustomerId && !input.stripePaymentIntentId) {
     return "no_referral";
   }
   await lockWorkspaceMoney(db, input.workspaceId);
-  const link = await creditFor(db, {
-    workspaceId: input.workspaceId,
-    value: input.referral,
-    at: input.at,
-  });
-  const promotion =
-    !link && input.promotion
-      ? await promotionCredit(db, {
-          ...input.promotion,
-          workspaceId: input.workspaceId,
-          livemode: input.livemode,
-        })
-      : null;
-  const found = link ?? (promotion ? { ...promotion, clickedAt: null } : null);
+  const found = await findCredit(db, input);
   if (!found) return "unknown_referral";
-  const { clickedAt, ...credit } = found;
+  const { clickedAt, source, ...credit } = found;
 
   const inserted = await db
     .insert(referrals)
@@ -139,7 +159,7 @@ export async function attributeSale(
       livemode: input.livemode,
       stripeCustomerId: input.stripeCustomerId,
       stripePaymentIntentId: input.stripePaymentIntentId,
-      source: promotion ? "promotion_code" : input.source,
+      source,
       providerEventId: input.providerEventId,
       // A click comes before the sale; the earlier time guards clock skew.
       referredAt: clickedAt && clickedAt < input.at ? clickedAt : input.at,

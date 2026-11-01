@@ -226,6 +226,21 @@ Use the application's existing concurrency/idempotency approach when multiple
 requests can attach a first referral. Once Day One Partner has attributed a
 customer, later referrals do not move that customer to another affiliate.
 
+## Sign-ups
+
+When the application has accounts, record each sign-up in the browser right
+after the account is created, with the email the account uses:
+
+\`\`\`js
+window.DayOnePartner?.signup(email);
+\`\`\`
+
+A later payment whose Stripe email matches is credited to the affiliate whose
+link the visitor clicked, even when they pay from another device or browser
+and the checkout carries no referral. It only counts in the browser that
+clicked the link, within the program's cookie window; only a hash of the email
+is stored. It complements passing the referral to Stripe, not replaces it.
+
 ## Verify the complete journey
 
 Run the application checks appropriate to the files changed. Add focused checks
