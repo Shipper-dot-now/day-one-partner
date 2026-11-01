@@ -5,7 +5,7 @@ Affiliates page and assign an existing Stripe promotion code ID (`promo_…`).
 Stripe must be connected, the code must be active in that connection's mode,
 and the affiliate must be approved. The stored credential must have permission
 to read promotion codes. The customer-facing code and coupon ID are not valid
-inputs. Assignment reads Stripe; it does not create or change a discount there.
+inputs. Assignment reads Stripe; it does not create or change a discount there. Importing from another platform assigns affiliates' existing codes the same way (docs/migrations.md).
 
 ## Attribution rules
 

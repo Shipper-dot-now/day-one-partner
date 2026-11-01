@@ -1,11 +1,14 @@
+import { normalizeTrackingCode } from "@dop/core";
 import type { MigrationRawRow } from "@dop/db";
 import { z } from "zod";
+import { discountCodeRecord } from "./discount-codes.ts";
 import {
   type DubCommission,
   type DubCustomer,
   type DubPartner,
   dubCommission,
   dubCustomer,
+  dubDiscountCode,
   dubPartner,
 } from "./provider-dub-wire.ts";
 import { sourceRecords } from "./provider-shared.ts";
@@ -21,6 +24,20 @@ import type {
 
 const ruleIssue =
   "Dub's public API does not expose reward definitions. Confirm the program's commission rules before switching.";
+
+/** What decides a partner's pay in Dub, compared across the program at prepare (dub-groups.ts). */
+function rewardGroup(row: DubPartner): string {
+  return [
+    row.groupId,
+    row.saleRewardId,
+    row.leadRewardId,
+    row.clickRewardId,
+    row.referralRewardId,
+    row.customRewardId,
+  ]
+    .map((id) => id ?? "")
+    .join("|");
+}
 function partnerRecords(row: DubPartner): SourceRecord[] {
   const issues = row.email ? [] : ["This partner has no email address."];
   const statuses: Record<string, SourcePromoter["promoter"]["status"]> = {
@@ -34,10 +51,6 @@ function partnerRecords(row: DubPartner): SourceRecord[] {
     archived: "suspended",
   };
   const status = statuses[row.status] ?? "suspended";
-  if (row.status === "processed")
-    issues.push(
-      "This commission is already assigned to a Dub payout. Reconcile it before importing a balance.",
-    );
   if (!statuses[row.status])
     issues.push("This partner's source status needs review.");
   return [
@@ -59,15 +72,27 @@ function partnerRecords(row: DubPartner): SourceRecord[] {
         status,
         codes: [],
         links: [],
+        ...(row.defaultPayoutMethod === "paypal" &&
+          row.paypalEmail && {
+            payout: { method: "paypal" as const, email: row.paypalEmail },
+          }),
       },
       issues,
+    },
+    {
+      kind: "configuration",
+      id: `rewards:${row.partnerId}`,
+      programId: row.programId,
+      original: { partner_id: row.partnerId, group: rewardGroup(row) },
+      issues: [],
     },
     ...(row.links ?? []).map((link) => ({
       kind: "link" as const,
       id: link.id,
       programId: row.programId,
       promoterId: row.partnerId,
-      code: /^[a-z0-9_-]{1,32}$/.test(link.key) ? link.key : null,
+      // Stored lowercase, as visitors' codes are matched; null if unusable.
+      code: normalizeTrackingCode(link.key),
       url: link.shortLink,
       issues: [
         "Keep this Dub short link active or configure its redirect before retiring Dub.",
@@ -143,7 +168,7 @@ function commissionRecord(row: DubCommission): SourceCommission {
     promoterId: row.partner.id,
     customerId: row.customer?.id ?? null,
     paymentId: row.type === "sale" ? (row.invoiceId ?? null) : null,
-    paidAt: null,
+    paidAt: row.paidAt,
     createdAt: row.createdAt,
     amount,
     currency: /^[A-Za-z]{3}$/.test(row.currency)
@@ -153,13 +178,16 @@ function commissionRecord(row: DubCommission): SourceCommission {
     issues,
   };
 }
+/** Lists Dub pages by number; the rest by cursor. */
+const PAGED = ["partners", "discount-codes"];
+
 function query(task: SourceTask) {
   const result: Record<string, string> = {
     pageSize: "100",
     sortBy: "createdAt",
     sortOrder: "asc",
   };
-  if (task.resource === "partners") result.page = task.cursor ?? "1";
+  if (PAGED.includes(task.resource)) result.page = task.cursor ?? "1";
   else if (task.cursor) result.startingAfter = task.cursor;
   if (task.resource === "customers") result.includeExpandedFields = "true";
   return result;
@@ -181,6 +209,15 @@ async function readPage({ task, request }: SourcePageInput) {
         customerRecord(dubCustomer.parse(record), record),
       ]),
     );
+  else if (task.resource === "discount-codes")
+    records = raw.flatMap((row) =>
+      sourceRecords("discount-code", row, (record) => {
+        const r = dubDiscountCode.parse(record);
+        return r.disabledAt
+          ? []
+          : [discountCodeRecord({ promoterId: r.partnerId, code: r.code })];
+      }),
+    );
   else if (task.resource === "commissions")
     records = raw.flatMap((row) =>
       sourceRecords("commission", row, (record) => [
@@ -190,18 +227,19 @@ async function readPage({ task, request }: SourcePageInput) {
   else throw new Error("Unsupported Dub migration resource.");
   let cursor: string | null = null;
   if (raw.length === 100) {
-    cursor =
-      task.resource === "partners"
-        ? String(Number(task.cursor ?? "1") + 1)
-        : z.string().parse(raw.at(-1)?.id);
+    cursor = PAGED.includes(task.resource)
+      ? String(Number(task.cursor ?? "1") + 1)
+      : z.string().parse(raw.at(-1)?.id);
   }
   return { records, next: cursor ? { ...task, cursor } : null };
 }
 export const dubAdapter: SourceAdapter = {
   source: "dub",
-  initialTasks: ["partners", "customers", "commissions"].map((resource) => ({
-    resource,
-    cursor: null,
-  })),
+  initialTasks: ["partners", "customers", "commissions", "discount-codes"].map(
+    (resource) => ({
+      resource,
+      cursor: null,
+    }),
+  ),
   readPage,
 };

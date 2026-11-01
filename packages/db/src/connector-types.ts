@@ -16,6 +16,8 @@ export type SourceRule = {
   attribution: "first_click" | "last_click" | null;
   /** A higher percentage for each customer's first N payments. */
   initialReward?: { basisPoints: number; payments: number } | null;
+  /** The Stripe coupon a referred customer gets, if the source gives one. */
+  customerCouponId?: string | null;
 };
 export type SourceProgram = {
   kind: "program";

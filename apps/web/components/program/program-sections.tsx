@@ -165,6 +165,15 @@ export const TrackingSection = withForm({
             )}
           </form.AppField>
         </div>
+        <form.AppField name="customerCouponId">
+          {(field) => (
+            <field.TextField
+              label="Discount for referred customers (optional)"
+              placeholder="Stripe coupon ID"
+              description="Your checkout applies it when there's a referral. The Tracking page shows how."
+            />
+          )}
+        </form.AppField>
       </FieldGroup>
     );
   },

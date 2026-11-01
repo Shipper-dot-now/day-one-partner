@@ -11,6 +11,22 @@ export function isLikelyBot(userAgent: string | null): boolean {
   return BOT.test(userAgent ?? "");
 }
 
+/**
+ * The link parameters the tracking script reads an affiliate's code from
+ * (apps/api/src/tracking/tracker.js keeps the same list; a test checks).
+ * Other platforms' links use most of them, so imported links keep working.
+ */
+export const TRACKING_PARAMETERS = [
+  "fpr",
+  "via",
+  "fp_ref",
+  "deal",
+  "ref",
+  "_from",
+  "_by",
+  "_go",
+] as const;
+
 const CLICK_ID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 

@@ -146,6 +146,11 @@
             "minimum": 0,
             "maximum": 365
           },
+          "customerCouponId": {
+            "type": ["string", "null"],
+            "pattern": "^[A-Za-z0-9_-]{1,255}$",
+            "description": "A Stripe coupon ID referred customers get. The company's checkout applies it when there's a referral."
+          },
           "commission": {
             "$ref": "#/components/schemas/CommissionRule"
           },
@@ -167,6 +172,7 @@
           "attribution",
           "cookieDays",
           "holdDays",
+          "customerCouponId",
           "commission",
           "signupUrl",
           "createdAt"
@@ -317,6 +323,12 @@
             "maximum": 365,
             "default": 30
           },
+          "customerCouponId": {
+            "type": ["string", "null"],
+            "pattern": "^[A-Za-z0-9_-]{1,255}$",
+            "default": null,
+            "description": "A Stripe coupon ID referred customers get. The company's checkout applies it when there's a referral."
+          },
           "commission": {
             "$ref": "#/components/schemas/CommissionRule"
           }
@@ -358,6 +370,11 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 365
+          },
+          "customerCouponId": {
+            "type": ["string", "null"],
+            "pattern": "^[A-Za-z0-9_-]{1,255}$",
+            "description": "A Stripe coupon ID referred customers get. The company's checkout applies it when there's a referral."
           },
           "commission": {
             "$ref": "#/components/schemas/CommissionRule"

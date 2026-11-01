@@ -7513,6 +7513,8 @@ export interface components {
       attribution: "last_click" | "first_click";
       cookieDays: number;
       holdDays: number;
+      /** @description A Stripe coupon ID referred customers get. The company's checkout applies it when there's a referral. */
+      customerCouponId: string | null;
       commission: components["schemas"]["CommissionRule"];
       /** Format: uri */
       signupUrl: string;
@@ -7575,6 +7577,11 @@ export interface components {
       cookieDays: number;
       /** @default 30 */
       holdDays: number;
+      /**
+       * @description A Stripe coupon ID referred customers get. The company's checkout applies it when there's a referral.
+       * @default null
+       */
+      customerCouponId: string | null;
       commission: components["schemas"]["CommissionRule"];
     };
     ProgramChanges: {
@@ -7588,6 +7595,8 @@ export interface components {
       attribution?: "last_click" | "first_click";
       cookieDays?: number;
       holdDays?: number;
+      /** @description A Stripe coupon ID referred customers get. The company's checkout applies it when there's a referral. */
+      customerCouponId?: string | null;
       commission?: components["schemas"]["CommissionRule"];
     };
     AffiliatePage: {

@@ -38,6 +38,13 @@ export function rewardfulSource(
     stripeCustomerId?: string;
     campaignPaymentLimit?: number;
     affiliateName?: string;
+    token?: string;
+    /** A PayPal email the affiliate confirmed in Rewardful. */
+    paypalEmail?: string;
+    /** Discount codes the affiliate has, as Rewardful lists them. */
+    coupons?: string[];
+    /** The Stripe coupon referred customers get. */
+    customerCoupon?: string;
   } = {},
 ): typeof fetch {
   return (input) => {
@@ -56,25 +63,10 @@ export function rewardfulSource(
           days_before_referrals_expire: 60,
           days_until_commissions_are_due: 30,
           parameter_type: "query",
+          stripe_coupon_id: options.customerCoupon ?? null,
         },
       ],
-      affiliates: [
-        {
-          id: "promoter1",
-          first_name: options.affiliateName ?? "Ada",
-          last_name: "Partner",
-          email: "ada@connector.example",
-          state: "active",
-          campaign: { id: "campaign1" },
-          links: [
-            {
-              id: "link1",
-              token: "ada-source",
-              url: "https://merchant.example/?via=ada-source",
-            },
-          ],
-        },
-      ],
+      affiliates: [rewardfulAffiliate(options)],
       referrals: options.customer
         ? [
             {
@@ -105,6 +97,12 @@ export function rewardfulSource(
           },
         },
       ],
+      affiliate_coupons: (options.coupons ?? []).map((token, n) => ({
+        id: `coupon${n}`,
+        affiliate_id: "promoter1",
+        token,
+        archived: false,
+      })),
       payouts: options.payout
         ? [
             {
@@ -125,6 +123,35 @@ export function rewardfulSource(
     );
   };
 }
+
+/** The source's one affiliate, as Rewardful returns it expanded. */
+function rewardfulAffiliate(options: {
+  affiliateName?: string;
+  token?: string;
+  paypalEmail?: string;
+}) {
+  const token = options.token ?? "ada-source";
+  return {
+    id: "promoter1",
+    first_name: options.affiliateName ?? "Ada",
+    last_name: "Partner",
+    email: "ada@connector.example",
+    state: "active",
+    campaign: { id: "campaign1" },
+    links: [
+      {
+        id: "link1",
+        token,
+        url: `https://merchant.example/?via=${token}`,
+      },
+    ],
+    paypal_email: options.paypalEmail ?? null,
+    paypal_email_confirmed_at: options.paypalEmail
+      ? "2025-06-01T00:00:00Z"
+      : null,
+  };
+}
+
 export async function driveConnector(
   t: TestApp,
   id: string,
@@ -133,6 +160,9 @@ export async function driveConnector(
     verifyStripeCustomer?: Parameters<
       typeof processConnector
     >[0]["verifyStripeCustomer"];
+    findStripePromotionCode?: Parameters<
+      typeof processConnector
+    >[0]["findStripePromotionCode"];
     stopBeforeFinish?: boolean;
   } = {},
 ) {
@@ -151,6 +181,9 @@ export async function driveConnector(
         verifyStripeCustomer:
           options.verifyStripeCustomer ??
           (() => Promise.reject(new Error("Unexpected Stripe lookup"))),
+        findStripePromotionCode:
+          options.findStripePromotionCode ??
+          (() => Promise.reject(new Error("Unexpected Stripe lookup"))),
         webUrl: t.deps.urls.web,
         fetch,
       },
@@ -160,6 +193,27 @@ export async function driveConnector(
   }
   throw new Error("Connector did not finish");
 }
+/**
+ * Answers the first- or last-click question Rewardful's API leaves open, as
+ * the owner does on the summary, then lets the summary update.
+ */
+export async function confirmAttribution(
+  t: TestApp,
+  ctx: { base: string; cookie: string; id: string },
+  fetch: typeof globalThis.fetch,
+) {
+  const response = await t.app.request(
+    `${ctx.base}/connectors/${ctx.id}/terms`,
+    asUser(ctx.cookie, "POST", {
+      sourceProgramId: "campaign1",
+      attribution: "first_click",
+      confirmMatchingTerms: true,
+    }),
+  );
+  expect(response.status).toBe(200);
+  await driveConnector(t, ctx.id, fetch);
+}
+
 export async function status(
   t: TestApp,
   ctx: { base: string; cookie: string; id: string },

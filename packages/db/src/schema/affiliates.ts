@@ -39,6 +39,11 @@ export const programs = pgTable(
     cookieDays: integer().notNull().default(60),
     /** How long a commission stays pending (refundable) before it's due. */
     holdDays: integer().notNull().default(30),
+    /**
+     * A Stripe coupon a referred customer gets, applied by the company's
+     * checkout when there's a referral (the Tracking page shows how).
+     */
+    customerCouponId: text(),
     commissionType: text({ enum: ["percentage", "flat"] }).notNull(),
     /** Percentage commissions, in basis points (2_000 = 20%). */
     commissionBasisPoints: integer(),

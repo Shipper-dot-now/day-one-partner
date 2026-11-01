@@ -1,4 +1,11 @@
-import { affiliates, migrationRecords, referralCodes, user } from "@dop/db";
+import {
+  affiliates,
+  type MigrationPromoterData,
+  migrationRecords,
+  payoutProfiles,
+  referralCodes,
+  user,
+} from "@dop/db";
 import { and, eq } from "drizzle-orm";
 import type { ImportPromoter } from "./json.ts";
 import {
@@ -11,6 +18,7 @@ import {
 export async function importPromoter(
   ctx: ImportContext,
   row: ImportPromoter,
+  options: { payout?: MigrationPromoterData["payout"] } = {},
 ): Promise<boolean> {
   const existing = await existingRecord(ctx, {
     kind: "promoter",
@@ -34,7 +42,7 @@ export async function importPromoter(
     return false;
   }
   // Importing never verifies an email or grants a workspace/team role.
-  await ctx.tx
+  const created = await ctx.tx
     .insert(user)
     .values({
       id: crypto.randomUUID(),
@@ -42,13 +50,19 @@ export async function importPromoter(
       name: row.name,
       emailVerified: false,
     })
-    .onConflictDoNothing({ target: user.email });
+    .onConflictDoNothing({ target: user.email })
+    .returning({ id: user.id });
   const [identity] = await ctx.tx
     .select({ id: user.id })
     .from(user)
     .where(eq(user.email, row.email));
   if (!identity)
     throw new MigrationConflict("Could not resolve promoter identity.");
+  if (created.length && options.payout)
+    await keepPayoutDetails(ctx, identity.id, {
+      ...options.payout,
+      name: row.name,
+    });
   await ctx.tx
     .insert(affiliates)
     .values({
@@ -84,6 +98,30 @@ export async function importPromoter(
   });
   return true;
 }
+/**
+ * Where the source paid them, for someone new to Day One Partner. Payout
+ * details belong to the person, across every company they promote, so an
+ * import never sets or changes them for anyone who was already here.
+ */
+async function keepPayoutDetails(
+  ctx: ImportContext,
+  userId: string,
+  payout: NonNullable<MigrationPromoterData["payout"]> & { name: string },
+) {
+  const email = payout.email.trim().toLowerCase();
+  if (!/^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 254)
+    return;
+  await ctx.tx
+    .insert(payoutProfiles)
+    .values({
+      userId,
+      method: payout.method,
+      email,
+      accountName: payout.name.slice(0, 100),
+    })
+    .onConflictDoNothing({ target: payoutProfiles.userId });
+}
+
 async function reserveCode(
   ctx: ImportContext,
   input: { code: string; affiliateId: string },

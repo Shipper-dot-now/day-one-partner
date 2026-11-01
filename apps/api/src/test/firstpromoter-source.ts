@@ -4,12 +4,26 @@ import { backgroundContext } from "./background-migrations.ts";
 import type { TestApp } from "./harness.ts";
 import { asUser } from "./programs.ts";
 
+type Rows = Record<string, unknown>[];
+
 /** A typical FirstPromoter account: one stepped campaign. */
 export function firstpromoterSource(
-  options: { recurring?: number; stats?: number } = {},
+  options: {
+    recurring?: number;
+    stats?: number;
+    /** Added to the stepped campaign and its reward. */
+    campaigns?: Rows;
+    rewards?: Rows;
+    promoters?: Rows;
+    commissions?: Rows;
+    payouts?: Rows;
+    /** The commissions in each payout, by payout id. */
+    payoutCommissions?: Record<string, Rows>;
+  } = {},
 ): typeof fetch {
   const pages: Record<string, unknown[]> = {
     campaigns: [
+      ...(options.campaigns ?? []),
       {
         id: 4210,
         name: "Gold Affiliates",
@@ -24,6 +38,7 @@ export function firstpromoterSource(
       },
     ],
     rewards: [
+      ...(options.rewards ?? []),
       {
         id: 52817,
         name: "First sale 50% then recurring",
@@ -55,8 +70,8 @@ export function firstpromoterSource(
         ],
       },
     ],
-    payouts: [],
-    promoters: [
+    payouts: options.payouts ?? [],
+    promoters: options.promoters ?? [
       {
         id: 1,
         email: "partner@firstpromoter.example",
@@ -74,17 +89,22 @@ export function firstpromoterSource(
       },
     ],
     referrals: [],
-    commissions: [],
+    commissions: options.commissions ?? [],
+  };
+  /** One page of everything, then nothing; no archived promoters. */
+  const rowsFor = (url: URL, resource: string): unknown[] => {
+    if ((url.searchParams.get("page") ?? "1") !== "1") return [];
+    if (url.searchParams.get("filters[archived]") === "true") return [];
+    const payoutId = url.searchParams.get("filters[payout_id]");
+    if (payoutId) return options.payoutCommissions?.[payoutId] ?? [];
+    return pages[resource] ?? [];
   };
   return (input) => {
     const url = new URL(String(input));
     if (url.pathname.endsWith("/referral_links"))
       return Promise.resolve(Response.json([]));
     const resource = url.pathname.split("/").at(-1) ?? "";
-    const rows =
-      url.searchParams.get("page") && url.searchParams.get("page") !== "1"
-        ? []
-        : (pages[resource] ?? []);
+    const rows = rowsFor(url, resource);
     return Promise.resolve(
       Response.json(resource === "promoters" ? { data: rows } : rows),
     );

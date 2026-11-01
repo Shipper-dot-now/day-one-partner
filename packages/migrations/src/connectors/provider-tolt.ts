@@ -1,11 +1,13 @@
 import type { MigrationRawRow } from "@dop/db";
 import { z } from "zod";
+import { MigrationConflict } from "../records.ts";
 import {
   date,
   optionalDate,
   sourceRecords,
   sourceStatus,
 } from "./provider-shared.ts";
+import { links, promotionCodes } from "./tolt-links.ts";
 import type {
   SourceAdapter,
   SourceCommission,
@@ -70,6 +72,7 @@ function recordsFor(resource: string, row: MigrationRawRow): SourceRecord[] {
     customers,
     links,
     commissions,
+    "promotion-codes": promotionCodes,
   };
   const read = readers[resource];
   if (!read) throw new Error("Unsupported source resource");
@@ -151,35 +154,6 @@ function customers(row: MigrationRawRow): SourceRecord[] {
   ];
 }
 
-function links(row: MigrationRawRow): SourceRecord[] {
-  const r = z
-    .object({
-      id: z.string(),
-      value: text,
-      param: text,
-      partner_id: text,
-      program_id: text,
-      campaign_id: text,
-    })
-    .parse(row);
-  return [
-    {
-      kind: "link",
-      id: r.id,
-      programId: r.program_id ?? "",
-      promoterId: r.partner_id ?? "",
-      code: r.value,
-      ...(r.param ? { parameter: r.param } : {}),
-      url: "",
-      issues: r.campaign_id
-        ? [
-            "This is a campaign-managed link. Confirm its redirect before retiring Tolt.",
-          ]
-        : [],
-    },
-  ];
-}
-
 function commissions(row: MigrationRawRow): SourceRecord[] {
   const r = commission.parse(row);
   const statuses: Record<string, SourceCommission["status"]> = {
@@ -187,9 +161,13 @@ function commissions(row: MigrationRawRow): SourceRecord[] {
     pending: "held",
     paid: "paid",
     rejected: "excluded",
-    declined: "excluded",
+    // An unpaid commission whose sale was refunded; its amount is 0.
+    refunded: "excluded",
   };
-  const status = r.payout_id
+  // Tolt has no payout API: a paid commission is settled, but an unpaid one
+  // already in a payout run may be about to be paid there.
+  const inPayoutRun = Boolean(r.payout_id) && r.status !== "paid";
+  const status = inPayoutRun
     ? "unknown"
     : (statuses[r.status ?? ""] ?? "unknown");
   return [
@@ -207,9 +185,9 @@ function commissions(row: MigrationRawRow): SourceRecord[] {
       dueAt: r.scheduled_approval_date ?? null,
       countsForHistory: null,
       status,
-      issues: r.payout_id
+      issues: inPayoutRun
         ? [
-            "This commission belongs to a Tolt payout. Reconcile its payment status before importing a balance.",
+            "This commission is in a Tolt payout that hasn't been paid. Reconcile its payment status before importing a balance.",
           ]
         : [],
     },
@@ -239,28 +217,41 @@ async function readPage({ task, request }: SourcePageInput) {
       next_cursor: z.string().nullable(),
     })
     .parse(body);
-  const next: SourceTask | null =
-    page.has_more && page.next_cursor
-      ? { ...task, cursor: page.next_cursor }
-      : null;
-  const tasks =
-    task.resource === "customers"
-      ? page.data.flatMap((row) =>
-          typeof row.link_id === "string"
-            ? [{ resource: "link", parentId: row.link_id, cursor: null }]
-            : [],
-        )
-      : [];
+  if (page.has_more && !page.next_cursor)
+    throw new MigrationConflict(
+      "Tolt said more records follow but gave no cursor to read them. Retry, or use exports.",
+    );
   return {
-    tasks,
+    tasks: task.resource === "customers" ? customerLinkTasks(page.data) : [],
     records: page.data.flatMap((row) =>
       sourceRecords(task.resource, row, (record) =>
         recordsFor(task.resource, record),
       ),
     ),
-    next,
+    next:
+      page.has_more && page.next_cursor
+        ? { ...task, cursor: page.next_cursor }
+        : null,
   };
 }
+
+/**
+ * Campaign links aren't in Tolt's link list, so each customer's link is read
+ * on its own, once per link however many customers share it.
+ */
+function customerLinkTasks(rows: MigrationRawRow[]): SourceTask[] {
+  const ids = new Set(
+    rows.flatMap((row) =>
+      typeof row.link_id === "string" ? [row.link_id] : [],
+    ),
+  );
+  return [...ids].map((parentId) => ({
+    resource: "link",
+    parentId,
+    cursor: null,
+  }));
+}
+
 export const toltAdapter: SourceAdapter = {
   source: "tolt",
   initialTasks: [
@@ -271,6 +262,7 @@ export const toltAdapter: SourceAdapter = {
     "links",
     "customers",
     "commissions",
+    "promotion-codes",
   ].map((resource) => ({ resource, cursor: null })),
   readPage,
 };

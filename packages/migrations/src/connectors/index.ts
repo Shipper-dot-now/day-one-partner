@@ -6,6 +6,7 @@ export {
   retryConnector,
   switchConnector,
 } from "./actions.ts";
+export type { PromotionCodeLookup } from "./codes.ts";
 export {
   ConnectorCreate,
   ConnectorList,
