@@ -10,6 +10,7 @@ const phases = [
   ["prepare", "Checking the approved summary"],
   ["programs", "Importing programs"],
   ["promoters", "Importing affiliates and links"],
+  ["codes", "Assigning discount codes"],
   ["customers", "Preserving customer records"],
   ["balances", "Importing verified balances"],
   ["activate", "Verifying customer activation"],

@@ -14,15 +14,32 @@ export async function firstpromoterMetadataPage({
     `/${task.resource}`,
     paginated ? { page: task.cursor ?? "1", per_page: "50" } : undefined,
   );
+  const records =
+    task.resource === "payouts"
+      ? await firstpromoterPayouts(body, request)
+      : firstpromoterMetadataRecords(task.resource, body);
   return {
-    records:
-      task.resource === "payouts"
-        ? await firstpromoterPayouts(body, request)
-        : firstpromoterMetadataRecords(task.resource, body),
+    records,
+    tasks: task.resource === "payouts" ? payoutMethodTasks(records) : [],
     next: paginated
       ? nextMetadataTask(task, headers, safeSourceRows(body).length)
       : null,
   };
+}
+
+/**
+ * FirstPromoter only lists payout methods one promoter at a time, so they're
+ * read for promoters who've been paid: the ones who have set one up.
+ */
+function payoutMethodTasks(records: SourceRecord[]): SourceTask[] {
+  const promoters = new Set(
+    records.flatMap((r) => (r.kind === "payout" ? [r.promoterId] : [])),
+  );
+  return [...promoters].map((parentId) => ({
+    resource: "payout_methods",
+    parentId,
+    cursor: null,
+  }));
 }
 
 function nextMetadataTask(task: SourceTask, headers: Headers, length: number) {

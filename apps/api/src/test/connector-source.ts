@@ -41,6 +41,10 @@ export function rewardfulSource(
     token?: string;
     /** A PayPal email the affiliate confirmed in Rewardful. */
     paypalEmail?: string;
+    /** Discount codes the affiliate has, as Rewardful lists them. */
+    coupons?: string[];
+    /** The Stripe coupon referred customers get. */
+    customerCoupon?: string;
   } = {},
 ): typeof fetch {
   return (input) => {
@@ -59,6 +63,7 @@ export function rewardfulSource(
           days_before_referrals_expire: 60,
           days_until_commissions_are_due: 30,
           parameter_type: "query",
+          stripe_coupon_id: options.customerCoupon ?? null,
         },
       ],
       affiliates: [rewardfulAffiliate(options)],
@@ -92,6 +97,12 @@ export function rewardfulSource(
           },
         },
       ],
+      affiliate_coupons: (options.coupons ?? []).map((token, n) => ({
+        id: `coupon${n}`,
+        affiliate_id: "promoter1",
+        token,
+        archived: false,
+      })),
       payouts: options.payout
         ? [
             {
@@ -149,6 +160,9 @@ export async function driveConnector(
     verifyStripeCustomer?: Parameters<
       typeof processConnector
     >[0]["verifyStripeCustomer"];
+    findStripePromotionCode?: Parameters<
+      typeof processConnector
+    >[0]["findStripePromotionCode"];
     stopBeforeFinish?: boolean;
   } = {},
 ) {
@@ -166,6 +180,9 @@ export async function driveConnector(
         decrypt: t.cipher.decrypt,
         verifyStripeCustomer:
           options.verifyStripeCustomer ??
+          (() => Promise.reject(new Error("Unexpected Stripe lookup"))),
+        findStripePromotionCode:
+          options.findStripePromotionCode ??
           (() => Promise.reject(new Error("Unexpected Stripe lookup"))),
         webUrl: t.deps.urls.web,
         fetch,

@@ -20,7 +20,7 @@ const kinds = {
 } as const;
 const nextPhase = {
   programs: "promoters",
-  promoters: "customers",
+  promoters: "codes",
   customers: "balances",
 } as const;
 export async function commitConnectorBatch(

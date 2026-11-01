@@ -38,6 +38,11 @@ const ruleSchema = z.object({
     })
     .nullable()
     .optional(),
+  customerCouponId: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,255}$/)
+    .nullable()
+    .optional(),
 });
 function columns(rule: SourceRule) {
   const r = ruleSchema.parse(rule);
@@ -63,6 +68,7 @@ function columns(rule: SourceRule) {
     holdDays: r.holdDays,
     commissionInitialBasisPoints: r.initialReward?.basisPoints ?? null,
     commissionInitialPayments: r.initialReward?.payments ?? null,
+    customerCouponId: r.customerCouponId ?? null,
   };
 }
 export async function importSourceProgram(

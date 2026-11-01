@@ -17,6 +17,8 @@ export const dubPartner = z.object({
   status: z.string(),
   links: z.array(dubLink).nullable().optional(),
   groupId: nullableText,
+  defaultPayoutMethod: nullableText,
+  paypalEmail: nullableText,
   clickRewardId: nullableText,
   leadRewardId: nullableText,
   saleRewardId: nullableText,
@@ -50,6 +52,11 @@ export const dubCommission = z.object({
   createdAt: date,
   partner: z.object({ id: z.string(), groupId: nullableText }),
   customer: z.object({ id: z.string() }).nullable().optional(),
+});
+export const dubDiscountCode = z.object({
+  code: z.string(),
+  partnerId: z.string(),
+  disabledAt: date.nullable().optional(),
 });
 export type DubPartner = z.infer<typeof dubPartner>;
 export type DubCustomer = z.infer<typeof dubCustomer>;

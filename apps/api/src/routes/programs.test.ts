@@ -180,3 +180,37 @@ describe("changing a program", () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe("the discount for referred customers", () => {
+  it("is off by default, and can be set and cleared", async () => {
+    const { cookie, base } = await owner();
+    const created = await parsed(
+      t.app.request(base, asUser(cookie, "POST", newProgram())),
+      ProgramJson,
+    );
+    expect(created.customerCouponId).toBeNull();
+    const path = `${base}/${created.id}`;
+    const set = await parsed(
+      t.app.request(
+        path,
+        asUser(cookie, "PATCH", { customerCouponId: "WELCOME10" }),
+      ),
+      ProgramJson,
+    );
+    expect(set.customerCouponId).toBe("WELCOME10");
+    const cleared = await parsed(
+      t.app.request(path, asUser(cookie, "PATCH", { customerCouponId: null })),
+      ProgramJson,
+    );
+    expect(cleared.customerCouponId).toBeNull();
+  });
+
+  it("refuses something that isn't a Stripe coupon ID", async () => {
+    const { cookie, base } = await owner();
+    const response = await t.app.request(
+      base,
+      asUser(cookie, "POST", newProgram({ customerCouponId: "not a coupon!" })),
+    );
+    expect(response.status).toBe(400);
+  });
+});

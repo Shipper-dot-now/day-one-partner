@@ -61,6 +61,35 @@ before confirming payouts are off, or those promoters are paid twice.
 For every source, clawbacks (negative commissions) net against what a
 promoter is owed; more taken back than owed blocks that promoter's balance.
 
+### Discount codes, payout details and the referred customer's discount
+
+**Discount codes.** Each source's affiliate codes are read (Rewardful
+`affiliate_coupons`, FirstPromoter memberships' `promo_codes`, Tolt
+`promotion-codes` on a partner, Dub `discount-codes`); archived, disabled and
+inactive ones are left behind. After the promoters are imported, the
+**codes** step looks each code up in the connected Stripe account and assigns
+it to the affiliate only if Stripe has it as an active promotion code in the
+connector's mode (docs/discount-codes.md). A code Stripe doesn't have, one
+another affiliate already holds, or a key that can't read promotion codes
+leaves a note on the promoter instead. New restricted keys are asked for
+**Promotion Codes** and **Coupons** read access.
+
+**Payout details.** Where the source says how a promoter is paid, a PayPal or
+Wise email becomes the payout details of a person new to Day One Partner,
+never of someone already here (their details serve every company they
+promote). Rewardful: a confirmed PayPal or Wise, the login email when its own
+field is empty. FirstPromoter: the selected PayPal or Wise method (else another
+one added), read for promoters who've been paid, since the API lists methods
+one promoter at a time. Dub: the PayPal email when PayPal is the default
+method. Tolt's API has none. Bank details are never copied.
+
+**The referred customer's discount.** A program can name a Stripe coupon
+referred customers get (`customerCouponId`); the company's checkout applies it
+when there's a referral, and the Tracking page shows how. A Rewardful
+campaign's `stripe_coupon_id` carries over to the program it creates. Dub sets
+discounts per reward group and FirstPromoter's API doesn't say what its
+referral coupon refers to, so those are set by hand.
+
 After import, finish tracking and turn off source commission processing and
 payouts. The completion screen saves **Done, payouts are off** to the server.
 Until then, payout creation and settlement are held for that workspace and

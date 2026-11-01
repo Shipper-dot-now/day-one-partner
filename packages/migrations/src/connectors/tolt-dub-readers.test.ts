@@ -195,3 +195,70 @@ describe("Dub", () => {
     expect(page.records[0]).toMatchObject({ status: "unknown" });
   });
 });
+
+describe("discount codes and payout details", () => {
+  it("keeps a Tolt partner's active code, not a group's or an inactive one", async () => {
+    const code = (overrides: Record<string, unknown>) => ({
+      id: "promo_1",
+      code: "SAM20",
+      active: true,
+      entity_type: "partner",
+      partner_id: "part_1",
+      ...overrides,
+    });
+    const page = await read(
+      toltAdapter,
+      "promotion-codes",
+      toltPage([
+        code({}),
+        code({ id: "promo_2", code: "OFF", active: false }),
+        code({
+          id: "promo_3",
+          code: "GROUP",
+          entity_type: "group",
+          partner_id: null,
+        }),
+      ]),
+    );
+    expect(page.records).toEqual([
+      expect.objectContaining({
+        id: "discount:part_1:SAM20",
+        original: { promoter_id: "part_1", code: "SAM20" },
+      }),
+    ]);
+  });
+
+  it("keeps a Dub partner's enabled code and their PayPal email", async () => {
+    const codes = await read(dubAdapter, "discount-codes", [
+      { id: "dcode_1", code: "SAM10", partnerId: "pn_1", disabledAt: null },
+      {
+        id: "dcode_2",
+        code: "OLD",
+        partnerId: "pn_1",
+        disabledAt: "2026-01-01T00:00:00.000Z",
+      },
+    ]);
+    expect(codes.records.map((r) => r.id)).toEqual(["discount:pn_1:SAM10"]);
+
+    const partners = await read(dubAdapter, "partners", [
+      {
+        id: "pe_1",
+        partnerId: "pn_1",
+        programId: "prog_1",
+        email: "sam@example.com",
+        name: "Sam",
+        status: "approved",
+        defaultPayoutMethod: "paypal",
+        paypalEmail: "sam@pay.example",
+      },
+    ]);
+    expect(partners.records).toContainEqual(
+      expect.objectContaining({
+        kind: "promoter",
+        promoter: expect.objectContaining({
+          payout: { method: "paypal", email: "sam@pay.example" },
+        }),
+      }),
+    );
+  });
+});

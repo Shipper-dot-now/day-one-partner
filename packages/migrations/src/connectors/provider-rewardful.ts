@@ -1,21 +1,21 @@
 import type { MigrationRawRow } from "@dop/db";
 import { z } from "zod";
 import { normalizeSourceCustomer } from "../source-customers.ts";
+import { discountCodeRecord } from "./discount-codes.ts";
 import {
   date,
   optionalDate,
-  percentageBasisPoints,
   safeSourceRows,
   sourceId,
   sourceRecords,
   sourceStatus,
 } from "./provider-shared.ts";
+import { program } from "./rewardful-campaigns.ts";
 import type {
   SourceAdapter,
   SourceCommission,
   SourcePageInput,
   SourcePayout,
-  SourceProgram,
   SourceRecord,
 } from "./types.ts";
 
@@ -29,110 +29,37 @@ const affiliate = z.object({
   links: z
     .array(z.object({ id: sourceId, token: z.string(), url: z.string() }))
     .optional(),
+  // Set only when they differ from `email`; the confirmations say whether
+  // the affiliate set PayPal or Wise up at all.
   paypal_email: z.string().nullish(),
   paypal_email_confirmed_at: optionalDate,
   wise_email: z.string().nullish(),
   wise_email_confirmed_at: optionalDate,
 });
-const campaign = z.object({
-  id: sourceId,
-  name: z.string(),
-  url: z.string(),
-  reward_type: z.string(),
-  commission_percent: z.number().nullable().optional(),
-  commission_amount_cents: z.number().int().safe().nullable().optional(),
-  commission_amount_currency: z.string().nullable().optional(),
-  max_commissions: z.number().int().nullable(),
-  max_commission_period_months: z.number().int().nullable(),
-  days_before_referrals_expire: z.number().int(),
-  days_until_commissions_are_due: z.number().int(),
-  parameter_type: z.string(),
-  attribution: z.enum(["first_click", "last_click"]).optional(),
-});
-function campaignDuration(
-  r: z.infer<typeof campaign>,
-): "once" | "months" | "lifetime" {
-  if (r.max_commissions === 1) return "once";
-  return r.max_commission_period_months ? "months" : "lifetime";
-}
-
 /**
- * A cap on commissions per customer that a supported rule can't express.
- * Rewardful stops at whichever limit comes first, so with at most one
- * payment a month a cap of at least as many payments as months never binds:
- * "12 payments within 12 months" is "12 months".
+ * Where the affiliate confirmed they're paid in Rewardful, PayPal first.
+ * Rewardful leaves the PayPal or Wise email empty when it's their login email.
  */
-function unsupportedCap(r: z.infer<typeof campaign>): boolean {
-  const cap = r.max_commissions;
-  if (!cap || cap === 1) return false;
-  const months = r.max_commission_period_months;
-  return !months || cap < months;
-}
-function program(row: MigrationRawRow): SourceProgram {
-  const r = campaign.parse(row);
-  const issues = [];
-  if (!r.attribution)
-    issues.push(
-      "Rewardful does not expose whether this campaign credits the first or last click. Confirm it from the campaign's settings in Rewardful.",
-    );
-  if (r.parameter_type !== "query")
-    issues.push(
-      "This campaign uses fragment tracking, which needs a tracking integration change.",
-    );
-  if (unsupportedCap(r))
-    issues.push(
-      "This campaign limits the number of commissions per customer, which requires an equivalent supported reward rule.",
-    );
-  if (
-    r.reward_type === "percent" &&
-    percentageBasisPoints(r.commission_percent) === null
-  )
-    issues.push(
-      "This campaign percentage cannot be represented exactly by a supported reward rule.",
-    );
-  if (!["percent", "amount"].includes(r.reward_type))
-    issues.push("This campaign has a reward type that needs review.");
-  return {
-    kind: "program",
-    id: r.id,
-    name: r.name,
-    websiteUrl: r.url,
-    issues,
-    rule: campaignRule(r, issues),
-  };
-}
-function campaignRule(
-  r: z.infer<typeof campaign>,
-  issues: string[],
-): SourceProgram["rule"] {
-  const duration = campaignDuration(r);
-  const basisPoints = percentageBasisPoints(r.commission_percent);
-  const amount = r.commission_amount_cents?.toString() ?? null;
-  if (issues.some((issue) => !issue.startsWith("Rewardful does not expose")))
-    return null;
-  return {
-    commissionType: r.reward_type === "percent" ? "percentage" : "flat",
-    basisPoints: r.reward_type === "percent" ? basisPoints : null,
-    amount: r.reward_type === "amount" ? amount : null,
-    currency:
-      r.reward_type === "amount"
-        ? (r.commission_amount_currency?.toUpperCase() ?? null)
-        : null,
-    duration,
-    months: duration === "months" ? r.max_commission_period_months : null,
-    cookieDays: r.days_before_referrals_expire,
-    holdDays: r.days_until_commissions_are_due,
-    attribution: r.attribution ?? null,
-  };
+function payoutDetails(r: z.infer<typeof affiliate>) {
+  if (r.paypal_email_confirmed_at)
+    return { method: "paypal" as const, email: r.paypal_email ?? r.email };
+  if (r.wise_email_confirmed_at)
+    return { method: "wise" as const, email: r.wise_email ?? r.email };
+  return undefined;
 }
 
-/** Where the affiliate confirmed they're paid in Rewardful; PayPal first. */
-function payoutDetails(r: z.infer<typeof affiliate>) {
-  if (r.paypal_email && r.paypal_email_confirmed_at)
-    return { method: "paypal" as const, email: r.paypal_email };
-  if (r.wise_email && r.wise_email_confirmed_at)
-    return { method: "wise" as const, email: r.wise_email };
-  return undefined;
+/** An affiliate's discount code; archived ones are left behind. */
+function coupon(row: MigrationRawRow): SourceRecord[] {
+  const r = z
+    .object({
+      affiliate_id: sourceId,
+      token: z.string(),
+      archived: z.boolean().nullish(),
+    })
+    .parse(row);
+  return r.archived
+    ? []
+    : [discountCodeRecord({ promoterId: r.affiliate_id, code: r.token })];
 }
 
 function promoters(row: MigrationRawRow): SourceRecord[] {
@@ -230,6 +157,7 @@ function rewardfulRecord(
   if (resource === "affiliates") return promoters(row);
   if (resource === "commissions") return [commissionRecord(row)];
   if (resource === "payouts") return [payoutRecord(row)];
+  if (resource === "affiliate_coupons") return coupon(row);
   const profile = normalizeSourceCustomer({
     source: "rewardful",
     row,
@@ -297,6 +225,7 @@ export const rewardfulAdapter: SourceAdapter = {
     "referrals",
     "commissions",
     "payouts",
+    "affiliate_coupons",
   ].map((resource) => ({ resource, cursor: null })),
   readPage,
 };

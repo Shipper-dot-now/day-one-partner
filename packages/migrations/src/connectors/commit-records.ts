@@ -12,6 +12,7 @@ import { importCustomerProfile } from "../customer-records.ts";
 import { importPromoter } from "../promoters.ts";
 import { type ImportContext, MigrationConflict } from "../records.ts";
 import { importContext, membershipId } from "./context.ts";
+import { sourcePayoutMethod } from "./payout-methods.ts";
 import { importSourceProgram } from "./programs.ts";
 
 export async function commitSourceRecord(
@@ -94,6 +95,8 @@ async function commitPromoter(
     );
   validateLinkUrls(urls);
   const { payout, ...promoter } = row.data.promoter;
+  const payoutDetails =
+    payout ?? (await sourcePayoutMethod(tx, item, row.externalId));
   await importPromoter(
     ctx,
     {
@@ -103,7 +106,7 @@ async function commitPromoter(
       codes: storedCodes(codes),
       links: [...urls],
     },
-    { payout },
+    { payout: payoutDetails },
   );
 }
 

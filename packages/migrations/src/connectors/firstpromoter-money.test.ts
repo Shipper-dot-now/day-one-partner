@@ -226,3 +226,75 @@ describe("FirstPromoter promoters", () => {
     );
   });
 });
+
+describe("FirstPromoter payout details and codes", () => {
+  it("looks up payout methods only for promoters who've been paid", async () => {
+    const { request } = api({
+      "/payouts": [
+        { id: 1, status: "completed", promoter: { id: 42 } },
+        { id: 2, status: "completed", promoter: { id: 42 } },
+      ],
+    });
+    const page = await firstpromoterAdapter.readPage({
+      task: { resource: "payouts", cursor: null },
+      request,
+    });
+    expect(page.tasks).toEqual([
+      { resource: "payout_methods", parentId: "42", cursor: null },
+    ]);
+  });
+
+  it("takes the selected PayPal or Wise method, never bank details", async () => {
+    const methods = (rows: object[]) =>
+      firstpromoterAdapter.readPage({
+        task: { resource: "payout_methods", parentId: "42", cursor: null },
+        request: api({ "/payout_methods": rows }).request,
+      });
+    const bank = { method: "bank", is_selected: true, details: { iban: "X" } };
+    const paypal = {
+      method: "paypal",
+      is_selected: false,
+      details: { paypal_email: "p@pay.example" },
+    };
+    expect((await methods([bank, paypal])).records).toEqual([
+      expect.objectContaining({
+        id: "payout-method:42",
+        original: { method: "paypal", email: "p@pay.example" },
+      }),
+    ]);
+    expect((await methods([bank])).records).toEqual([]);
+  });
+
+  it("keeps each membership's promo codes", async () => {
+    const { request } = api({
+      "/promoters": {
+        data: [
+          {
+            id: 42,
+            email: "p@example.com",
+            name: "P",
+            promoter_campaigns: [
+              {
+                id: 5,
+                campaign_id: 7630,
+                promoter_id: 42,
+                state: "accepted",
+                promo_codes: ["P20", "P20"],
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const page = await firstpromoterAdapter.readPage({
+      task: { resource: "promoters", cursor: null },
+      request,
+    });
+    expect(page.records.filter((r) => r.id.startsWith("discount:"))).toEqual([
+      expect.objectContaining({
+        id: "discount:42:P20",
+        programId: "7630",
+      }),
+    ]);
+  });
+});

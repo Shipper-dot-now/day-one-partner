@@ -1,4 +1,3 @@
-import { TRACKING_PARAMETERS } from "@dop/core";
 import type { MigrationRawRow } from "@dop/db";
 import { z } from "zod";
 import { MigrationConflict } from "../records.ts";
@@ -8,6 +7,7 @@ import {
   sourceRecords,
   sourceStatus,
 } from "./provider-shared.ts";
+import { links, promotionCodes } from "./tolt-links.ts";
 import type {
   SourceAdapter,
   SourceCommission,
@@ -72,6 +72,7 @@ function recordsFor(resource: string, row: MigrationRawRow): SourceRecord[] {
     customers,
     links,
     commissions,
+    "promotion-codes": promotionCodes,
   };
   const read = readers[resource];
   if (!read) throw new Error("Unsupported source resource");
@@ -149,52 +150,6 @@ function customers(row: MigrationRawRow): SourceRecord[] {
         requiresReview: false,
       },
       issues: [],
-    },
-  ];
-}
-
-const readable = (param: string) =>
-  (TRACKING_PARAMETERS as readonly string[]).includes(param);
-
-function linkIssues(r: { param: string | null; campaign_id: string | null }) {
-  return [
-    ...(r.campaign_id
-      ? [
-          "This is a campaign-managed link. Confirm its redirect before retiring Tolt.",
-        ]
-      : []),
-    ...(r.param && !readable(r.param)
-      ? [
-          `This link uses ?${r.param}=, which the tracking script doesn't read, so it would stop crediting. Point it at ?via= or set data-referral-param="${r.param}" on the script.`,
-        ]
-      : []),
-  ];
-}
-
-function links(row: MigrationRawRow): SourceRecord[] {
-  const r = z
-    .object({
-      id: z.string(),
-      value: text,
-      param: text,
-      status: text.optional(),
-      partner_id: text,
-      program_id: text,
-      campaign_id: text,
-    })
-    .parse(row);
-  // A disabled link credits nobody in Tolt; it mustn't start again here.
-  if (r.status && r.status !== "active") return [];
-  return [
-    {
-      kind: "link",
-      id: r.id,
-      programId: r.program_id ?? "",
-      promoterId: r.partner_id ?? "",
-      code: r.value,
-      ...(r.param ? { parameter: r.param } : {}),
-      url: "",
-      issues: linkIssues(r),
     },
   ];
 }
@@ -307,6 +262,7 @@ export const toltAdapter: SourceAdapter = {
     "links",
     "customers",
     "commissions",
+    "promotion-codes",
   ].map((resource) => ({ resource, cursor: null })),
   readPage,
 };

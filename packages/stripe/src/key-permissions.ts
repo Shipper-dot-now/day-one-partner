@@ -62,6 +62,18 @@ export const KEY_PERMISSIONS = [
     why: "hold commissions while a payment is disputed",
     probe: (stripe: Stripe) => stripe.disputes.list({ limit: 1 }),
   },
+  {
+    id: "promotion_code_read",
+    label: "Promotion Codes",
+    why: "credit sales made with an affiliate's discount code",
+    probe: (stripe: Stripe) => stripe.promotionCodes.list({ limit: 1 }),
+  },
+  {
+    id: "coupon_read",
+    label: "Coupons",
+    why: "check the discount a referred customer gets",
+    probe: (stripe: Stripe) => stripe.coupons.list({ limit: 1 }),
+  },
 ] as const;
 
 export type KeyPermission = (typeof KEY_PERMISSIONS)[number];

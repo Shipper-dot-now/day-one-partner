@@ -58,6 +58,7 @@ export function programToJson(
     attribution: program.attribution,
     cookieDays: program.cookieDays,
     holdDays: program.holdDays,
+    customerCouponId: program.customerCouponId,
     commission: ruleToJson(commissionRuleOf(program)),
     signupUrl: new URL(`/join/${program.slug}`, webUrl).toString(),
     createdAt: program.createdAt.toISOString(),

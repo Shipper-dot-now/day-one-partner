@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { firstPromoterLinks } from "../firstpromoter-links.ts";
 import { normalizeSourceCustomer } from "../source-customers.ts";
+import { discountCodeRecord } from "./discount-codes.ts";
 import { firstpromoterCommissions } from "./provider-firstpromoter-commissions.ts";
 import { firstpromoterLinkPage } from "./provider-firstpromoter-links.ts";
 import { firstpromoterMetadataPage } from "./provider-firstpromoter-metadata.ts";
+import { firstpromoterPayoutMethodPage } from "./provider-firstpromoter-payout-methods.ts";
 import {
   optionalDate,
   safeSourceRows,
@@ -31,6 +33,7 @@ const enrollment = z.object({
   campaign: campaign.optional(),
   promoter_rewards_customized: z.boolean().optional(),
   rewards_for_promoters: z.array(z.object({ reward_id: sourceId })).nullish(),
+  promo_codes: z.array(z.string()).nullish(),
 });
 /** What FirstPromoter says the promoter is owed now: approved, unpaid cash. */
 const balances = z.object({
@@ -111,6 +114,9 @@ function enrollmentRecords(
   const links = enrollmentLinks(m);
   return [
     ...membershipRewards(p, m),
+    ...[...new Set(m.promo_codes ?? [])].map((code) =>
+      discountCodeRecord({ promoterId: p.id, code, programId: m.campaign_id }),
+    ),
     sourceProgram(
       m.campaign_id,
       m.campaign?.name ?? `FirstPromoter campaign ${m.campaign_id}`,
@@ -157,6 +163,8 @@ const PROMOTER_LISTS = ["promoters", "archived_promoters"];
 async function readPage({ task, request }: SourcePageInput) {
   if (task.resource === "links")
     return firstpromoterLinkPage({ task, request });
+  if (task.resource === "payout_methods")
+    return firstpromoterPayoutMethodPage({ task, request });
   if (["campaigns", "rewards", "payouts"].includes(task.resource))
     return firstpromoterMetadataPage({ task, request });
   const isPromoters = PROMOTER_LISTS.includes(task.resource);
