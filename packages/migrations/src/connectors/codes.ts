@@ -13,6 +13,7 @@ import type { JobQueue } from "@dop/queue";
 import { and, asc, eq, gt, like, sql } from "drizzle-orm";
 import { z } from "zod";
 import { membershipId } from "./context.ts";
+import { mapLimited } from "./limited.ts";
 import { checkAuthority, enqueueConnector, findConnector } from "./store.ts";
 
 /** A discount code as the connected Stripe account knows it. */
@@ -25,7 +26,9 @@ export type PromotionCodeFinder = (
   code: string,
 ) => Promise<PromotionCodeLookup>;
 
-const BATCH = 10;
+const BATCH = 25;
+/** Stripe lookups at once, well under its rate limit. */
+const PARALLEL_LOOKUPS = 5;
 
 const note = {
   missing: (code: string) =>
@@ -73,13 +76,16 @@ export async function assignConnectorCodes(
     )
     .orderBy(asc(migrationConnectorRecords.id))
     .limit(BATCH);
-  const lookups = new Map<string, PromotionCodeLookup>();
-  const codes = rows.flatMap((row) => codeOf(row)?.code ?? []);
-  for (const code of new Set(codes))
-    lookups.set(
-      code,
-      await deps.findStripePromotionCode(item.stripeConnectionId, code),
-    );
+  const codes = [...new Set(rows.flatMap((row) => codeOf(row)?.code ?? []))];
+  const lookups = new Map(
+    await mapLimited(codes, PARALLEL_LOOKUPS, async (code) => {
+      const found = await deps.findStripePromotionCode(
+        item.stripeConnectionId,
+        code,
+      );
+      return [code, found] as const;
+    }),
+  );
   await deps.db.transaction(async (tx) => {
     await lockWorkspaceMoney(tx, item.workspaceId);
     const current = await findConnector(tx, item);

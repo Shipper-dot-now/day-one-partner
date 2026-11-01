@@ -5,6 +5,9 @@ import { firstpromoterPayouts } from "./provider-firstpromoter-payouts.ts";
 import { safeSourceRows, sourceId, sourceRecords } from "./provider-shared.ts";
 import type { SourcePageInput, SourceRecord, SourceTask } from "./types.ts";
 
+/** FirstPromoter returns at most 50 campaigns a page; payouts take 100. */
+const PER_PAGE: Record<string, string> = { campaigns: "50", payouts: "100" };
+
 export async function firstpromoterMetadataPage({
   task,
   request,
@@ -12,7 +15,9 @@ export async function firstpromoterMetadataPage({
   const paginated = task.resource !== "rewards";
   const { body, headers } = await request(
     `/${task.resource}`,
-    paginated ? { page: task.cursor ?? "1", per_page: "50" } : undefined,
+    paginated
+      ? { page: task.cursor ?? "1", per_page: PER_PAGE[task.resource] ?? "50" }
+      : undefined,
   );
   const records =
     task.resource === "payouts"

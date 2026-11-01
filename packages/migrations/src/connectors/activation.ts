@@ -5,6 +5,7 @@ import {
   importedCustomers,
   lockWorkspaceMoney,
   type MigrationConnector,
+  type MigrationConnectorRecord,
   migrationConnectorRecords,
   programs,
   type StripeConnection,
@@ -15,16 +16,21 @@ import { activateCustomer } from "../customer-activation.ts";
 import { customerIssues } from "../customer-status.ts";
 import { MigrationConflict } from "../records.ts";
 import { importContext } from "./context.ts";
+import { mapLimited } from "./limited.ts";
 import { checkAuthority, enqueueConnector, findConnector } from "./store.ts";
 export type BillingVerifier = (
   connectionId: string,
   customerId: string,
 ) => Promise<{ id: string; livemode: boolean; deleted: boolean }>;
+/** Customers activated per step; Stripe is asked about a few at once. */
+const CUSTOMERS_PER_STEP = 10;
+const PARALLEL_STRIPE_CHECKS = 4;
+
 export async function activateConnectorCustomer(
   deps: { db: Database; boss: JobQueue; verifyStripeCustomer: BillingVerifier },
   item: MigrationConnector,
 ) {
-  const [source] = await deps.db
+  const sources = await deps.db
     .select()
     .from(migrationConnectorRecords)
     .where(
@@ -35,15 +41,48 @@ export async function activateConnectorCustomer(
       ),
     )
     .orderBy(asc(migrationConnectorRecords.id))
-    .limit(1);
-  if (!source)
+    .limit(CUSTOMERS_PER_STEP);
+  if (!sources.length)
     return deps.db.transaction((tx) =>
       enqueueConnector({ tx, boss: deps.boss }, item, {
         phase: "finish",
         cursor: null,
       }),
     );
-  if (source.data.kind !== "customer") return;
+  // Each activation takes the workspace's money lock itself, so only the
+  // Stripe checks really overlap; money writes still happen one at a time.
+  const results = await mapLimited(sources, PARALLEL_STRIPE_CHECKS, (source) =>
+    activateOne(deps, item, source),
+  );
+  await deps.db.transaction(async (tx) => {
+    const current = await findConnector(tx, item);
+    if (current.step !== item.step) return;
+    await checkAuthority(tx, current);
+    for (const result of results) {
+      if (!result) continue;
+      await tx
+        .update(migrationConnectorRecords)
+        .set({ issues: result.issues, destinationId: result.destinationId })
+        .where(
+          and(
+            eq(migrationConnectorRecords.id, result.id),
+            eq(migrationConnectorRecords.workspaceId, item.workspaceId),
+          ),
+        );
+    }
+    await enqueueConnector({ tx, boss: deps.boss }, current, {
+      cursor: sources.at(-1)?.id ?? null,
+    });
+  });
+}
+
+/** Verifies and activates one source customer; what to record for it. */
+async function activateOne(
+  deps: { db: Database; boss: JobQueue; verifyStripeCustomer: BillingVerifier },
+  item: MigrationConnector,
+  source: MigrationConnectorRecord,
+) {
+  if (source.data.kind !== "customer") return null;
   const [customer] = await deps.db
     .select()
     .from(importedCustomers)
@@ -55,43 +94,31 @@ export async function activateConnectorCustomer(
         eq(importedCustomers.externalId, source.externalId),
       ),
     );
+  if (!customer)
+    return {
+      id: source.id,
+      destinationId: null,
+      issues: [
+        ...source.data.issues,
+        "This customer needs a destination program and referrer before activation.",
+      ],
+    };
   let issues = source.data.issues;
-  if (customer) {
-    try {
-      await verifyAndPrepare(deps, item, customer.id);
-      await activateCustomer(deps, {
-        workspaceId: item.workspaceId,
-        customerId: customer.id,
-        userId: item.approvedByUserId ?? item.requestedByUserId,
-        revision: customer.revision,
-      });
-    } catch (error) {
-      if (!(error instanceof MigrationConflict)) throw error;
-      issues = [...new Set([...issues, error.message])];
-    }
-  } else
-    issues = [
-      ...issues,
-      "This customer needs a destination program and referrer before activation.",
-    ];
-  await deps.db.transaction(async (tx) => {
-    const current = await findConnector(tx, item);
-    if (current.step !== item.step) return;
-    await checkAuthority(tx, current);
-    await tx
-      .update(migrationConnectorRecords)
-      .set({ issues, destinationId: customer?.id ?? null })
-      .where(
-        and(
-          eq(migrationConnectorRecords.id, source.id),
-          eq(migrationConnectorRecords.workspaceId, item.workspaceId),
-        ),
-      );
-    await enqueueConnector({ tx, boss: deps.boss }, current, {
-      cursor: source.id,
+  try {
+    await verifyAndPrepare(deps, item, customer.id);
+    await activateCustomer(deps, {
+      workspaceId: item.workspaceId,
+      customerId: customer.id,
+      userId: item.approvedByUserId ?? item.requestedByUserId,
+      revision: customer.revision,
     });
-  });
+  } catch (error) {
+    if (!(error instanceof MigrationConflict)) throw error;
+    issues = [...new Set([...issues, error.message])];
+  }
+  return { id: source.id, destinationId: customer.id, issues };
 }
+
 async function verifyAndPrepare(
   deps: { db: Database; verifyStripeCustomer: BillingVerifier },
   item: MigrationConnector,

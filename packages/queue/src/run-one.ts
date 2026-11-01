@@ -12,6 +12,8 @@ export type RunningJob<T> = {
   /** Retries already made: 0 on the first try. */
   retryCount: number;
   retryLimit: number;
+  /** When the job became due; the run started this long after. */
+  dueAt: Date;
   /** Aborted when the run loses its lease or overruns: stop and throw. */
   signal: AbortSignal;
 };
@@ -69,6 +71,7 @@ export async function runOne(
         data: job.data,
         retryCount: job.retryCount,
         retryLimit: job.retryLimit,
+        dueAt: job.startAfter,
         signal: controller.signal,
       },
     ]);

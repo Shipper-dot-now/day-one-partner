@@ -116,6 +116,7 @@ function reviewFixture(): Schemas["MigrationConnectorStatus"] {
     cutoverAt: null,
     sourceStoppedAt: null,
     recentAffiliates: [],
+    progress: null,
     error: null,
     createdAt: "2026-10-24T00:00:00.000Z",
     dismissedAt: null,

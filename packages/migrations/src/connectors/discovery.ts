@@ -10,7 +10,7 @@ import { z } from "zod";
 import { MigrationConflict } from "../records.ts";
 import { readDiscoveryPages } from "./discovery-pages.ts";
 import { sourceAccountForSnapshot } from "./source-account.ts";
-import { stageSourceRecord } from "./stage.ts";
+import { stageSourceRecords } from "./stage.ts";
 import { checkAuthority, enqueueConnector, findConnector } from "./store.ts";
 import { sourceRequest } from "./transport.ts";
 import type { SourceCredentials } from "./types.ts";
@@ -48,7 +48,7 @@ export async function discoverPage(
     const current = await findConnector(tx, item);
     if (current.step !== item.step || signal.aborted) return;
     await checkAuthority(tx, current);
-    for (const data of page.records) await stageSourceRecord(tx, item, data);
+    await stageSourceRecords(tx, item, page.records);
     const tasks = [
       ...page.before,
       ...current.tasks.slice(page.consumed),

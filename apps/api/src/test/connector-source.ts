@@ -152,46 +152,66 @@ function rewardfulAffiliate(options: {
   };
 }
 
+type DriveOptions = {
+  verifyStripeCustomer?: Parameters<
+    typeof processConnector
+  >[0]["verifyStripeCustomer"];
+  findStripePromotionCode?: Parameters<
+    typeof processConnector
+  >[0]["findStripePromotionCode"];
+  stopBeforeFinish?: boolean;
+};
+
 export async function driveConnector(
   t: TestApp,
   id: string,
   fetch: typeof globalThis.fetch,
-  options: {
-    verifyStripeCustomer?: Parameters<
-      typeof processConnector
-    >[0]["verifyStripeCustomer"];
-    findStripePromotionCode?: Parameters<
-      typeof processConnector
-    >[0]["findStripePromotionCode"];
-    stopBeforeFinish?: boolean;
-  } = {},
+  options: DriveOptions = {},
 ) {
   for (let n = 0; n < 100; n++) {
-    const [item] = await t.deps.db
-      .select()
-      .from(migrationConnectors)
-      .where(eq(migrationConnectors.id, id));
-    if (!item) throw new Error("Missing connector");
+    const item = await stepConnector(t, id, fetch, options);
     if (!["discovering", "switching"].includes(item.status)) return item;
     if (options.stopBeforeFinish && item.phase === "finish") return item;
-    await processConnector(
-      {
-        ...t.deps,
-        decrypt: t.cipher.decrypt,
-        verifyStripeCustomer:
-          options.verifyStripeCustomer ??
-          (() => Promise.reject(new Error("Unexpected Stripe lookup"))),
-        findStripePromotionCode:
-          options.findStripePromotionCode ??
-          (() => Promise.reject(new Error("Unexpected Stripe lookup"))),
-        webUrl: t.deps.urls.web,
-        fetch,
-      },
-      { connectorId: id, step: item.step },
-      new AbortController().signal,
-    );
   }
   throw new Error("Connector did not finish");
+}
+
+/** Runs the connector's next step, if it has one; the connector after it. */
+export async function stepConnector(
+  t: TestApp,
+  id: string,
+  fetch: typeof globalThis.fetch,
+  options: DriveOptions = {},
+) {
+  const item = await findTestConnector(t, id);
+  if (!["discovering", "switching"].includes(item.status)) return item;
+  if (options.stopBeforeFinish && item.phase === "finish") return item;
+  await processConnector(
+    {
+      ...t.deps,
+      decrypt: t.cipher.decrypt,
+      verifyStripeCustomer:
+        options.verifyStripeCustomer ??
+        (() => Promise.reject(new Error("Unexpected Stripe lookup"))),
+      findStripePromotionCode:
+        options.findStripePromotionCode ??
+        (() => Promise.reject(new Error("Unexpected Stripe lookup"))),
+      webUrl: t.deps.urls.web,
+      fetch,
+    },
+    { connectorId: id, step: item.step },
+    new AbortController().signal,
+  );
+  return findTestConnector(t, id);
+}
+
+async function findTestConnector(t: TestApp, id: string) {
+  const [item] = await t.deps.db
+    .select()
+    .from(migrationConnectors)
+    .where(eq(migrationConnectors.id, id));
+  if (!item) throw new Error("Missing connector");
+  return item;
 }
 /**
  * Answers the first- or last-click question Rewardful's API leaves open, as

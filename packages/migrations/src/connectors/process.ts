@@ -1,4 +1,8 @@
-import { type Database, migrationConnectors } from "@dop/db";
+import {
+  type Database,
+  type MigrationConnector,
+  migrationConnectors,
+} from "@dop/db";
 import type { JobQueue } from "@dop/queue";
 import { eq } from "drizzle-orm";
 import {
@@ -21,6 +25,7 @@ export type ConnectorWorkerDeps = {
   webUrl: string;
   fetch?: typeof fetch;
 };
+/** Runs the connector's current step; the phase it ran, or null if none. */
 export async function processConnector(
   deps: ConnectorWorkerDeps,
   input: { connectorId: string; step: number },
@@ -36,7 +41,16 @@ export async function processConnector(
     !["discovering", "switching"].includes(item.status) ||
     signal.aborted
   )
-    return;
+    return null;
+  await runPhase(deps, item, signal);
+  return item.phase;
+}
+
+function runPhase(
+  deps: ConnectorWorkerDeps,
+  item: MigrationConnector,
+  signal: AbortSignal,
+) {
   if (item.phase === "discover") return discoverPage(deps, item, signal);
   if (item.phase === "reconcile") return reconcileSourceSnapshot(deps, item);
   if (item.phase === "prepare") return prepareConnector(deps, item);

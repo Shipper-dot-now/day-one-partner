@@ -52,14 +52,16 @@ test("releases a reconciled held opening balance and reverses it through the das
   await verifyTotals(page, workspaceId, "0");
 });
 
+/** Waits for the totals: the button changes label before the write lands. */
 async function verifyTotals(page: Page, workspaceId: string, due: string) {
-  const response = await page.request.get(
-    `/v1/workspaces/${workspaceId}/commissions/totals`,
-  );
-  expect(response.ok()).toBe(true);
-  expect(await response.json()).toMatchObject({
-    totals: [{ currency: "USD", due, held: "0" }],
-  });
+  await expect
+    .poll(async () => {
+      const response = await page.request.get(
+        `/v1/workspaces/${workspaceId}/commissions/totals`,
+      );
+      return response.ok() ? response.json() : response.status();
+    })
+    .toMatchObject({ totals: [{ currency: "USD", due, held: "0" }] });
 }
 async function importHeldBalance(page: Page, workspaceId: string) {
   const program = await page.request.post(

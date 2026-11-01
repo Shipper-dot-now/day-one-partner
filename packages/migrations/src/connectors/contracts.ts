@@ -40,6 +40,7 @@ export const ConnectorProgram = z.object({
   issues: z.array(z.string()),
   blockingReasons: z.array(z.string()),
 });
+const Done = z.object({ done: z.number().int(), total: z.number().int() });
 export const ConnectorStatus = z
   .object({
     id: z.uuid(),
@@ -98,6 +99,17 @@ export const ConnectorStatus = z
         }),
       )
       .default([]),
+    /** Null unless the import is running. */
+    progress: z
+      .object({
+        /** Seconds since the import last moved on. */
+        idleSeconds: z.number().int(),
+        /** The current step's records; null for a step with none to count. */
+        step: Done.nullable(),
+        /** Every record the import works through; null while reading. */
+        overall: Done.nullable(),
+      })
+      .nullable(),
     cutoverAt: z.iso.datetime().nullable(),
     sourceStoppedAt: z.iso.datetime().nullable(),
     error: z.string().nullable(),

@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatMoney } from "@/lib/money";
 import { ConnectorSwitch } from "../connector-switch";
+import { ImportProgress } from "../import-progress";
+import { RestartConnector } from "../restart-connector";
 import { AffiliateStream } from "./affiliate-stream";
 import { MoneyBack } from "./money-back";
 import { sources } from "./sources";
@@ -46,14 +48,20 @@ export function SwitchScan({
             Nothing changes in {info.name} until you switch.
           </p>
         </div>
-        <StatusPill done={ready}>
-          {ready ? "Ready to switch" : "Finding your affiliates…"}
-        </StatusPill>
+        <div className="flex items-start gap-2">
+          <RestartConnector workspaceId={workspaceId} connector={connector} />
+          <StatusPill done={ready}>
+            {ready ? "Ready to switch" : "Finding your affiliates…"}
+          </StatusPill>
+        </div>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <MoneyBack source={connector.source} overLimit={overLimit} />
         <div className="flex flex-col gap-4">
           <Counts connector={connector} />
+          {connector.progress && (
+            <ImportProgress progress={connector.progress} />
+          )}
           <AffiliateStream connector={connector} />
           <p className="text-sm text-muted-foreground">
             Original source links are preserved where supported. Verify them

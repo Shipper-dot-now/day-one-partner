@@ -24,7 +24,7 @@ it("reads payout continuations without following the pagination link's host", as
     },
   });
   expect(calls).toEqual([
-    { path: "/payouts", query: { page: "1", per_page: "50" } },
+    { path: "/payouts", query: { page: "1", per_page: "100" } },
   ]);
   expect(page.next).toEqual({ resource: "payouts", cursor: "2" });
   expect(page.records).toMatchObject([

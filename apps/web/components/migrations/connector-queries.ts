@@ -98,6 +98,18 @@ export function useConnectorActions(workspaceId: string, connectorId: string) {
       ),
     onSettled: refresh,
   });
+  const restart = useMutation({
+    mutationFn: () =>
+      explain(
+        dataOrThrow(
+          api.POST(
+            "/v1/workspaces/{workspaceId}/migrations/connectors/{connectorId}/restart",
+            { params: { path } },
+          ),
+        ),
+      ),
+    onSettled: refresh,
+  });
   const visibility = useMutation({
     mutationFn: (dismissed: boolean) =>
       explain(
@@ -110,7 +122,7 @@ export function useConnectorActions(workspaceId: string, connectorId: string) {
       ),
     onSettled: refresh,
   });
-  return { switchSource, retry, visibility };
+  return { switchSource, retry, restart, visibility };
 }
 export function useConnectorProgram(workspaceId: string, connectorId: string) {
   const client = useQueryClient();

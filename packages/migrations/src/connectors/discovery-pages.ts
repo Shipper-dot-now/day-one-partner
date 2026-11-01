@@ -10,7 +10,9 @@ export function discoveryTasks(input: {
   if (input.source !== "firstpromoter" || input.tasks[0]?.resource !== "links")
     return input.tasks.slice(0, 1);
   const tasks: SourceTask[] = [];
-  for (const task of input.tasks.slice(0, 5)) {
+  // Ten promoters' links at once: with the pacing between steps, well
+  // under FirstPromoter's 400 requests a minute.
+  for (const task of input.tasks.slice(0, 10)) {
     if (task.resource !== "links") break;
     tasks.push(task);
   }

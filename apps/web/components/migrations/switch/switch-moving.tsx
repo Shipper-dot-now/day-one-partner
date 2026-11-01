@@ -1,5 +1,6 @@
 import type { Schemas } from "@dop/api-client";
 import { cn } from "cn";
+import { ImportProgress } from "../import-progress";
 import { monthlySaving, ourMonthlyPrice, sources, usdFrom } from "./sources";
 import { SwitchEvidence } from "./switch-evidence";
 
@@ -26,6 +27,7 @@ export function SwitchMoving({
 }) {
   const info = sources[connector.source];
   const current = phases.findIndex(([phase]) => phase === connector.phase);
+  const step = connector.progress?.step;
   return (
     <section className="space-y-5" aria-labelledby="switch-moving-title">
       <div>
@@ -46,7 +48,9 @@ export function SwitchMoving({
           role="status"
           aria-live="polite"
         >
-          <p>{connector.counts.imported.toLocaleString()} records processed.</p>
+          {connector.progress && (
+            <ImportProgress progress={connector.progress} />
+          )}
           <ul className="divide-y">
             {phases.map(([phase, label], index) => (
               <li
@@ -64,6 +68,12 @@ export function SwitchMoving({
                   )}
                 />
                 <span>{label}</span>
+                {index === current && step && step.total > 0 && (
+                  <span className="ml-auto text-sm text-muted-foreground tabular-nums">
+                    {step.done.toLocaleString()} of{" "}
+                    {step.total.toLocaleString()}
+                  </span>
+                )}
               </li>
             ))}
           </ul>
