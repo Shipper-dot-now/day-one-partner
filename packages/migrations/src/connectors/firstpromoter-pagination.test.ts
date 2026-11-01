@@ -9,7 +9,14 @@ it("reads payout continuations without following the pagination link's host", as
     request: (path, query) => {
       calls.push({ path, query });
       return Promise.resolve({
-        body: [{ id: 1, status: "completed" }],
+        body: [
+          {
+            id: 1,
+            status: "completed",
+            promoter: { id: 3 },
+            campaign: { id: 8 },
+          },
+        ],
         headers: new Headers({
           link: '<https://firstpromoter.com/api/v2/company/payouts?page=2&per_page=50>; rel="next"',
         }),
@@ -21,7 +28,7 @@ it("reads payout continuations without following the pagination link's host", as
   ]);
   expect(page.next).toEqual({ resource: "payouts", cursor: "2" });
   expect(page.records).toMatchObject([
-    { kind: "configuration", id: "payouts:1" },
+    { kind: "payout", id: "1", status: "paid", programId: "8" },
   ]);
 });
 

@@ -11,6 +11,9 @@ import { MigrationConflict } from "../records.ts";
 import { importContext, membershipId } from "./context.ts";
 import { checkAuthority, enqueueConnector, findConnector } from "./store.ts";
 
+const UNRECONCILED =
+  "This referrer's unpaid or pending commissions need reconciliation before any opening balance can be imported. They remain preserved here and are not payable in Day One Partner.";
+
 export async function commitConnectorBalances(
   deps: { db: Database; boss: JobQueue },
   item: MigrationConnector,
@@ -54,13 +57,12 @@ export async function commitConnectorBalances(
       )
       .limit(1);
     if (unsafe) {
+      // Keeps each commission's own reason (why it needs reconciling).
       await tx
         .update(migrationConnectorRecords)
         .set({
           processed: true,
-          issues: [
-            "This referrer's unpaid or pending commissions need reconciliation before any opening balance can be imported. They remain preserved here and are not payable in Day One Partner.",
-          ],
+          issues: sql`array_append(array_remove(${migrationConnectorRecords.issues}, ${UNRECONCILED}), ${UNRECONCILED})`,
         })
         .where(group);
     } else
@@ -94,7 +96,7 @@ async function importGroup(input: {
     .where(
       and(
         group,
-        sql`${migrationConnectorRecords.data}->>'status' in ('payable','held') and ${migrationConnectorRecords.data}->>'amount' ~ '^[0-9]+$' and ${migrationConnectorRecords.data}->>'currency' ~ '^[A-Z]{3}$' and coalesce(${migrationConnectorRecords.data}->>'createdAt', ${migrationConnectorRecords.data}->>'paidAt')::timestamptz <= ${item.cutoverAt?.toISOString()}`,
+        sql`${migrationConnectorRecords.data}->>'status' in ('payable','held') and ${migrationConnectorRecords.data}->>'amount' ~ '^-?[0-9]+$' and ${migrationConnectorRecords.data}->>'currency' ~ '^[A-Z]{3}$' and coalesce(${migrationConnectorRecords.data}->>'createdAt', ${migrationConnectorRecords.data}->>'paidAt')::timestamptz <= ${item.cutoverAt?.toISOString()}`,
       ),
     )
     .groupBy(
@@ -108,6 +110,12 @@ async function importGroup(input: {
         if (BigInt(total.amount) > 9223372036854775807n)
           throw new MigrationConflict(
             "This opening balance exceeds the supported ledger amount. Reconcile it before importing.",
+          );
+        // Clawbacks (negative commissions) net against what's owed; more
+        // taken back than owed isn't a balance this can open.
+        if (BigInt(total.amount) < 0n)
+          throw new MigrationConflict(
+            "This referrer's clawbacks exceed their unpaid commissions. Reconcile it before importing their balance.",
           );
         if (BigInt(total.amount) > 0n)
           await importBalance(ctx, {

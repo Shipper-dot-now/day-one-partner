@@ -10,6 +10,7 @@ import { z } from "zod";
 import { firstpromoterRule } from "./firstpromoter-rule.ts";
 import {
   campaignRewardIds,
+  campaignRewardName,
   campaignRewardScopeIssues,
 } from "./provider-firstpromoter-metadata.ts";
 import { canonicalFingerprint, withoutStats } from "./stable-terms.ts";
@@ -66,6 +67,7 @@ export async function deriveFirstpromoterProgram(
     rule !== null,
   );
   const cookieDays = cookieLifetime(program.original);
+  const tier = tierIssues(program.original, rewards);
   const issues = [
     ...(cookieDays === null
       ? ["FirstPromoter did not provide a valid campaign cookie lifetime."]
@@ -73,7 +75,8 @@ export async function deriveFirstpromoterProgram(
     ...(rewards.length !== ids.length
       ? ["One or more FirstPromoter campaign rewards could not be read."]
       : []),
-    ...(rule || blockingReasons.length
+    ...tier,
+    ...(rule || blockingReasons.length || tier.length
       ? []
       : [
           "FirstPromoter reward terms are unavailable; confirm the source rule.",
@@ -133,8 +136,27 @@ export function firstpromoterUnsupportedReasons(
   return [...new Set(reasons)];
 }
 
+/**
+ * A tier reward's API description doesn't match what it pays (its steps
+ * describe one tier level only), so it's never copied, but the company can
+ * confirm a program with the terms it knows. Named the way they see it.
+ */
+function tierIssues(
+  campaign: MigrationRawRow,
+  rewards: z.infer<typeof reward>[],
+): string[] {
+  return rewards
+    .filter((row) => row.promoter_reward_type === "tier")
+    .map((row) => {
+      const name = campaignRewardName(campaign, row.id);
+      return `FirstPromoter's ${name ? `"${name}" reward` : `reward ${row.id}`} is a tier reward, and its API doesn't report the rates it pays. Confirm a program with the same terms.`;
+    });
+}
+
 function rewardReasons(row: z.infer<typeof reward>, supportedSteps: boolean) {
   const reasons: string[] = [];
+  // A single tier reward is confirmed by hand instead (tierIssues).
+  if (row.promoter_reward_type === "tier") return reasons;
   if (row.promoter_reward_type && row.promoter_reward_type !== "sale")
     reasons.push(`reward ${row.id} uses ${row.promoter_reward_type} rewards`);
   if (row.new_customers_only)

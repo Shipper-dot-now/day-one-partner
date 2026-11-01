@@ -17,7 +17,7 @@ never returned in status responses, and deleted when processing finishes.
 | Source | Credentials and documented behavior |
 | --- | --- |
 | [Rewardful](https://developers.rewardful.com/rest-api/overview) | Company API secret using Basic authentication. Campaigns expose commission, duration, cookie and hold settings. Confirm first/last-click attribution when the API omits it. |
-| [FirstPromoter](https://docs.firstpromoter.com/api-reference-v2/api-admin/authentication) | A v2 Bearer API key plus Account ID; key creation requires Super Admin or Admin Plus access. Campaigns, rewards and payout snapshots are read alongside memberships, links and referrals. Unsupported schedules and missing hold evidence stay available for review without stopping the import. Missing commission currency or payout evidence blocks automatic balance import. |
+| [FirstPromoter](https://docs.firstpromoter.com/api-reference-v2/api-admin/authentication) | A v2 Bearer API key plus Account ID; key creation requires Super Admin or Admin Plus access. Campaigns, rewards and payouts are read alongside memberships (archived promoters included), links, referrals and commissions. Unsupported schedules and missing hold evidence stay available for review without stopping the import. Balances import when the commissions add up to FirstPromoter's own figure (see below). |
 | [Tolt](https://docs.tolt.com/api-reference/authentication) | Secret Bearer API key for v2. Groups map to programs. Simple percentage flows copy automatically; overlapping flows, overrides, product limits and other unsupported conditions need review. |
 | [Dub](https://dub.co/docs/api-reference/introduction) | Workspace Bearer API key with read access. Its public API omits reward definitions, so confirm a matching destination program. Keep hosted short links active or arrange redirects before retiring Dub. |
 
@@ -36,10 +36,30 @@ membership or opening balance is created.
 FirstPromoter campaign rewards can depend on payment count, customer age,
 products, billing intervals or multiple reward steps. These configurations
 cannot be replaced with a flat destination rule through manual confirmation.
-Changed reward evidence clears the previous program mapping and requires review.
-Unsupported records remain paused for review while supported records import.
-No substitute commission rule is invented. Payout snapshots alone do not identify the commissions they contain. The
-connector preserves that evidence without treating unknown balances as payable.
+A single **tier** reward is different: its API description covers one tier
+level only and doesn't match what it pays, so it's never copied, but the
+company confirms a program with the terms it knows (the summary names the
+reward as FirstPromoter shows it). Changed reward evidence clears the previous
+program mapping and requires review. A promoter whose membership earns under
+another reward than its campaign is paused for review, whether or not
+FirstPromoter marks it customized. Unsupported records remain paused for
+review while supported records import. No substitute commission rule is
+invented.
+
+FirstPromoter commissions are integer cents in the account's currency, which
+the API doesn't name: a sale FirstPromoter didn't convert (its amount equals
+the original) gives it; a converted one leaves the currency unknown. Approved
+and unpaid is owed; pending is held, unless FirstPromoter flagged it as
+suspected fraud or a self-referral (its own balances leave those out); paid
+and denied, and credits, points or free months, never become a balance. Each promoter's owed commissions must
+add up to FirstPromoter's own `balances.current_balance`, or none of that
+promoter's balance imports. A payout being processed (or in a state we don't
+know) holds back the commissions FirstPromoter lists in it; a pending one is
+FirstPromoter's next scheduled payout, so the company must cancel it there
+before confirming payouts are off, or those promoters are paid twice.
+
+For every source, clawbacks (negative commissions) net against what a
+promoter is owed; more taken back than owed blocks that promoter's balance.
 
 After import, finish tracking and turn off source commission processing and
 payouts. The completion screen saves **Done, payouts are off** to the server.

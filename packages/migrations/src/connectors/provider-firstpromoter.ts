@@ -30,6 +30,11 @@ const enrollment = z.object({
   ref_link: z.string().nullable().optional(),
   campaign: campaign.optional(),
   promoter_rewards_customized: z.boolean().optional(),
+  rewards_for_promoters: z.array(z.object({ reward_id: sourceId })).nullish(),
+});
+/** What FirstPromoter says the promoter is owed now: approved, unpaid cash. */
+const balances = z.object({
+  current_balance: z.object({ cash: z.number().int().safe() }).nullish(),
 });
 const promoter = z.object({
   id: sourceId,
@@ -38,6 +43,7 @@ const promoter = z.object({
   promoter_campaigns: z.array(enrollment),
   is_customized: z.boolean().optional(),
   archived_at: optionalDate,
+  balances: balances.nullish(),
 });
 function sourceProgram(id: string, name: string): SourceProgram {
   return {
@@ -54,12 +60,57 @@ function enrollmentLinks(m: z.infer<typeof enrollment>) {
     return firstPromoterLinks({ default_referral_link: m.ref_link });
   return { codes: m.ref_token ? [m.ref_token] : [], urls: [] };
 }
+/**
+ * The rewards this membership earns under, compared with its campaign's at
+ * prepare (firstpromoter-overrides.ts): FirstPromoter doesn't always mark a
+ * membership customized when it earns under another reward.
+ */
+function membershipRewards(
+  p: z.infer<typeof promoter>,
+  m: z.infer<typeof enrollment>,
+): SourceRecord[] {
+  if (!m.rewards_for_promoters) return [];
+  return [
+    {
+      kind: "configuration",
+      id: `membership:${p.id}:${m.campaign_id}`,
+      programId: m.campaign_id,
+      original: {
+        promoter_id: p.id,
+        reward_ids: m.rewards_for_promoters.map((r) => r.reward_id),
+      },
+      issues: [],
+    },
+  ];
+}
+
+/**
+ * FirstPromoter's own figure for what the promoter is owed, which the
+ * commissions must add up to before any balance imports (reconcile.ts).
+ * Null when it didn't report balances at all; no current balance is zero.
+ */
+function promoterBalance(p: z.infer<typeof promoter>): SourceRecord {
+  return {
+    kind: "configuration",
+    id: `balance:${p.id}`,
+    programId: "account",
+    original: {
+      promoter_id: p.id,
+      current_balance: p.balances
+        ? (p.balances.current_balance?.cash ?? 0)
+        : null,
+    },
+    issues: [],
+  };
+}
+
 function enrollmentRecords(
   p: z.infer<typeof promoter>,
   m: z.infer<typeof enrollment>,
 ): SourceRecord[] {
   const links = enrollmentLinks(m);
   return [
+    ...membershipRewards(p, m),
     sourceProgram(
       m.campaign_id,
       m.campaign?.name ?? `FirstPromoter campaign ${m.campaign_id}`,
@@ -93,22 +144,40 @@ function promoters(body: unknown): SourceRecord[] {
     .data.flatMap((row) =>
       sourceRecords("promoter", row, () => {
         const p = promoter.parse(row);
-        return p.promoter_campaigns.flatMap((m) => enrollmentRecords(p, m));
+        return [
+          promoterBalance(p),
+          ...p.promoter_campaigns.flatMap((m) => enrollmentRecords(p, m)),
+        ];
       }),
     );
 }
+/** FirstPromoter leaves archived promoters out of its list unless asked. */
+const PROMOTER_LISTS = ["promoters", "archived_promoters"];
+
 async function readPage({ task, request }: SourcePageInput) {
   if (task.resource === "links")
     return firstpromoterLinkPage({ task, request });
   if (["campaigns", "rewards", "payouts"].includes(task.resource))
     return firstpromoterMetadataPage({ task, request });
-  const { body } = await request(`/${task.resource}`, {
-    page: task.cursor ?? "1",
-    per_page: "50",
-  });
+  const isPromoters = PROMOTER_LISTS.includes(task.resource);
+  const { body } = await request(
+    `/${isPromoters ? "promoters" : task.resource}`,
+    {
+      page: task.cursor ?? "1",
+      per_page: "50",
+      ...(task.resource === "archived_promoters" && {
+        "filters[archived]": "true",
+      }),
+      // Oldest first, so commissions added during the scan land on later
+      // pages instead of pushing earlier ones past us.
+      ...(task.resource === "commissions" && {
+        "sorting[created_at]": "asc",
+      }),
+    },
+  );
   let records: SourceRecord[];
   let length: number;
-  if (task.resource === "promoters") {
+  if (isPromoters) {
     records = promoters(body);
     length = z.object({ data: z.array(z.json()) }).parse(body).data.length;
   } else {
@@ -148,23 +217,22 @@ async function readPage({ task, request }: SourcePageInput) {
       );
     else records = firstpromoterCommissions(body);
   }
-  const tasks =
-    task.resource === "promoters"
-      ? z
-          .object({ data: z.array(z.object({ id: sourceId.optional() })) })
-          .parse(body)
-          .data.flatMap((p) =>
-            p.id
-              ? [
-                  {
-                    resource: "links",
-                    parentId: p.id,
-                    cursor: null,
-                  },
-                ]
-              : [],
-          )
-      : [];
+  const tasks = isPromoters
+    ? z
+        .object({ data: z.array(z.object({ id: sourceId.optional() })) })
+        .parse(body)
+        .data.flatMap((p) =>
+          p.id
+            ? [
+                {
+                  resource: "links",
+                  parentId: p.id,
+                  cursor: null,
+                },
+              ]
+            : [],
+        )
+    : [];
   return {
     records,
     tasks,
@@ -180,6 +248,7 @@ export const firstpromoterAdapter: SourceAdapter = {
     "rewards",
     "payouts",
     "promoters",
+    "archived_promoters",
     "referrals",
     "commissions",
   ].map((resource) => ({ resource, cursor: null })),
