@@ -75,6 +75,10 @@ export async function runOne(
         signal: controller.signal,
       },
     ]);
+    // A stopped run may have returned early without finishing its work:
+    // retry it like a failure rather than take it as done.
+    if (controller.signal.aborted)
+      throw new Error("The run was stopped: it overran or lost its lease.");
     await completeJob(deps.db, job);
     return null;
   } catch (error) {

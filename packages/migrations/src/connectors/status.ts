@@ -10,7 +10,7 @@ import { connectorAffiliateStream } from "./affiliate-stream.ts";
 import { ConnectorStatus } from "./contracts.ts";
 import { connectorProgress } from "./progress.ts";
 import { connectorRecordGroups } from "./record-counts.ts";
-import { findConnector } from "./store.ts";
+import { readConnector } from "./store.ts";
 import { connectorReviewCounts } from "./summary-counts.ts";
 
 export async function connectorStatus(
@@ -18,40 +18,29 @@ export async function connectorStatus(
   scope: { workspaceId: string; id: string },
   boss?: JobQueue,
 ) {
-  const item = await findConnector(db, scope);
+  const item = await readConnector(db, scope);
   if (boss) await refreshConnectorJob(db, item, boss);
   const where = and(
     eq(migrationConnectorRecords.workspaceId, scope.workspaceId),
     eq(migrationConnectorRecords.connectorId, item.id),
   );
-  const groups = await connectorRecordGroups(db, where);
-  const programRows = await db
-    .select()
-    .from(migrationConnectorRecords)
-    .where(and(where, eq(migrationConnectorRecords.kind, "program")))
-    .orderBy(asc(migrationConnectorRecords.externalId));
-  const issues = await db
-    .select({
-      id: migrationConnectorRecords.id,
-      kind: migrationConnectorRecords.kind,
-      externalId: migrationConnectorRecords.externalId,
-      issues: migrationConnectorRecords.issues,
-    })
-    .from(migrationConnectorRecords)
-    .where(
-      and(where, sql`cardinality(${migrationConnectorRecords.issues}) > 0`),
-    )
-    .orderBy(asc(migrationConnectorRecords.id))
-    .limit(20);
-  const [issueCount] = await db
-    .select({ total: count() })
-    .from(migrationConnectorRecords)
-    .where(
-      and(where, sql`cardinality(${migrationConnectorRecords.issues}) > 0`),
-    );
-  const amounts = await connectorAmounts(db, where);
+  // Independent reads, sent together: each is a round trip to the database.
+  const [groups, programRows, flagged, amounts, reviewCounts, affiliates] =
+    await Promise.all([
+      connectorRecordGroups(db, where),
+      db
+        .select()
+        .from(migrationConnectorRecords)
+        .where(and(where, eq(migrationConnectorRecords.kind, "program")))
+        .orderBy(asc(migrationConnectorRecords.externalId)),
+      flaggedRecords(db, where),
+      connectorAmounts(db, where),
+      connectorReviewCounts(db, item),
+      connectorAffiliateStream(db, scope),
+    ]);
   const total = (kind: string) =>
     groups.find((g) => g.kind === kind)?.total ?? 0;
+  const progress = await connectorProgress(db, item, total);
   return ConnectorStatus.parse({
     ...item,
     counts: {
@@ -62,13 +51,13 @@ export async function connectorStatus(
       imported: groups.reduce((n, g) => n + g.imported, 0),
       importedPromoters:
         groups.find((g) => g.kind === "promoter")?.importedPromoters ?? 0,
-      ...(await connectorReviewCounts(db, item)),
+      ...reviewCounts,
     },
     totals: amounts,
-    recentAffiliates: await connectorAffiliateStream(db, scope),
-    progress: await connectorProgress(db, item, total),
-    issueCount: issueCount?.total ?? 0,
-    issues: issues.flatMap((r) =>
+    recentAffiliates: affiliates,
+    progress,
+    issueCount: flagged.count,
+    issues: flagged.rows.flatMap((r) =>
       r.issues.map((message) => ({
         id: r.id,
         kind: r.kind,
@@ -129,6 +118,32 @@ export async function listConnectors(
     ),
     hasDismissed: Boolean(hidden),
   };
+}
+
+/** The first records with notes for the owner, and how many there are. */
+async function flaggedRecords(db: Database, where: ReturnType<typeof and>) {
+  const flagged = and(
+    where,
+    sql`cardinality(${migrationConnectorRecords.issues}) > 0`,
+  );
+  const [rows, [counted]] = await Promise.all([
+    db
+      .select({
+        id: migrationConnectorRecords.id,
+        kind: migrationConnectorRecords.kind,
+        externalId: migrationConnectorRecords.externalId,
+        issues: migrationConnectorRecords.issues,
+      })
+      .from(migrationConnectorRecords)
+      .where(flagged)
+      .orderBy(asc(migrationConnectorRecords.id))
+      .limit(20),
+    db
+      .select({ total: count() })
+      .from(migrationConnectorRecords)
+      .where(flagged),
+  ]);
+  return { rows, count: counted?.total ?? 0 };
 }
 
 async function connectorAmounts(db: Database, where: ReturnType<typeof and>) {

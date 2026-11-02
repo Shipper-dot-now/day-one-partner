@@ -22,4 +22,4 @@ export { processConnector } from "./process.ts";
 export { restartConnector } from "./restart.ts";
 export { confirmConnectorSourceStopped } from "./source-stopped.ts";
 export { connectorStatus, listConnectors } from "./status.ts";
-export { SourceUnavailable } from "./transport.ts";
+export { SourceUnavailable, sourceRequest } from "./transport.ts";

@@ -29,7 +29,9 @@ export async function aiRequest(
   try {
     response = await request(url, {
       ...init,
-      redirect: "error",
+      // A redirect is refused as unavailable, not followed. ("error" isn't
+      // supported on Cloudflare Workers.)
+      redirect: "manual",
       signal: AbortSignal.timeout(30_000),
     });
   } catch (error) {

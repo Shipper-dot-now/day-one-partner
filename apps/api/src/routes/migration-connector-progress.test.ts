@@ -78,3 +78,31 @@ it("reports how long a running import has gone without moving", async () => {
     299,
   );
 });
+
+it("shows an import while one of its steps holds the lock", async () => {
+  const ctx = await connectorContext(t);
+  const locked = Promise.withResolvers<void>();
+  const done = Promise.withResolvers<void>();
+  // A step locks the import while it saves.
+  const step = t.deps.db.transaction(async (tx) => {
+    await tx
+      .select()
+      .from(migrationConnectors)
+      .where(eq(migrationConnectors.id, ctx.id))
+      .for("update");
+    locked.resolve();
+    await done.promise;
+  });
+  await locked.promise;
+  const answer = await Promise.race([
+    t.app.request(
+      `${ctx.base}/connectors/${ctx.id}`,
+      asUser(ctx.cookie, "GET"),
+    ),
+    new Promise<"waiting">((resolve) => setTimeout(resolve, 3000, "waiting")),
+  ]);
+  done.resolve();
+  await step;
+  expect(answer).not.toBe("waiting");
+  expect(answer !== "waiting" && answer.status).toBe(200);
+});

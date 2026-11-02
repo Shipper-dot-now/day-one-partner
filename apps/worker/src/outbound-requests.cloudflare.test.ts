@@ -1,0 +1,49 @@
+import { createEnchargeTransport } from "@dop/email";
+import { sourceRequest } from "@dop/migrations/connectors";
+import { expect, it } from "vitest";
+
+// Outbound requests built in Cloudflare's runtime, without the network:
+// constructing the Request applies fetch's own option checks, which Node
+// doesn't (workerd refuses `redirect: "error"`, for one).
+const answering =
+  (status: number, body: unknown = {}): typeof fetch =>
+  (input, init) =>
+    Promise.resolve(new Request(input, init)).then(() =>
+      Response.json(body, { status }),
+    );
+
+const source = (fetch: typeof globalThis.fetch) =>
+  sourceRequest({
+    source: "rewardful",
+    credentials: { apiKey: "source-key" },
+    signal: new AbortController().signal,
+    fetch,
+  });
+
+it("reads a source API page", async () => {
+  await expect(
+    source(answering(200, { data: [] }))("/campaigns"),
+  ).resolves.toMatchObject({ body: { data: [] } });
+});
+
+it("refuses a source API redirect instead of following it", async () => {
+  await expect(source(answering(302))("/campaigns")).rejects.toThrow(
+    "(HTTP 302)",
+  );
+});
+
+it("sends an email", async () => {
+  const transport = createEnchargeTransport({
+    apiKey: "encharge-key",
+    from: { email: "hello@example.test", name: "Day One Partner" },
+    fetchFn: answering(200),
+  });
+  await expect(
+    transport.send({
+      to: "owner@example.test",
+      subject: "Hello",
+      html: "<p>Hello</p>",
+      text: "Hello",
+    }),
+  ).resolves.toBeUndefined();
+});

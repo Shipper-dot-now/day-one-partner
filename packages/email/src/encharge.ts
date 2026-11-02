@@ -37,7 +37,9 @@ export function createEnchargeTransport(
             "Content-Type": "application/json",
           },
           signal: AbortSignal.timeout(timeoutMs),
-          redirect: "error",
+          // A redirect is refused as a failed send, not followed. ("error"
+          // isn't supported on Cloudflare Workers.)
+          redirect: "manual",
           body: JSON.stringify({
             to: email.to,
             from,
