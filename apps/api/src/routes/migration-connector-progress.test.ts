@@ -20,7 +20,10 @@ beforeAll(async () => {
 beforeEach(() => resetDatabase(t.databaseUrl));
 afterAll(() => t.close());
 
-it("counts a switch's progress step by step, and how long since it moved", async () => {
+// Drives a whole switch one step at a time, reading status after each.
+it("counts a switch's progress step by step, and how long since it moved", {
+  timeout: 20_000,
+}, async () => {
   const ctx = await connectorContext(t);
   expect((await status(t, ctx)).progress).toEqual({
     idleSeconds: expect.any(Number),
@@ -39,6 +42,11 @@ it("counts a switch's progress step by step, and how long since it moved", async
     }),
   );
   expect(response.status).toBe(202);
+  // The re-read counts from the start: nothing re-read yet, out of a total.
+  const started = (await status(t, ctx)).progress;
+  expect(started?.step).toEqual({ done: 0, total: expect.any(Number) });
+  expect(started?.step?.total).toBeGreaterThan(0);
+  expect(started?.overall?.total).toBeGreaterThan(started?.step?.total ?? 0);
 
   const seen = new Map<string, { done: number; total: number }>();
   let done = 0;

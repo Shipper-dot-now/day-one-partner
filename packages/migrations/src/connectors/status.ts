@@ -40,12 +40,16 @@ export async function connectorStatus(
     ]);
   const total = (kind: string) =>
     groups.find((g) => g.kind === kind)?.total ?? 0;
+  const archived =
+    groups.find((g) => g.kind === "promoter")?.archivedPromoters ?? 0;
   const progress = await connectorProgress(db, item, total);
   return ConnectorStatus.parse({
     ...item,
     counts: {
       programs: total("program"),
-      promoters: total("promoter"),
+      // Active affiliates, as the source counts them; archived ones apart.
+      promoters: total("promoter") - archived,
+      archivedPromoters: archived,
       customers: total("customer"),
       commissions: total("commission"),
       imported: groups.reduce((n, g) => n + g.imported, 0),

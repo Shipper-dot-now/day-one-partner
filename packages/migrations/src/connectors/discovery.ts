@@ -37,6 +37,8 @@ export async function discoverPage(
   const page = await readDiscoveryPages({
     source: item.source,
     tasks: item.tasks,
+    // Switching: the summary's read is refreshed, not repeated.
+    refresh: item.cutoverAt !== null,
     request: sourceRequest({
       source: item.source,
       credentials,

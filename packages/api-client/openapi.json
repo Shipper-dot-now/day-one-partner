@@ -2897,6 +2897,9 @@
               "promoters": {
                 "type": "integer"
               },
+              "archivedPromoters": {
+                "type": "integer"
+              },
               "customers": {
                 "type": "integer"
               },
@@ -2928,6 +2931,7 @@
             "required": [
               "programs",
               "promoters",
+              "archivedPromoters",
               "customers",
               "commissions",
               "imported",

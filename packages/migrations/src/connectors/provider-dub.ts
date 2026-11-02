@@ -66,6 +66,7 @@ function partnerRecords(row: DubPartner): SourceRecord[] {
       kind: "promoter",
       id: row.partnerId,
       programId: row.programId,
+      ...(row.status === "archived" && { archived: true as const }),
       promoter: {
         email: row.email ?? "",
         name: row.name,

@@ -25,9 +25,11 @@ Discovery writes no affiliate memberships or money. The primary screen shows
 counts, a live affiliate preview and one switch button. Missing attribution uses
 the last-click default shown in the summary; explicit source settings and
 previous owner choices are preserved. Advanced corrections stay under Import
-details. Cutover is set on the server at the switch click. The source is refreshed;
-new or edited affiliates and referrals are imported, but changed reward terms or
-unpaid balances require renewed approval before financial writes.
+details. Cutover is set on the server at the switch click. The source is refreshed:
+every list is read again, but the per-record lookups (each affiliate's links
+and payout details) keep the summary's results. New or edited affiliates and
+referrals are imported, but changed reward terms or unpaid balances require
+renewed approval before financial writes.
 Destination terms are checked again during import. Reconnecting reuses the
 account identity when source programs overlap. A native referrer already
 imported under another account label requires reconciliation before a new

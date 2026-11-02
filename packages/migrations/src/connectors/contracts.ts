@@ -59,7 +59,9 @@ export const ConnectorStatus = z
     fingerprint: z.string().nullable(),
     counts: z.object({
       programs: z.number().int(),
+      /** Active affiliates: archived ones are counted apart. */
       promoters: z.number().int(),
+      archivedPromoters: z.number().int(),
       customers: z.number().int(),
       commissions: z.number().int(),
       imported: z.number().int(),

@@ -4,7 +4,7 @@ import {
   migrationConnectorRecords as records,
 } from "@dop/db";
 import { and, countDistinct, eq, like, lte, type SQL } from "drizzle-orm";
-import { countedRecord } from "./record-counts.ts";
+import { countedRecord, reReadAtSwitch } from "./record-counts.ts";
 
 type Phase = MigrationConnector["phase"];
 
@@ -58,6 +58,17 @@ function countFinished(db: Database, item: MigrationConnector, step: Step) {
   return countRecords(db, item, and(scope, finished));
 }
 
+/**
+ * The switch's re-read: the records it reads again, and how many it has.
+ * The switch marks them unseen and the re-read marks each one seen.
+ */
+async function refreshCount(db: Database, item: MigrationConnector) {
+  const total = await countRecords(db, item, reReadAtSwitch);
+  if (item.phase !== "discover") return { done: total, total };
+  const seen = and(reReadAtSwitch, eq(records.seen, true));
+  return { done: Math.min(await countRecords(db, item, seen), total), total };
+}
+
 /** A numbered page's number; null for an opaque cursor. */
 function pageOf(cursor: string | null) {
   if (cursor === null) return 1;
@@ -99,18 +110,23 @@ export async function connectorProgress(
   if (item.status === "discovering")
     return { idleSeconds, reading, step: null, overall: null };
   const codes = await countRecords(db, item, discountCodes);
+  const refresh = await refreshCount(db, item);
   const stepTotal = (step: Step) => (step.kind ? totalOf(step.kind) : codes);
   const current = steps.find((step) => step.phase === item.phase);
   const at = order.indexOf(item.phase);
   const before = steps.filter((step) => order.indexOf(step.phase) < at);
-  const sum = (list: readonly Step[]) =>
-    list.reduce((n, step) => n + stepTotal(step), 0);
+  // The re-read comes first, so it's done once any importing step is.
+  const sum = (list: readonly Step[], extra: number) =>
+    list.reduce((n, step) => n + stepTotal(step), extra);
   if (!current)
     return {
       idleSeconds,
       reading,
-      step: null,
-      overall: { done: sum(before), total: sum(steps) },
+      step: item.phase === "discover" ? refresh : null,
+      overall: {
+        done: sum(before, refresh.done),
+        total: sum(steps, refresh.total),
+      },
     };
   const total = stepTotal(current);
   const done = Math.min(await countFinished(db, item, current), total);
@@ -118,6 +134,9 @@ export async function connectorProgress(
     idleSeconds,
     reading,
     step: { done, total },
-    overall: { done: sum(before) + done, total: sum(steps) },
+    overall: {
+      done: sum(before, refresh.done) + done,
+      total: sum(steps, refresh.total),
+    },
   };
 }
