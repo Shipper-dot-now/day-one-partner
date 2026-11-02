@@ -5,7 +5,7 @@ import {
   programs,
   stripeConnections,
 } from "@dop/db";
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne, notLike } from "drizzle-orm";
 import type { z } from "zod";
 import { MigrationConflict } from "../records.ts";
 import type { ConnectorCreate, ConnectorProgramMapping } from "./contracts.ts";
@@ -99,10 +99,20 @@ export async function switchConnector(
         "Review this connection's current summary before switching.",
       );
     await checkAuthority(tx, { ...item, approvedByUserId: scope.userId });
+    // Every list is read again, so nothing that changed since the summary
+    // is missed; a record no longer listed is dropped. What the per-record
+    // lookups found (each affiliate's links and payout details) isn't looked
+    // up again, so it's kept from the first read.
     await tx
       .update(migrationConnectorRecords)
       .set({ seen: false })
-      .where(eq(migrationConnectorRecords.connectorId, item.id));
+      .where(
+        and(
+          eq(migrationConnectorRecords.connectorId, item.id),
+          ne(migrationConnectorRecords.kind, "link"),
+          notLike(migrationConnectorRecords.externalId, "payout-method:%"),
+        ),
+      );
     await enqueueConnector({ tx, boss: deps.boss }, item, {
       status: "switching",
       phase: "discover",
