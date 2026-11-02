@@ -125,6 +125,7 @@ function enrollmentRecords(
       kind: "promoter",
       id: p.id,
       programId: m.campaign_id,
+      ...(p.archived_at && { archived: true as const }),
       promoter: {
         email: p.email.toLowerCase(),
         name: p.name || p.email,

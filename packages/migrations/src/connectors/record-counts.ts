@@ -31,6 +31,10 @@ export function connectorRecordGroups(
         sql<number>`count(distinct case when ${migrationConnectorRecords.processed} and ${migrationConnectorRecords.kind} = 'promoter' then ${migrationConnectorRecords.data}->>'id' end)`.mapWith(
           Number,
         ),
+      archivedPromoters:
+        sql<number>`count(distinct case when ${migrationConnectorRecords.kind} = 'promoter' and ${migrationConnectorRecords.data}->>'archived' = 'true' then ${migrationConnectorRecords.data}->>'id' end)`.mapWith(
+          Number,
+        ),
     })
     .from(migrationConnectorRecords)
     .where(where)

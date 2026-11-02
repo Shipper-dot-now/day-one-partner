@@ -90,6 +90,7 @@ function reviewFixture(): Schemas["MigrationConnectorStatus"] {
     counts: {
       programs: 1,
       promoters: 2,
+      archivedPromoters: 0,
       customers: 4,
       commissions: 2,
       imported: 0,

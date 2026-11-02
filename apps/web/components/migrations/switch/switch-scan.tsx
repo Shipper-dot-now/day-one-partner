@@ -102,6 +102,7 @@ function Counts({ connector }: { connector: Connector }) {
           label="Affiliates"
           value={connector.counts.promoters}
           reading={reading}
+          note={archivedNote(connector.counts.archivedPromoters)}
         />
         <Count
           label="Referrals"
@@ -149,14 +150,21 @@ function Reading() {
   );
 }
 
+/** Archived affiliates come across too, but aren't counted as active. */
+function archivedNote(archived: number) {
+  return archived > 0 ? `+ ${archived.toLocaleString()} archived` : undefined;
+}
+
 function Count({
   label,
   value,
   reading,
+  note,
 }: {
   label: string;
   value: number;
   reading: boolean;
+  note?: string;
 }) {
   const shown = useTicker(value);
   return (
@@ -179,6 +187,7 @@ function Count({
           </>
         )}
       </dd>
+      {note && <dd className="text-xs text-muted-foreground">{note}</dd>}
     </div>
   );
 }

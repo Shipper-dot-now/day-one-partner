@@ -8567,6 +8567,7 @@ export interface components {
       counts: {
         programs: number;
         promoters: number;
+        archivedPromoters: number;
         customers: number;
         commissions: number;
         imported: number;

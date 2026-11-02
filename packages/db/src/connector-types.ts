@@ -34,6 +34,8 @@ export type SourcePromoter = {
   kind: "promoter";
   id: string;
   programId: string;
+  /** Archived at the source: imported, suspended, but not counted as active. */
+  archived?: true;
   promoter: Omit<MigrationPromoterData, "id" | "sourceCampaign">;
   issues: string[];
 };

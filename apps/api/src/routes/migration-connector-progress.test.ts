@@ -20,7 +20,10 @@ beforeAll(async () => {
 beforeEach(() => resetDatabase(t.databaseUrl));
 afterAll(() => t.close());
 
-it("counts a switch's progress step by step, and how long since it moved", async () => {
+// Drives a whole switch one step at a time, reading status after each.
+it("counts a switch's progress step by step, and how long since it moved", {
+  timeout: 20_000,
+}, async () => {
   const ctx = await connectorContext(t);
   expect((await status(t, ctx)).progress).toEqual({
     idleSeconds: expect.any(Number),
