@@ -24,6 +24,8 @@ it("counts a switch's progress step by step, and how long since it moved", async
   const ctx = await connectorContext(t);
   expect((await status(t, ctx)).progress).toEqual({
     idleSeconds: expect.any(Number),
+    // Rewardful's first list, from its first page.
+    reading: { resource: "campaigns", page: 1, left: 1 },
     step: null,
     overall: null,
   });

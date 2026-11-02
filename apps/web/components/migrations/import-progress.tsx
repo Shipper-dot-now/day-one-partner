@@ -2,6 +2,7 @@ import type { Schemas } from "@dop/api-client";
 import {
   lastActivity,
   percentDone,
+  readingLine,
   SLOW_AFTER_SECONDS,
 } from "@/lib/import-progress";
 
@@ -30,6 +31,11 @@ export function ImportProgress({ progress }: { progress: Progress }) {
             />
           </div>
         </>
+      )}
+      {progress.reading && (
+        <p className="text-sm font-medium" aria-live="off">
+          {readingLine(progress.reading)}
+        </p>
       )}
       {progress.idleSeconds >= SLOW_AFTER_SECONDS ? (
         <p className="text-sm">

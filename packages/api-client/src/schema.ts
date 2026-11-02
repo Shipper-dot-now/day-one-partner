@@ -8629,6 +8629,11 @@ export interface components {
       }[];
       progress: {
         idleSeconds: number;
+        reading: {
+          resource: string;
+          page: number | null;
+          left: number;
+        } | null;
         step: {
           done: number;
           total: number;

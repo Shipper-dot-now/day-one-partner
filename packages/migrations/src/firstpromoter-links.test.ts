@@ -33,6 +33,12 @@ describe("FirstPromoter referral links", () => {
     );
   });
 
+  it("reads a code repeated in the same parameter as one code", () => {
+    expect(
+      firstPromoterParameter("https://merchant.example/?deal=ada&deal=ada"),
+    ).toBe("deal");
+  });
+
   it("retains URLs using different documented parameters", () => {
     const result = firstPromoterLinks({
       default_campaign: "main",
