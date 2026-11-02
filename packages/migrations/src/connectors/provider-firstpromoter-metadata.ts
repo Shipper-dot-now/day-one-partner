@@ -86,10 +86,10 @@ function program(row: MigrationRawRow): SourceProgram {
     name: source.name,
     websiteUrl,
     original: row,
+    // Its terms come from its rewards, read separately; once everything is
+    // read, preparing the import sets them or says why they can't be copied.
     rule: null,
-    issues: [
-      "FirstPromoter campaign commission terms require reward configuration and payout evidence before they can be copied.",
-    ],
+    issues: [],
   };
 }
 

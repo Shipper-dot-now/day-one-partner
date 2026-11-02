@@ -32,7 +32,9 @@ it("imports campaign destination and cookie metadata without inventing rules", a
       visitor_cookie_life: 45,
       rewards_for_promoters: [{ reward_id: 12 }],
     },
+    // Set once its rewards are read too; no warning until then.
     rule: null,
+    issues: [],
   });
   expect(page.records[1]).toMatchObject({
     kind: "configuration",
