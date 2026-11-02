@@ -19,7 +19,7 @@ it("uses source-specific authentication without following redirects", async () =
       },
     });
     await read("/customers");
-    expect(calls[0]?.redirect).toBe("error");
+    expect(calls[0]?.redirect).toBe("manual");
     expect(calls[0]?.headers.get("authorization")).toBe(
       source === "rewardful"
         ? `Basic ${Buffer.from("private-test-key:").toString("base64")}`

@@ -73,7 +73,10 @@ async function requestPage(
   try {
     response = await (input.fetch ?? fetch)(url, {
       headers,
-      redirect: "error",
+      // Never followed, so the key never reaches another host; a redirect
+      // comes back as a 3xx and is refused below. ("error" isn't supported
+      // on Cloudflare Workers.)
+      redirect: "manual",
       signal: AbortSignal.any([input.signal, AbortSignal.timeout(20_000)]),
     });
   } catch {

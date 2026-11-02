@@ -1,8 +1,17 @@
 import { createDb, queueJobs } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { createLogger } from "@dop/logger";
-import { eq } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
+import { eq, sql } from "drizzle-orm";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  inject,
+  it,
+  vi,
+} from "vitest";
 import {
   createJobDispatcher,
   createJobQueue,
@@ -122,5 +131,40 @@ describe("wakeups", () => {
     });
     expect(result).toBe("done");
     expect(delays.sort((a, b) => a - b)).toEqual([0, 1, 30]);
+  });
+});
+
+describe("a stopped run", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("is retried, not taken as done, when its handler returns quietly", async () => {
+    // Open the pool's connections first: the faked clock below would time
+    // out any connection opened while it runs.
+    await Promise.all(
+      Array.from({ length: 6 }, () => db.execute(sql`select pg_sleep(0.05)`)),
+    );
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"],
+    });
+    const { dispatcher, queue } = setup();
+    const started = Promise.withResolvers<void>();
+    // Like an import step: once stopped, it returns without finishing.
+    dispatcher.work("migration-connector", {}, async ([job]) => {
+      const signal = job?.signal;
+      started.resolve();
+      await new Promise<void>((resolve) =>
+        signal?.addEventListener("abort", () => resolve()),
+      );
+    });
+    const id = await queue.send("migration-connector", {
+      connectorId: crypto.randomUUID(),
+      step: 1,
+    });
+    const draining = dispatcher.drain(Date.now() + 60 * 60_000);
+    await started.promise;
+    // Past the run's five-minute limit.
+    await vi.advanceTimersByTimeAsync(5 * 60_000 + 1000);
+    await draining;
+    expect(await stateOf(id)).toBe("created");
   });
 });

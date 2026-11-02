@@ -16,11 +16,11 @@ export type ConnectorScope = {
   userId: string;
   id: string;
 };
-export async function findConnector(
+function selectConnector(
   db: Executor,
   scope: { workspaceId: string; id: string },
 ) {
-  const [item] = await db
+  return db
     .select()
     .from(migrationConnectors)
     .where(
@@ -28,13 +28,33 @@ export async function findConnector(
         eq(migrationConnectors.workspaceId, scope.workspaceId),
         eq(migrationConnectors.id, scope.id),
       ),
-    )
-    .for("update");
+    );
+}
+function found(item: MigrationConnector | undefined) {
   if (!item)
     throw new MigrationNotFound(
       "Source connection not found in this workspace.",
     );
   return item;
+}
+/** The connector, locked until the transaction ends: for changing it. */
+export async function findConnector(
+  db: Executor,
+  scope: { workspaceId: string; id: string },
+) {
+  const [item] = await selectConnector(db, scope).for("update");
+  return found(item);
+}
+/**
+ * The connector as it stands, for showing it. It takes no lock, so it never
+ * waits for an import step that holds one while it saves.
+ */
+export async function readConnector(
+  db: Executor,
+  scope: { workspaceId: string; id: string },
+) {
+  const [item] = await selectConnector(db, scope);
+  return found(item);
 }
 export function connectorWhere(
   item: Pick<MigrationConnector, "id" | "workspaceId">,
