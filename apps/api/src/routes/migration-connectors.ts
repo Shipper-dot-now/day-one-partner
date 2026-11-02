@@ -3,6 +3,7 @@ import {
   confirmConnectorTerms,
   connectorStatus,
   createConnector,
+  deleteConnector,
   dismissConnector,
   listConnectors,
   mapConnectorProgram,
@@ -14,6 +15,7 @@ import type { AppDeps } from "../context.ts";
 import { migrationApp } from "../migrations/http.ts";
 import {
   createConnectorRoute,
+  deleteConnectorRoute,
   dismissConnectorRoute,
   getConnectorRoute,
   listConnectorRoute,
@@ -141,7 +143,7 @@ function createRoutes(deps: AppDeps) {
     );
 }
 
-/** Continuing an import that stopped, or starting one over. */
+/** Continuing an import that stopped, starting one over, or deleting it. */
 function recoveryRoutes(deps: AppDeps) {
   return migrationApp(deps, "connectors")
     .openapi(retryConnectorRoute, async (c) =>
@@ -163,5 +165,12 @@ function recoveryRoutes(deps: AppDeps) {
         }),
         202,
       ),
-    );
+    )
+    .openapi(deleteConnectorRoute, async (c) => {
+      await deleteConnector(deps, {
+        workspaceId: c.get("workspace").id,
+        id: c.req.valid("param").connectorId,
+      });
+      return c.body(null, 204);
+    });
 }

@@ -40,7 +40,7 @@ export function SwitchFlow({ workspaceId }: { workspaceId: string }) {
       <div className="space-y-4">
         <p role="status" className="text-sm">
           Your previous import is {current.status}. Open Import details below to
-          review it, retry remaining records or dismiss it.
+          retry it. Until you switch, you can also start it over or delete it.
         </p>
         <FormError error={current.error} />
         <SwitchStart workspaceId={workspaceId} />

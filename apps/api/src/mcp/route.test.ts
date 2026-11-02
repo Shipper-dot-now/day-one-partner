@@ -117,6 +117,7 @@ describe("MCP server", () => {
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       "confirm_migration_attribution",
       "confirm_migration_source_stopped",
+      "delete_migration_connector",
       "get_migration_connector",
       "get_setup_guide",
       "get_setup_status",
