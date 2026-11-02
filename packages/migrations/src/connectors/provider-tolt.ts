@@ -8,6 +8,7 @@ import {
   sourceStatus,
 } from "./provider-shared.ts";
 import { links, promotionCodes } from "./tolt-links.ts";
+import { unlessMissing } from "./transport.ts";
 import type {
   SourceAdapter,
   SourceCommission,
@@ -195,12 +196,14 @@ function commissions(row: MigrationRawRow): SourceRecord[] {
 }
 async function readPage({ task, request }: SourcePageInput) {
   if (task.resource === "link") {
-    const { body } = await request(
-      `/links/${encodeURIComponent(task.parentId ?? "")}`,
+    // A link deleted in Tolt since a customer pointed to it has nothing to read.
+    const page = await unlessMissing(
+      request(`/links/${encodeURIComponent(task.parentId ?? "")}`),
     );
+    if (!page) return { records: [], next: null };
     const row = z
       .object({ data: z.record(z.string(), z.json()) })
-      .parse(body).data;
+      .parse(page.body).data;
     return { records: sourceRecords("links", row, links), next: null };
   }
   const query: Record<string, string> = {

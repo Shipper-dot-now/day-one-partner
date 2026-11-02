@@ -52,7 +52,8 @@ export function SwitchStart({ workspaceId }: { workspaceId: string }) {
         </div>
       </div>
       <p className="text-sm text-muted-foreground">
-        Read only. Your {sources[source].name} keeps running until you switch.
+        Read only: nothing in {sources[source].name} is changed or deleted. It
+        keeps running until you turn it off yourself after the switch.
       </p>
     </section>
   );

@@ -45,7 +45,8 @@ export function SwitchScan({
             )}
           </h2>
           <p className="mt-1 text-muted-foreground">
-            Nothing changes in {info.name} until you switch.
+            Read only: nothing in {info.name} is changed or deleted, before or
+            after you switch.
           </p>
         </div>
         <div className="flex items-start gap-2">
