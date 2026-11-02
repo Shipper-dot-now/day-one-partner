@@ -16,11 +16,13 @@ import { discoverPage } from "./discovery.ts";
 import { finishConnector } from "./finish.ts";
 import { prepareConnector } from "./prepare.ts";
 import { reconcileSourceSnapshot } from "./reconcile.ts";
+import type { CustomerEmailFinder } from "./stripe-identity.ts";
 export type ConnectorWorkerDeps = {
   db: Database;
   boss: JobQueue;
   decrypt: (value: string) => string;
   verifyStripeCustomer: BillingVerifier;
+  findStripeCustomerByEmail: CustomerEmailFinder;
   findStripePromotionCode: PromotionCodeFinder;
   webUrl: string;
   fetch?: typeof fetch;

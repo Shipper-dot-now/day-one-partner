@@ -159,6 +159,9 @@ type DriveOptions = {
   findStripePromotionCode?: Parameters<
     typeof processConnector
   >[0]["findStripePromotionCode"];
+  findStripeCustomerByEmail?: Parameters<
+    typeof processConnector
+  >[0]["findStripeCustomerByEmail"];
   stopBeforeFinish?: boolean;
 };
 
@@ -196,6 +199,10 @@ export async function stepConnector(
       findStripePromotionCode:
         options.findStripePromotionCode ??
         (() => Promise.reject(new Error("Unexpected Stripe lookup"))),
+      // Nobody matches by email unless a test says so.
+      findStripeCustomerByEmail:
+        options.findStripeCustomerByEmail ??
+        (() => Promise.resolve({ status: "none" as const })),
       webUrl: t.deps.urls.web,
       fetch,
     },

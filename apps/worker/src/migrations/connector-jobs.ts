@@ -2,6 +2,7 @@ import type { Database } from "@dop/db";
 import type { Logger } from "@dop/logger";
 import { MigrationConflict } from "@dop/migrations/background";
 import {
+  type CustomerByEmail,
   type PromotionCodeLookup,
   processConnector,
 } from "@dop/migrations/connectors";
@@ -33,6 +34,8 @@ export function registerConnectorJobs(runner: JobRegistry, deps: Dependencies) {
               decrypt: deps.cipher.decrypt,
               verifyStripeCustomer: (connectionId, customerId) =>
                 verifyCustomer(deps, connectionId, customerId),
+              findStripeCustomerByEmail: (connectionId, email) =>
+                findCustomerByEmail(deps, connectionId, email),
               findStripePromotionCode: (connectionId, code) =>
                 findPromotionCode(deps, connectionId, code),
             },
@@ -85,6 +88,29 @@ async function findPromotionCode(
       return { status: "unreadable" };
     throw new Error("Stripe promotion code lookup temporarily failed");
   }
+}
+
+/**
+ * The Stripe customers with this exact email (Stripe matches it
+ * case-sensitively): two are enough to know it isn't just one.
+ */
+async function findCustomerByEmail(
+  deps: Dependencies,
+  connectionId: string,
+  email: string,
+): Promise<CustomerByEmail> {
+  const stripe = await deps.stripeFor(connectionId);
+  let found: Stripe.Customer[];
+  try {
+    ({ data: found } = await stripe.customers.list({ email, limit: 2 }));
+  } catch {
+    throw new Error("Stripe customer lookup temporarily failed");
+  }
+  const [only] = found;
+  if (!only) return { status: "none" };
+  return found.length === 1
+    ? { status: "found", id: only.id }
+    : { status: "several" };
 }
 
 async function verifyCustomer(

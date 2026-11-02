@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { createDb } from "@dop/db";
 import { createLogger } from "@dop/logger";
 import { createJobQueue, createJobRunner } from "@dop/queue";
-import { createTokenCipher } from "@dop/stripe";
+import { createTokenCipher, type Stripe } from "@dop/stripe";
 import { z } from "zod";
 import { registerConnectorJobs } from "../../apps/worker/src/migrations/connector-jobs.ts";
 import { registerMigrationJobs } from "../../apps/worker/src/migrations/jobs.ts";
@@ -27,8 +27,12 @@ registerConnectorJobs(runner, {
   logger,
   cipher: createTokenCipher(env.TOKEN_ENCRYPTION_KEY),
   webUrl: env.WEB_URL,
+  // A Stripe account with none of the source's customers in it: matching
+  // by email finds nobody, and any other request is unexpected.
   stripeFor: () =>
-    Promise.reject(new Error("Unexpected Stripe fixture request")),
+    Promise.resolve({
+      customers: { list: () => Promise.resolve({ data: [] }) },
+    } as unknown as Stripe),
   fetch: connectorSource,
 });
 runner.start();

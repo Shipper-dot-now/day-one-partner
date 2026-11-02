@@ -72,6 +72,48 @@ it("verifies source Stripe identity and queues customer catch-up with original c
   // A queued customer remains in catch-up until existing invoice/refund processing finishes.
   expect(customer?.activationStatus).not.toBe("active");
 });
+it("matches a customer without a Stripe ID to the only Stripe customer with its email", async () => {
+  const ctx = await connectorContext(t);
+  const source = rewardfulSource({ customer: true });
+  await driveConnector(t, ctx.id, source);
+  await prepareSwitch(ctx);
+  const searched: string[] = [];
+  await driveConnector(t, ctx.id, source, {
+    stopBeforeFinish: true,
+    findStripeCustomerByEmail: (_connectionId, email) => {
+      searched.push(email);
+      return Promise.resolve({ status: "found", id: "cus_byEmail" });
+    },
+    verifyStripeCustomer: (_connectionId, id) =>
+      Promise.resolve({ id, livemode: false, deleted: false }),
+  });
+  expect(searched).toEqual(["customer@example.test"]);
+  const [customer] = await t.deps.db.select().from(importedCustomers);
+  expect(customer).toMatchObject({
+    stripeCustomerId: "cus_byEmail",
+    activationStatus: "queued",
+  });
+  expect(customer?.billingEvidence).toContain(
+    "only Stripe customer with the source customer's email",
+  );
+});
+it("keeps a customer in review when several Stripe customers share its email", async () => {
+  const ctx = await connectorContext(t);
+  const source = rewardfulSource({ customer: true });
+  await driveConnector(t, ctx.id, source);
+  await prepareSwitch(ctx);
+  await driveConnector(t, ctx.id, source, {
+    findStripeCustomerByEmail: () => Promise.resolve({ status: "several" }),
+  });
+  const [customer] = await t.deps.db.select().from(importedCustomers);
+  expect(customer?.stripeCustomerId).toBeNull();
+  expect(await t.deps.db.select().from(referrals)).toEqual([]);
+  expect((await status(t, ctx)).issues.map((i) => i.message)).toEqual(
+    expect.arrayContaining([
+      expect.stringContaining("several Stripe customers have this email"),
+    ]),
+  );
+});
 it("keeps wrong-mode Stripe customers preserved and inactive", async () => {
   const ctx = await connectorContext(t);
   const source = rewardfulSource({
