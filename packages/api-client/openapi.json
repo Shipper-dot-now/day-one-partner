@@ -3121,6 +3121,21 @@
               "idleSeconds": {
                 "type": "integer"
               },
+              "reading": {
+                "type": ["object", "null"],
+                "properties": {
+                  "resource": {
+                    "type": "string"
+                  },
+                  "page": {
+                    "type": ["integer", "null"]
+                  },
+                  "left": {
+                    "type": "integer"
+                  }
+                },
+                "required": ["resource", "page", "left"]
+              },
               "step": {
                 "type": ["object", "null"],
                 "properties": {
@@ -3146,7 +3161,7 @@
                 "required": ["done", "total"]
               }
             },
-            "required": ["idleSeconds", "step", "overall"]
+            "required": ["idleSeconds", "reading", "step", "overall"]
           },
           "cutoverAt": {
             "type": ["string", "null"],

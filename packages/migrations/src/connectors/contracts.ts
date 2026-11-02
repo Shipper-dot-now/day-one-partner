@@ -104,6 +104,16 @@ export const ConnectorStatus = z
       .object({
         /** Seconds since the import last moved on. */
         idleSeconds: z.number().int(),
+        /** What it's reading from the source; null once it's done reading. */
+        reading: z
+          .object({
+            resource: z.string(),
+            /** Null when the source pages by cursor rather than number. */
+            page: z.number().int().nullable(),
+            /** Lookups of this list still queued, one per affiliate for links. */
+            left: z.number().int(),
+          })
+          .nullable(),
         /** The current step's records; null for a step with none to count. */
         step: Done.nullable(),
         /** Every record the import works through; null while reading. */

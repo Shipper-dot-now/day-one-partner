@@ -104,6 +104,8 @@ export async function checkAuthority(tx: Executor, item: MigrationConnector) {
  * Queues the connector's next step. Steps that read the source wait a
  * second, pacing its API; the rest are due at once, so the worker runs them
  * one after another in the same invocation instead of waiting to be woken.
+ * Moving on clears a passing source error (a deferred request), unless the
+ * patch sets one.
  */
 export async function enqueueConnector(
   deps: { tx: Executor; boss: JobQueue },
@@ -120,6 +122,6 @@ export async function enqueueConnector(
   if (!queueJobId) throw new Error("Could not queue source migration");
   await deps.tx
     .update(migrationConnectors)
-    .set({ ...patch, step, queueJobId, updatedAt: new Date() })
+    .set({ error: null, ...patch, step, queueJobId, updatedAt: new Date() })
     .where(connectorWhere(item));
 }

@@ -16,9 +16,9 @@ export function firstPromoterParameter(url: string) {
   const params = new URL(url).searchParams;
   const present = FIRST_PROMOTER_PARAMETERS.filter((key) => params.has(key));
   const values = present.flatMap((key) => params.getAll(key));
+  // The same code repeated is still one code; different codes are not.
   if (
     !values.length ||
-    values.length !== present.length ||
     new Set(values).size !== 1 ||
     values.some((code) => !code)
   )
