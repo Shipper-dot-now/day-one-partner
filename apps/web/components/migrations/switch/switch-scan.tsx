@@ -97,7 +97,7 @@ function Counts({ connector }: { connector: Connector }) {
   const reading = connector.status === "discovering";
   return (
     <div role="status" aria-live="polite" aria-busy={reading}>
-      <dl className="grid grid-cols-1 divide-y rounded-xl border bg-card sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+      <dl className="grid grid-cols-1 divide-y rounded-xl border bg-card sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.6fr)] sm:divide-x sm:divide-y-0">
         <Count
           label="Affiliates"
           value={connector.counts.promoters}
@@ -112,7 +112,7 @@ function Counts({ connector }: { connector: Connector }) {
           <dt className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
             Owed to affiliates
           </dt>
-          <dd className="break-words text-2xl font-semibold tabular-nums tracking-tight">
+          <dd className="text-2xl font-semibold tabular-nums tracking-tight">
             <Owed connector={connector} reading={reading} />
           </dd>
         </div>
@@ -130,7 +130,10 @@ function Owed({
 }) {
   if (connector.totals.length > 0) {
     return connector.totals.map((total) => (
-      <p key={total.currency}>{formatMoney(total)}</p>
+      // An amount never breaks across lines; each currency gets its own.
+      <p key={total.currency} className="whitespace-nowrap">
+        {formatMoney(total)}
+      </p>
     ));
   }
   return reading ? <Reading /> : "Not verified";
