@@ -110,6 +110,18 @@ export function useConnectorActions(workspaceId: string, connectorId: string) {
       ),
     onSettled: refresh,
   });
+  const remove = useMutation({
+    mutationFn: () =>
+      explain(
+        dataOrThrow(
+          api.DELETE(
+            "/v1/workspaces/{workspaceId}/migrations/connectors/{connectorId}",
+            { params: { path } },
+          ),
+        ),
+      ),
+    onSettled: refresh,
+  });
   const visibility = useMutation({
     mutationFn: (dismissed: boolean) =>
       explain(
@@ -122,7 +134,7 @@ export function useConnectorActions(workspaceId: string, connectorId: string) {
       ),
     onSettled: refresh,
   });
-  return { switchSource, retry, restart, visibility };
+  return { switchSource, retry, restart, remove, visibility };
 }
 export function useConnectorProgram(workspaceId: string, connectorId: string) {
   const client = useQueryClient();

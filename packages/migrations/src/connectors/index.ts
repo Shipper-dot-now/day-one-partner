@@ -17,6 +17,7 @@ export {
   ConnectorTerms,
   ConnectorVisibility,
 } from "./contracts.ts";
+export { deleteConnector } from "./delete.ts";
 export { processConnector } from "./process.ts";
 export { restartConnector } from "./restart.ts";
 export { confirmConnectorSourceStopped } from "./source-stopped.ts";

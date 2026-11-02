@@ -147,6 +147,24 @@ function registerSwitchTools(
         ),
       ),
   );
+  server.registerTool(
+    "delete_migration_connector",
+    {
+      description:
+        "Delete a migration before the switch, with everything it read, as if the source had never been connected. Refused after the switch.",
+      inputSchema: { connectorId: z.uuid() },
+      annotations: destructive,
+    },
+    ({ connectorId }) =>
+      apiResult(async () => {
+        await dataOrThrow(
+          api.DELETE(`${connectorPath}/{connectorId}`, {
+            params: { path: { workspaceId, connectorId } },
+          }),
+        );
+        return { deleted: connectorId };
+      }),
+  );
 }
 
 function registerReviewTools(

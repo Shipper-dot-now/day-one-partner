@@ -89,6 +89,13 @@ export const restartConnectorRoute = createRoute({
   request: { params },
   responses: { 202: response, ...errors },
 });
+export const deleteConnectorRoute = createRoute({
+  method: "delete",
+  path: `${base}/{connectorId}`,
+  summary: "Delete a source migration before the switch",
+  request: { params },
+  responses: { 204: { description: "Deleted" }, ...errors },
+});
 export const sourceStoppedConnectorRoute = createRoute({
   method: "post",
   path: `${base}/{connectorId}/source-stopped`,

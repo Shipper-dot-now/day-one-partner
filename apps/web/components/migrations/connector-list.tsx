@@ -14,6 +14,7 @@ import {
   useConnectors,
 } from "./connector-queries";
 import { ConnectorSwitch } from "./connector-switch";
+import { DeleteConnector } from "./delete-connector";
 import { ImportProgress } from "./import-progress";
 import { RestartConnector } from "./restart-connector";
 import { SourcePayoutStep } from "./switch/source-payout-step";
@@ -245,6 +246,7 @@ function ConnectorControls({
           </Button>
         )}
         <RestartConnector workspaceId={workspaceId} connector={item} />
+        <DeleteConnector workspaceId={workspaceId} connector={item} />
         {!reading && (
           <Button
             type="button"
