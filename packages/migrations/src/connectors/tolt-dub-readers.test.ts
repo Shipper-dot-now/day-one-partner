@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dubAdapter } from "./provider-dub.ts";
 import { toltAdapter } from "./provider-tolt.ts";
+import { sourceRequest } from "./transport.ts";
 import type { SourceAdapter, SourceRecord } from "./types.ts";
 
 // Shaped like each platform's documented responses.
@@ -260,5 +261,22 @@ describe("discount codes and payout details", () => {
         }),
       }),
     );
+  });
+});
+
+describe("Tolt links", () => {
+  it("reads nothing for a link deleted since a customer pointed to it", async () => {
+    const request = sourceRequest({
+      source: "tolt",
+      credentials: { apiKey: "key" },
+      signal: new AbortController().signal,
+      fetch: () => Promise.resolve(Response.json({}, { status: 404 })),
+    });
+    expect(
+      await toltAdapter.readPage({
+        task: { resource: "link", parentId: "deleted-link", cursor: null },
+        request,
+      }),
+    ).toEqual({ records: [], next: null });
   });
 });
