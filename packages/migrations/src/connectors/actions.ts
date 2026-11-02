@@ -5,12 +5,13 @@ import {
   programs,
   stripeConnections,
 } from "@dop/db";
-import { and, eq, ne, notLike } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
 import { MigrationConflict } from "../records.ts";
 import type { ConnectorCreate, ConnectorProgramMapping } from "./contracts.ts";
 import { destinationFingerprint } from "./destination.ts";
 import { requireSupportedPrograms } from "./program-support.ts";
+import { reReadAtSwitch } from "./record-counts.ts";
 import { sourceAdapter } from "./registry.ts";
 import { connectorStatus } from "./status.ts";
 import {
@@ -107,11 +108,7 @@ export async function switchConnector(
       .update(migrationConnectorRecords)
       .set({ seen: false })
       .where(
-        and(
-          eq(migrationConnectorRecords.connectorId, item.id),
-          ne(migrationConnectorRecords.kind, "link"),
-          notLike(migrationConnectorRecords.externalId, "payout-method:%"),
-        ),
+        and(eq(migrationConnectorRecords.connectorId, item.id), reReadAtSwitch),
       );
     await enqueueConnector({ tx, boss: deps.boss }, item, {
       status: "switching",
