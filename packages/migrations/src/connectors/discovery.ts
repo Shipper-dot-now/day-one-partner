@@ -9,6 +9,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { MigrationConflict } from "../records.ts";
 import { readDiscoveryPages } from "./discovery-pages.ts";
+import { lookupsStillNeeded } from "./refresh-lookups.ts";
 import { sourceAccountForSnapshot } from "./source-account.ts";
 import { stageSourceRecords } from "./stage.ts";
 import { checkAuthority, enqueueConnector, findConnector } from "./store.ts";
@@ -37,8 +38,6 @@ export async function discoverPage(
   const page = await readDiscoveryPages({
     source: item.source,
     tasks: item.tasks,
-    // Switching: the summary's read is refreshed, not repeated.
-    refresh: item.cutoverAt !== null,
     request: sourceRequest({
       source: item.source,
       credentials,
@@ -50,12 +49,11 @@ export async function discoverPage(
     const current = await findConnector(tx, item);
     if (current.step !== item.step || signal.aborted) return;
     await checkAuthority(tx, current);
+    // Before saving the page: what's stored already was known before it.
+    const before = await lookupsStillNeeded(tx, item, page.before);
+    const after = await lookupsStillNeeded(tx, item, page.after);
     await stageSourceRecords(tx, item, page.records);
-    const tasks = [
-      ...page.before,
-      ...current.tasks.slice(page.consumed),
-      ...page.after,
-    ];
+    const tasks = [...before, ...current.tasks.slice(page.consumed), ...after];
     await enqueueConnector({ tx, boss: deps.boss }, current, {
       tasks,
       sourceAccount: page.accountId ?? current.sourceAccount,

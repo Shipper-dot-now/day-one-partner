@@ -27,7 +27,8 @@ the last-click default shown in the summary; explicit source settings and
 previous owner choices are preserved. Advanced corrections stay under Import
 details. Cutover is set on the server at the switch click. The source is refreshed:
 every list is read again, but the per-record lookups (each affiliate's links
-and payout details) keep the summary's results. New or edited affiliates and
+and payout details) are made only for an affiliate or link new since the
+summary; the rest keep the summary's results. New or edited affiliates and
 referrals are imported, but changed reward terms or unpaid balances require
 renewed approval before financial writes.
 Destination terms are checked again during import. Reconnecting reuses the
