@@ -35,20 +35,29 @@ async function importAccount(source: typeof fetch) {
   return ctx;
 }
 
-it("shows last click for a campaign until the owner chooses otherwise", async () => {
+it("shows first click, Rewardful's default, until the owner chooses otherwise", async () => {
   const ctx = await connectorContext(t);
   await driveConnector(t, ctx.id, rewardfulSource());
   const [campaign] = (await status(t, ctx)).programs;
   expect(campaign).toMatchObject({
     issues: [],
-    rule: expect.objectContaining({ attribution: "last_click" }),
+    rule: expect.objectContaining({ attribution: "first_click" }),
   });
 
-  await confirmAttribution(t, ctx, rewardfulSource());
+  const chosen = await t.app.request(
+    `${ctx.base}/connectors/${ctx.id}/terms`,
+    asUser(ctx.cookie, "POST", {
+      sourceProgramId: "campaign1",
+      attribution: "last_click",
+      confirmMatchingTerms: true,
+    }),
+  );
+  expect(chosen.status).toBe(200);
+  await driveConnector(t, ctx.id, rewardfulSource());
   const [confirmed] = (await status(t, ctx)).programs;
   expect(confirmed).toMatchObject({
     issues: [],
-    rule: expect.objectContaining({ attribution: "first_click" }),
+    rule: expect.objectContaining({ attribution: "last_click" }),
   });
 });
 

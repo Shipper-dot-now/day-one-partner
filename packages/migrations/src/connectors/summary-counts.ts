@@ -24,7 +24,10 @@ export async function connectorReviewCounts(
         sql`case when ${importedCustomers.activationStatus} = 'queued' then 1 end`,
       ),
       pendingReviewCustomers: count(
-        sql`case when ${importedCustomers.activationStatus} not in ('active', 'queued') then 1 end`,
+        sql`case when ${importedCustomers.activationStatus} not in ('active', 'queued') and not ${importedCustomers.awaitingFirstPayment} then 1 end`,
+      ),
+      awaitingPaymentCustomers: count(
+        sql`case when ${importedCustomers.activationStatus} not in ('active', 'queued') and ${importedCustomers.awaitingFirstPayment} then 1 end`,
       ),
     })
     .from(migrationConnectorRecords)
@@ -62,6 +65,7 @@ export async function connectorReviewCounts(
     activeCustomers: customers?.activeCustomers ?? 0,
     queuedCustomers: customers?.queuedCustomers ?? 0,
     pendingReviewCustomers: customers?.pendingReviewCustomers ?? 0,
+    awaitingPaymentCustomers: customers?.awaitingPaymentCustomers ?? 0,
     unverifiedCommissions: commissions?.total ?? 0,
   };
 }

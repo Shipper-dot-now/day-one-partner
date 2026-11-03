@@ -16,18 +16,19 @@ never returned in status responses, and deleted when processing finishes.
 
 | Source | Credentials and documented behavior |
 | --- | --- |
-| [Rewardful](https://developers.rewardful.com/rest-api/overview) | Company API secret using Basic authentication. Campaigns expose commission, duration, cookie and hold settings; the API omits first/last-click attribution, so the summary shows last click and the owner can change it. A cap of at least as many payments as months ("12 payments within 12 months") copies as the months limit, since with at most one payment a month it never binds first; a tighter cap needs review. Only referrals that signed up or converted are read, not visitors. A confirmed PayPal or Wise email becomes the payout details of a person new to Day One Partner, never of someone already here. |
+| [Rewardful](https://developers.rewardful.com/rest-api/overview) | Company API secret using Basic authentication. Campaigns expose commission, duration, cookie and hold settings; the API omits first/last-click attribution, so the summary shows first click, Rewardful's default for new campaigns, and the owner can change it. A cap of at least as many payments as months ("12 payments within 12 months") copies as the months limit, since with at most one payment a month it never binds first; a tighter cap needs review. Only referrals that signed up or converted are read, not visitors. A confirmed PayPal or Wise email becomes the payout details of a person new to Day One Partner, never of someone already here. |
 | [FirstPromoter](https://docs.firstpromoter.com/api-reference-v2/api-admin/authentication) | A v2 Bearer API key plus Account ID; key creation requires Super Admin or Admin Plus access. Campaigns, rewards and payouts are read alongside memberships (archived promoters included), links, referrals and commissions. Unsupported schedules and missing hold evidence stay available for review without stopping the import. Balances import when the commissions add up to FirstPromoter's own figure (see below). |
 | [Tolt](https://docs.tolt.com/api-reference/authentication) | Secret Bearer API key for v2. Groups map to programs, and a group without its own website uses the program's. Simple percentage flows copy automatically; overlapping flows, overrides, product limits, unknown options and other unsupported conditions need review. Paid commissions are settled; refunded and rejected ones never become a balance; an unpaid commission already in a payout run is held back (Tolt has no payout API). Disabled links aren't imported, and a link whose parameter the tracking script doesn't read is flagged. |
 | [Dub](https://dub.co/docs/api-reference/introduction) | Workspace Bearer API key with read access. Its public API omits reward definitions, so confirm a matching destination program. Partners outside the program's largest reward group are held for review, since one program pays one rate. A commission Dub has put in a payout (`processed`) is held back. Keep hosted short links active or arrange redirects before retiring Dub. |
 
 Discovery writes no affiliate memberships or money. The primary screen shows
 counts, a live affiliate preview and one switch button. Missing attribution uses
-the last-click default shown in the summary; explicit source settings and
+the first-click default shown in the summary; explicit source settings and
 previous owner choices are preserved. Advanced corrections stay under Import
 details. Cutover is set on the server at the switch click. The source is refreshed:
 every list is read again, but the per-record lookups (each affiliate's links
-and payout details) keep the summary's results. New or edited affiliates and
+and payout details) are made only for an affiliate or link new since the
+summary; the rest keep the summary's results. New or edited affiliates and
 referrals are imported, but changed reward terms or unpaid balances require
 renewed approval before financial writes.
 Destination terms are checked again during import. Reconnecting reuses the

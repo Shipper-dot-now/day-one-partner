@@ -19,16 +19,10 @@ export function discoveryTasks(input: {
   return tasks;
 }
 
-/**
- * Reads the next page or pages. A refresh (at the switch) reads every list
- * again but not the per-record lookups they lead to, like each affiliate's
- * links: the first read made those, and they're the slow part.
- */
 export async function readDiscoveryPages(input: {
   source: MigrationSource;
   tasks: SourceTask[];
   request: SourceRequest;
-  refresh?: boolean;
 }) {
   const tasks = discoveryTasks(input);
   const adapter = sourceAdapter(input.source);
@@ -39,9 +33,7 @@ export async function readDiscoveryPages(input: {
       return page;
     }),
   );
-  const followups = input.refresh
-    ? []
-    : pages.flatMap((page) => page.tasks ?? []);
+  const followups = pages.flatMap((page) => page.tasks ?? []);
   const continuations = pages.flatMap((page) => (page.next ? [page.next] : []));
   const deferFollowups = input.source === "firstpromoter";
   return {

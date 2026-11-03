@@ -119,7 +119,11 @@ it("preserves unsupported schedules for review while allowing the import to star
 
 it("separates imported customers awaiting evidence from discovered customers", async () => {
   const ctx = await connectorContext(t);
-  await driveConnector(t, ctx.id, rewardfulSource({ customer: true }));
+  await driveConnector(
+    t,
+    ctx.id,
+    rewardfulSource({ customer: true, paid: true }),
+  );
   const terms = await t.app.request(
     `${ctx.base}/connectors/${ctx.id}/terms`,
     asUser(ctx.cookie, "POST", {
@@ -129,7 +133,11 @@ it("separates imported customers awaiting evidence from discovered customers", a
     }),
   );
   expect(terms.status).toBe(200);
-  await driveConnector(t, ctx.id, rewardfulSource({ customer: true }));
+  await driveConnector(
+    t,
+    ctx.id,
+    rewardfulSource({ customer: true, paid: true }),
+  );
   const switching = await t.app.request(
     `${ctx.base}/connectors/${ctx.id}/switch`,
     asUser(ctx.cookie, "POST", {
@@ -138,7 +146,11 @@ it("separates imported customers awaiting evidence from discovered customers", a
     }),
   );
   expect(switching.status).toBe(202);
-  await driveConnector(t, ctx.id, rewardfulSource({ customer: true }));
+  await driveConnector(
+    t,
+    ctx.id,
+    rewardfulSource({ customer: true, paid: true }),
+  );
   expect((await status(t, ctx)).counts).toMatchObject({
     customers: 1,
     importedCustomers: 1,

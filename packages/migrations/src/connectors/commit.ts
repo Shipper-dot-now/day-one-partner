@@ -7,11 +7,18 @@ import {
   type Transaction,
 } from "@dop/db";
 import type { JobQueue } from "@dop/queue";
-import { and, asc, eq, gt } from "drizzle-orm";
+import { and, asc, eq, gt, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { MigrationConflict } from "../records.ts";
+import { type BatchLookups, batchLookups } from "./commit-lookups.ts";
 import { commitSourceRecord } from "./commit-records.ts";
 import { checkAuthority, enqueueConnector, findConnector } from "./store.ts";
+
+/**
+ * Records imported per step, in one transaction. Their lookups are shared
+ * across the batch, so a bigger batch means fewer round trips per record.
+ */
+const BATCH = 50;
 
 const kinds = {
   programs: "program",
@@ -48,8 +55,21 @@ export async function commitConnectorBatch(
         ),
       )
       .orderBy(asc(migrationConnectorRecords.id))
-      .limit(20);
-    for (const row of rows) await commitOne(tx, item, row);
+      .limit(BATCH);
+    const lookups = await batchLookups(tx, item, rows);
+    const done: string[] = [];
+    for (const row of rows)
+      if (await commitOne(tx, { item, row, lookups })) done.push(row.id);
+    if (done.length)
+      await tx
+        .update(migrationConnectorRecords)
+        .set({ processed: true })
+        .where(
+          and(
+            inArray(migrationConnectorRecords.id, done),
+            eq(migrationConnectorRecords.workspaceId, item.workspaceId),
+          ),
+        );
     await enqueueConnector(
       { tx, boss: deps.boss },
       current,
@@ -60,16 +80,23 @@ export async function commitConnectorBatch(
   });
 }
 
+/** Imports one record in its own savepoint; whether it's now processed. */
 async function commitOne(
   tx: Transaction,
-  item: MigrationConnector,
-  row: MigrationConnectorRecord,
+  input: {
+    item: MigrationConnector;
+    row: MigrationConnectorRecord;
+    lookups: BatchLookups;
+  },
 ) {
-  if (row.processed) return;
+  const { item, row, lookups } = input;
+  if (row.processed) return false;
   try {
     await tx.transaction(async (savepoint) =>
-      commitSourceRecord(savepoint, item, row),
+      commitSourceRecord(savepoint, item, row, lookups),
     );
+    // Programs are mapped, not marked; promoters and customers are.
+    return row.data.kind !== "program";
   } catch (error) {
     if (!(error instanceof MigrationConflict) && !(error instanceof z.ZodError))
       throw error;
@@ -88,5 +115,6 @@ async function commitOne(
           eq(migrationConnectorRecords.workspaceId, item.workspaceId),
         ),
       );
+    return false;
   }
 }

@@ -1,0 +1,1 @@
+ALTER TABLE "imported_customers" ADD COLUMN "awaiting_first_payment" boolean DEFAULT false NOT NULL;

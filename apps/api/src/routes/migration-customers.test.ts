@@ -77,7 +77,9 @@ it("preserves native FirstPromoter customers, blank emails and campaign issues w
     active: 0,
     queued: 0,
     unresolvedReferrer: 62,
-    unverifiedBilling: 668,
+    // The 581 sign-ups never paid: kept, but nothing to review.
+    unverifiedBilling: 87,
+    awaitingPayment: 581,
   });
   expect(list.customers).toHaveLength(50);
   expect(list.nextCursor).not.toBeNull();

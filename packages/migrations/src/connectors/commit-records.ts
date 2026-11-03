@@ -4,26 +4,30 @@ import {
   type MigrationConnector,
   type MigrationConnectorRecord,
   migrationConnectorRecords,
-  migrationRecords,
   type SourcePromoter,
 } from "@dop/db";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { importCustomerProfile } from "../customer-records.ts";
 import { importPromoter } from "../promoters.ts";
 import { type ImportContext, MigrationConflict } from "../records.ts";
-import { importContext, membershipId } from "./context.ts";
-import { sourcePayoutMethod } from "./payout-methods.ts";
+import type { BatchLookups } from "./commit-lookups.ts";
+import { membershipId } from "./context.ts";
 import { importSourceProgram } from "./programs.ts";
 
+/**
+ * Imports one source record. The caller marks it processed once it's in,
+ * together with the rest of its batch.
+ */
 export async function commitSourceRecord(
   tx: Executor,
   item: MigrationConnector,
   row: MigrationConnectorRecord,
+  lookups: BatchLookups,
 ) {
   if (row.data.kind === "program") return importSourceProgram(tx, item, row);
-  const ctx = await importContext(tx, item, row.programKey);
+  const ctx = await lookups.context(tx, row.programKey);
   if (row.data.kind === "promoter")
-    await commitPromoter(ctx, item, { ...row, data: row.data });
+    await commitPromoter(ctx, lookups, { ...row, data: row.data });
   if (row.data.kind === "customer") {
     const profile = row.data.profile;
     const [link] = await tx
@@ -52,38 +56,20 @@ export async function commitSourceRecord(
         Boolean(link?.issues.length),
     });
   }
-  await tx
-    .update(migrationConnectorRecords)
-    .set({ processed: true })
-    .where(
-      and(
-        eq(migrationConnectorRecords.id, row.id),
-        eq(migrationConnectorRecords.workspaceId, item.workspaceId),
-      ),
-    );
 }
 
 async function commitPromoter(
   ctx: ImportContext,
-  item: MigrationConnector,
+  lookups: BatchLookups,
   row: MigrationConnectorRecord & { data: SourcePromoter },
 ) {
-  const tx = ctx.tx;
-  await checkLegacyImport(ctx, row.externalId);
-  const links = await tx
-    .select({ data: migrationConnectorRecords.data })
-    .from(migrationConnectorRecords)
-    .where(
-      and(
-        eq(migrationConnectorRecords.connectorId, item.id),
-        eq(migrationConnectorRecords.kind, "link"),
-        eq(migrationConnectorRecords.programKey, row.programKey),
-        sql`${migrationConnectorRecords.data}->>'promoterId' = ${row.externalId}`,
-      ),
+  if (lookups.importedElsewhere(row.externalId))
+    throw new MigrationConflict(
+      "This source referrer appears in a previous import under another account label. Reconcile that import before creating another membership or opening balance.",
     );
   const codes = new Set(row.data.promoter.codes);
   const urls = new Set(row.data.promoter.links);
-  for (const { data } of links)
+  for (const data of lookups.linksOf(row))
     if (data.kind === "link") {
       if (data.code) codes.add(data.code);
       if (data.url) urls.add(data.url);
@@ -95,8 +81,7 @@ async function commitPromoter(
     );
   validateLinkUrls(urls);
   const { payout, ...promoter } = row.data.promoter;
-  const payoutDetails =
-    payout ?? (await sourcePayoutMethod(tx, item, row.externalId));
+  const payoutDetails = payout ?? lookups.payoutOf(row.externalId);
   await importPromoter(
     ctx,
     {
@@ -136,25 +121,4 @@ function validateLinkUrls(urls: Set<string>) {
         "A source referral link needs a valid website destination.",
       );
   }
-}
-
-async function checkLegacyImport(ctx: ImportContext, sourceId: string) {
-  const [legacy] = await ctx.tx
-    .select({ id: migrationRecords.id })
-    .from(migrationRecords)
-    .where(
-      and(
-        eq(migrationRecords.workspaceId, ctx.workspaceId),
-        eq(migrationRecords.source, ctx.input.source),
-        eq(migrationRecords.kind, "promoter"),
-        eq(migrationRecords.externalId, sourceId),
-        eq(migrationRecords.livemode, ctx.input.livemode),
-        ne(migrationRecords.sourceAccount, ctx.input.sourceAccount),
-      ),
-    )
-    .limit(1);
-  if (legacy)
-    throw new MigrationConflict(
-      "This source referrer appears in a previous import under another account label. Reconcile that import before creating another membership or opening balance.",
-    );
 }

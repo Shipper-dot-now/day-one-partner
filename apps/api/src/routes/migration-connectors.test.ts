@@ -55,14 +55,22 @@ async function approve(ctx: Awaited<ReturnType<typeof connectorContext>>) {
 }
 it("discovers without financial writes, copies confirmed terms and imports exact balances once", async () => {
   const ctx = await connectorContext(t);
-  await driveConnector(t, ctx.id, rewardfulSource({ customer: true }));
+  await driveConnector(
+    t,
+    ctx.id,
+    rewardfulSource({ customer: true, paid: true }),
+  );
   expect((await status(t, ctx)).totals).toEqual([
     { currency: "USD", amount: "12345", held: "0" },
   ]);
   expect(await t.deps.db.select().from(ledgerEntries)).toEqual([]);
   await confirmTerms(ctx);
   await approve(ctx);
-  await driveConnector(t, ctx.id, rewardfulSource({ customer: true }));
+  await driveConnector(
+    t,
+    ctx.id,
+    rewardfulSource({ customer: true, paid: true }),
+  );
   const result = await status(t, ctx);
   expect(result.status).toBe("attention");
   expect(await t.deps.db.select().from(affiliates)).toHaveLength(1);
@@ -77,7 +85,11 @@ it("discovers without financial writes, copies confirmed terms and imports exact
     (await t.deps.db.select().from(migrationConnectors))[0]
       ?.encryptedCredentials,
   ).toBeNull();
-  await driveConnector(t, ctx.id, rewardfulSource({ customer: true }));
+  await driveConnector(
+    t,
+    ctx.id,
+    rewardfulSource({ customer: true, paid: true }),
+  );
   expect(await t.deps.db.select().from(ledgerEntries)).toHaveLength(1);
 });
 it("requires renewed approval when the final source balance changes", async () => {

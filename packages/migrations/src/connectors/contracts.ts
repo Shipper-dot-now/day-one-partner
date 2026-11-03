@@ -70,6 +70,8 @@ export const ConnectorStatus = z
       activeCustomers: z.number().int(),
       queuedCustomers: z.number().int(),
       pendingReviewCustomers: z.number().int(),
+      /** Signed up but never paid at the source: kept, not for review. */
+      awaitingPaymentCustomers: z.number().int(),
       unverifiedCommissions: z.number().int(),
     }),
     totals: z.array(

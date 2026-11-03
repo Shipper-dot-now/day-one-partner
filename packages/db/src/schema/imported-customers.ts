@@ -50,6 +50,11 @@ export const importedCustomers = pgTable(
     firstPaidAt: timestamp({ withTimezone: true }),
     historyEvidence: text(),
     termsConfirmed: boolean().notNull().default(false),
+    /**
+     * The source says they signed up but never paid: kept with their referrer,
+     * but nothing to match in Stripe or review until they become a customer.
+     */
+    awaitingFirstPayment: boolean().notNull().default(false),
     referralId: uuid().references(() => referrals.id, { onDelete: "restrict" }),
     activationStatus: text({ enum: ["inactive", "queued", "active", "failed"] })
       .notNull()

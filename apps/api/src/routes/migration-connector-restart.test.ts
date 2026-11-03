@@ -34,9 +34,19 @@ const savedRecords = () => t.deps.db.select().from(migrationConnectorRecords);
 it("reads the account again from the beginning, forgetting confirmed answers", async () => {
   const ctx = await connectorContext(t);
   await driveConnector(t, ctx.id, rewardfulSource());
-  await confirmAttribution(t, ctx, rewardfulSource());
+  // The owner chooses last click over the first-click default.
+  const chosen = await t.app.request(
+    `${ctx.base}/connectors/${ctx.id}/terms`,
+    asUser(ctx.cookie, "POST", {
+      sourceProgramId: "campaign1",
+      attribution: "last_click",
+      confirmMatchingTerms: true,
+    }),
+  );
+  expect(chosen.status).toBe(200);
+  await driveConnector(t, ctx.id, rewardfulSource());
   const [confirmed] = (await status(t, ctx)).programs;
-  expect(confirmed?.rule?.attribution).toBe("first_click");
+  expect(confirmed?.rule?.attribution).toBe("last_click");
 
   const response = await restart(ctx);
   expect(response.status).toBe(202);
@@ -50,7 +60,7 @@ it("reads the account again from the beginning, forgetting confirmed answers", a
   await driveConnector(t, ctx.id, rewardfulSource());
   const again = await status(t, ctx);
   expect(again.status).toBe("ready");
-  expect(again.programs[0]?.rule?.attribution).toBe("last_click");
+  expect(again.programs[0]?.rule?.attribution).toBe("first_click");
 });
 
 it("saves nothing from a step that was already running", async () => {

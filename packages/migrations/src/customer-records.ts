@@ -8,6 +8,7 @@ import {
 } from "@dop/db";
 import type { z } from "@hono/zod-openapi";
 import { and, eq, sql } from "drizzle-orm";
+import { awaitingFirstPayment } from "./customer-payment.ts";
 import {
   fingerprint,
   type ImportContext,
@@ -60,6 +61,7 @@ export async function importCustomerProfile(
     cutoverAt: new Date(ctx.input.cutoverAt),
     profile,
     fingerprint: hash,
+    awaitingFirstPayment: awaitingFirstPayment(profile),
     ...resolved,
   });
   return true;

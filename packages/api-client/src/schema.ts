@@ -2259,6 +2259,82 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/workspaces/{workspaceId}/commissions/opening-balances": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Balances imported from another platform, by affiliate */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          workspaceId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Each affiliate's imported balance, owed and held */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              balances: components["schemas"]["OpeningBalance"][];
+            };
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such workspace */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/workspaces/{workspaceId}/commissions": {
     parameters: {
       query?: never;
@@ -7957,6 +8033,16 @@ export interface components {
         | "test_link"
         | null;
     };
+    OpeningBalance: {
+      affiliate: {
+        /** Format: uuid */
+        id: string;
+        name: string;
+        email: string;
+      };
+      owed: components["schemas"]["Money"];
+      held: components["schemas"]["Money"];
+    };
     Commission: {
       /** Format: uuid */
       id: string;
@@ -8467,6 +8553,7 @@ export interface components {
         queued: number;
         unresolvedReferrer: number;
         unverifiedBilling: number;
+        awaitingPayment: number;
       };
     };
     ImportedCustomer: {
@@ -8576,6 +8663,7 @@ export interface components {
         activeCustomers: number;
         queuedCustomers: number;
         pendingReviewCustomers: number;
+        awaitingPaymentCustomers: number;
         unverifiedCommissions: number;
       };
       totals: {
