@@ -10,6 +10,8 @@ export const commissionKeys = {
     ["commissions", workspaceId, "list", heldOnly] as const,
   totals: (workspaceId: string) =>
     ["commissions", workspaceId, "totals"] as const,
+  opening: (workspaceId: string) =>
+    ["commissions", workspaceId, "opening"] as const,
   reconciliation: (workspaceId: string) =>
     ["reconciliation", workspaceId] as const,
 };
@@ -51,6 +53,22 @@ export function useCommissionTotals(workspaceId: string) {
           }),
         )
       ).totals,
+  });
+}
+
+/** Balances imported from another platform, by affiliate. */
+export function useOpeningBalances(workspaceId: string) {
+  return useQuery({
+    queryKey: commissionKeys.opening(workspaceId),
+    queryFn: async ({ signal }) =>
+      (
+        await dataOrThrow(
+          api.GET("/v1/workspaces/{workspaceId}/commissions/opening-balances", {
+            params: { path: { workspaceId } },
+            signal,
+          }),
+        )
+      ).balances,
   });
 }
 

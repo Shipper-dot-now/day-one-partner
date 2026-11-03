@@ -894,6 +894,34 @@
         },
         "required": ["id", "status", "title", "detail", "fix"]
       },
+      "OpeningBalance": {
+        "type": "object",
+        "properties": {
+          "affiliate": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "name", "email"]
+          },
+          "owed": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "held": {
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "required": ["affiliate", "owed", "held"]
+      },
       "Commission": {
         "type": "object",
         "properties": {
@@ -5724,6 +5752,83 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SetupReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/commissions/opening-balances": {
+      "get": {
+        "summary": "Balances imported from another platform, by affiliate",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Each affiliate's imported balance, owed and held",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "balances": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OpeningBalance"
+                      }
+                    }
+                  },
+                  "required": ["balances"]
                 }
               }
             }

@@ -5,6 +5,7 @@ import { commissionTotals, listCommissions } from "../commissions/queries.ts";
 import { reviewCommission } from "../commissions/review.ts";
 import type { AppDeps, AppEnv } from "../context.ts";
 import { errorResponse, workspaceErrors } from "../lib/openapi.ts";
+import { openingBalanceRoutes } from "./commission-opening-balances.ts";
 
 const WorkspaceParams = z.object({ workspaceId: z.string().min(1) });
 const json = <T extends z.ZodType>(schema: T) => ({
@@ -79,6 +80,7 @@ export function commissionRoutes(deps: AppDeps) {
   });
 
   return new OpenAPIHono<AppEnv>()
+    .route("/", openingBalanceRoutes(deps))
     .openapi(list, async (c) => {
       const query = c.req.valid("query");
       const page = await listCommissions(db, {

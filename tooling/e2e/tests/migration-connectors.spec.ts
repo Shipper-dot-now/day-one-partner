@@ -78,6 +78,17 @@ test("switches with one click and confirms source payouts after import", async (
     await page.reload();
     await expect(payoutsOff).toBeChecked();
     await verifyRecovery(page);
+    // The imported balance is listed apart from commissions earned here.
+    await page.goto(`/workspaces/${workspaceId}/commissions`);
+    const opening = page.getByText(
+      "Imported opening balances: 1 affiliate, $123.45 owed",
+    );
+    await expect(opening).toBeVisible();
+    await opening.click();
+    await page.screenshot({
+      path: info.outputPath("opening-balances.png"),
+      fullPage: true,
+    });
   } finally {
     await database.close();
   }
