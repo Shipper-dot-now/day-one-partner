@@ -18,6 +18,14 @@ import { MigrationConflict } from "../records.ts";
 import { importContext } from "./context.ts";
 import { mapLimited } from "./limited.ts";
 import { checkAuthority, enqueueConnector, findConnector } from "./store.ts";
+import { type CustomerEmailFinder, stripeIdentity } from "./stripe-identity.ts";
+
+type ActivationDeps = {
+  db: Database;
+  boss: JobQueue;
+  verifyStripeCustomer: BillingVerifier;
+  findStripeCustomerByEmail: CustomerEmailFinder;
+};
 export type BillingVerifier = (
   connectionId: string,
   customerId: string,
@@ -27,7 +35,7 @@ const CUSTOMERS_PER_STEP = 10;
 const PARALLEL_STRIPE_CHECKS = 4;
 
 export async function activateConnectorCustomer(
-  deps: { db: Database; boss: JobQueue; verifyStripeCustomer: BillingVerifier },
+  deps: ActivationDeps,
   item: MigrationConnector,
 ) {
   const sources = await deps.db
@@ -78,7 +86,7 @@ export async function activateConnectorCustomer(
 
 /** Verifies and activates one source customer; what to record for it. */
 async function activateOne(
-  deps: { db: Database; boss: JobQueue; verifyStripeCustomer: BillingVerifier },
+  deps: ActivationDeps,
   item: MigrationConnector,
   source: MigrationConnectorRecord,
 ) {
@@ -120,7 +128,7 @@ async function activateOne(
 }
 
 async function verifyAndPrepare(
-  deps: { db: Database; verifyStripeCustomer: BillingVerifier },
+  deps: ActivationDeps,
   item: MigrationConnector,
   customerId: string,
 ) {
@@ -141,17 +149,14 @@ async function verifyAndPrepare(
     customer.termsConfirmed
   )
     return;
-  if (!customer.profile.stripeCustomerId)
-    throw new MigrationConflict(
-      "The source did not supply a Stripe customer ID. Confirm billing identity in Customer review.",
-    );
+  const identity = await stripeIdentity(deps, item, customer.profile);
   const verified = await deps.verifyStripeCustomer(
     item.stripeConnectionId,
-    customer.profile.stripeCustomerId,
+    identity.id,
   );
   if (
     verified.deleted ||
-    verified.id !== customer.profile.stripeCustomerId ||
+    verified.id !== identity.id ||
     verified.livemode !== item.livemode
   )
     throw new MigrationConflict(
@@ -179,6 +184,7 @@ async function verifyAndPrepare(
       );
     const patch = await customerProof(tx, item, customer, {
       verifiedId: verified.id,
+      matchedBy: identity.matchedBy,
       connection,
     });
     const pendingIssues = customerIssues(
@@ -230,7 +236,11 @@ async function customerProof(
   tx: Executor,
   item: MigrationConnector,
   customer: ImportedCustomer,
-  input: { verifiedId: string; connection: StripeConnection },
+  input: {
+    verifiedId: string;
+    matchedBy: "id" | "email";
+    connection: StripeConnection;
+  },
 ) {
   const history = await sourceHistory(tx, item, customer);
   const [invalid] = await tx
@@ -249,7 +259,10 @@ async function customerProof(
   const patch = {
     stripeCustomerId: input.verifiedId,
     stripeAccountId: input.connection.stripeAccountId,
-    billingEvidence: `Source API customer ID verified against Stripe connection ${input.connection.id}.`,
+    billingEvidence:
+      input.matchedBy === "email"
+        ? `The only Stripe customer with the source customer's email, verified against Stripe connection ${input.connection.id}.`
+        : `Source API customer ID verified against Stripe connection ${input.connection.id}.`,
     historyKnown: known,
     commissionedPayments: known ? history.count : null,
     firstPaidAt: known && history.first ? new Date(history.first) : null,

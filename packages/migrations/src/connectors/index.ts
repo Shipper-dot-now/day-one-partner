@@ -22,4 +22,8 @@ export { processConnector } from "./process.ts";
 export { restartConnector } from "./restart.ts";
 export { confirmConnectorSourceStopped } from "./source-stopped.ts";
 export { connectorStatus, listConnectors } from "./status.ts";
+export type {
+  CustomerByEmail,
+  CustomerEmailFinder,
+} from "./stripe-identity.ts";
 export { SourceUnavailable, sourceRequest } from "./transport.ts";

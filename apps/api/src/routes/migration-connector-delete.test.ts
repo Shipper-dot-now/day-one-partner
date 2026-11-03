@@ -61,6 +61,7 @@ it("stops an import that is still reading: its running step saves nothing", asyn
       decrypt: t.cipher.decrypt,
       verifyStripeCustomer: () => Promise.reject(new Error("Unexpected")),
       findStripePromotionCode: () => Promise.reject(new Error("Unexpected")),
+      findStripeCustomerByEmail: () => Promise.reject(new Error("Unexpected")),
       webUrl: t.deps.urls.web,
       fetch: rewardfulSource(),
     },

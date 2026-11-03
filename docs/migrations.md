@@ -153,7 +153,11 @@ files or AI credentials.
 
 Connect the same Stripe account and mode before customer activation. Each reviewed
 billing ID is retrieved from that connection. An application UID or email is not
-a Stripe customer ID. Existing destination attribution is never overwritten.
+a Stripe customer ID. On a source API connection, a customer the source gives no
+Stripe ID is matched to the only customer in the connected Stripe account with
+the same email (Stripe compares it case-sensitively), then verified like a
+supplied ID; no match or several stay in Customer review. Existing destination
+attribution is never overwritten.
 
 The tracker must replace the old platform's tracking and checkout handoff in
 the company's application. Follow the [setup skill](../skills/day-one-partner-setup/SKILL.md),
