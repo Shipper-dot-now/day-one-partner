@@ -29,10 +29,28 @@ export async function connectorContext(t: TestApp) {
   );
   return { ...ctx, id };
 }
+/** The fixture's one referral: a sign-up, or a customer who paid. */
+function rewardfulReferral(options: {
+  paid?: boolean;
+  stripeCustomerId?: string;
+}) {
+  return {
+    id: "referral1",
+    created_at: "2026-01-01T00:00:00Z",
+    conversion_state: options.paid ? "conversion" : "lead",
+    ...(options.paid && { became_conversion_at: "2026-01-02T00:00:00Z" }),
+    affiliate: { id: "promoter1", campaign: { id: "campaign1" } },
+    customer: { id: "source-user1", email: "customer@example.test" },
+    stripe_customer_id: options.stripeCustomerId,
+  };
+}
+
 export function rewardfulSource(
   options: {
     amount?: number;
     customer?: boolean;
+    /** The referred customer converted (paid), rather than only signing up. */
+    paid?: boolean;
     payout?: boolean;
     pending?: boolean;
     stripeCustomerId?: string;
@@ -67,18 +85,7 @@ export function rewardfulSource(
         },
       ],
       affiliates: [rewardfulAffiliate(options)],
-      referrals: options.customer
-        ? [
-            {
-              id: "referral1",
-              created_at: "2026-01-01T00:00:00Z",
-              conversion_state: "lead",
-              affiliate: { id: "promoter1", campaign: { id: "campaign1" } },
-              customer: { id: "source-user1", email: "customer@example.test" },
-              stripe_customer_id: options.stripeCustomerId,
-            },
-          ]
-        : [],
+      referrals: options.customer ? [rewardfulReferral(options)] : [],
       commissions: [
         {
           id: "commission1",

@@ -1,4 +1,5 @@
 import type { Schemas } from "@dop/api-client";
+import { customerSummary } from "@/lib/customer-summary";
 import { formatMoney } from "@/lib/money";
 
 export function SwitchEvidence({
@@ -9,12 +10,7 @@ export function SwitchEvidence({
   const counts = connector.counts;
   return (
     <div className="space-y-2 text-sm text-muted-foreground">
-      <p>
-        {counts.importedCustomers.toLocaleString()} customers imported:{" "}
-        {counts.activeCustomers.toLocaleString()} active,{" "}
-        {counts.queuedCustomers.toLocaleString()} queued,{" "}
-        {counts.pendingReviewCustomers.toLocaleString()} need review.
-      </p>
+      <p>{customerSummary(counts)}.</p>
       {connector.totals.map((total) => (
         <p key={total.currency}>
           {formatMoney(total)} known unpaid commissions

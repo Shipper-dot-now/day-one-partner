@@ -2572,6 +2572,9 @@
               },
               "unverifiedBilling": {
                 "type": "number"
+              },
+              "awaitingPayment": {
+                "type": "number"
               }
             },
             "required": [
@@ -2579,7 +2582,8 @@
               "active",
               "queued",
               "unresolvedReferrer",
-              "unverifiedBilling"
+              "unverifiedBilling",
+              "awaitingPayment"
             ]
           }
         },
@@ -2924,6 +2928,9 @@
               "pendingReviewCustomers": {
                 "type": "integer"
               },
+              "awaitingPaymentCustomers": {
+                "type": "integer"
+              },
               "unverifiedCommissions": {
                 "type": "integer"
               }
@@ -2940,6 +2947,7 @@
               "activeCustomers",
               "queuedCustomers",
               "pendingReviewCustomers",
+              "awaitingPaymentCustomers",
               "unverifiedCommissions"
             ]
           },

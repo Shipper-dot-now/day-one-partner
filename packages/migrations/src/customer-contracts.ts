@@ -37,6 +37,8 @@ export const CustomerList = z
       queued: z.number(),
       unresolvedReferrer: z.number(),
       unverifiedBilling: z.number(),
+      /** Signed up but never paid at the source: left out of the list. */
+      awaitingPayment: z.number(),
     }),
   })
   .openapi("ImportedCustomerList");

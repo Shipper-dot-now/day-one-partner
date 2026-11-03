@@ -38,7 +38,9 @@ export function connectorSource(input: Parameters<typeof fetch>[0]) {
       {
         id: "source-customer",
         created_at: "2026-01-01T00:00:00Z",
-        conversion_state: "lead",
+        // A customer who paid: one who only signed up isn't up for review.
+        conversion_state: "conversion",
+        became_conversion_at: "2026-01-02T00:00:00Z",
         customer: { id: "merchant-user-42", email: "customer@source.example" },
         affiliate: { id: "source-ada", campaign: { id: "source-main" } },
       },

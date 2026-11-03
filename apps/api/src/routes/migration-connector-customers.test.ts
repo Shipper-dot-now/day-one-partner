@@ -99,7 +99,7 @@ it("matches a customer without a Stripe ID to the only Stripe customer with its 
 });
 it("keeps a customer in review when several Stripe customers share its email", async () => {
   const ctx = await connectorContext(t);
-  const source = rewardfulSource({ customer: true });
+  const source = rewardfulSource({ customer: true, paid: true });
   await driveConnector(t, ctx.id, source);
   await prepareSwitch(ctx);
   await driveConnector(t, ctx.id, source, {
@@ -114,10 +114,31 @@ it("keeps a customer in review when several Stripe customers share its email", a
     ]),
   );
 });
+it("keeps a sign-up who never paid without asking for review", async () => {
+  const ctx = await connectorContext(t);
+  const source = rewardfulSource({ customer: true });
+  await driveConnector(t, ctx.id, source);
+  await prepareSwitch(ctx);
+  await driveConnector(t, ctx.id, source);
+  const [customer] = await t.deps.db.select().from(importedCustomers);
+  expect(customer).toMatchObject({
+    awaitingFirstPayment: true,
+    activationStatus: "inactive",
+  });
+  const result = await status(t, ctx);
+  expect(result.counts).toMatchObject({
+    pendingReviewCustomers: 0,
+    awaitingPaymentCustomers: 1,
+  });
+  expect(result.issues.map((i) => i.message).join(" ")).not.toContain(
+    "Stripe customer",
+  );
+});
 it("keeps wrong-mode Stripe customers preserved and inactive", async () => {
   const ctx = await connectorContext(t);
   const source = rewardfulSource({
     customer: true,
+    paid: true,
     stripeCustomerId: "cus_wrongMode",
   });
   await driveConnector(t, ctx.id, source);

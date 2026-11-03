@@ -239,6 +239,13 @@
       "when": 1793543913573,
       "tag": "0033_goofy_northstar",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1793718657100,
+      "tag": "0034_cooing_alex_power",
+      "breakpoints": true
     }
   ]
 }

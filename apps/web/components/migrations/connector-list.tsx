@@ -6,6 +6,7 @@ import { submitWith } from "@/components/form/submit";
 import { QueryReadError } from "@/components/query-read-error";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { customerSummary } from "@/lib/customer-summary";
 import { formatMoney } from "@/lib/money";
 import { ConnectorPrograms } from "./connector-programs";
 import {
@@ -185,12 +186,7 @@ function ConnectorSummary({ item }: { item: Connector }) {
             : ""}
         </p>
       ))}
-      <p className="text-sm">
-        {item.counts.importedCustomers.toLocaleString()} customers imported:{" "}
-        {item.counts.activeCustomers.toLocaleString()} active,{" "}
-        {item.counts.queuedCustomers.toLocaleString()} queued,{" "}
-        {item.counts.pendingReviewCustomers.toLocaleString()} need review
-      </p>
+      <p className="text-sm">{customerSummary(item.counts)}</p>
       {item.counts.unverifiedCommissions > 0 && (
         <p className="text-sm text-muted-foreground">
           {item.counts.unverifiedCommissions.toLocaleString()} commission

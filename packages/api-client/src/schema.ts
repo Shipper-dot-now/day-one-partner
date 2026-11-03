@@ -8467,6 +8467,7 @@ export interface components {
         queued: number;
         unresolvedReferrer: number;
         unverifiedBilling: number;
+        awaitingPayment: number;
       };
     };
     ImportedCustomer: {
@@ -8576,6 +8577,7 @@ export interface components {
         activeCustomers: number;
         queuedCustomers: number;
         pendingReviewCustomers: number;
+        awaitingPaymentCustomers: number;
         unverifiedCommissions: number;
       };
       totals: {

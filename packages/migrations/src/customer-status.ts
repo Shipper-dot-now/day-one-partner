@@ -5,7 +5,7 @@ import {
   importedCustomers,
   programs,
 } from "@dop/db";
-import { and, asc, count, eq, gt, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, not, sql } from "drizzle-orm";
 import { CustomerStatus } from "./customer-contracts.ts";
 import { MigrationNotFound } from "./upload-store.ts";
 
@@ -96,6 +96,9 @@ export async function customerRecord(
   if (!item) throw new MigrationNotFound("Customer import not found.");
   return item;
 }
+/** Never paid at the source, and not yet linked to anyone in Stripe. */
+const waitingForPayment = sql`(${importedCustomers.awaitingFirstPayment} and ${importedCustomers.activationStatus} not in ('active', 'queued'))`;
+
 export async function listCustomers(
   db: Database,
   workspaceId: string,
@@ -123,7 +126,14 @@ export async function listCustomers(
         eq(affiliates.workspaceId, workspaceId),
       ),
     )
-    .where(and(scope, cursor ? gt(importedCustomers.id, cursor) : undefined))
+    // Those who never paid and aren't in Stripe have nothing to review.
+    .where(
+      and(
+        scope,
+        not(waitingForPayment),
+        cursor ? gt(importedCustomers.id, cursor) : undefined,
+      ),
+    )
     .orderBy(asc(importedCustomers.id))
     .limit(51);
   const [counts] = await db
@@ -139,8 +149,9 @@ export async function listCustomers(
         sql`case when ${importedCustomers.affiliateId} is null then 1 end`,
       ),
       unverifiedBilling: count(
-        sql`case when ${importedCustomers.stripeCustomerId} is null then 1 end`,
+        sql`case when ${importedCustomers.stripeCustomerId} is null and not ${waitingForPayment} then 1 end`,
       ),
+      awaitingPayment: count(sql`case when ${waitingForPayment} then 1 end`),
     })
     .from(importedCustomers)
     .where(scope);
@@ -157,6 +168,7 @@ export async function listCustomers(
       queued: 0,
       unresolvedReferrer: 0,
       unverifiedBilling: 0,
+      awaitingPayment: 0,
     },
   };
 }

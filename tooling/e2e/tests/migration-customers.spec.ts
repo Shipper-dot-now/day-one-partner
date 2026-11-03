@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { signUpWithWorkspace, uniqueEmail } from "./helpers.ts";
 import { openMigrationExports } from "./migration-helpers.ts";
 
-test("native customer import keeps leads and unresolved referrals visible for review", async ({
+test("native customer import keeps paying customers and unresolved referrals visible for review", async ({
   page,
 }, testInfo) => {
   test.slow();
@@ -35,7 +35,7 @@ test("native customer import keeps leads and unresolved referrals visible for re
     customers.getByText("1 need referrer review", { exact: false }),
   ).toBeVisible();
   await customers
-    .getByText("application-42 · signup · inactive", { exact: true })
+    .getByText("application-42 · active · inactive", { exact: true })
     .click();
   await expect(
     customers.getByLabel("Original referrer in this program"),
@@ -126,7 +126,7 @@ async function nativeFiles(page: Page) {
       name: "referrals.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(
-        "id,state,email,uid,promoter_email,campaign,created_at,customer_since\nr1,signup,,application-42,partner@example.test,Original campaign,2025-01-01 00:00:00 UTC,\nr2,cancelled,buyer@example.test,application-43,absent@example.test,Other,2025-01-02 00:00:00 UTC,2025-02-01 00:00:00 UTC",
+        "id,state,email,uid,promoter_email,campaign,created_at,customer_since\nr1,active,,application-42,partner@example.test,Original campaign,2025-01-01 00:00:00 UTC,2025-01-15 00:00:00 UTC\nr2,cancelled,buyer@example.test,application-43,absent@example.test,Other,2025-01-02 00:00:00 UTC,2025-02-01 00:00:00 UTC",
       ),
     });
 }

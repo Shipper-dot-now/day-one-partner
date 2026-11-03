@@ -10,6 +10,10 @@ import {
 } from "@dop/db";
 import { and, eq } from "drizzle-orm";
 import {
+  importedSignupCredit,
+  linkImportedSignup,
+} from "./imported-signup-credit.ts";
+import {
   type PromotionCreditInput,
   promotionCredit,
 } from "./promotion-code.ts";
@@ -109,7 +113,8 @@ export type AttributionOutcome =
 
 /**
  * Who a sale credits, in order: the click or code Stripe carried, the
- * affiliate's promotion code, then a sign-up under the customer's email.
+ * affiliate's promotion code, a sign-up under the customer's email, then
+ * an imported sign-up under it who never paid at the old platform.
  */
 async function findCredit(db: Executor, input: SaleInput) {
   const { workspaceId, at } = input;
@@ -125,10 +130,22 @@ async function findCredit(db: Executor, input: SaleInput) {
   if (promotion) {
     return { ...promotion, clickedAt: null, source: "promotion_code" as const };
   }
-  const signup = input.email
-    ? await signupCredit(db, { workspaceId, email: input.email, at })
+  if (!input.email) return null;
+  const signup = await signupCredit(db, {
+    workspaceId,
+    email: input.email,
+    at,
+  });
+  if (signup) return { ...signup, source: "signup" as const };
+  const imported = await importedSignupCredit(db, {
+    workspaceId,
+    livemode: input.livemode,
+    email: input.email,
+    at,
+  });
+  return imported
+    ? { ...imported, clickedAt: null, source: "import" as const }
     : null;
-  return signup ? { ...signup, source: "signup" as const } : null;
 }
 
 /**
@@ -150,7 +167,11 @@ export async function attributeSale(
   await lockWorkspaceMoney(db, input.workspaceId);
   const found = await findCredit(db, input);
   if (!found) return "unknown_referral";
-  const { clickedAt, source, ...credit } = found;
+  const { clickedAt, source, ...rest } = found;
+  const { importedCustomerId, ...credit } = {
+    importedCustomerId: null,
+    ...rest,
+  };
 
   const inserted = await db
     .insert(referrals)
@@ -167,5 +188,13 @@ export async function attributeSale(
     })
     .onConflictDoNothing()
     .returning({ id: referrals.id });
-  return inserted.length > 0 ? "attributed" : "already_attributed";
+  const [referral] = inserted;
+  if (!referral) return "already_attributed";
+  if (importedCustomerId)
+    await linkImportedSignup(db, {
+      importedCustomerId,
+      referralId: referral.id,
+      stripeCustomerId: input.stripeCustomerId,
+    });
+  return "attributed";
 }
