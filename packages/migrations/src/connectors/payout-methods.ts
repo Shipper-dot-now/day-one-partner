@@ -1,10 +1,4 @@
-import type {
-  Executor,
-  MigrationConnector,
-  MigrationPromoterData,
-} from "@dop/db";
-import { migrationConnectorRecords } from "@dop/db";
-import { and, eq } from "drizzle-orm";
+import type { MigrationConnectorRecord, MigrationPromoterData } from "@dop/db";
 import { z } from "zod";
 import type { SourceRecord } from "./types.ts";
 
@@ -34,22 +28,11 @@ const stored = z.object({
   email: z.string(),
 });
 
-export async function sourcePayoutMethod(
-  tx: Executor,
-  item: MigrationConnector,
-  promoterId: string,
-): Promise<Payout | undefined> {
-  const [row] = await tx
-    .select({ data: migrationConnectorRecords.data })
-    .from(migrationConnectorRecords)
-    .where(
-      and(
-        eq(migrationConnectorRecords.connectorId, item.id),
-        eq(migrationConnectorRecords.kind, "configuration"),
-        eq(migrationConnectorRecords.externalId, `payout-method:${promoterId}`),
-      ),
-    );
-  if (row?.data.kind !== "configuration") return undefined;
-  const parsed = stored.safeParse(row.data.original);
+/** The payout details a stored payout-method record holds, if it holds any. */
+export function storedPayoutMethod(
+  data: MigrationConnectorRecord["data"],
+): Payout | undefined {
+  if (data.kind !== "configuration") return undefined;
+  const parsed = stored.safeParse(data.original);
   return parsed.success ? parsed.data : undefined;
 }

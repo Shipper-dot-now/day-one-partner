@@ -21,6 +21,13 @@ import {
   findConnector,
 } from "./store.ts";
 import { deriveToltProgram } from "./tolt-programs.ts";
+
+/**
+ * Records hashed per step. A step reads and hashes them without writing, so
+ * its few queries cost the same for 500 records as for one.
+ */
+const PREPARE_BATCH = 500;
+
 export async function prepareConnector(
   deps: { db: Database; boss: JobQueue },
   item: MigrationConnector,
@@ -41,7 +48,7 @@ export async function prepareConnector(
         ),
       )
       .orderBy(asc(migrationConnectorRecords.id))
-      .limit(100);
+      .limit(PREPARE_BATCH);
     if (rows.length) {
       let hash = initialHash(item);
       hash = await hashRows(tx, item, rows, hash);
