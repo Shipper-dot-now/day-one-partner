@@ -63,7 +63,7 @@ export function migrationConnectorRoutes(deps: AppDeps) {
             userId: c.get("session").user.id,
             id: c.req.valid("param").connectorId,
           },
-          c.req.valid("json").fingerprint,
+          c.req.valid("json"),
         ),
         202,
       ),

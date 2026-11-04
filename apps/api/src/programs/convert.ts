@@ -60,6 +60,7 @@ export function programToJson(
     holdDays: program.holdDays,
     customerCouponId: program.customerCouponId,
     commission: ruleToJson(commissionRuleOf(program)),
+    commissionEmails: program.commissionEmails,
     signupUrl: new URL(`/join/${program.slug}`, webUrl).toString(),
     createdAt: program.createdAt.toISOString(),
   };

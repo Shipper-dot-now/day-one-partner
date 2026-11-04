@@ -42,7 +42,11 @@ test("switches with one click and confirms source payouts after import", async (
       path: info.outputPath("connector-summary.png"),
       fullPage: true,
     });
-    await expect(page.getByRole("checkbox")).toHaveCount(0);
+    // Still one click: the only choice, emailing affiliates, starts ticked.
+    await expect(page.getByRole("checkbox")).toHaveCount(1);
+    await expect(
+      page.getByRole("checkbox", { name: /Email affiliates when they earn/ }),
+    ).toBeChecked();
     await page
       .getByRole("button", { name: "Switch to Day 1 Partner", exact: true })
       .click();

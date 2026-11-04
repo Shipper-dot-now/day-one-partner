@@ -66,7 +66,12 @@ export function registerMigrationTools(server: McpServer, context: McpContext) {
   registerReviewTools(server, context);
 }
 
-function registerSwitchTools(
+function registerSwitchTools(server: McpServer, context: McpContext) {
+  registerSwitchTool(server, context);
+  registerConnectorActionTools(server, context);
+}
+
+function registerSwitchTool(
   server: McpServer,
   { api, workspaceId }: McpContext,
 ) {
@@ -78,23 +83,36 @@ function registerSwitchTools(
       inputSchema: {
         connectorId: z.uuid(),
         fingerprint: z.string().min(1),
+        commissionEmails: z
+          .boolean()
+          .default(true)
+          .describe(
+            "Whether affiliates are emailed when they earn. False to try the import out without affiliates hearing from us.",
+          ),
         confirmSourceStopped: z.literal(true).optional(),
       },
       annotations: changes,
     },
-    ({ connectorId, fingerprint, confirmSourceStopped }) =>
+    ({ connectorId, fingerprint, commissionEmails, confirmSourceStopped }) =>
       apiResult(() =>
         dataOrThrow(
           api.POST(`${connectorPath}/{connectorId}/switch`, {
             params: { path: { workspaceId, connectorId } },
             body: {
               fingerprint,
+              commissionEmails,
               ...(confirmSourceStopped ? { confirmSourceStopped } : {}),
             },
           }),
         ),
       ),
   );
+}
+
+function registerConnectorActionTools(
+  server: McpServer,
+  { api, workspaceId }: McpContext,
+) {
   server.registerTool(
     "confirm_migration_source_stopped",
     {

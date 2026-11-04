@@ -7778,6 +7778,8 @@ export interface components {
       /** @description A Stripe coupon ID referred customers get. The company's checkout applies it when there's a referral. */
       customerCouponId: string | null;
       commission: components["schemas"]["CommissionRule"];
+      /** @description Whether affiliates are emailed when they earn. Commissions earned while it's off are never announced. */
+      commissionEmails: boolean;
       /** Format: uri */
       signupUrl: string;
       /** Format: date-time */
@@ -7845,6 +7847,11 @@ export interface components {
        */
       customerCouponId: string | null;
       commission: components["schemas"]["CommissionRule"];
+      /**
+       * @description Whether affiliates are emailed when they earn. Commissions earned while it's off are never announced.
+       * @default true
+       */
+      commissionEmails: boolean;
     };
     ProgramChanges: {
       name?: string;
@@ -7860,6 +7867,8 @@ export interface components {
       /** @description A Stripe coupon ID referred customers get. The company's checkout applies it when there's a referral. */
       customerCouponId?: string | null;
       commission?: components["schemas"]["CommissionRule"];
+      /** @description Whether affiliates are emailed when they earn. Commissions earned while it's off are never announced. */
+      commissionEmails?: boolean;
     };
     AffiliatePage: {
       affiliates: components["schemas"]["Affiliate"][];
@@ -8763,6 +8772,11 @@ export interface components {
     };
     MigrationConnectorSwitch: {
       fingerprint: string;
+      /**
+       * @description Whether affiliates of the imported programs are emailed when they earn. Turn off to try the import without affiliates hearing from us; each program's setting can be turned on later.
+       * @default true
+       */
+      commissionEmails: boolean;
       /**
        * @deprecated
        * @description Accepted for older clients. Payouts remain held until the post-import source-stopped confirmation.

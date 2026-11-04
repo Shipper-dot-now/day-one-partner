@@ -5,6 +5,7 @@ import {
   payoutBatches,
   payoutProfiles,
   payouts,
+  programs,
   referrals,
 } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
@@ -142,6 +143,32 @@ describe("commission emails", () => {
       emails: 0,
       commissions: 0,
     });
+  });
+
+  it("emails nobody while the program's emails are off, nor once they're back on", async () => {
+    // The company is trying an import out: affiliates mustn't hear from us.
+    const seeded = await seedProgram(db, {
+      program: { commissionEmails: false },
+    });
+    await commission(seeded, { amount: 980n });
+    expect(await sendCommissionEmails(deps(), now)).toEqual({
+      emails: 0,
+      commissions: 0,
+    });
+    expect(await queued()).toEqual([]);
+
+    await db
+      .update(programs)
+      .set({ commissionEmails: true })
+      .where(eq(programs.id, seeded.program.id));
+    await sendCommissionEmails(deps(), now);
+    expect(await queued()).toEqual([]);
+
+    await commission(seeded, { amount: 1_960n });
+    await sendCommissionEmails(deps(), now);
+    expect((await queued()).map((email) => email.template)).toEqual([
+      expect.objectContaining({ amount: "$19.60", sales: 1 }),
+    ]);
   });
 
   it("announces a held commission once the company approves it", async () => {

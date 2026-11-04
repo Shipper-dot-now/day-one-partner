@@ -53,6 +53,10 @@ const settings = {
         "A Stripe coupon ID referred customers get. The company's checkout applies it when there's a referral.",
     }),
   commission: CommissionRuleJson,
+  commissionEmails: z.boolean().openapi({
+    description:
+      "Whether affiliates are emailed when they earn. Commissions earned while it's off are never announced.",
+  }),
 };
 
 export const ProgramJson = z
@@ -72,6 +76,7 @@ export const NewProgramJson = z
     cookieDays: settings.cookieDays.default(60),
     holdDays: settings.holdDays.default(30),
     customerCouponId: settings.customerCouponId.default(null),
+    commissionEmails: settings.commissionEmails.default(true),
   })
   .openapi("NewProgram");
 

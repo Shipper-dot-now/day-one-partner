@@ -11,6 +11,11 @@ const approvals = [
   { value: "auto", label: "Approve everyone automatically" },
 ] as const;
 
+const commissionEmails = [
+  { value: "on", label: "Email them when they earn" },
+  { value: "off", label: "Don't email them" },
+] as const;
+
 const rewardTypes = [
   { value: "percentage", label: "A percentage of each payment" },
   { value: "flat", label: "A fixed amount" },
@@ -70,6 +75,15 @@ export const ProgramBasics = withForm({
         <form.AppField name="approval">
           {(field) => (
             <field.SelectField label="New affiliates" options={approvals} />
+          )}
+        </form.AppField>
+        <form.AppField name="commissionEmails">
+          {(field) => (
+            <field.SelectField
+              label="Commission emails"
+              options={commissionEmails}
+              description="Turn off while you try an import out. Commissions earned meanwhile aren't announced later."
+            />
           )}
         </form.AppField>
       </FieldGroup>

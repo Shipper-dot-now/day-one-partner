@@ -75,6 +75,11 @@ export const migrationConnectors = pgTable(
     queueJobId: uuid(),
     fingerprint: text(),
     approvedFingerprint: text(),
+    /**
+     * Chosen at the switch: whether affiliates of the programs it imports are
+     * emailed when they earn. Off to try an import out quietly.
+     */
+    commissionEmails: boolean().notNull().default(true),
     cutoverAt: timestamp({ withTimezone: true }),
     sourceStoppedAt: timestamp({ withTimezone: true }),
     sourceStoppedByUserId: text().references(() => user.id, {

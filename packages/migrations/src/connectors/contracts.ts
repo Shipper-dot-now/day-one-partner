@@ -137,6 +137,10 @@ export const ConnectorList = z
 export const ConnectorSwitch = z
   .object({
     fingerprint: z.string().min(1),
+    commissionEmails: z.boolean().default(true).openapi({
+      description:
+        "Whether affiliates of the imported programs are emailed when they earn. Turn off to try the import without affiliates hearing from us; each program's setting can be turned on later.",
+    }),
     confirmSourceStopped: z.literal(true).optional().openapi({
       deprecated: true,
       description:

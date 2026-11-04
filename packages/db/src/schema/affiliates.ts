@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   bigint,
+  boolean,
   check,
   index,
   integer,
@@ -57,6 +58,11 @@ export const programs = pgTable(
     /** Optional initial percentage, selected by successful payment ordinal. */
     commissionInitialBasisPoints: integer(),
     commissionInitialPayments: integer(),
+    /**
+     * Whether affiliates are emailed when they earn. Off while a company
+     * tries an import out; commissions earned meanwhile are never announced.
+     */
+    commissionEmails: boolean().notNull().default(true),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true })
       .notNull()

@@ -35,13 +35,17 @@ type Candidate = {
   name: string;
   email: string;
   programName: string;
+  /** Off while the company tries an import out (programs.commissionEmails). */
+  commissionEmails: boolean;
 };
 
 /**
  * Tells promoters about commissions they've earned since the last run, one
  * email per promoter and program however many sales it covers. Held ones
  * wait until the company approves them. Each commission is marked in the
- * same transaction that queues its email, so none is announced twice.
+ * same transaction that queues its email, so none is announced twice. A
+ * program with emails off has its commissions marked without an email, so
+ * turning emails back on doesn't announce them late.
  */
 export async function sendCommissionEmails(
   deps: NotificationDeps,
@@ -55,6 +59,7 @@ export async function sendCommissionEmails(
       name: user.name,
       email: user.email,
       programName: programs.name,
+      commissionEmails: programs.commissionEmails,
     })
     .from(commissions)
     .innerJoin(affiliates, eq(affiliates.id, commissions.affiliateId))
@@ -86,7 +91,7 @@ export async function sendCommissionEmails(
       );
       return 0;
     });
-    if (sent > 0) {
+    if (sent > 0 && group[0]?.commissionEmails) {
       emails += 1;
       announced += sent;
     }
@@ -94,7 +99,10 @@ export async function sendCommissionEmails(
   return { emails, commissions: announced };
 }
 
-/** Claims the group's commissions and queues one email for them. */
+/**
+ * Claims the group's commissions and queues one email for them, unless
+ * their program's emails are off.
+ */
 function announce(
   deps: NotificationDeps,
   group: Candidate[],
@@ -119,7 +127,7 @@ function announce(
         amount: commissions.amount,
         currency: commissions.currency,
       });
-    if (claimed.length === 0) return 0;
+    if (claimed.length === 0 || !first.commissionEmails) return claimed.length;
     await enqueueEmail(
       deps.boss,
       {

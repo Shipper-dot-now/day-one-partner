@@ -115,7 +115,11 @@ the connected account. Eligible customers enter the existing billing catch-up
 worker; unresolved profiles remain available for review. An application UID or
 email is never taken as a Stripe ID: it only finds the one Stripe customer it
 belongs to (see below). Existing Stripe subscriptions
-keep billing normally. Owners and admins receive an email after processing,
+keep billing normally. The switch asks whether affiliates should be emailed
+when they earn: untick it to try an import out on a live Stripe account
+without affiliates hearing from Day One Partner. The programs it imports then
+have **Commission emails** off until the company turns it on in the program's
+settings. Owners and admins receive an email after processing,
 including when records still need attention. Failed imports can be retried or
 hidden, and hidden imports can be restored.
 

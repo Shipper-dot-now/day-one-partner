@@ -25,7 +25,11 @@ test("keeps the simple switch available while preserving unsupported records for
       .getByRole("region", { name: /We found/ })
       .getByLabel("Source click attribution"),
   ).not.toBeVisible();
-  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  // Still one click: the only choice, emailing affiliates, starts ticked.
+  await expect(page.getByRole("checkbox")).toHaveCount(1);
+  await expect(
+    page.getByRole("checkbox", { name: /Email affiliates when they earn/ }),
+  ).toBeChecked();
   await expect(
     page.getByRole("button", { name: "Switch to Day 1 Partner", exact: true }),
   ).toBeEnabled();

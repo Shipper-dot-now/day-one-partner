@@ -65,7 +65,7 @@ delivery deadline. The portal link itself does not expire.
 | Email | To | Sent |
 | --- | --- | --- |
 | New application | The workspace's owners and admins | When someone applies to a program that needs manual approval |
-| Commission earned | The promoter | Every 15 minutes, one email per promoter and program covering the sales since the last one |
+| Commission earned | The promoter | Every 15 minutes, one email per promoter and program covering the sales since the last one. Not for a program whose **Commission emails** setting is off: its commissions are marked handled with no email, so turning it on later doesn't announce them |
 | Payout sent | The promoter, at their account email | When the company marks their payout paid |
 | Payouts due | The workspace's owners and admins | Daily at 09:00 UTC, at most once a week, while promoters are ready to be paid |
 
