@@ -2,6 +2,11 @@
 
 import type { Schemas } from "@dop/api-client";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useId } from "react";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 import { chooseProgram } from "@/lib/choose-program";
 import { usePrograms } from "./queries";
 
@@ -37,24 +42,28 @@ export function ProgramPicker({
   program: Program | undefined;
   select: (id: string) => void;
 }) {
+  const id = useId();
   if (programs.length < 2 || !program) return null;
   return (
-    <label className="flex flex-wrap items-center gap-2 text-sm">
-      <span className="font-medium">Program</span>
-      <select
-        className="h-9 min-w-0 max-w-full rounded-md border bg-background px-3 text-sm"
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <label htmlFor={id} className="font-medium">
+        Program
+      </label>
+      <NativeSelect
+        id={id}
+        className="min-w-0 max-w-full"
         value={program.id}
         onChange={(event) => select(event.target.value)}
       >
         {programs.map((option) => (
-          <option key={option.id} value={option.id}>
+          <NativeSelectOption key={option.id} value={option.id}>
             {option.name} ·{" "}
             {option.affiliates === 1
               ? "1 affiliate"
               : `${option.affiliates.toLocaleString()} affiliates`}
-          </option>
+          </NativeSelectOption>
         ))}
-      </select>
-    </label>
+      </NativeSelect>
+    </div>
   );
 }
