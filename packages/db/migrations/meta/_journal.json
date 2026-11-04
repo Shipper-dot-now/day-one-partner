@@ -267,6 +267,13 @@
       "when": 1793784552696,
       "tag": "0037_heavy_hellion",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1793821668409,
+      "tag": "0038_nebulous_shiva",
+      "breakpoints": true
     }
   ]
 }

@@ -15,7 +15,7 @@ const failures: Record<string, string> = {
   mode_mismatch:
     "That Stripe account is in a different mode (test or live) from this environment.",
   account_in_use:
-    "That Stripe account is already connected to another workspace.",
+    "That Stripe account is connected to another workspace. Disconnect it there first.",
   oauth_failed: "Stripe couldn't complete the connection. Please try again.",
 };
 

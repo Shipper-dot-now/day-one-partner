@@ -182,4 +182,43 @@ describe("processStripeEvent", () => {
     expect(outcome).toBe("processed");
     expect(sent).toEqual([{ name: "usage-recount", data: { workspaceId } }]);
   });
+
+  it("keeps an account's events with the workspace that was connected when they arrived", async () => {
+    const first = await seedWorkspace(db);
+    const second = await seedWorkspace(db);
+    await connect(first.workspaceId);
+    const before = await storeEvent("invoice.paid");
+    await db
+      .update(stripeConnections)
+      .set({
+        status: "revoked",
+        revocationReason: "disconnected",
+        revokedAt: new Date(),
+        accessTokenCiphertext: null,
+        accessTokenExpiresAt: null,
+        refreshTokenCiphertext: null,
+      })
+      .where(eq(stripeConnections.workspaceId, first.workspaceId));
+    await connect(second.workspaceId);
+    const after = await storeEvent("invoice.paid");
+    const credited: (string | null)[] = [];
+    const handlers: Record<string, EventHandler> = {
+      "invoice.paid": ({ workspaceId }) => {
+        credited.push(workspaceId);
+        return Promise.resolve();
+      },
+    };
+
+    await run(before.id, handlers);
+    await run(after.id, handlers);
+
+    // The first workspace disconnected, so its leftover event credits nothing.
+    expect(credited).toEqual([null, second.workspaceId]);
+    expect(await eventRow(before.id)).toMatchObject({
+      workspaceId: first.workspaceId,
+    });
+    expect(await eventRow(after.id)).toMatchObject({
+      workspaceId: second.workspaceId,
+    });
+  });
 });
