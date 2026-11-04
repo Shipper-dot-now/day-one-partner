@@ -15,6 +15,8 @@ export function firstpromoterSource(
     campaigns?: Rows;
     rewards?: Rows;
     promoters?: Rows;
+    /** Referred sign-ups and customers. */
+    referrals?: Rows;
     commissions?: Rows;
     payouts?: Rows;
     /** The commissions in each payout, by payout id. */
@@ -88,7 +90,7 @@ export function firstpromoterSource(
         ],
       },
     ],
-    referrals: [],
+    referrals: options.referrals ?? [],
     commissions: options.commissions ?? [],
   };
   /** One page of everything, then nothing; no archived promoters. */

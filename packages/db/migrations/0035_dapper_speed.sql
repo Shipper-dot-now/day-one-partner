@@ -1,0 +1,1 @@
+ALTER TABLE "imported_customers" ADD COLUMN "billing_reference_matches" text[] DEFAULT '{}'::text[] NOT NULL;

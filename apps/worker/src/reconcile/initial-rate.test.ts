@@ -44,16 +44,24 @@ function stripeWith(requests: string[]) {
       return { status: 200, body: stripeList(charges) };
     }
     if (path === "/v1/invoice_payments") {
-      const ids =
-        invoiceSales[query.get("invoice") as keyof typeof invoiceSales] ?? [];
+      // By invoice, or which invoice a payment paid.
+      const paidBy = query.get("payment[payment_intent]");
+      const payments = Object.entries(invoiceSales).flatMap(([id, sales]) =>
+        sales.map((charge) => ({
+          id: `ip_${charge}`,
+          invoice: id,
+          status: "paid",
+          payment: { type: "payment_intent", payment_intent: `pi_${charge}` },
+        })),
+      );
       return {
         status: 200,
         body: stripeList(
-          ids.map((charge) => ({
-            id: `ip_${charge}`,
-            status: "paid",
-            payment: { type: "payment_intent", payment_intent: `pi_${charge}` },
-          })),
+          payments.filter((payment) =>
+            paidBy
+              ? payment.payment.payment_intent === paidBy
+              : payment.invoice === query.get("invoice"),
+          ),
         ),
       };
     }
@@ -97,11 +105,14 @@ async function referred(program: Record<string, unknown> = initialRule) {
   );
 }
 
+/** Payment history lookups, apart from the daily payment check's own. */
 const historyCalls = (requests: string[]) =>
   requests.filter(
     (request) =>
-      request.startsWith("/v1/charges") ||
-      request.startsWith("/v1/invoice_payments"),
+      (request.startsWith("/v1/charges") &&
+        !request.includes("created%5Bgte%5D")) ||
+      (request.startsWith("/v1/invoice_payments") &&
+        !request.includes("payment%5Bpayment_intent%5D")),
   );
 
 describe("reconciling initial-rate programs", () => {

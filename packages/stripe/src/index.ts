@@ -19,6 +19,7 @@ export {
   moveSubscriptionPrice,
   type PriceProblem,
 } from "./billing-prices.ts";
+export { billingReferenceOf } from "./billing-reference.ts";
 export {
   createStripeClient,
   isLiveKey,
@@ -64,6 +65,7 @@ export {
   readOneOffCheckout,
   readPaidInvoice,
 } from "./objects.ts";
+export { paymentOrigin } from "./payment-origin.ts";
 export { recordBillingEvent, recordStripeEvent } from "./record-event.ts";
 export { checkRestrictedKey, type KeyCheck } from "./restricted-key.ts";
 export { createTokenCipher, type TokenCipher } from "./token-cipher.ts";

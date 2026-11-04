@@ -16,6 +16,7 @@ import {
   type Referral,
   referrals,
 } from "@dop/db";
+import type { CapturedCharge } from "@dop/stripe";
 import { and, count, eq, min } from "drizzle-orm";
 import { reviewSale } from "./fraud.ts";
 import {
@@ -37,6 +38,26 @@ export type Payment = {
   totalExcludingTax: bigint;
   paidAt: Date;
 };
+
+/**
+ * A payment a billing tool such as Chargebee made through Stripe. Stripe
+ * sees only the total charged, so tax the tool added can't be taken out.
+ */
+export function chargePayment(
+  charge: CapturedCharge & { paymentIntentId: string },
+): Payment {
+  return {
+    invoiceId: null,
+    paymentIntentId: charge.paymentIntentId,
+    customerId: charge.customerId,
+    customerEmail: charge.customerEmail,
+    currency: charge.currency,
+    paid: charge.amount,
+    total: charge.amount,
+    totalExcludingTax: charge.amount,
+    paidAt: charge.paidAt,
+  };
+}
 
 export type EarnInput = {
   workspaceId: string;

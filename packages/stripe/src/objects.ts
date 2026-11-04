@@ -120,6 +120,11 @@ export function readOneOffCheckout(object: unknown): OneOffPayment | null {
 export type CapturedCharge = {
   chargeId: string;
   paymentIntentId: string | null;
+  /** Only in older API versions; newer ones link payments via invoice payments. */
+  invoiceId: string | null;
+  customerId: string | null;
+  /** The email the payment was made under, if Stripe has one. */
+  customerEmail: string | null;
   currency: string;
   /** What was taken from the customer, tax included. */
   amount: bigint;
@@ -129,6 +134,10 @@ export type CapturedCharge = {
 const Charge = z.object({
   id: z.string(),
   payment_intent: ref,
+  invoice: ref,
+  customer: ref,
+  billing_details: z.object({ email: z.string().nullish() }).nullish(),
+  receipt_email: z.string().nullish(),
   currency: z.string(),
   amount_captured: amount,
   captured: z.boolean(),
@@ -147,6 +156,10 @@ export function readCapturedCharge(object: unknown): CapturedCharge | null {
   return {
     chargeId: charge.id,
     paymentIntentId: charge.payment_intent,
+    invoiceId: charge.invoice,
+    customerId: charge.customer,
+    customerEmail:
+      charge.billing_details?.email ?? charge.receipt_email ?? null,
     currency: charge.currency.toUpperCase(),
     amount: BigInt(charge.amount_captured),
     paidAt: toDate(charge.created),

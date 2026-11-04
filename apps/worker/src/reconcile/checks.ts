@@ -44,7 +44,7 @@ export type Tally = {
   fixed: Record<string, number>;
 };
 
-const bump = (counts: Record<string, number>, kind: string) => {
+export const bump = (counts: Record<string, number>, kind: string) => {
   counts[kind] = (counts[kind] ?? 0) + 1;
 };
 
@@ -69,7 +69,7 @@ export async function recoverRecentEvents(scope: Scope, tally: Tally) {
 }
 
 /** Each referred customer, and whether their program has an initial rate. */
-function referredCustomers(scope: Scope) {
+export function referredCustomers(scope: Scope) {
   return scope.db
     .select({
       id: referrals.stripeCustomerId,

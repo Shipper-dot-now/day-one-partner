@@ -78,6 +78,7 @@ it("saves nothing from a step that was already running", async () => {
       verifyStripeCustomer: () => Promise.reject(new Error("Unexpected")),
       findStripePromotionCode: () => Promise.reject(new Error("Unexpected")),
       findStripeCustomerByEmail: () => Promise.reject(new Error("Unexpected")),
+      listStripeCustomers: () => Promise.reject(new Error("Unexpected")),
       webUrl: t.deps.urls.web,
       fetch: rewardfulSource(),
     },

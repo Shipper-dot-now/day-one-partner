@@ -12,6 +12,7 @@ import {
 } from "../test/commission-harness.ts";
 import { ACCOUNT, seedProgram } from "../test/fixtures.ts";
 import {
+  chargebeeCharge,
   dispute,
   invoice,
   refund,
@@ -74,6 +75,40 @@ describe("the daily check against Stripe", () => {
 
     const second = await run(connectionId, { "/v1/invoices": [invoice()] });
     expect(second).toMatchObject({ status: "matched", fixed: {} });
+  });
+
+  it("earns on a billing tool's payment that never earned, then finds everything matched", async () => {
+    // Chargebee charged through Stripe, but the payment's event came before
+    // the customer was credited, so nothing earned at the time.
+    const connectionId = await referred();
+    const first = await run(connectionId, {
+      "/v1/charges": [chargebeeCharge()],
+    });
+    expect(first).toMatchObject({
+      status: "fixed",
+      checked: { payments: 1 },
+      fixed: { commissions: 1 },
+    });
+    expect(await allCommissions(db)).toMatchObject([
+      { stripePaymentIntentId: "pi_cb", amount: 1_980n },
+    ]);
+
+    const second = await run(connectionId, {
+      "/v1/charges": [chargebeeCharge()],
+    });
+    expect(second).toMatchObject({ status: "matched", fixed: {} });
+  });
+
+  it("leaves a payment that paid a Stripe invoice to the invoice", async () => {
+    const connectionId = await referred();
+    const result = await run(connectionId, {
+      "/v1/charges": [chargebeeCharge()],
+      "/v1/invoice_payments": [
+        { invoice: "in_1", payment: { payment_intent: "pi_cb" } },
+      ],
+    });
+    expect(result).toMatchObject({ checked: { payments: 1 }, fixed: {} });
+    expect(await allCommissions(db)).toEqual([]);
   });
 
   it("reverses a refund it missed, learning which invoice the payment paid", async () => {

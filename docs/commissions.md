@@ -6,9 +6,19 @@ affiliate is owed, and how the numbers are kept matching Stripe.
 ## Earning
 
 A commission is earned once per paid **invoice** (subscriptions, renewals,
-upgrades, invoiced sales) or per paid **one-off Checkout payment** that
-created no invoice, when the paying customer was referred (see
-`docs/tracking.md`) and their affiliate is approved.
+upgrades, invoiced sales), per paid **one-off Checkout payment** that
+created no invoice, or per **payment a billing tool made through Stripe**,
+when the paying customer was referred (see `docs/tracking.md`) and their
+affiliate is approved.
+
+A billing tool such as Chargebee keeps the invoices itself and only charges
+cards through Stripe, so Stripe sees a payment and never an invoice. When a
+referred customer's payment is captured, the worker asks Stripe whether it
+paid a Stripe invoice or came from Checkout (those earn through their own
+events, so nothing counts twice); if neither, the payment itself earns.
+Stripe only sees the total charged, so tax the billing tool added can't be
+taken out of these. Refunds and disputes find them by their payment, like
+one-off Checkout payments.
 
 - The amount is the program's rule applied to what the customer actually
   paid, minus tax. Discounts are already out of the invoice total, and a
@@ -93,8 +103,10 @@ affiliate signs in from (compared as keyed hashes, never raw IPs).
 Every day at 03:15 UTC, for each connected account, the worker:
 
 1. recovers events from the last 3 days that never reached us;
-2. compares referred customers' paid invoices from the last 35 days with
-   their commissions;
+2. compares referred customers' paid invoices and billing-tool payments from
+   the last 35 days with their commissions (this also earns a billing-tool
+   payment whose event arrived before its customer was credited, or while an
+   imported customer was still being activated);
 3. compares refunds and disputes from the same window with the ledger.
 
 Anything missing is filled in by the same code that handles events, so a fix

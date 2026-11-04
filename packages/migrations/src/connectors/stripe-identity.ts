@@ -1,4 +1,4 @@
-import type { MigrationConnector, MigrationSourceCustomerData } from "@dop/db";
+import type { ImportedCustomer, MigrationConnector } from "@dop/db";
 import { MigrationConflict } from "../records.ts";
 
 /** The Stripe customers with an email: the only one, or how many there are. */
@@ -12,18 +12,28 @@ export type CustomerEmailFinder = (
 ) => Promise<CustomerByEmail>;
 
 /**
- * Which Stripe customer a source customer is: the ID the source gave, else
- * the only customer in the connected Stripe account with their email. The
- * caller verifies it against the account and mode either way. Anything less
- * certain stays in Customer review.
+ * Which Stripe customer a source customer is, in order of certainty: the ID
+ * the source gave; else the only Stripe customer a billing tool labelled
+ * with the source's ID for them (Chargebee's handle, matched at the
+ * switch); else the only customer in the connected Stripe account with
+ * their email. The caller verifies it against the account and mode either
+ * way. Anything less certain stays in Customer review.
  */
 export async function stripeIdentity(
   deps: { findStripeCustomerByEmail: CustomerEmailFinder },
   item: MigrationConnector,
-  profile: Pick<MigrationSourceCustomerData, "stripeCustomerId" | "email">,
+  customer: Pick<ImportedCustomer, "profile" | "billingReferenceMatches">,
 ) {
+  const { profile, billingReferenceMatches: labelled } = customer;
   if (profile.stripeCustomerId)
     return { id: profile.stripeCustomerId, matchedBy: "id" as const };
+  const [only] = labelled;
+  if (only && labelled.length === 1)
+    return { id: only, matchedBy: "billing_reference" as const };
+  if (labelled.length > 1)
+    throw new MigrationConflict(
+      "Several Stripe customers carry this customer's billing ID from the source. Choose one in Customer review.",
+    );
   if (!profile.email)
     throw new MigrationConflict(
       "The source did not supply a Stripe customer ID or email. Confirm billing identity in Customer review.",

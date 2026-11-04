@@ -62,6 +62,7 @@ export const migrationConnectors = pgTable(
         "codes",
         "customers",
         "balances",
+        "billing",
         "activate",
         "finish",
       ],

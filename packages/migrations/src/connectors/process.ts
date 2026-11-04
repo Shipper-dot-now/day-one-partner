@@ -10,6 +10,10 @@ import {
   type BillingVerifier,
 } from "./activation.ts";
 import { commitConnectorBalances } from "./balances.ts";
+import {
+  matchBillingReferences,
+  type StripeCustomerLister,
+} from "./billing-references.ts";
 import { assignConnectorCodes, type PromotionCodeFinder } from "./codes.ts";
 import { commitConnectorBatch } from "./commit.ts";
 import { discoverPage } from "./discovery.ts";
@@ -23,6 +27,7 @@ export type ConnectorWorkerDeps = {
   decrypt: (value: string) => string;
   verifyStripeCustomer: BillingVerifier;
   findStripeCustomerByEmail: CustomerEmailFinder;
+  listStripeCustomers: StripeCustomerLister;
   findStripePromotionCode: PromotionCodeFinder;
   webUrl: string;
   fetch?: typeof fetch;
@@ -60,6 +65,7 @@ function runPhase(
     return commitConnectorBatch(deps, item);
   if (item.phase === "codes") return assignConnectorCodes(deps, item);
   if (item.phase === "balances") return commitConnectorBalances(deps, item);
+  if (item.phase === "billing") return matchBillingReferences(deps, item);
   if (item.phase === "activate") return activateConnectorCustomer(deps, item);
   return finishConnector(deps, item);
 }

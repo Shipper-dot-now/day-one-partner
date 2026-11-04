@@ -31,7 +31,7 @@ export async function commitConnectorBalances(
     for (let n = 0; n < GROUPS_PER_STEP; n++) {
       if (!(await commitNextGroup(tx, item))) {
         await enqueueConnector({ tx, boss: deps.boss }, current, {
-          phase: "activate",
+          phase: "billing",
           cursor: null,
         });
         return;

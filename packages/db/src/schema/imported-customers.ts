@@ -42,6 +42,14 @@ export const importedCustomers = pgTable(
       onDelete: "restrict",
     }),
     attributionIssue: text(),
+    /**
+     * The Stripe customers a billing tool (Chargebee, say) labelled with this
+     * customer's source ID, found at the switch. Exactly one is a match.
+     */
+    billingReferenceMatches: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     stripeCustomerId: text(),
     stripeAccountId: text(),
     billingEvidence: text(),
