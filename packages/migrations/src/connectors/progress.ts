@@ -22,11 +22,14 @@ const steps = [
   { phase: "activate", kind: "customer" },
 ] as const;
 type Step = (typeof steps)[number];
+// Matching billing records reads Stripe, not records: it has no count.
 const order: Phase[] = [
   "discover",
   "reconcile",
   "prepare",
-  ...steps.map((step) => step.phase),
+  ...steps.flatMap((step): Phase[] =>
+    step.phase === "activate" ? ["billing", "activate"] : [step.phase],
+  ),
   "finish",
 ];
 

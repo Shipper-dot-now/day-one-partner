@@ -4,20 +4,46 @@ import {
   type ImportedCustomer,
   importedCustomers,
 } from "@dop/db";
-import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
+
+type CreditInput = {
+  workspaceId: string;
+  livemode: boolean;
+  email: string | null;
+  /** The billing tool's ID for the customer (Chargebee's handle). */
+  billingReference: string | null;
+  at: Date;
+};
 
 /**
- * An imported sign-up who never paid at the old platform, under this email:
- * credited to the affiliate the old platform had once they become a Stripe
- * customer. Only one such sign-up may match, their affiliate must still be
- * approved, and it must be after the switch and before the old platform's
- * referral would have expired.
+ * An imported sign-up who never paid at the old platform: credited to the
+ * affiliate the old platform had once they become a Stripe customer. Found
+ * by the billing tool's ID the source recorded for them (FirstPromoter's
+ * UID is Chargebee's handle), else by email. Only one such sign-up may
+ * match, their affiliate must still be approved, and it must be after the
+ * switch and before the old platform's referral would have expired.
  */
-export async function importedSignupCredit(
-  db: Executor,
-  input: { workspaceId: string; livemode: boolean; email: string; at: Date },
-) {
-  const found = await db
+export async function importedSignupCredit(db: Executor, input: CreditInput) {
+  const profile = importedCustomers.profile;
+  const matches = [
+    input.billingReference
+      ? sql`${profile}->>'uid' = ${input.billingReference}`
+      : null,
+    input.email
+      ? sql`lower(${profile}->>'email') = ${input.email.toLowerCase()}`
+      : null,
+  ];
+  for (const match of matches) {
+    if (!match) continue;
+    const found = await signupsMatching(db, input, match);
+    // Two sign-ups under one ID or email: neither is credited.
+    if (found.length) return found.length === 1 ? creditOf(found, input) : null;
+  }
+  return null;
+}
+
+function signupsMatching(db: Executor, input: CreditInput, match: SQL) {
+  return db
     .select({
       id: importedCustomers.id,
       affiliateId: importedCustomers.affiliateId,
@@ -36,12 +62,18 @@ export async function importedSignupCredit(
         isNull(importedCustomers.referralId),
         isNotNull(importedCustomers.affiliateId),
         eq(affiliates.status, "approved"),
-        sql`lower(${importedCustomers.profile}->>'email') = ${input.email.toLowerCase()}`,
+        match,
       ),
     )
     .limit(2);
+}
+
+function creditOf(
+  found: Awaited<ReturnType<typeof signupsMatching>>,
+  input: CreditInput,
+) {
   const [only] = found;
-  if (!only?.affiliateId || found.length > 1) return null;
+  if (!only?.affiliateId) return null;
   if (input.at < only.cutoverAt || expired(only.profile, input.at)) return null;
   return {
     importedCustomerId: only.id,
@@ -71,7 +103,7 @@ export async function linkImportedSignup(
       stripeCustomerId: input.stripeCustomerId,
       activationStatus: "active",
       billingEvidence:
-        "Became a Stripe customer after the switch, under the email the old platform had for this sign-up.",
+        "Became a Stripe customer after the switch, under the billing ID or email the old platform had for this sign-up.",
       updatedAt: new Date(),
     })
     .where(

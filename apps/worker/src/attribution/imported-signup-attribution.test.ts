@@ -23,7 +23,11 @@ afterAll(() => close());
 /** The program, and an imported sign-up under `email` who never paid. */
 async function importedSignup(
   email: string,
-  options: { status?: "approved" | "suspended"; expiresInDays?: number } = {},
+  options: {
+    status?: "approved" | "suspended";
+    expiresInDays?: number;
+    uid?: string;
+  } = {},
 ) {
   const seeded = await seedProgram(
     db,
@@ -51,7 +55,7 @@ async function importedSignup(
         original: {},
         id: `referral-${email}`,
         email,
-        uid: null,
+        uid: options.uid ?? null,
         name: null,
         promoterId: null,
         promoterEmail: null,
@@ -72,10 +76,10 @@ async function importedSignup(
   return { ...seeded, customer };
 }
 
-async function customerCreated(email: string) {
+async function customerCreated(email: string, description?: string) {
   const event = await storeEvent(db, {
     type: "customer.created",
-    object: { id: "cus_1", email, metadata: {}, created: NOW },
+    object: { id: "cus_1", email, description, metadata: {}, created: NOW },
   });
   await processStripeEvent({ db, logger, hashIp }, event.id);
 }
@@ -96,6 +100,21 @@ describe("crediting an imported sign-up who becomes a customer", () => {
       referralId: referral?.id,
       stripeCustomerId: "cus_1",
       activationStatus: "active",
+    });
+  });
+
+  it("finds them by the ID Chargebee labels the customer with, whatever the billing email", async () => {
+    // FirstPromoter's UID is Chargebee's customer ID; Chargebee writes it
+    // into the Stripe customers it creates, often under a billing address.
+    const { affiliate } = await importedSignup("maria@chatbots.example", {
+      uid: "100042",
+    });
+    await customerCreated("billing@chatbots.example", "Chargebee handle: 100042");
+    const [referral] = await db.select().from(referrals);
+    expect(referral).toMatchObject({
+      affiliateId: affiliate.id,
+      stripeCustomerId: "cus_1",
+      source: "import",
     });
   });
 

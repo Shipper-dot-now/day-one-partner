@@ -11,6 +11,7 @@ import type { Stripe } from "@dop/stripe";
 import { and, eq } from "drizzle-orm";
 import { resolveEventDiscounts } from "../attribution/resolve-discounts.ts";
 import { resolveInitialPaymentHistory } from "../commissions/resolve-initial-history.ts";
+import { resolveBillingToolPayment } from "./billing-tool-payment.ts";
 import { type EventHandler, stripeEventHandlers } from "./handlers.ts";
 import { holdIfPaused, type IsPaused } from "./hold.ts";
 
@@ -58,27 +59,11 @@ export async function processStripeEvent(
     return "held";
   }
   try {
-    const [snapshot] = await db
-      .select()
-      .from(providerEvents)
-      .where(eq(providerEvents.id, eventId));
-    const resolvedPromotionCodeIds =
-      snapshot && !snapshot.processedAt
-        ? await resolveEventDiscounts({
-            db,
-            event: snapshot,
-            stripeFor: deps.stripeFor,
-          })
-        : [];
-    const initialPaymentHistory =
-      snapshot && !snapshot.processedAt
-        ? await resolveInitialPaymentHistory({
-            db,
-            event: snapshot,
-            stripeFor: deps.stripeFor,
-            resolvedPromotionCodeIds,
-          })
-        : undefined;
+    const {
+      resolvedPromotionCodeIds,
+      billingToolPayment,
+      initialPaymentHistory,
+    } = await resolveEventFacts(db, eventId, deps.stripeFor);
     return await db.transaction(async (tx) => {
       const [event] = await tx
         .select()
@@ -102,6 +87,7 @@ export async function processStripeEvent(
         hashIp: deps.hashIp,
         resolvedPromotionCodeIds,
         initialPaymentHistory,
+        billingToolPayment,
         // A disconnected account's events are kept, but credit nothing.
         workspaceId: owner?.status === "active" ? owner.workspaceId : null,
         now: at,
@@ -137,6 +123,49 @@ export async function processStripeEvent(
     logger.error({ err: error, eventId }, "stripe event processing failed");
     throw error;
   }
+}
+
+/**
+ * What an unprocessed event's handlers need from Stripe, asked before the
+ * event's transaction so no Stripe call holds it open.
+ */
+async function resolveEventFacts(
+  db: Database,
+  eventId: string,
+  stripeFor: ((connectionId: string) => Promise<Stripe>) | undefined,
+) {
+  const [event] = await db
+    .select()
+    .from(providerEvents)
+    .where(eq(providerEvents.id, eventId));
+  if (!event || event.processedAt)
+    return {
+      resolvedPromotionCodeIds: [],
+      billingToolPayment: false,
+      initialPaymentHistory: undefined,
+    };
+  const resolvedPromotionCodeIds = await resolveEventDiscounts({
+    db,
+    event,
+    stripeFor,
+  });
+  const billingToolPayment = await resolveBillingToolPayment({
+    db,
+    event,
+    stripeFor,
+  });
+  const initialPaymentHistory = await resolveInitialPaymentHistory({
+    db,
+    event,
+    stripeFor,
+    resolvedPromotionCodeIds,
+    billingToolPayment,
+  });
+  return {
+    resolvedPromotionCodeIds,
+    billingToolPayment,
+    initialPaymentHistory,
+  };
 }
 
 /** The workspace whose Stripe account sent an event, if we know it. */

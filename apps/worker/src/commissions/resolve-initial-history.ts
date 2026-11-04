@@ -44,9 +44,15 @@ export async function resolveInitialPaymentHistory(input: {
   event: ProviderEvent;
   stripeFor?: ((connectionId: string) => Promise<Stripe>) | undefined;
   resolvedPromotionCodeIds: string[];
+  /** A billing tool's payment, which earns itself (see billing-tool-payment). */
+  billingToolPayment?: boolean;
 }): Promise<InitialPaymentHistory | undefined> {
   const { db, event, stripeFor } = input;
-  if (!event.providerAccountId || !relevant.has(event.type)) return undefined;
+  if (
+    !event.providerAccountId ||
+    !(relevant.has(event.type) || input.billingToolPayment)
+  )
+    return undefined;
   const owner = await scheduledWorkspace(db, event);
   if (!owner) return undefined;
   const parsed = EventJson.parse(event.payload);

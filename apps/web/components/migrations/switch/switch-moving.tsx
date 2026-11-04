@@ -14,6 +14,7 @@ const phases = [
   ["codes", "Assigning discount codes"],
   ["customers", "Preserving customer records"],
   ["balances", "Importing verified balances"],
+  ["billing", "Matching billing records"],
   ["activate", "Verifying customer activation"],
   ["finish", "Preparing the result"],
 ] as const;

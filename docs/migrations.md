@@ -112,8 +112,9 @@ refunds against pre-cutover opening balances need an explicit correction.
 
 Customers with supported terms and an explicit Stripe ID are verified against
 the connected account. Eligible customers enter the existing billing catch-up
-worker; unresolved profiles remain available for review. Application UIDs and
-email addresses do not establish Stripe identity. Existing Stripe subscriptions
+worker; unresolved profiles remain available for review. An application UID or
+email is never taken as a Stripe ID: it only finds the one Stripe customer it
+belongs to (see below). Existing Stripe subscriptions
 keep billing normally. Owners and admins receive an email after processing,
 including when records still need attention. Failed imports can be retried or
 hidden, and hidden imports can be restored.
@@ -155,10 +156,23 @@ files or AI credentials.
 Connect the same Stripe account and mode before customer activation. Each reviewed
 billing ID is retrieved from that connection. An application UID or email is not
 a Stripe customer ID. On a source API connection, a customer the source gives no
-Stripe ID is matched to the only customer in the connected Stripe account with
-the same email (Stripe compares it case-sensitively), then verified like a
-supplied ID; no match or several stay in Customer review. Existing destination
-attribution is never overwritten.
+Stripe ID is matched, in order:
+
+1. To the only Stripe customer a billing tool labelled with the source's ID for
+   them. Chargebee, charging through Stripe, writes `Chargebee handle: <id>`
+   into each Stripe customer's description, and FirstPromoter's UID is that
+   same ID. Stripe can't search descriptions, so the switch's **Matching
+   billing records** step reads the account's customers once, 100 a page, and
+   only when some customer lacks a Stripe ID.
+2. Else to the only customer in the connected Stripe account with the same
+   email (Stripe compares it case-sensitively). A billing email such as
+   `invoices@company.com` often differs from the one the customer signed up
+   with, which is why the billing ID comes first.
+
+Either way it is then verified like a supplied ID; no match or several stay in
+Customer review. A sign-up who never paid is matched the same way when they
+become a Stripe customer after the switch. Existing destination attribution is
+never overwritten.
 
 The tracker must replace the old platform's tracking and checkout handoff in
 the company's application. Follow the [setup skill](../skills/day-one-partner-setup/SKILL.md),

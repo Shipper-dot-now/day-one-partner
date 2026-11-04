@@ -47,6 +47,25 @@ export function subscriptionCheckout(clickId: string) {
   };
 }
 
+/** A payment Chargebee made through Stripe (pi_cb): no Stripe invoice. */
+export function chargebeeCharge(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "ch_1",
+    object: "charge",
+    payment_intent: "pi_cb",
+    customer: "cus_1",
+    billing_details: { email: "billing@chatbots.example" },
+    description: "ChargeBee customer: 100042 (billing@chatbots.example)",
+    currency: "usd",
+    amount: 9_900,
+    amount_captured: 9_900,
+    captured: true,
+    status: "succeeded",
+    created: PAID_AT + 100,
+    ...overrides,
+  };
+}
+
 export function refund(overrides: Record<string, unknown> = {}) {
   return {
     id: "re_1",

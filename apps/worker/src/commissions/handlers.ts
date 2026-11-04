@@ -1,6 +1,7 @@
 import { invoicePayments, providerEvents } from "@dop/db";
 import {
   type PaidInvoice,
+  readCapturedCharge,
   readInvoicePayment,
   readMoneyTakenBack,
   readOneOffCheckout,
@@ -9,7 +10,7 @@ import {
 import { and, asc, eq, isNotNull, like, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { EventContext } from "../stripe-events/context.ts";
-import { earnCommission, type Payment } from "./earn.ts";
+import { chargePayment, earnCommission, type Payment } from "./earn.ts";
 import { reinstate, takeBack } from "./take-back.ts";
 
 const Event = z.object({ data: z.object({ object: z.unknown() }) });
@@ -78,6 +79,26 @@ export async function onCheckoutPaid(context: EventContext): Promise<void> {
   if (!workspaceId || !payment) return;
   await earn(context, workspaceId, { ...payment, invoiceId: null });
   await applyEarlierTakeBacks(context, workspaceId, payment.paymentIntentId);
+}
+
+/**
+ * A payment a billing tool such as Chargebee made through Stripe, outside
+ * Stripe's invoices and Checkout (decided before the transaction; see
+ * billing-tool-payment).
+ */
+export async function onBillingToolPayment(
+  context: EventContext,
+): Promise<void> {
+  const { workspaceId } = context;
+  const charge = readCapturedCharge(objectOf(context));
+  const paymentIntentId = charge?.paymentIntentId;
+  if (!workspaceId || !context.billingToolPayment || !paymentIntentId) return;
+  await earn(
+    context,
+    workspaceId,
+    chargePayment({ ...charge, paymentIntentId }),
+  );
+  await applyEarlierTakeBacks(context, workspaceId, paymentIntentId);
 }
 
 /**

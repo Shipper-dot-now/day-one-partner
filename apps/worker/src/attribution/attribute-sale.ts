@@ -103,6 +103,11 @@ export type SaleInput = {
    * script reported when nothing else names an affiliate.
    */
   email?: string | null;
+  /**
+   * The billing tool's ID for the customer, as Chargebee labels the Stripe
+   * customers it creates, matched against imported sign-ups.
+   */
+  billingReference?: string | null;
 };
 
 export type AttributionOutcome =
@@ -114,7 +119,8 @@ export type AttributionOutcome =
 /**
  * Who a sale credits, in order: the click or code Stripe carried, the
  * affiliate's promotion code, a sign-up under the customer's email, then
- * an imported sign-up under it who never paid at the old platform.
+ * an imported sign-up who never paid at the old platform, under the
+ * customer's billing ID or email.
  */
 async function findCredit(db: Executor, input: SaleInput) {
   const { workspaceId, at } = input;
@@ -130,17 +136,15 @@ async function findCredit(db: Executor, input: SaleInput) {
   if (promotion) {
     return { ...promotion, clickedAt: null, source: "promotion_code" as const };
   }
-  if (!input.email) return null;
-  const signup = await signupCredit(db, {
-    workspaceId,
-    email: input.email,
-    at,
-  });
+  const signup = input.email
+    ? await signupCredit(db, { workspaceId, email: input.email, at })
+    : null;
   if (signup) return { ...signup, source: "signup" as const };
   const imported = await importedSignupCredit(db, {
     workspaceId,
     livemode: input.livemode,
-    email: input.email,
+    email: input.email ?? null,
+    billingReference: input.billingReference ?? null,
     at,
   });
   return imported
@@ -158,7 +162,12 @@ export async function attributeSale(
   db: Executor,
   input: SaleInput,
 ): Promise<AttributionOutcome> {
-  if (!input.referral && !input.promotion && !input.email) {
+  if (
+    !input.referral &&
+    !input.promotion &&
+    !input.email &&
+    !input.billingReference
+  ) {
     return "no_referral";
   }
   if (!input.stripeCustomerId && !input.stripePaymentIntentId) {

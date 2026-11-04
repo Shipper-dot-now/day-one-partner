@@ -169,6 +169,9 @@ type DriveOptions = {
   findStripeCustomerByEmail?: Parameters<
     typeof processConnector
   >[0]["findStripeCustomerByEmail"];
+  listStripeCustomers?: Parameters<
+    typeof processConnector
+  >[0]["listStripeCustomers"];
   stopBeforeFinish?: boolean;
 };
 
@@ -210,6 +213,10 @@ export async function stepConnector(
       findStripeCustomerByEmail:
         options.findStripeCustomerByEmail ??
         (() => Promise.resolve({ status: "none" as const })),
+      // An account with no billing tool's labels unless a test says so.
+      listStripeCustomers:
+        options.listStripeCustomers ??
+        (() => Promise.resolve({ customers: [], next: null })),
       webUrl: t.deps.urls.web,
       fetch,
     },

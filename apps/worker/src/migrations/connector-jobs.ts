@@ -5,9 +5,15 @@ import {
   type CustomerByEmail,
   type PromotionCodeLookup,
   processConnector,
+  type StripeCustomerPage,
 } from "@dop/migrations/connectors";
 import { type JobQueue, type JobRegistry, jobs } from "@dop/queue";
-import { type Stripe, stripeErrorKind, type TokenCipher } from "@dop/stripe";
+import {
+  billingReferenceOf,
+  type Stripe,
+  stripeErrorKind,
+  type TokenCipher,
+} from "@dop/stripe";
 import { connectorJobError } from "./connector-errors.ts";
 
 type Dependencies = {
@@ -36,6 +42,8 @@ export function registerConnectorJobs(runner: JobRegistry, deps: Dependencies) {
                 verifyCustomer(deps, connectionId, customerId),
               findStripeCustomerByEmail: (connectionId, email) =>
                 findCustomerByEmail(deps, connectionId, email),
+              listStripeCustomers: (connectionId, after) =>
+                listCustomers(deps, connectionId, after),
               findStripePromotionCode: (connectionId, code) =>
                 findPromotionCode(deps, connectionId, code),
             },
@@ -111,6 +119,31 @@ async function findCustomerByEmail(
   return found.length === 1
     ? { status: "found", id: only.id }
     : { status: "several" };
+}
+
+/** A page of the account's customers, with any billing tool's label. */
+async function listCustomers(
+  deps: Dependencies,
+  connectionId: string,
+  after: string | null,
+): Promise<StripeCustomerPage> {
+  const stripe = await deps.stripeFor(connectionId);
+  let page: Stripe.ApiList<Stripe.Customer>;
+  try {
+    page = await stripe.customers.list({
+      limit: 100,
+      ...(after ? { starting_after: after } : {}),
+    });
+  } catch {
+    throw new Error("Stripe customer listing temporarily failed");
+  }
+  return {
+    customers: page.data.map((customer) => ({
+      id: customer.id,
+      reference: billingReferenceOf(customer.description),
+    })),
+    next: page.has_more ? (page.data.at(-1)?.id ?? null) : null,
+  };
 }
 
 async function verifyCustomer(

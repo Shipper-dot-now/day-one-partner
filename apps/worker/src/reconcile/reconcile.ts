@@ -8,6 +8,7 @@ import type { Logger } from "@dop/logger";
 import type { JobQueue } from "@dop/queue";
 import type { Stripe } from "@dop/stripe";
 import { and, eq } from "drizzle-orm";
+import { checkBillingToolPayments } from "./billing-tool-payments.ts";
 import {
   checkDisputes,
   checkInvoices,
@@ -94,6 +95,7 @@ export async function reconcileConnection(
     };
     await recoverRecentEvents(scope, tally);
     await checkInvoices(scope, tally);
+    await checkBillingToolPayments(scope, tally);
     await checkRefunds(scope, tally);
     await checkDisputes(scope, tally);
     const fixedAnything = Object.keys(tally.fixed).length > 0;

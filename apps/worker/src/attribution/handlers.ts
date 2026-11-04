@@ -1,3 +1,4 @@
+import { billingReferenceOf } from "@dop/stripe";
 import { z } from "zod";
 import { earnPastInvoices } from "../commissions/handlers.ts";
 import type { EventContext } from "../stripe-events/context.ts";
@@ -32,6 +33,7 @@ const CustomerChanged = eventOf({
   id: z.string(),
   metadata: Metadata,
   email: z.string().nullish(),
+  description: z.string().nullish(),
 });
 
 const SubscriptionCreated = eventOf({
@@ -76,8 +78,9 @@ export async function attributeCheckout(context: EventContext): Promise<void> {
 }
 
 /**
- * A customer the company created with metadata.dop_referral set, or whose
- * email someone signed up with after clicking an affiliate's link.
+ * A customer the company created with metadata.dop_referral set, whose
+ * email someone signed up with after clicking an affiliate's link, or
+ * whom a billing tool such as Chargebee created for an imported sign-up.
  */
 export async function attributeCustomer(context: EventContext): Promise<void> {
   const { event, workspaceId } = context;
@@ -89,6 +92,7 @@ export async function attributeCustomer(context: EventContext): Promise<void> {
     stripeCustomerId: customer.id,
     stripePaymentIntentId: null,
     email: customer.email ?? null,
+    billingReference: billingReferenceOf(customer.description),
     source: "customer_metadata",
   });
 }

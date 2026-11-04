@@ -152,7 +152,7 @@ async function verifyAndPrepare(
     customer.termsConfirmed
   )
     return;
-  const identity = await stripeIdentity(deps, item, customer.profile);
+  const identity = await stripeIdentity(deps, item, customer);
   const verified = await deps.verifyStripeCustomer(
     item.stripeConnectionId,
     identity.id,
@@ -235,13 +235,22 @@ async function sourceHistory(
   return history;
 }
 
+const billingEvidence = {
+  id: (connectionId: string) =>
+    `Source API customer ID verified against Stripe connection ${connectionId}.`,
+  billing_reference: (connectionId: string) =>
+    `The only Stripe customer whose billing tool labelled it with the source's customer ID, verified against Stripe connection ${connectionId}.`,
+  email: (connectionId: string) =>
+    `The only Stripe customer with the source customer's email, verified against Stripe connection ${connectionId}.`,
+};
+
 async function customerProof(
   tx: Executor,
   item: MigrationConnector,
   customer: ImportedCustomer,
   input: {
     verifiedId: string;
-    matchedBy: "id" | "email";
+    matchedBy: "id" | "billing_reference" | "email";
     connection: StripeConnection;
   },
 ) {
@@ -262,10 +271,7 @@ async function customerProof(
   const patch = {
     stripeCustomerId: input.verifiedId,
     stripeAccountId: input.connection.stripeAccountId,
-    billingEvidence:
-      input.matchedBy === "email"
-        ? `The only Stripe customer with the source customer's email, verified against Stripe connection ${input.connection.id}.`
-        : `Source API customer ID verified against Stripe connection ${input.connection.id}.`,
+    billingEvidence: billingEvidence[input.matchedBy](input.connection.id),
     historyKnown: known,
     commissionedPayments: known ? history.count : null,
     firstPaidAt: known && history.first ? new Date(history.first) : null,
