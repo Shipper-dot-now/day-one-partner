@@ -1,0 +1,2 @@
+DROP INDEX "stripe_connections_account_mode_key";--> statement-breakpoint
+CREATE UNIQUE INDEX "stripe_connections_account_mode_key" ON "stripe_connections" USING btree ("stripe_account_id","livemode") WHERE "stripe_connections"."status" = 'active';

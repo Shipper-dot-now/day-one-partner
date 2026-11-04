@@ -144,6 +144,25 @@ describe("save", () => {
       store().save({ ...second, token: token() }),
     ).rejects.toBeInstanceOf(StripeAccountInUseError);
   });
+
+  it("lets another workspace connect the account once it's disconnected", async () => {
+    const first = await seedWorkspace(db);
+    const second = await seedWorkspace(db);
+    await store().save({ ...first, token: token() });
+    await store().disconnect(first.workspaceId, false);
+
+    const moved = await store().save({ ...second, token: token() });
+
+    expect(moved).toMatchObject({
+      workspaceId: second.workspaceId,
+      stripeAccountId: "acct_1",
+      status: "active",
+    });
+    // Now the first can't take it back while the second has it.
+    await expect(
+      store().save({ ...first, token: token() }),
+    ).rejects.toBeInstanceOf(StripeAccountInUseError);
+  });
 });
 
 describe("accessToken", () => {

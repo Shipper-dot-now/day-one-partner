@@ -31,7 +31,8 @@ function keyError(error: Error | null, livemode: boolean): string | null {
       ? "That's a test key; this dashboard needs a live one (rk_live_)."
       : "That's a live key; this dashboard needs a test one (rk_test_).",
     invalid: "Stripe doesn't recognise that key. Copy it again from Stripe.",
-    account_in_use: "That Stripe account is connected to another workspace.",
+    account_in_use:
+      "That Stripe account is connected to another workspace. Disconnect it there first.",
     missing_permissions: `The key can't read: ${error.problems.join(", ")}. Edit it in Stripe to allow Read, then paste it again.`,
   };
   return messages[error.message] ?? "Couldn't connect with that key.";

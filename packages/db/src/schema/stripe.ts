@@ -66,10 +66,11 @@ export const stripeConnections = pgTable(
       table.workspaceId,
       table.livemode,
     ),
-    uniqueIndex("stripe_connections_account_mode_key").on(
-      table.stripeAccountId,
-      table.livemode,
-    ),
+    // An account is live in one workspace at a time; once disconnected
+    // there, another workspace can connect it.
+    uniqueIndex("stripe_connections_account_mode_key")
+      .on(table.stripeAccountId, table.livemode)
+      .where(sql`${table.status} = 'active'`),
     index("stripe_connections_workspace_idx").on(table.workspaceId),
     // An active connection carries its method's credentials and only those;
     // a revoked one carries none, so ending a connection always deletes them.

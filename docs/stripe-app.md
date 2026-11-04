@@ -26,6 +26,13 @@ and the connection is marked disconnected. The worker needs
 first reads stored keys, the second refreshes Stripe App tokens for the
 daily check against Stripe (see `docs/commissions.md`).
 
+A Stripe account is connected to one workspace at a time in each mode.
+Once it's disconnected there, another workspace can connect it (to try an
+import again in a fresh workspace, say). Each event goes to the workspace
+that was connected when it arrived, so anything the first workspace
+received and hadn't processed stays with it and, now disconnected, credits
+nothing.
+
 ## The Stripe App
 
 **Hidden for now.** Until Stripe publishes the app, its install link only

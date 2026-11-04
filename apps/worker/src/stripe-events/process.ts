@@ -8,7 +8,7 @@ import {
 import type { Logger } from "@dop/logger";
 import { type JobQueue, queueUsageRecount, transactionDb } from "@dop/queue";
 import type { Stripe } from "@dop/stripe";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { resolveEventDiscounts } from "../attribution/resolve-discounts.ts";
 import { resolveInitialPaymentHistory } from "../commissions/resolve-initial-history.ts";
 import { resolveBillingToolPayment } from "./billing-tool-payment.ts";
@@ -75,7 +75,11 @@ export async function processStripeEvent(
 
       const at = now();
       const owner = event.providerAccountId
-        ? await connectionFor(tx, event.providerAccountId, event.livemode)
+        ? await connectionFor(tx, {
+            accountId: event.providerAccountId,
+            livemode: event.livemode,
+            receivedAt: event.receivedAt,
+          })
         : null;
       // One workspace's money changes apply one at a time (see the lock).
       if (owner?.status === "active") {
@@ -177,19 +181,27 @@ async function workspaceOfEvent(
     .select({
       accountId: providerEvents.providerAccountId,
       livemode: providerEvents.livemode,
+      receivedAt: providerEvents.receivedAt,
     })
     .from(providerEvents)
     .where(eq(providerEvents.id, eventId));
   if (!event?.accountId) return null;
-  const owner = await connectionFor(db, event.accountId, event.livemode);
+  const owner = await connectionFor(db, {
+    ...event,
+    accountId: event.accountId,
+  });
   return owner?.workspaceId ?? null;
 }
 
-/** The connection an account belongs (or belonged) to, if any. */
+/**
+ * The connection an event belongs to: the one that was connected when it
+ * arrived. An account disconnected in one workspace and connected in
+ * another leaves events the first received still unprocessed with the first
+ * (now revoked, so they credit nothing), not with the second.
+ */
 async function connectionFor(
   db: Executor,
-  stripeAccountId: string,
-  livemode: boolean,
+  event: { accountId: string; livemode: boolean; receivedAt: Date },
 ) {
   const [connection] = await db
     .select({
@@ -199,9 +211,16 @@ async function connectionFor(
     .from(stripeConnections)
     .where(
       and(
-        eq(stripeConnections.stripeAccountId, stripeAccountId),
-        eq(stripeConnections.livemode, livemode),
+        eq(stripeConnections.stripeAccountId, event.accountId),
+        eq(stripeConnections.livemode, event.livemode),
       ),
-    );
+    )
+    .orderBy(
+      desc(
+        sql`${stripeConnections.connectedAt} <= ${event.receivedAt.toISOString()}::timestamptz`,
+      ),
+      desc(stripeConnections.connectedAt),
+    )
+    .limit(1);
   return connection ?? null;
 }

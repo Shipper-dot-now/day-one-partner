@@ -113,9 +113,7 @@ export function createConnectionStore(deps: {
     save: (input: SaveInput) => saveConnection(store, input),
     saveKey: (input: SaveKeyInput) => saveKeyConnection(store, input),
     findForWorkspace: (workspaceId: string, livemode: boolean) =>
-      findConnection(store.db, { workspaceId }, livemode),
-    findByAccount: (stripeAccountId: string, livemode: boolean) =>
-      findConnection(store.db, { stripeAccountId }, livemode),
+      findConnection(store.db, workspaceId, livemode),
     /** The company chose to disconnect the workspace's Stripe account. */
     disconnect: (workspaceId: string, livemode: boolean) =>
       revokeConnection(store.db, {
@@ -161,8 +159,9 @@ const noCredentials = {
 
 /**
  * Records a connection for the workspace, replacing any earlier one in the
- * same mode (an app install replaces a key and vice versa). One Stripe
- * account belongs to at most one workspace.
+ * same mode (an app install replaces a key and vice versa). A Stripe
+ * account is connected to one workspace at a time: another can connect it
+ * once it's disconnected there.
  */
 async function upsertConnection(
   db: Database,
@@ -180,6 +179,7 @@ async function upsertConnection(
       and(
         eq(stripeConnections.stripeAccountId, values.stripeAccountId),
         eq(stripeConnections.livemode, livemode),
+        eq(stripeConnections.status, "active"),
         ne(stripeConnections.workspaceId, workspaceId),
       ),
     );
@@ -241,17 +241,18 @@ function saveKeyConnection(
 
 async function findConnection(
   db: Database,
-  by: { workspaceId: string } | { stripeAccountId: string },
+  workspaceId: string,
   livemode: boolean,
 ): Promise<StripeConnection | undefined> {
-  const owner =
-    "workspaceId" in by
-      ? eq(stripeConnections.workspaceId, by.workspaceId)
-      : eq(stripeConnections.stripeAccountId, by.stripeAccountId);
   const [connection] = await db
     .select()
     .from(stripeConnections)
-    .where(and(owner, eq(stripeConnections.livemode, livemode)));
+    .where(
+      and(
+        eq(stripeConnections.workspaceId, workspaceId),
+        eq(stripeConnections.livemode, livemode),
+      ),
+    );
   return connection;
 }
 
