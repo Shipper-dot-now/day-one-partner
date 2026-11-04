@@ -122,9 +122,10 @@ async function activateOne(
     });
   } catch (error) {
     if (!(error instanceof MigrationConflict)) throw error;
-    // Never paid at the source and not in Stripe yet: nothing to review,
-    // only to wait for. One who is in Stripe is linked like anyone else.
-    if (!customer.awaitingFirstPayment)
+    // Not paying at the source (never paid, or cancelled) and not in Stripe:
+    // nothing to review, only to wait for. One who is in Stripe is linked
+    // like anyone else.
+    if (!customer.awaitingFirstPayment && !customer.noLongerPaying)
       issues = [...new Set([...issues, error.message])];
   }
   return { id: source.id, destinationId: customer.id, issues };

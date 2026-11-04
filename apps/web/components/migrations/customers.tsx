@@ -33,6 +33,12 @@ export function ImportedCustomers({ workspaceId }: { workspaceId: string }) {
           {counts.unresolvedReferrer} need referrer review ·{" "}
           {counts.unverifiedBilling} need billing verification
         </p>
+        {counts.awaitingPayment + counts.cancelled > 0 && (
+          <p className="text-muted-foreground text-sm">
+            {notPaying(counts)}: not in Stripe, so nothing to review until they
+            pay
+          </p>
+        )}
         <p className="mt-2 text-sm">
           Customer records are saved even when billing or history needs review.
           Stripe continues charging existing subscriptions. Commission
@@ -123,4 +129,14 @@ function CustomerCard({
       </div>
     </details>
   );
+}
+
+/** Customers set apart because they aren't paying, like "3 cancelled". */
+function notPaying(counts: { awaitingPayment: number; cancelled: number }) {
+  return [
+    counts.awaitingPayment > 0 && `${counts.awaitingPayment} haven't paid yet`,
+    counts.cancelled > 0 && `${counts.cancelled} cancelled`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }

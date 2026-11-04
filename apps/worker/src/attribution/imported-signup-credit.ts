@@ -4,7 +4,7 @@ import {
   type ImportedCustomer,
   importedCustomers,
 } from "@dop/db";
-import { and, eq, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, or, type SQL, sql } from "drizzle-orm";
 
 type CreditInput = {
   workspaceId: string;
@@ -16,7 +16,8 @@ type CreditInput = {
 };
 
 /**
- * An imported sign-up who never paid at the old platform: credited to the
+ * An imported customer who isn't paying at the old platform (never paid,
+ * or cancelled) and wasn't found in Stripe at the switch: credited to the
  * affiliate the old platform had once they become a Stripe customer. Found
  * by the billing tool's ID the source recorded for them (FirstPromoter's
  * UID is Chargebee's handle), else by email. Only one such sign-up may
@@ -57,7 +58,11 @@ function signupsMatching(db: Executor, input: CreditInput, match: SQL) {
       and(
         eq(importedCustomers.workspaceId, input.workspaceId),
         eq(importedCustomers.livemode, input.livemode),
-        eq(importedCustomers.awaitingFirstPayment, true),
+        // Never paid, or cancelled and not found in Stripe at the switch.
+        or(
+          eq(importedCustomers.awaitingFirstPayment, true),
+          eq(importedCustomers.noLongerPaying, true),
+        ),
         eq(importedCustomers.activationStatus, "inactive"),
         isNull(importedCustomers.referralId),
         isNotNull(importedCustomers.affiliateId),

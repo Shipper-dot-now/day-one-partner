@@ -142,6 +142,11 @@ export const ledgerEntries = pgTable(
     /** Imported liabilities awaiting approval stay outside payable funds. */
     openingBalanceHeld: boolean().notNull().default(false),
     /**
+     * An imported balance the old platform hadn't made due yet (a commission
+     * still in its hold period there): pending until then, like one here.
+     */
+    openingBalanceDueAt: timestamp({ withTimezone: true }),
+    /**
      * For refunds and disputes: the Stripe amount behind the entry, signed
      * like the entry's effect on the refunded total. Keeps partial refunds
      * exact.
@@ -164,6 +169,10 @@ export const ledgerEntries = pgTable(
     check(
       "ledger_entries_opening_hold_check",
       sql`not ${table.openingBalanceHeld} or (${table.kind} = 'opening_balance' and ${table.commissionId} is null)`,
+    ),
+    check(
+      "ledger_entries_opening_due_check",
+      sql`${table.openingBalanceDueAt} is null or (${table.kind} = 'opening_balance' and ${table.commissionId} is null)`,
     ),
     check(
       "ledger_entries_payout_check",

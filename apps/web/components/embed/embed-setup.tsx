@@ -1,7 +1,10 @@
 "use client";
 
 import { CodeBlock } from "@/components/code-block";
-import { usePrograms } from "@/components/program/queries";
+import {
+  ProgramPicker,
+  useSelectedProgram,
+} from "@/components/program/program-picker";
 import { QueryReadError } from "@/components/query-read-error";
 import {
   Card,
@@ -114,10 +117,12 @@ function Setup({
 export function EmbedSetup({ workspaceId }: { workspaceId: string }) {
   const {
     data: programs,
+    program,
+    select,
     isPending,
     isError,
     refetch,
-  } = usePrograms(workspaceId);
+  } = useSelectedProgram(workspaceId);
   const canManage = useCanManage(workspaceId);
   if (isError && !programs) {
     return (
@@ -125,7 +130,6 @@ export function EmbedSetup({ workspaceId }: { workspaceId: string }) {
     );
   }
   if (isPending || !programs) return <Skeleton className="h-96 w-full" />;
-  const [program] = programs;
   if (!canManage) {
     return (
       <p className="text-muted-foreground">
@@ -141,5 +145,14 @@ export function EmbedSetup({ workspaceId }: { workspaceId: string }) {
       </p>
     );
   }
-  return <Setup workspaceId={workspaceId} programId={program.id} />;
+  return (
+    <div className="flex flex-col gap-6">
+      <ProgramPicker programs={programs} program={program} select={select} />
+      <Setup
+        key={program.id}
+        workspaceId={workspaceId}
+        programId={program.id}
+      />
+    </div>
+  );
 }

@@ -39,6 +39,7 @@ export const CustomerList = z
       unverifiedBilling: z.number(),
       /** Signed up but never paid at the source: left out of the list. */
       awaitingPayment: z.number(),
+      cancelled: z.number(),
     }),
   })
   .openapi("ImportedCustomerList");

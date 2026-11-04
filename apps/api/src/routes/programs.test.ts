@@ -1,8 +1,9 @@
+import { affiliates, user } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { z } from "@hono/zod-openapi";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ErrorBody } from "../lib/openapi.ts";
-import { ProgramJson } from "../programs/json.ts";
+import { ProgramJson, ProgramSummaryJson } from "../programs/json.ts";
 import {
   addMember,
   createTestApp,
@@ -13,7 +14,7 @@ import {
 } from "../test/harness.ts";
 import { asUser, newProgram, parsed } from "../test/programs.ts";
 
-const ProgramsJson = z.object({ programs: z.array(ProgramJson) });
+const ProgramsJson = z.object({ programs: z.array(ProgramSummaryJson) });
 
 let t: TestApp;
 beforeAll(async () => {
@@ -107,6 +108,37 @@ describe("creating a program", () => {
     expect(res.status).toBe(422);
     expect((await parsed(res, ErrorBody)).problems).toEqual([
       "The percentage must be between 0.01% and 100%.",
+    ]);
+  });
+
+  it("lists how many affiliates each program has", async () => {
+    const { cookie, workspaceId, base } = await owner();
+    await t.app.request(
+      base,
+      asUser(cookie, "POST", newProgram({ slug: "starter" })),
+    );
+    const created = await t.app.request(
+      base,
+      asUser(cookie, "POST", newProgram({ slug: "imported" })),
+    );
+    const imported = await parsed(created, ProgramJson);
+    const [person] = await t.deps.db.select({ id: user.id }).from(user);
+    if (!person) throw new Error("Expected a user");
+    await t.deps.db.insert(affiliates).values({
+      workspaceId,
+      programId: imported.id,
+      userId: person.id,
+      status: "approved",
+    });
+    const list = await t.app.request(base, asUser(cookie, "GET"));
+    expect(
+      (await parsed(list, ProgramsJson)).programs.map((p) => [
+        p.slug,
+        p.affiliates,
+      ]),
+    ).toEqual([
+      ["starter", 0],
+      ["imported", 1],
     ]);
   });
 

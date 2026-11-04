@@ -103,7 +103,16 @@ release balances held for missing financial evidence. Keep source tracking
 running if destination programs still need review.
 
 Unpaid amounts use integer minor units, kept separate by currency. Known
-pending amounts become held opening balances, outside payable funds. In-flight
+pending amounts become held opening balances, outside payable funds. An
+approved commission the source hadn't made due yet (still in its hold period
+there) comes across pending until its own due date, and only then becomes
+owed: Rewardful and Tolt give that date. FirstPromoter gives each campaign's
+due figure (`camp_<id>_pending_balance`, its "Due") but no dates; it pays the
+oldest commissions first, so the newest beyond that figure are the ones not
+due, each dated one hold period after it was earned. If the commissions don't
+add up to the due figure exactly, none counts as due, so nothing is paid early;
+one whose date has passed though the source still holds it becomes a held
+balance for review. In-flight
 or uncertain payouts require reconciliation. Held balances do not mature
 automatically. In **Opening balance corrections**, enter reconciliation evidence
 and confirm the amount is due and will not be paid by the source, then select
@@ -174,9 +183,12 @@ Stripe ID is matched, in order:
    with, which is why the billing ID comes first.
 
 Either way it is then verified like a supplied ID; no match or several stay in
-Customer review. A sign-up who never paid is matched the same way when they
-become a Stripe customer after the switch. Existing destination attribution is
-never overwritten.
+Customer review. A customer who paid and then cancelled at the source is
+matched the same way, so their referrer earns if they come back; one not found
+in Stripe is set apart as cancelled, not left for review. A sign-up who never
+paid, or a cancelled customer not found at the switch, is matched the same way
+when they become a Stripe customer after the switch. Existing destination
+attribution is never overwritten.
 
 The tracker must replace the old platform's tracking and checkout handoff in
 the company's application. Follow the [setup skill](../skills/day-one-partner-setup/SKILL.md),

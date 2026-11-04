@@ -34,7 +34,13 @@ function promoter(id: number, owed: number, rewardId = REWARD) {
     id,
     email: `partner-${id}@firstpromoter.example`,
     name: `Partner ${id}`,
-    balances: owed ? { current_balance: { cash: owed } } : {},
+    // All of it due: FirstPromoter's "Due" for the campaign is the lot.
+    balances: owed
+      ? {
+          current_balance: { cash: owed },
+          [`camp_${CAMPAIGN}_pending_balance`]: { cash: owed },
+        }
+      : {},
     promoter_campaigns: [
       {
         id: 100 + id,

@@ -30,7 +30,8 @@ export async function importBalance(
     throw new MigrationConflict(
       `Promoter ${row.promoterId} belongs to another program.`,
     );
-  const idempotencyKey = `migration-opening:${affiliateId}:${ctx.input.livemode}:${row.currency}${row.held ? ":held" : ""}`;
+  // One balance per currency, plus each not-yet-due part on its own.
+  const idempotencyKey = `migration-opening:${affiliateId}:${ctx.input.livemode}:${row.currency}${row.held ? ":held" : ""}${row.dueAt ? `:due:${row.id}` : ""}`;
   const [existing] = await ctx.tx
     .select({ id: ledgerEntries.id })
     .from(ledgerEntries)
@@ -52,6 +53,7 @@ export async function importBalance(
       affiliateId,
       kind: "opening_balance",
       openingBalanceHeld: row.held ?? false,
+      openingBalanceDueAt: row.dueAt ? new Date(row.dueAt) : null,
       amount: BigInt(row.amount),
       currency: row.currency,
       idempotencyKey,

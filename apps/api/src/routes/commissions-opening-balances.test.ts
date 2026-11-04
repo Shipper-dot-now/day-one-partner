@@ -3,6 +3,7 @@ import { resetDatabase } from "@dop/db/testing";
 import { z } from "@hono/zod-openapi";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { OpeningBalanceJson } from "../commissions/opening-balances.ts";
+import { commissionTotals } from "../commissions/queries.ts";
 import { commissionCompany } from "../test/commission-company.ts";
 import { createTestApp, type TestApp } from "../test/harness.ts";
 import { asUser, parsed } from "../test/programs.ts";
@@ -48,9 +49,53 @@ it("lists each affiliate's imported balance apart from commissions, owed and hel
     {
       affiliate: expect.objectContaining({ name: "Ada Lovelace" }),
       owed: { amount: "11345", currency: "USD" },
+      pending: { amount: "0", currency: "USD" },
       held: { amount: "5000", currency: "USD" },
     },
   ]);
+});
+
+it("counts a balance the old platform hadn't made due as pending until its date", async () => {
+  const { workspaceId } = await commissionCompany(t);
+  const [affiliate] = await t.deps.db.select().from(affiliates);
+  if (!affiliate) throw new Error("Expected an affiliate");
+  const dueAt = new Date("2026-12-02T00:00:00Z");
+  await t.deps.db.insert(ledgerEntries).values([
+    {
+      workspaceId,
+      affiliateId: affiliate.id,
+      livemode: false,
+      kind: "opening_balance",
+      amount: 30_930n,
+      currency: "USD",
+      idempotencyKey: "import:due",
+    },
+    {
+      workspaceId,
+      affiliateId: affiliate.id,
+      livemode: false,
+      kind: "opening_balance",
+      amount: 2_970n,
+      currency: "USD",
+      openingBalanceDueAt: dueAt,
+      idempotencyKey: "import:not-due",
+    },
+  ]);
+  const before = new Date(dueAt.getTime() - 1);
+  expect(
+    await commissionTotals(t.deps.db, {
+      workspaceId,
+      livemode: false,
+      now: before,
+    }),
+  ).toMatchObject([{ currency: "USD", pending: "2970", due: "30930" }]);
+  expect(
+    await commissionTotals(t.deps.db, {
+      workspaceId,
+      livemode: false,
+      now: dueAt,
+    }),
+  ).toMatchObject([{ currency: "USD", pending: "0", due: "33900" }]);
 });
 
 it("shows nothing for a workspace that imported no balances", async () => {

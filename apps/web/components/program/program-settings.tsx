@@ -13,16 +13,18 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useCanManage } from "@/components/workspace/queries";
 import { describeCommission } from "@/lib/commission";
 import { ProgramForm } from "./program-form";
-import { usePrograms } from "./queries";
+import { ProgramPicker, useSelectedProgram } from "./program-picker";
 
 /** Owners and admins edit the program; members see what it offers. */
 export function ProgramSettings({ workspaceId }: { workspaceId: string }) {
   const {
     data: programs,
+    program,
+    select,
     isPending,
     isError,
     refetch,
-  } = usePrograms(workspaceId);
+  } = useSelectedProgram(workspaceId);
   const canManage = useCanManage(workspaceId);
   if (isError && !programs) {
     return (
@@ -36,7 +38,9 @@ export function ProgramSettings({ workspaceId }: { workspaceId: string }) {
   }
   if (isPending || !programs) return <Skeleton className="h-96 w-full" />;
 
-  const [program] = programs;
+  const picker = (
+    <ProgramPicker programs={programs} program={program} select={select} />
+  );
   const posts = program && (
     <PostsPanel
       workspaceId={workspaceId}
@@ -48,13 +52,19 @@ export function ProgramSettings({ workspaceId }: { workspaceId: string }) {
   if (canManage) {
     return (
       <div className="flex flex-col gap-6">
-        <ProgramForm workspaceId={workspaceId} program={program} />
+        {picker}
+        <ProgramForm
+          key={program?.id ?? "new"}
+          workspaceId={workspaceId}
+          program={program}
+        />
         {posts}
       </div>
     );
   }
   return (
     <div className="flex flex-col gap-6">
+      {picker}
       <ProgramSummary program={program} />
       {posts}
     </div>

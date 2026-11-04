@@ -63,6 +63,12 @@ export const importedCustomers = pgTable(
      * but nothing to match in Stripe or review until they become a customer.
      */
     awaitingFirstPayment: boolean().notNull().default(false),
+    /**
+     * The source says they paid once but cancelled: kept with their referrer
+     * and linked in Stripe if they're there, so the referrer earns if they
+     * come back, but nothing to review while they don't pay.
+     */
+    noLongerPaying: boolean().notNull().default(false),
     referralId: uuid().references(() => referrals.id, { onDelete: "restrict" }),
     activationStatus: text({ enum: ["inactive", "queued", "active", "failed"] })
       .notNull()

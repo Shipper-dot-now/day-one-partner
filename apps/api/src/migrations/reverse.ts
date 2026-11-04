@@ -73,6 +73,8 @@ export function reverseImportedBalance(
         affiliateId: original.affiliateId,
         kind: "opening_balance",
         openingBalanceHeld: original.openingBalanceHeld,
+        // Nets in the same part of the balance (pending until the same date).
+        openingBalanceDueAt: original.openingBalanceDueAt,
         amount: -original.amount,
         currency: original.currency,
         idempotencyKey: key,

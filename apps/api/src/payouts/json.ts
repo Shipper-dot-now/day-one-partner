@@ -23,6 +23,8 @@ const AffiliateRef = z.object({
 export const PayableJson = z
   .object({
     affiliate: AffiliateRef,
+    /** The program it was earned in: one person can be in several. */
+    program: z.object({ id: z.uuid(), name: z.string() }),
     /** Owed now, in this currency. */
     due: MoneyJson,
     // Unions, not .nullable(): that would mark the shared schemas themselves

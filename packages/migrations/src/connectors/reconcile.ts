@@ -6,6 +6,7 @@ import {
 import type { JobQueue } from "@dop/queue";
 import { and, eq, sql } from "drizzle-orm";
 import { checkFirstpromoterBalances } from "./firstpromoter-balances.ts";
+import { dateFirstpromoterCommissions } from "./firstpromoter-due.ts";
 import { checkAuthority, enqueueConnector, findConnector } from "./store.ts";
 export async function reconcileSourceSnapshot(
   deps: { db: Database; boss: JobQueue },
@@ -48,6 +49,9 @@ export async function reconcileSourceSnapshot(
     await tx.execute(
       sql`update migration_connector_records c set data = jsonb_set(c.data, '{status}', '"unknown"'::jsonb), issues = array['A source commission or payout record could not be read. Reconcile the preserved records before importing balances.'] where c.connector_id = ${item.id} and c.workspace_id = ${item.workspaceId} and c.kind = 'commission' and c.data->>'status' in ('payable','held') and exists (select 1 from migration_connector_records r where r.connector_id = c.connector_id and r.kind = 'configuration' and (r.external_id like 'invalid:commission%' or r.external_id like 'invalid:payout%'))`,
     );
+    // Last, once every commission's status is settled.
+    if (item.source === "firstpromoter")
+      await dateFirstpromoterCommissions(tx, item);
     await enqueueConnector({ tx, boss: deps.boss }, current, {
       phase: "prepare",
       cursor: null,

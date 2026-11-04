@@ -512,7 +512,7 @@ export interface paths {
           };
           content: {
             "application/json": {
-              programs: components["schemas"]["Program"][];
+              programs: components["schemas"]["ProgramSummary"][];
             };
           };
         };
@@ -7762,28 +7762,9 @@ export interface components {
       error: string;
       problems?: string[];
     };
-    Program: {
-      /** Format: uuid */
-      id: string;
-      name: string;
-      slug: string;
-      /** Format: uri */
-      websiteUrl: string;
-      /** @enum {string} */
-      approval: "auto" | "manual";
-      /** @enum {string} */
-      attribution: "last_click" | "first_click";
-      cookieDays: number;
-      holdDays: number;
-      /** @description A Stripe coupon ID referred customers get. The company's checkout applies it when there's a referral. */
-      customerCouponId: string | null;
-      commission: components["schemas"]["CommissionRule"];
-      /** @description Whether affiliates are emailed when they earn. Commissions earned while it's off are never announced. */
-      commissionEmails: boolean;
-      /** Format: uri */
-      signupUrl: string;
-      /** Format: date-time */
-      createdAt: string;
+    ProgramSummary: components["schemas"]["Program"] & {
+      /** @description Everyone who has joined or applied, whatever their status. */
+      affiliates: number;
     };
     CommissionRule: {
       reward:
@@ -7821,6 +7802,29 @@ export interface components {
     Money: {
       amount: string;
       currency: string;
+    };
+    Program: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      slug: string;
+      /** Format: uri */
+      websiteUrl: string;
+      /** @enum {string} */
+      approval: "auto" | "manual";
+      /** @enum {string} */
+      attribution: "last_click" | "first_click";
+      cookieDays: number;
+      holdDays: number;
+      /** @description A Stripe coupon ID referred customers get. The company's checkout applies it when there's a referral. */
+      customerCouponId: string | null;
+      commission: components["schemas"]["CommissionRule"];
+      /** @description Whether affiliates are emailed when they earn. Commissions earned while it's off are never announced. */
+      commissionEmails: boolean;
+      /** Format: uri */
+      signupUrl: string;
+      /** Format: date-time */
+      createdAt: string;
     };
     NewProgram: {
       name: string;
@@ -8050,6 +8054,7 @@ export interface components {
         email: string;
       };
       owed: components["schemas"]["Money"];
+      pending: components["schemas"]["Money"];
       held: components["schemas"]["Money"];
     };
     Commission: {
@@ -8131,6 +8136,11 @@ export interface components {
         id: string;
         name: string;
         email: string;
+      };
+      program: {
+        /** Format: uuid */
+        id: string;
+        name: string;
       };
       due: components["schemas"]["Money"];
       inPayout: components["schemas"]["Money"] | null;
@@ -8327,6 +8337,8 @@ export interface components {
       promoterId: string;
       amount: string;
       currency: string;
+      /** Format: date-time */
+      dueAt?: string;
     };
     MigrationNormalizedExport: {
       promoters: components["schemas"]["ImportPromoter"][];
@@ -8563,6 +8575,7 @@ export interface components {
         unresolvedReferrer: number;
         unverifiedBilling: number;
         awaitingPayment: number;
+        cancelled: number;
       };
     };
     ImportedCustomer: {
@@ -8673,6 +8686,7 @@ export interface components {
         queuedCustomers: number;
         pendingReviewCustomers: number;
         awaitingPaymentCustomers: number;
+        cancelledCustomers: number;
         unverifiedCommissions: number;
       };
       totals: {
