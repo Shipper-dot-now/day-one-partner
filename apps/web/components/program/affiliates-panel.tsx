@@ -15,7 +15,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { describeCommission } from "@/lib/commission";
 import { AffiliateList } from "./affiliate-list";
-import { usePrograms } from "./queries";
+import { ProgramPicker, useSelectedProgram } from "./program-picker";
 
 function SignupLink({ program }: { program: Schemas["Program"] }) {
   return (
@@ -41,10 +41,12 @@ function SignupLink({ program }: { program: Schemas["Program"] }) {
 export function AffiliatesPanel({ workspaceId }: { workspaceId: string }) {
   const {
     data: programs,
+    program,
+    select,
     isPending,
     isError,
     refetch,
-  } = usePrograms(workspaceId);
+  } = useSelectedProgram(workspaceId);
   if (isError && !programs) {
     return (
       <QueryReadError
@@ -57,7 +59,6 @@ export function AffiliatesPanel({ workspaceId }: { workspaceId: string }) {
   }
   if (isPending || !programs) return <Skeleton className="h-64 w-full" />;
 
-  const [program] = programs;
   if (!program) {
     return (
       <Card>
@@ -80,8 +81,13 @@ export function AffiliatesPanel({ workspaceId }: { workspaceId: string }) {
   }
   return (
     <div className="flex flex-col gap-6">
+      <ProgramPicker programs={programs} program={program} select={select} />
       <SignupLink program={program} />
-      <AffiliateList workspaceId={workspaceId} program={program} />
+      <AffiliateList
+        key={program.id}
+        workspaceId={workspaceId}
+        program={program}
+      />
     </div>
   );
 }

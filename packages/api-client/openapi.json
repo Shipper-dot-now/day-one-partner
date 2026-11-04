@@ -106,81 +106,22 @@
         },
         "required": ["error"]
       },
-      "Program": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
+      "ProgramSummary": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Program"
           },
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
-          },
-          "slug": {
-            "type": "string",
-            "minLength": 3,
-            "maxLength": 48,
-            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
-          },
-          "websiteUrl": {
-            "type": "string",
-            "format": "uri"
-          },
-          "approval": {
-            "type": "string",
-            "enum": ["auto", "manual"]
-          },
-          "attribution": {
-            "type": "string",
-            "enum": ["last_click", "first_click"]
-          },
-          "cookieDays": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 365
-          },
-          "holdDays": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 365
-          },
-          "customerCouponId": {
-            "type": ["string", "null"],
-            "pattern": "^[A-Za-z0-9_-]{1,255}$",
-            "description": "A Stripe coupon ID referred customers get. The company's checkout applies it when there's a referral."
-          },
-          "commission": {
-            "$ref": "#/components/schemas/CommissionRule"
-          },
-          "commissionEmails": {
-            "type": "boolean",
-            "description": "Whether affiliates are emailed when they earn. Commissions earned while it's off are never announced."
-          },
-          "signupUrl": {
-            "type": "string",
-            "format": "uri"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
+          {
+            "type": "object",
+            "properties": {
+              "affiliates": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Everyone who has joined or applied, whatever their status."
+              }
+            },
+            "required": ["affiliates"]
           }
-        },
-        "required": [
-          "id",
-          "name",
-          "slug",
-          "websiteUrl",
-          "approval",
-          "attribution",
-          "cookieDays",
-          "holdDays",
-          "customerCouponId",
-          "commission",
-          "commissionEmails",
-          "signupUrl",
-          "createdAt"
         ]
       },
       "CommissionRule": {
@@ -287,6 +228,83 @@
           }
         },
         "required": ["amount", "currency"]
+      },
+      "Program": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 48,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
+          "websiteUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "approval": {
+            "type": "string",
+            "enum": ["auto", "manual"]
+          },
+          "attribution": {
+            "type": "string",
+            "enum": ["last_click", "first_click"]
+          },
+          "cookieDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          },
+          "holdDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365
+          },
+          "customerCouponId": {
+            "type": ["string", "null"],
+            "pattern": "^[A-Za-z0-9_-]{1,255}$",
+            "description": "A Stripe coupon ID referred customers get. The company's checkout applies it when there's a referral."
+          },
+          "commission": {
+            "$ref": "#/components/schemas/CommissionRule"
+          },
+          "commissionEmails": {
+            "type": "boolean",
+            "description": "Whether affiliates are emailed when they earn. Commissions earned while it's off are never announced."
+          },
+          "signupUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "websiteUrl",
+          "approval",
+          "attribution",
+          "cookieDays",
+          "holdDays",
+          "customerCouponId",
+          "commission",
+          "commissionEmails",
+          "signupUrl",
+          "createdAt"
+        ]
       },
       "NewProgram": {
         "type": "object",
@@ -930,11 +948,14 @@
           "owed": {
             "$ref": "#/components/schemas/Money"
           },
+          "pending": {
+            "$ref": "#/components/schemas/Money"
+          },
           "held": {
             "$ref": "#/components/schemas/Money"
           }
         },
-        "required": ["affiliate", "owed", "held"]
+        "required": ["affiliate", "owed", "pending", "held"]
       },
       "Commission": {
         "type": "object",
@@ -1165,6 +1186,19 @@
             },
             "required": ["id", "name", "email"]
           },
+          "program": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "name"]
+          },
           "due": {
             "$ref": "#/components/schemas/Money"
           },
@@ -1189,7 +1223,7 @@
             ]
           }
         },
-        "required": ["affiliate", "due", "inPayout", "profile"]
+        "required": ["affiliate", "program", "due", "inPayout", "profile"]
       },
       "PayoutProfile": {
         "type": "object",
@@ -1921,6 +1955,10 @@
           "currency": {
             "type": "string",
             "pattern": "^[A-Z]{3}$"
+          },
+          "dueAt": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": ["id", "promoterId", "amount", "currency"],
@@ -2617,6 +2655,9 @@
               },
               "awaitingPayment": {
                 "type": "number"
+              },
+              "cancelled": {
+                "type": "number"
               }
             },
             "required": [
@@ -2625,7 +2666,8 @@
               "queued",
               "unresolvedReferrer",
               "unverifiedBilling",
-              "awaitingPayment"
+              "awaitingPayment",
+              "cancelled"
             ]
           }
         },
@@ -2973,6 +3015,9 @@
               "awaitingPaymentCustomers": {
                 "type": "integer"
               },
+              "cancelledCustomers": {
+                "type": "integer"
+              },
               "unverifiedCommissions": {
                 "type": "integer"
               }
@@ -2990,6 +3035,7 @@
               "queuedCustomers",
               "pendingReviewCustomers",
               "awaitingPaymentCustomers",
+              "cancelledCustomers",
               "unverifiedCommissions"
             ]
           },
@@ -3857,7 +3903,7 @@
                     "programs": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/Program"
+                        "$ref": "#/components/schemas/ProgramSummary"
                       }
                     }
                   },

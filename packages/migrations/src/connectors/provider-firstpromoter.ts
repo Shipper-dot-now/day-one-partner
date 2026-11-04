@@ -35,10 +35,26 @@ const enrollment = z.object({
   rewards_for_promoters: z.array(z.object({ reward_id: sourceId })).nullish(),
   promo_codes: z.array(z.string()).nullish(),
 });
-/** What FirstPromoter says the promoter is owed now: approved, unpaid cash. */
-const balances = z.object({
-  current_balance: z.object({ cash: z.number().int().safe() }).nullish(),
-});
+const cash = z.object({ cash: z.number().int().safe() });
+/**
+ * What FirstPromoter says the promoter is owed: approved, unpaid cash
+ * (current_balance), and per campaign the part of it that's due, which it
+ * calls camp_<id>_pending_balance (its dashboard's "Due").
+ */
+const balances = z
+  .object({ current_balance: cash.nullish() })
+  .catchall(z.unknown());
+
+/** Each campaign's due figure, from FirstPromoter's camp_<id>_ keys. */
+function dueByCampaign(reported: z.infer<typeof balances>) {
+  const due: Record<string, number> = {};
+  for (const [key, value] of Object.entries(reported)) {
+    const campaignId = /^camp_([^_]+)_pending_balance$/.exec(key)?.[1];
+    const parsed = cash.safeParse(value);
+    if (campaignId && parsed.success) due[campaignId] = parsed.data.cash;
+  }
+  return due;
+}
 const promoter = z.object({
   id: sourceId,
   email: z.string(),
@@ -102,6 +118,7 @@ function promoterBalance(p: z.infer<typeof promoter>): SourceRecord {
       current_balance: p.balances
         ? (p.balances.current_balance?.cash ?? 0)
         : null,
+      due_by_campaign: p.balances ? dueByCampaign(p.balances) : null,
     },
     issues: [],
   };

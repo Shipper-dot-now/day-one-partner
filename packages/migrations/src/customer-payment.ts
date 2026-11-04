@@ -1,5 +1,8 @@
 import type { MigrationSourceCustomerData } from "@dop/db";
 
+/** Source states that mean a paying customer cancelled. */
+const CANCELLED = new Set(["cancelled", "canceled"]);
+
 /**
  * Source states that mean someone signed up through a referral but hasn't
  * paid: FirstPromoter's "signup", Rewardful's and Tolt's "lead".
@@ -17,5 +20,22 @@ export function awaitingFirstPayment(
   return (
     !profile.customerSince &&
     BEFORE_FIRST_PAYMENT.has(profile.state?.toLowerCase() ?? "")
+  );
+}
+
+/**
+ * Whether the source says this customer paid but has since cancelled: a
+ * cancellation date, or a cancelled state, and not one who never paid.
+ */
+export function noLongerPaying(
+  profile: Pick<
+    MigrationSourceCustomerData,
+    "customerSince" | "state" | "cancelledAt"
+  >,
+) {
+  if (awaitingFirstPayment(profile)) return false;
+  return (
+    profile.cancelledAt !== null ||
+    CANCELLED.has(profile.state?.toLowerCase() ?? "")
   );
 }

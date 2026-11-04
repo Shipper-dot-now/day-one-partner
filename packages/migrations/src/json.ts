@@ -63,6 +63,11 @@ export const ImportBalance = z
         z.string().refine((value) => BigInt(value) <= 9223372036854775807n),
       ),
     currency: z.string().regex(/^[A-Z]{3}$/),
+    /**
+     * When the old platform would have made it due, if that's after the
+     * cutover: pending here until then, and never part of a payout before.
+     */
+    dueAt: date.optional(),
   })
   .strict()
   .openapi("ImportBalance");

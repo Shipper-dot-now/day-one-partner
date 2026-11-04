@@ -23,6 +23,12 @@ beforeAll(async () => {
 beforeEach(() => resetDatabase(t.databaseUrl));
 afterAll(() => t.close());
 
+/** 581 sign-ups who never paid, 59 paying customers, 28 who cancelled. */
+const stateOf = (i: number) => {
+  if (i < 581) return "signup";
+  return i < 640 ? "active" : "cancelled";
+};
+
 it("preserves native FirstPromoter customers, blank emails and campaign issues without inventing financial history", async () => {
   const original = await backgroundContext(t, "firstpromoter");
   const ctx = {
@@ -39,7 +45,7 @@ it("preserves native FirstPromoter customers, blank emails and campaign issues w
   });
   const customers = await uploadFile(t, ctx, {
     kind: "customers",
-    content: `id,state,email,uid,promoter_email,campaign,created_at,customer_since\n${Array.from({ length: 668 }, (_, i) => `${i},${i < 581 ? "signup" : "cancelled"},${i < 355 ? `customer${i}@example.test` : ""},${i + 1000},${i < 648 ? "partner@example.test" : "absent@example.test"},${i < 606 ? "Primary" : "Other"},2025-01-01 00:00:00 UTC,${i < 581 ? "" : "2025-02-01 00:00:00 UTC"}`).join("\n")}`,
+    content: `id,state,email,uid,promoter_email,campaign,created_at,customer_since\n${Array.from({ length: 668 }, (_, i) => `${i},${stateOf(i)},${i < 355 ? `customer${i}@example.test` : ""},${i + 1000},${i < 648 ? "partner@example.test" : "absent@example.test"},${i < 606 ? "Primary" : "Other"},2025-01-01 00:00:00 UTC,${i < 581 ? "" : "2025-02-01 00:00:00 UTC"}`).join("\n")}`,
   });
   const item = await startImport(t, ctx, {
     promoters: promoters.id,
@@ -76,10 +82,14 @@ it("preserves native FirstPromoter customers, blank emails and campaign issues w
     total: 668,
     active: 0,
     queued: 0,
-    unresolvedReferrer: 62,
-    // The 581 sign-ups never paid: kept, but nothing to review.
-    unverifiedBilling: 87,
+    // 62 have no matching referrer; the 28 of them who cancelled are set
+    // apart, so 34 need review.
+    unresolvedReferrer: 34,
+    // The 581 sign-ups never paid, and 28 paid then cancelled: kept, but
+    // nothing to review.
+    unverifiedBilling: 59,
     awaitingPayment: 581,
+    cancelled: 28,
   });
   expect(list.customers).toHaveLength(50);
   expect(list.nextCursor).not.toBeNull();

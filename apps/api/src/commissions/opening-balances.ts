@@ -9,6 +9,11 @@ export const OpeningBalanceJson = z
     affiliate: z.object({ id: z.uuid(), name: z.string(), email: z.string() }),
     /** Owed: imported as payable, or released after review. */
     owed: MoneyJson,
+    /**
+     * Not due yet at the old platform (still in its hold period there):
+     * becomes owed on its own date, like a commission earned here.
+     */
+    pending: MoneyJson,
     /** Still held for the company's review, outside what's payable. */
     held: MoneyJson,
   })
@@ -21,7 +26,7 @@ export const OpeningBalanceJson = z
  */
 export async function openingBalances(
   db: Database,
-  input: { workspaceId: string; livemode: boolean },
+  input: { workspaceId: string; livemode: boolean; now: Date },
 ): Promise<z.infer<typeof OpeningBalanceJson>[]> {
   const rows = await db
     .select({
@@ -30,6 +35,7 @@ export async function openingBalances(
       email: user.email,
       currency: ledgerEntries.currency,
       held: ledgerEntries.openingBalanceHeld,
+      dueAt: ledgerEntries.openingBalanceDueAt,
       amount: sum(ledgerEntries.amount).mapWith(BigInt),
     })
     .from(ledgerEntries)
@@ -48,6 +54,7 @@ export async function openingBalances(
       user.email,
       ledgerEntries.currency,
       ledgerEntries.openingBalanceHeld,
+      ledgerEntries.openingBalanceDueAt,
     )
     .orderBy(asc(user.name));
   const byAffiliate = new Map<string, z.infer<typeof OpeningBalanceJson>>();
@@ -57,15 +64,25 @@ export async function openingBalances(
     const entry = byAffiliate.get(key) ?? {
       affiliate: { id: row.affiliateId, name: row.name, email: row.email },
       owed: zero,
+      pending: zero,
       held: zero,
     };
-    const money = { amount: row.amount.toString(), currency: row.currency };
-    byAffiliate.set(
-      key,
-      row.held ? { ...entry, held: money } : { ...entry, owed: money },
-    );
+    const part = partOf(row, input.now);
+    const total = BigInt(entry[part].amount) + row.amount;
+    byAffiliate.set(key, {
+      ...entry,
+      [part]: { amount: total.toString(), currency: row.currency },
+    });
   }
-  return [...byAffiliate.values()].filter(
-    (entry) => entry.owed.amount !== "0" || entry.held.amount !== "0",
+  return [...byAffiliate.values()].filter((entry) =>
+    [entry.owed, entry.pending, entry.held].some((m) => m.amount !== "0"),
   );
+}
+
+/** Held for review, not due yet at the old platform, or owed now. */
+function partOf(row: { held: boolean; dueAt: Date | null }, now: Date) {
+  if (row.held) return "held" as const;
+  return row.dueAt !== null && row.dueAt > now
+    ? ("pending" as const)
+    : ("owed" as const);
 }

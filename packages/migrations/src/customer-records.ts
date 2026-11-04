@@ -8,7 +8,7 @@ import {
 } from "@dop/db";
 import type { z } from "@hono/zod-openapi";
 import { and, eq, sql } from "drizzle-orm";
-import { awaitingFirstPayment } from "./customer-payment.ts";
+import { awaitingFirstPayment, noLongerPaying } from "./customer-payment.ts";
 import {
   fingerprint,
   type ImportContext,
@@ -62,6 +62,7 @@ export async function importCustomerProfile(
     profile,
     fingerprint: hash,
     awaitingFirstPayment: awaitingFirstPayment(profile),
+    noLongerPaying: noLongerPaying(profile),
     ...resolved,
   });
   return true;

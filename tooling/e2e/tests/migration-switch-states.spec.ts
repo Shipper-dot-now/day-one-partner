@@ -104,6 +104,7 @@ function reviewFixture(): Schemas["MigrationConnectorStatus"] {
       queuedCustomers: 0,
       pendingReviewCustomers: 0,
       awaitingPaymentCustomers: 0,
+      cancelledCustomers: 0,
       unverifiedCommissions: 2,
     },
     totals: [],

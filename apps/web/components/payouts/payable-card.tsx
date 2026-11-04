@@ -35,11 +35,25 @@ function Destination({ row }: { row: Payable }) {
   );
 }
 
-function PayableRow({ row }: { row: Payable }) {
+function PayableRow({
+  row,
+  showProgram,
+}: {
+  row: Payable;
+  showProgram: boolean;
+}) {
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 text-sm">
       <div className="min-w-0 flex-1">
-        <p className="font-medium">{row.affiliate.name}</p>
+        <p className="font-medium">
+          {row.affiliate.name}
+          {showProgram && (
+            <span className="font-normal text-muted-foreground">
+              {" "}
+              · {row.program.name}
+            </span>
+          )}
+        </p>
         <Destination row={row} />
       </div>
       <span className="tabular-nums">{formatMoney(row.due)}</span>
@@ -67,6 +81,8 @@ export function PayableCard({ workspaceId }: { workspaceId: string }) {
   if (!payable.data) return <Skeleton className="h-40 w-full" />;
   const rows = payable.data;
   const ready = rows.filter(isReady).length;
+  // Someone in two programs has a row for each: name them apart.
+  const programs = new Set(rows.map((row) => row.program.id)).size;
 
   return (
     <Card>
@@ -87,6 +103,7 @@ export function PayableCard({ workspaceId }: { workspaceId: string }) {
               <PayableRow
                 key={`${row.affiliate.id}:${row.due.currency}`}
                 row={row}
+                showProgram={programs > 1}
               />
             ))}
           </ul>

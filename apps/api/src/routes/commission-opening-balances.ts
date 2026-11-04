@@ -33,6 +33,7 @@ export function openingBalanceRoutes(deps: AppDeps) {
     const balances = await openingBalances(deps.db, {
       workspaceId: c.get("workspace").id,
       livemode: deps.stripe.livemode,
+      now: new Date(),
     });
     return c.json({ balances }, 200);
   });

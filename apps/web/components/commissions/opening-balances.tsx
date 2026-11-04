@@ -20,10 +20,16 @@ export function OpeningBalances({ workspaceId }: { workspaceId: string }) {
         Imported opening balances: {rows.length.toLocaleString()}{" "}
         {rows.length === 1 ? "affiliate" : "affiliates"},{" "}
         {totals.map(({ owed }) => formatMoney(owed)).join(" + ")} owed
+        {totals.some(({ pending }) => BigInt(pending.amount) !== 0n) &&
+          `, ${totals
+            .map(({ pending }) => formatMoney(pending))
+            .join(" + ")} pending`}
       </summary>
       <p className="mt-3 text-sm text-muted-foreground">
         What each affiliate was owed when they came across. It counts in the
-        totals above; held balances wait for review under Import details.
+        totals above. Pending is what the old platform hadn't made due yet: it
+        becomes owed when its hold period ends. Held balances wait for review
+        under Import details.
       </p>
       <ul className="mt-4 divide-y">
         {rows.map((row) => (
@@ -39,6 +45,12 @@ export function OpeningBalances({ workspaceId }: { workspaceId: string }) {
             </span>
             <span className="tabular-nums whitespace-nowrap">
               {formatMoney(row.owed)}
+              {BigInt(row.pending.amount) !== 0n && (
+                <span className="text-muted-foreground">
+                  {" "}
+                  + {formatMoney(row.pending)} pending
+                </span>
+              )}
               {BigInt(row.held.amount) !== 0n && (
                 <span className="text-muted-foreground">
                   {" "}

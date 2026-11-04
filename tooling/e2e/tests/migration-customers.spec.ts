@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { signUpWithWorkspace, uniqueEmail } from "./helpers.ts";
 import { openMigrationExports } from "./migration-helpers.ts";
 
-test("native customer import keeps paying customers and unresolved referrals visible for review", async ({
+test("native customer import keeps paying customers visible for review and sets cancelled ones apart", async ({
   page,
 }, testInfo) => {
   test.slow();
@@ -19,7 +19,7 @@ test("native customer import keeps paying customers and unresolved referrals vis
     page.getByRole("heading", { name: "Review import" }),
   ).toBeVisible();
   await expect(
-    page.getByText("1 promoters, 2 customers, 0 opening balances.", {
+    page.getByText("1 promoters, 3 customers, 0 opening balances.", {
       exact: false,
     }),
   ).toBeVisible();
@@ -29,7 +29,7 @@ test("native customer import keeps paying customers and unresolved referrals vis
     .click();
   const customers = page.getByRole("region", { name: "Imported customers" });
   await expect(
-    customers.getByText("2 source records", { exact: false }),
+    customers.getByText("3 source records", { exact: false }),
   ).toBeVisible();
   await expect(
     customers.getByText("1 need referrer review", { exact: false }),
@@ -72,14 +72,15 @@ test("native customer import keeps paying customers and unresolved referrals vis
     .getByText("Import details, customer review and history", { exact: true })
     .click();
   await expect(
-    customers.getByText("2 source records", { exact: false }),
+    customers.getByText("3 source records", { exact: false }),
   ).toBeVisible();
-  await customers
-    .getByText("buyer@example.test · cancelled · inactive", { exact: true })
-    .click();
+  // r3 paid and then cancelled, and isn't in Stripe: set apart, not reviewed.
   await expect(
-    customers.getByText("Source lifecycle or split terms", { exact: false }),
+    customers.getByText("1 cancelled: not in Stripe", { exact: false }),
   ).toBeVisible();
+  await expect(
+    customers.getByText("gone@example.test", { exact: false }),
+  ).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await customers.scrollIntoViewIfNeeded();
   await expectNoOverflow(page);
@@ -126,7 +127,7 @@ async function nativeFiles(page: Page) {
       name: "referrals.csv",
       mimeType: "text/csv",
       buffer: Buffer.from(
-        "id,state,email,uid,promoter_email,campaign,created_at,customer_since\nr1,active,,application-42,partner@example.test,Original campaign,2025-01-01 00:00:00 UTC,2025-01-15 00:00:00 UTC\nr2,cancelled,buyer@example.test,application-43,absent@example.test,Other,2025-01-02 00:00:00 UTC,2025-02-01 00:00:00 UTC",
+        "id,state,email,uid,promoter_email,campaign,created_at,customer_since\nr1,active,,application-42,partner@example.test,Original campaign,2025-01-01 00:00:00 UTC,2025-01-15 00:00:00 UTC\nr2,active,buyer@example.test,application-43,absent@example.test,Other,2025-01-02 00:00:00 UTC,2025-02-01 00:00:00 UTC\nr3,cancelled,gone@example.test,application-44,partner@example.test,Original campaign,2025-01-03 00:00:00 UTC,2025-02-01 00:00:00 UTC",
       ),
     });
 }
@@ -156,6 +157,8 @@ async function verifyIssueDownload(page: Page, path: string) {
   expect(csv).toContain("source_referral_id");
   expect(csv).toContain("application-42");
   expect(csv).toContain("application-43");
+  // Cancelled and not in Stripe: nothing to review, so not listed.
+  expect(csv).not.toContain("application-44");
 }
 
 async function expectNoOverflow(page: Page) {

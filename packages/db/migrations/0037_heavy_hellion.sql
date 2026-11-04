@@ -1,0 +1,3 @@
+ALTER TABLE "ledger_entries" ADD COLUMN "opening_balance_due_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "imported_customers" ADD COLUMN "no_longer_paying" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "ledger_entries" ADD CONSTRAINT "ledger_entries_opening_due_check" CHECK ("ledger_entries"."opening_balance_due_at" is null or ("ledger_entries"."kind" = 'opening_balance' and "ledger_entries"."commission_id" is null));

@@ -30,13 +30,21 @@ export function customerIssues(
     issues.push(
       "Source referral date must be known and no later than cutover.",
     );
+  // A cancelled customer is linked like any other: the referrer earns if
+  // they come back, and nothing while they don't.
   if (
     row.profile.requiresReview ||
     row.profile.expiresAt ||
-    row.profile.cancelledAt ||
-    !["signup", "lead", "active", "conversion", "subscribed"].includes(
-      row.profile.state ?? "",
-    )
+    (row.profile.cancelledAt && !row.noLongerPaying) ||
+    ![
+      "signup",
+      "lead",
+      "active",
+      "conversion",
+      "subscribed",
+      "cancelled",
+      "canceled",
+    ].includes(row.profile.state?.toLowerCase() ?? "")
   )
     issues.push(
       "Source lifecycle or split terms need a supported resolution before activation.",
@@ -96,8 +104,13 @@ export async function customerRecord(
   if (!item) throw new MigrationNotFound("Customer import not found.");
   return item;
 }
+const unlinked = sql`${importedCustomers.activationStatus} not in ('active', 'queued')`;
 /** Never paid at the source, and not yet linked to anyone in Stripe. */
-const waitingForPayment = sql`(${importedCustomers.awaitingFirstPayment} and ${importedCustomers.activationStatus} not in ('active', 'queued'))`;
+const waitingForPayment = sql`(${importedCustomers.awaitingFirstPayment} and ${unlinked})`;
+/** Cancelled at the source, and not found in Stripe. */
+const cancelled = sql`(${importedCustomers.noLongerPaying} and ${unlinked})`;
+/** Nothing to review: they aren't paying, and aren't in Stripe. */
+const notPaying = sql`(${waitingForPayment} or ${cancelled})`;
 
 export async function listCustomers(
   db: Database,
@@ -126,11 +139,11 @@ export async function listCustomers(
         eq(affiliates.workspaceId, workspaceId),
       ),
     )
-    // Those who never paid and aren't in Stripe have nothing to review.
+    // Those who aren't paying and aren't in Stripe have nothing to review.
     .where(
       and(
         scope,
-        not(waitingForPayment),
+        not(notPaying),
         cursor ? gt(importedCustomers.id, cursor) : undefined,
       ),
     )
@@ -146,12 +159,13 @@ export async function listCustomers(
         sql`case when ${importedCustomers.activationStatus} = 'queued' then 1 end`,
       ),
       unresolvedReferrer: count(
-        sql`case when ${importedCustomers.affiliateId} is null then 1 end`,
+        sql`case when ${importedCustomers.affiliateId} is null and not ${notPaying} then 1 end`,
       ),
       unverifiedBilling: count(
-        sql`case when ${importedCustomers.stripeCustomerId} is null and not ${waitingForPayment} then 1 end`,
+        sql`case when ${importedCustomers.stripeCustomerId} is null and not ${notPaying} then 1 end`,
       ),
       awaitingPayment: count(sql`case when ${waitingForPayment} then 1 end`),
+      cancelled: count(sql`case when ${cancelled} then 1 end`),
     })
     .from(importedCustomers)
     .where(scope);
@@ -169,6 +183,7 @@ export async function listCustomers(
       unresolvedReferrer: 0,
       unverifiedBilling: 0,
       awaitingPayment: 0,
+      cancelled: 0,
     },
   };
 }

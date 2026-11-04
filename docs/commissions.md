@@ -79,7 +79,9 @@ entries:
   fails or the company wins a dispute.
 - `rejected`: what was left of a commission the company rejected.
 - `payout`: money the company marked as paid (see `docs/payouts.md`).
-- `opening_balance`: what a promoter was owed before joining us.
+- `opening_balance`: what a promoter was owed before joining us. One the
+  old platform hadn't made due yet carries its due date and counts as
+  pending until then; one held for review counts as held.
 
 Each entry records whether it's test-mode or live money; the two are
 separate balances.

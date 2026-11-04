@@ -6,6 +6,9 @@ import {
 } from "@dop/db";
 import { and, count, eq, sql } from "drizzle-orm";
 
+/** Not linked to anyone in Stripe yet. */
+const unlinked = sql`${importedCustomers.activationStatus} not in ('active', 'queued')`;
+
 export async function connectorReviewCounts(
   db: Database,
   item: MigrationConnector,
@@ -24,10 +27,13 @@ export async function connectorReviewCounts(
         sql`case when ${importedCustomers.activationStatus} = 'queued' then 1 end`,
       ),
       pendingReviewCustomers: count(
-        sql`case when ${importedCustomers.activationStatus} not in ('active', 'queued') and not ${importedCustomers.awaitingFirstPayment} then 1 end`,
+        sql`case when ${unlinked} and not ${importedCustomers.awaitingFirstPayment} and not ${importedCustomers.noLongerPaying} then 1 end`,
       ),
       awaitingPaymentCustomers: count(
-        sql`case when ${importedCustomers.activationStatus} not in ('active', 'queued') and ${importedCustomers.awaitingFirstPayment} then 1 end`,
+        sql`case when ${unlinked} and ${importedCustomers.awaitingFirstPayment} then 1 end`,
+      ),
+      cancelledCustomers: count(
+        sql`case when ${unlinked} and ${importedCustomers.noLongerPaying} then 1 end`,
       ),
     })
     .from(migrationConnectorRecords)
@@ -66,6 +72,7 @@ export async function connectorReviewCounts(
     queuedCustomers: customers?.queuedCustomers ?? 0,
     pendingReviewCustomers: customers?.pendingReviewCustomers ?? 0,
     awaitingPaymentCustomers: customers?.awaitingPaymentCustomers ?? 0,
+    cancelledCustomers: customers?.cancelledCustomers ?? 0,
     unverifiedCommissions: commissions?.total ?? 0,
   };
 }

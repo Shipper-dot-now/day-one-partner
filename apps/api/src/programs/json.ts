@@ -68,6 +68,13 @@ export const ProgramJson = z
   })
   .openapi("Program");
 
+/** A program in the workspace's list, with how many affiliates it has. */
+export const ProgramSummaryJson = ProgramJson.extend({
+  affiliates: z.int().nonnegative().openapi({
+    description: "Everyone who has joined or applied, whatever their status.",
+  }),
+}).openapi("ProgramSummary");
+
 export const NewProgramJson = z
   .object({
     ...settings,

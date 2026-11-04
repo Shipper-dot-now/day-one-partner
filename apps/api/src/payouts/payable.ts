@@ -3,13 +3,14 @@ import type { z } from "@hono/zod-openapi";
 import type { PayableJson } from "./json.ts";
 
 export function payableToJson(payable: Payable): z.infer<typeof PayableJson> {
-  const { balance, affiliate, inPayout, profile } = payable;
+  const { balance, affiliate, program, inPayout, profile } = payable;
   return {
     affiliate: {
       id: affiliate.id,
       name: affiliate.name,
       email: affiliate.email,
     },
+    program,
     due: { amount: balance.due.toString(), currency: balance.currency },
     inPayout:
       inPayout === null

@@ -23,7 +23,8 @@ export type Balance = {
 /**
  * Balances from the ledger alone. A commission's entries count towards its
  * status (pending, held, or settled into due); entries about no commission
- * (payouts, opening balances) are always settled.
+ * (payouts, opening balances) are settled, except an opening balance that's
+ * held for review or not due yet.
  */
 export async function ledgerBalances(
   db: Executor,
@@ -61,18 +62,22 @@ export async function ledgerBalances(
     .from(commissions)
     .innerJoin(nets, eq(nets.commissionId, commissions.id))
     .as("statuses");
+  // An imported balance the old platform hadn't made due is pending until then.
+  const openingNotDue = sql`coalesce(${ledgerEntries.openingBalanceDueAt} > ${input.now.toISOString()}::timestamptz, false)`;
   const sumWhere = (condition: SQL) =>
     sql<string>`coalesce(sum(${ledgerEntries.amount}) filter (where ${condition}), 0)`;
   const rows = await db
     .select({
       affiliateId: ledgerEntries.affiliateId,
       currency: ledgerEntries.currency,
-      pending: sumWhere(sql`${statuses.status} = 'pending'`),
+      pending: sumWhere(
+        sql`(${statuses.status} = 'pending' or ${openingNotDue}) and not ${ledgerEntries.openingBalanceHeld}`,
+      ),
       held: sumWhere(
         sql`${statuses.status} = 'held' or ${ledgerEntries.openingBalanceHeld}`,
       ),
       due: sumWhere(
-        sql`not ${ledgerEntries.openingBalanceHeld} and (${statuses.status} is null or ${statuses.status} not in ('pending', 'held'))`,
+        sql`not ${ledgerEntries.openingBalanceHeld} and not ${openingNotDue} and (${statuses.status} is null or ${statuses.status} not in ('pending', 'held'))`,
       ),
       paid: sumWhere(
         sql`${ledgerEntries.kind} in ('payout', 'payout_returned')`,

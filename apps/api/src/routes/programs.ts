@@ -7,8 +7,10 @@ import {
   NewProgramJson,
   ProgramChangesJson,
   ProgramJson,
+  ProgramSummaryJson,
 } from "../programs/json.ts";
 import {
+  affiliateCounts,
   createProgram,
   listPrograms,
   updateProgram,
@@ -39,7 +41,7 @@ export function programRoutes(deps: AppDeps) {
     responses: {
       200: {
         description: "Oldest first",
-        content: json(z.object({ programs: z.array(ProgramJson) })),
+        content: json(z.object({ programs: z.array(ProgramSummaryJson) })),
       },
       ...workspaceErrors,
     },
@@ -77,9 +79,18 @@ export function programRoutes(deps: AppDeps) {
 
   return new OpenAPIHono<AppEnv>()
     .openapi(list, async (c) => {
-      const programs = await listPrograms(db, c.get("workspace").id);
+      const workspaceId = c.get("workspace").id;
+      const [programs, counts] = await Promise.all([
+        listPrograms(db, workspaceId),
+        affiliateCounts(db, workspaceId),
+      ]);
       return c.json(
-        { programs: programs.map((p) => programToJson(p, urls.web)) },
+        {
+          programs: programs.map((p) => ({
+            ...programToJson(p, urls.web),
+            affiliates: counts.get(p.id) ?? 0,
+          })),
+        },
         200,
       );
     })

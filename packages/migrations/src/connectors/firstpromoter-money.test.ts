@@ -151,6 +151,8 @@ describe("FirstPromoter promoters", () => {
     balances: {
       current_balance: { cash: 9943 },
       camp_7630_current_balance: { cash: 9943 },
+      // FirstPromoter's "Due": the part it would pay now.
+      camp_7630_pending_balance: { cash: 9000 },
     },
     promoter_campaigns: [
       {
@@ -183,7 +185,11 @@ describe("FirstPromoter promoters", () => {
         expect.objectContaining({
           kind: "configuration",
           id: "balance:42",
-          original: { promoter_id: "42", current_balance: 9943 },
+          original: {
+            promoter_id: "42",
+            current_balance: 9943,
+            due_by_campaign: { "7630": 9000 },
+          },
         }),
         expect.objectContaining({
           kind: "configuration",

@@ -4,13 +4,14 @@ type Counts = {
   queuedCustomers: number;
   pendingReviewCustomers: number;
   awaitingPaymentCustomers: number;
+  cancelledCustomers: number;
 };
 
 const n = (value: number) => value.toLocaleString("en-US");
 
 /**
- * Where an import's customers stand, like "668 customers imported: 0 active,
- * 0 queued, 87 need review, 581 haven't paid yet".
+ * Where an import's customers stand, like "668 customers imported: 15
+ * active, 0 queued, 10 need review, 62 cancelled, 581 haven't paid yet".
  */
 export function customerSummary(counts: Counts) {
   const parts = [
@@ -18,7 +19,9 @@ export function customerSummary(counts: Counts) {
     `${n(counts.queuedCustomers)} queued`,
     `${n(counts.pendingReviewCustomers)} need review`,
   ];
-  // Signed up through a referral but never paid: kept, nothing to review.
+  // Not paying at the source and not in Stripe: kept, nothing to review.
+  if (counts.cancelledCustomers > 0)
+    parts.push(`${n(counts.cancelledCustomers)} cancelled`);
   if (counts.awaitingPaymentCustomers > 0)
     parts.push(`${n(counts.awaitingPaymentCustomers)} haven't paid yet`);
   return `${n(counts.importedCustomers)} customers imported: ${parts.join(", ")}`;

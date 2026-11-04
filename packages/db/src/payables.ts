@@ -1,7 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import type { Executor } from "./client.ts";
 import { type Balance, ledgerBalances } from "./ledger-balances.ts";
-import { affiliates } from "./schema/affiliates.ts";
+import { affiliates, programs } from "./schema/affiliates.ts";
 import { user } from "./schema/auth.ts";
 import {
   type PayoutProfile,
@@ -12,6 +12,8 @@ import {
 export type Payable = {
   balance: Balance;
   affiliate: { id: string; name: string; email: string; userId: string };
+  /** The program the balance was earned in: one person can be in several. */
+  program: { id: string; name: string };
   /** The open payout's amount, if one already reserves this balance. */
   inPayout: bigint | null;
   profile: PayoutProfile | null;
@@ -39,10 +41,13 @@ export async function payables(
         userId: affiliates.userId,
         name: user.name,
         email: user.email,
+        programId: programs.id,
+        programName: programs.name,
         profile: payoutProfiles,
       })
       .from(affiliates)
       .innerJoin(user, eq(user.id, affiliates.userId))
+      .innerJoin(programs, eq(programs.id, affiliates.programId))
       .leftJoin(payoutProfiles, eq(payoutProfiles.userId, affiliates.userId))
       .where(inArray(affiliates.id, ids)),
     db
@@ -68,11 +73,12 @@ export async function payables(
   return owed.flatMap((balance) => {
     const person = byId.get(balance.affiliateId);
     if (!person) return [];
-    const { profile, ...affiliate } = person;
+    const { profile, programId, programName, ...affiliate } = person;
     return [
       {
         balance,
         affiliate,
+        program: { id: programId, name: programName },
         inPayout:
           reserved.get(key(balance.affiliateId, balance.currency)) ?? null,
         profile,
