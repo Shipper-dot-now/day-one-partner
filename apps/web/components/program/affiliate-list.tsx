@@ -14,6 +14,10 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCanManage } from "@/components/workspace/queries";
 import { api } from "@/lib/api";
@@ -77,20 +81,20 @@ export function AffiliateList({
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
-          <select
+          <NativeSelect
             aria-label="Affiliate status"
-            className="h-9 rounded-md border bg-background px-3 text-sm"
+            className="w-full sm:w-fit"
             value={status}
             onChange={(event) =>
               setStatus(event.target.value as AffiliateFilter["status"])
             }
           >
-            <option value="all">All statuses</option>
-            <option value="pending">Pending</option>
-            <option value="approved">Approved</option>
-            <option value="rejected">Rejected</option>
-            <option value="suspended">Suspended</option>
-          </select>
+            <NativeSelectOption value="all">All statuses</NativeSelectOption>
+            <NativeSelectOption value="pending">Pending</NativeSelectOption>
+            <NativeSelectOption value="approved">Approved</NativeSelectOption>
+            <NativeSelectOption value="rejected">Rejected</NativeSelectOption>
+            <NativeSelectOption value="suspended">Suspended</NativeSelectOption>
+          </NativeSelect>
         </div>
       </CardHeader>
       <CardContent aria-busy={list.isFetching}>

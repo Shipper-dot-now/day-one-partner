@@ -4,6 +4,10 @@ import { pageReferralLink, slugify } from "@dop/core";
 import { useId, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 import { ShareLink } from "./share-link";
 
 const problems = {
@@ -33,18 +37,17 @@ function CodePicker({
       <Label htmlFor={id} className="text-muted-foreground text-xs">
         Code
       </Label>
-      <select
+      <NativeSelect
         id={id}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-8 rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         {codes.map((code) => (
-          <option key={code} value={code}>
+          <NativeSelectOption key={code} value={code}>
             {code}
-          </option>
+          </NativeSelectOption>
         ))}
-      </select>
+      </NativeSelect>
     </div>
   );
 }
