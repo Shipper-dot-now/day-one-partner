@@ -115,6 +115,12 @@ export async function importSourceProgram(
     throw new MigrationConflict(
       "Destination reward terms changed after confirmation. Review the program before continuing.",
     );
+  // A quiet switch keeps the programs it imports quiet too.
+  if (!item.commissionEmails && destination.commissionEmails)
+    await tx
+      .update(programs)
+      .set({ commissionEmails: false })
+      .where(eq(programs.id, destination.id));
   if (!existing)
     await tx.insert(migrationRecords).values({
       workspaceId: item.workspaceId,

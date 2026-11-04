@@ -23,6 +23,8 @@ export type ProgramFormValues = {
   initialPayments: string;
   /** A Stripe coupon ID referred customers get; empty for none. */
   customerCouponId: string;
+  /** Whether affiliates are emailed when they earn. */
+  commissionEmails: "on" | "off";
 };
 
 export const emptyProgram: ProgramFormValues = {
@@ -43,6 +45,7 @@ export const emptyProgram: ProgramFormValues = {
   initialPercent: "50",
   initialPayments: "1",
   customerCouponId: "",
+  commissionEmails: "on",
 };
 
 function flatMoney(values: ProgramFormValues) {
@@ -94,6 +97,7 @@ export const programFormSchema = z
     initialRate: z.enum(["none", "payments"]),
     initialPercent: z.string(),
     initialPayments: z.string(),
+    commissionEmails: z.enum(["on", "off"]),
   })
   .superRefine((values, ctx) => {
     const bps = percentToBasisPoints(values.percent);
@@ -195,6 +199,7 @@ export function programRequest(values: ProgramFormValues) {
     holdDays: Number(values.holdDays),
     customerCouponId: values.customerCouponId.trim() || null,
     commission: commissionOf(values),
+    commissionEmails: values.commissionEmails === "on",
   };
 }
 
@@ -226,6 +231,7 @@ export function programFormValues(
     cookieDays: String(program.cookieDays),
     holdDays: String(program.holdDays),
     customerCouponId: program.customerCouponId ?? "",
+    commissionEmails: program.commissionEmails ? "on" : "off",
     initialRate: program.commission.initialReward ? "payments" : "none",
     initialPercent: program.commission.initialReward
       ? basisPointsToPercent(program.commission.initialReward.basisPoints)

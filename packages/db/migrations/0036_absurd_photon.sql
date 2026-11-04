@@ -1,0 +1,2 @@
+ALTER TABLE "programs" ADD COLUMN "commission_emails" boolean DEFAULT true NOT NULL;--> statement-breakpoint
+ALTER TABLE "migration_connectors" ADD COLUMN "commission_emails" boolean DEFAULT true NOT NULL;

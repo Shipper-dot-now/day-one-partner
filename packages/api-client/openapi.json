@@ -154,6 +154,10 @@
           "commission": {
             "$ref": "#/components/schemas/CommissionRule"
           },
+          "commissionEmails": {
+            "type": "boolean",
+            "description": "Whether affiliates are emailed when they earn. Commissions earned while it's off are never announced."
+          },
           "signupUrl": {
             "type": "string",
             "format": "uri"
@@ -174,6 +178,7 @@
           "holdDays",
           "customerCouponId",
           "commission",
+          "commissionEmails",
           "signupUrl",
           "createdAt"
         ]
@@ -331,6 +336,11 @@
           },
           "commission": {
             "$ref": "#/components/schemas/CommissionRule"
+          },
+          "commissionEmails": {
+            "type": "boolean",
+            "default": true,
+            "description": "Whether affiliates are emailed when they earn. Commissions earned while it's off are never announced."
           }
         },
         "required": ["name", "slug", "websiteUrl", "commission"]
@@ -378,6 +388,10 @@
           },
           "commission": {
             "$ref": "#/components/schemas/CommissionRule"
+          },
+          "commissionEmails": {
+            "type": "boolean",
+            "description": "Whether affiliates are emailed when they earn. Commissions earned while it's off are never announced."
           }
         }
       },
@@ -3306,6 +3320,11 @@
           "fingerprint": {
             "type": "string",
             "minLength": 1
+          },
+          "commissionEmails": {
+            "type": "boolean",
+            "default": true,
+            "description": "Whether affiliates of the imported programs are emailed when they earn. Turn off to try the import without affiliates hearing from us; each program's setting can be turned on later."
           },
           "confirmSourceStopped": {
             "type": "boolean",

@@ -253,6 +253,13 @@
       "when": 1793759089580,
       "tag": "0035_dapper_speed",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1793770951622,
+      "tag": "0036_absurd_photon",
+      "breakpoints": true
     }
   ]
 }

@@ -79,8 +79,9 @@ export async function createConnector(
 export async function switchConnector(
   deps: ConnectorDeps,
   scope: ConnectorScope,
-  expected: string,
+  input: { fingerprint: string; commissionEmails: boolean },
 ) {
+  const expected = input.fingerprint;
   await deps.db.transaction(async (tx) => {
     await lockWorkspaceMoney(tx, scope.workspaceId);
     const [item] = await tx
@@ -118,6 +119,7 @@ export async function switchConnector(
       sourceStoppedByUserId: null,
       approvedByUserId: scope.userId,
       approvedFingerprint: expected,
+      commissionEmails: input.commissionEmails,
       tasks: sourceAdapter(item.source).initialTasks,
       cursor: null,
       error: null,

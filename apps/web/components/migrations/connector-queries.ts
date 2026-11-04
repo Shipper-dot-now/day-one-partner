@@ -72,14 +72,14 @@ export function useConnectorActions(workspaceId: string, connectorId: string) {
     ]);
   };
   const switchSource = useMutation({
-    mutationFn: (fingerprint: string) =>
+    mutationFn: (body: { fingerprint: string; commissionEmails: boolean }) =>
       explain(
         dataOrThrow(
           api.POST(
             "/v1/workspaces/{workspaceId}/migrations/connectors/{connectorId}/switch",
             {
               params: { path },
-              body: { fingerprint },
+              body,
             },
           ),
         ),

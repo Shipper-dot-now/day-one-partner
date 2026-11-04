@@ -19,6 +19,7 @@ export type ProgramSettings = {
   holdDays: number;
   customerCouponId: string | null;
   commission: CommissionRule;
+  commissionEmails: boolean;
 };
 
 /** Settings to change; absent (or undefined) ones stay as they are. */
