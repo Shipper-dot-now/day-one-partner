@@ -4,6 +4,8 @@ import { ApiError } from "@dop/api-client";
 import { QueryReadError } from "@/components/query-read-error";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useCanManage } from "@/components/workspace/queries";
+import { CommissionAdjustments } from "./adjust-commission";
 import { CommissionFacts } from "./commission-facts";
 import { CommissionHistory } from "./commission-history";
 import { useCommissionDetail } from "./queries";
@@ -16,6 +18,7 @@ export function CommissionDetail({
   commissionId: string;
 }) {
   const query = useCommissionDetail(workspaceId, commissionId);
+  const canManage = useCanManage(workspaceId);
   if (query.isPending) return <Skeleton className="h-64 w-full" />;
   if (query.error instanceof ApiError && query.error.status === 404)
     return <p>This commission could not be found in this workspace.</p>;
@@ -45,6 +48,18 @@ export function CommissionDetail({
         </CardHeader>
         <CardContent>
           <CommissionFacts detail={query.data} />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Adjustments</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <CommissionAdjustments
+            workspaceId={workspaceId}
+            detail={query.data}
+            canManage={canManage}
+          />
         </CardContent>
       </Card>
       <Card>

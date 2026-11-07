@@ -274,6 +274,13 @@
       "when": 1793821668409,
       "tag": "0038_nebulous_shiva",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1794038622744,
+      "tag": "0039_bumpy_peter_parker",
+      "breakpoints": true
     }
   ]
 }

@@ -62,6 +62,20 @@ const migration: JobSettings = {
   deleteAfterSeconds: 7 * DAY,
 };
 
+/**
+ * A webhook delivery: eight tries over most of a day (10 minutes, doubling,
+ * at most 8 hours apart). Each try waits 10 seconds for an answer.
+ */
+const webhookDelivery: JobSettings = {
+  policy: "standard",
+  retryLimit: 7,
+  retryDelay: 10 * MINUTE,
+  retryBackoff: true,
+  retryDelayMax: 8 * HOUR,
+  expireSeconds: MINUTE,
+  deleteAfterSeconds: DAY,
+};
+
 const job = <T extends z.ZodType>(
   name: string,
   payload: T,
@@ -204,6 +218,14 @@ export const jobs = {
       deleteAfterSeconds: HOUR,
     },
   ),
+  /** Send one event to one webhook endpoint (see webhook_deliveries). */
+  webhookDelivery: job(
+    "webhook-delivery",
+    z.object({ deliveryId: z.uuid() }),
+    webhookDelivery,
+  ),
+  /** Daily: forget finished webhook deliveries after a month. */
+  pruneWebhookDeliveries: job("prune-webhook-deliveries", z.object({}), once),
 } as const;
 
 export type JobName = (typeof jobs)[keyof typeof jobs]["name"];

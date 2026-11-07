@@ -65,7 +65,9 @@ See [AGENTS.md](AGENTS.md) for architecture rules,
 [docs/payouts.md](docs/payouts.md) for paying promoters and the PayPal and Wise files,
 [docs/billing.md](docs/billing.md) for how workspaces are billed,
 [the setup skill](skills/day-one-partner-setup/SKILL.md) for AI-assisted application integration,
-[docs/ai-agents.md](docs/ai-agents.md) for API keys and the MCP server agents connect to, and
+[docs/ai-agents.md](docs/ai-agents.md) for API keys and the MCP server agents connect to,
+[docs/api.md](docs/api.md) for the public REST API, its reference at `/docs/api` and CSV exports,
+[docs/webhooks.md](docs/webhooks.md) for the signed events companies' endpoints receive, and
 [docs/deploying.md](docs/deploying.md) for deploying to Cloudflare: production, staging and per-PR previews.
 
 ## Install the integration skill

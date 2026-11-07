@@ -80,6 +80,11 @@ export const migrationConnectors = pgTable(
      * emailed when they earn. Off to try an import out quietly.
      */
     commissionEmails: boolean().notNull().default(true),
+    /**
+     * How many times the imported balances were updated to the import's
+     * current rules; each update's entries are keyed by it.
+     */
+    balancesRevision: integer().notNull().default(0),
     cutoverAt: timestamp({ withTimezone: true }),
     sourceStoppedAt: timestamp({ withTimezone: true }),
     sourceStoppedByUserId: text().references(() => user.id, {

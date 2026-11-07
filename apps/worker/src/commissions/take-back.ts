@@ -1,4 +1,9 @@
-import { money, reversalFor } from "@dop/core";
+import {
+  adjustedCommission,
+  type CommissionChange,
+  money,
+  reversalFor,
+} from "@dop/core";
 import {
   type Commission,
   commissions,
@@ -6,6 +11,7 @@ import {
   invoicePayments,
   lockWorkspaceMoney,
 } from "@dop/db";
+import { emitCommissionEvent } from "@dop/queue";
 import type { MoneyTakenBack } from "@dop/stripe";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { addEntry, commissionTotals, findEntry } from "./ledger.ts";
@@ -76,10 +82,29 @@ async function commissionForPayment(
   return invoiced ?? null;
 }
 
+/** Tells the company's webhooks the commission's net changed, and why. */
+function announce(
+  db: Executor,
+  commission: Commission,
+  change: CommissionChange,
+) {
+  return emitCommissionEvent(db, {
+    type: "commission.updated",
+    change,
+    commission,
+  });
+}
+
+const takenBackChange = {
+  refund: "refunded",
+  dispute: "disputed",
+} as const satisfies Record<TakeBackInput["kind"], CommissionChange>;
+
 /**
  * Takes back the share of a commission a refund or dispute removed. The
  * share follows what the customer got back, so partial refunds reverse
- * partly and a full refund reverses everything; never more than is left.
+ * partly and a full refund reverses everything, the company's hand
+ * adjustments included; never more than is left.
  */
 export async function takeBack(
   db: Executor,
@@ -93,7 +118,13 @@ export async function takeBack(
 
   const totals = await commissionTotals(db, commission.id);
   const share = reversalFor({
-    commission: money(commission.amount, commission.currency),
+    commission: money(
+      adjustedCommission({
+        earned: commission.amount,
+        adjustments: totals.adjustments,
+      }),
+      commission.currency,
+    ),
     paid: commission.paidAmount,
     refundedBefore: totals.takenBack,
     reversedBefore: totals.reversed,
@@ -102,7 +133,7 @@ export async function takeBack(
   const reversal = share.amount < totals.net ? share.amount : totals.net;
   // Recorded even when nothing is left to reverse, so the refunded total
   // stays right for any refund after it.
-  await addEntry(db, {
+  const added = await addEntry(db, {
     workspaceId: input.workspaceId,
     livemode: commission.livemode,
     affiliateId: commission.affiliateId,
@@ -115,6 +146,7 @@ export async function takeBack(
     idempotencyKey: key,
     providerEventId: input.providerEventId,
   });
+  if (added) await announce(db, commission, takenBackChange[input.kind]);
   return "reversed";
 }
 
@@ -152,5 +184,7 @@ export async function reinstate(
     idempotencyKey: `${reinstatedKind[input.kind]}:${input.object.id}`,
     providerEventId: input.providerEventId,
   });
-  return added ? "reinstated" : "already_done";
+  if (!added) return "already_done";
+  await announce(db, commission, reinstatedKind[input.kind]);
+  return "reinstated";
 }

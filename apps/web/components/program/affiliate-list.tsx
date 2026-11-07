@@ -4,10 +4,12 @@ import { dataOrThrow, type Schemas } from "@dop/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
+import { ExportButton } from "@/components/exports/export-button";
 import { QueryReadError } from "@/components/query-read-error";
 import { Button } from "@/components/ui/button";
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -73,6 +75,13 @@ export function AffiliateList({
             ? `${first.total} matching · ${first.pending} waiting for review across this program`
             : "Find affiliates by name, email or status."}
         </CardDescription>
+        <CardAction>
+          <ExportButton
+            workspaceId={workspaceId}
+            kind="affiliates"
+            programId={program.id}
+          />
+        </CardAction>
         <div className="flex flex-col gap-3 sm:flex-row">
           <Input
             aria-label="Search affiliates"
@@ -120,6 +129,7 @@ export function AffiliateList({
               key={affiliate.id}
               affiliate={affiliate}
               workspaceId={workspaceId}
+              programId={program.id}
               canManage={canManage}
               busy={decide.isPending}
               onDecide={(decision) =>

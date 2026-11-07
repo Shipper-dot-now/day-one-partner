@@ -17,6 +17,7 @@ export const CommissionEntryJson = z
       "opening_balance",
       "payout",
       "payout_returned",
+      "adjustment",
     ]),
     amount: MoneyJson,
     stripeAmount: z.union([MoneyJson, z.null()]),
@@ -25,6 +26,19 @@ export const CommissionEntryJson = z
     createdAt: z.iso.datetime(),
   })
   .openapi("CommissionEntry");
+
+/** A company's hand change to a commission, with who made it and why. */
+export const CommissionAdjustmentJson = z
+  .object({
+    id: z.uuid(),
+    /** The ledger entry that holds the money. */
+    entryId: z.uuid(),
+    amount: MoneyJson,
+    reason: z.string(),
+    by: z.object({ id: z.string(), name: z.string() }).nullable(),
+    createdAt: z.iso.datetime(),
+  })
+  .openapi("CommissionAdjustment");
 
 export const CommissionDetailJson = z
   .object({
@@ -39,6 +53,7 @@ export const CommissionDetailJson = z
       })
       .nullable(),
     entries: z.array(CommissionEntryJson),
+    adjustments: z.array(CommissionAdjustmentJson),
   })
   .openapi("CommissionDetail");
 

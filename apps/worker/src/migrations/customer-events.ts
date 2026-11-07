@@ -7,6 +7,7 @@ import {
   providerEvents,
   referrals,
 } from "@dop/db";
+import { emitCommissionEvent } from "@dop/queue";
 import {
   readInvoicePayment,
   readOneOffCheckout,
@@ -20,6 +21,32 @@ import { linkCustomerInvoice, stageCustomerPayment } from "./customer-store.ts";
 const Event = z.object({
   data: z.object({ object: z.record(z.string(), z.unknown()) }),
 });
+/** The customer's catch-up is done: its held commissions count as usual. */
+async function clearCatchupHolds(
+  tx: Executor,
+  customer: { workspaceId: string; referralId: string },
+) {
+  const cleared = await tx
+    .update(commissions)
+    .set({ review: "clear", reviewReason: null })
+    .where(
+      and(
+        eq(commissions.workspaceId, customer.workspaceId),
+        eq(commissions.referralId, customer.referralId),
+        eq(commissions.review, "held"),
+        eq(commissions.reviewReason, "migration_catchup"),
+      ),
+    )
+    .returning();
+  for (const commission of cleared) {
+    await emitCommissionEvent(tx, {
+      type: "commission.updated",
+      change: "catchup_cleared",
+      commission,
+    });
+  }
+}
+
 export async function customerEvents(tx: Executor, row: ImportedCustomer) {
   const page = await tx
     .select()
@@ -66,17 +93,10 @@ export async function customerEvents(tx: Executor, row: ImportedCustomer) {
     .limit(1);
   if (pending) return { phase: "earn" as const, cursor: null };
   if (!row.referralId) throw new Error("Customer attribution is missing");
-  await tx
-    .update(commissions)
-    .set({ review: "clear", reviewReason: null })
-    .where(
-      and(
-        eq(commissions.workspaceId, row.workspaceId),
-        eq(commissions.referralId, row.referralId),
-        eq(commissions.review, "held"),
-        eq(commissions.reviewReason, "migration_catchup"),
-      ),
-    );
+  await clearCatchupHolds(tx, {
+    workspaceId: row.workspaceId,
+    referralId: row.referralId,
+  });
   await tx
     .update(referrals)
     .set({ importedActivationReady: true })

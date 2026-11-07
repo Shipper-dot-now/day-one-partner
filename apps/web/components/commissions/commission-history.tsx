@@ -12,18 +12,27 @@ const entryLabels: Record<Schemas["CommissionEntry"]["kind"], string> = {
   opening_balance: "Opening balance",
   payout: "Payout",
   payout_returned: "Payout returned",
+  adjustment: "Adjusted by hand",
 };
 const date = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
   timeStyle: "short",
 });
 
+/** Why and by whom an adjustment entry was made, in words. */
+function adjustmentNote(detail: Detail, entryId: string): string | null {
+  const adjustment = detail.adjustments.find((a) => a.entryId === entryId);
+  if (!adjustment) return null;
+  const by = adjustment.by?.name ?? "someone no longer in the workspace";
+  return `${adjustment.reason} (by ${by})`;
+}
+
 function historyOf(detail: Detail) {
   const events = detail.entries.map((entry) => ({
     id: entry.id,
     at: entry.createdAt,
     title: entryLabels[entry.kind],
-    description: null as string | null,
+    description: adjustmentNote(detail, entry.id),
     amount: entry.amount as Schemas["Money"] | null,
     stripeObjectId: entry.stripeObjectId,
     stripeEventId: entry.stripeEventId,

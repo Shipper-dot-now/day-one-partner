@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { FormError } from "@/components/form/form-parts";
 import { submitWith } from "@/components/form/submit";
 import { useAppForm } from "@/components/form/use-app-form";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -15,6 +16,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { api } from "@/lib/api";
+import { CommissionFields } from "./commission-fields";
+import { commissionFieldNames } from "./commission-values";
 import {
   emptyProgram,
   type ProgramFormValues,
@@ -22,12 +25,9 @@ import {
   programFormValues,
   programRequest,
 } from "./program-form-values";
-import {
-  CommissionSection,
-  ProgramBasics,
-  TrackingSection,
-} from "./program-sections";
+import { ProgramBasics, TrackingSection } from "./program-sections";
 import { programKeys } from "./queries";
+import { TiersSection } from "./tiers-section";
 
 function saveProgram(
   workspaceId: string,
@@ -79,23 +79,32 @@ function Section({
   );
 }
 
-/** Creates the workspace's program, or edits it when one is given. */
+/**
+ * Creates a program, or edits it when one is given. `onSaved` gets the
+ * saved program once the programs list is refreshed; `onCancel` adds a
+ * Cancel button.
+ */
 export function ProgramForm({
   workspaceId,
   program,
+  onSaved,
+  onCancel,
 }: {
   workspaceId: string;
   program?: Schemas["Program"];
+  onSaved?: (program: Schemas["Program"]) => void;
+  onCancel?: () => void;
 }) {
   const queryClient = useQueryClient();
   const save = useMutation({
     mutationFn: (values: ProgramFormValues) =>
       saveProgram(workspaceId, program, values),
-    onSuccess: async () => {
+    onSuccess: async (saved) => {
       toast.success(program ? "Program saved" : "Program created");
       await queryClient.invalidateQueries({
         queryKey: programKeys.programs(workspaceId),
       });
+      onSaved?.(saved);
     },
   });
   const form = useAppForm({
@@ -119,7 +128,10 @@ export function ProgramForm({
           title="Commission"
           description="What affiliates earn on the payments of customers they refer."
         >
-          <CommissionSection form={form} />
+          <div className="flex flex-col gap-6">
+            <CommissionFields form={form} fields={commissionFieldNames} />
+            <TiersSection form={form} />
+          </div>
         </Section>
         <Section
           title="Tracking"
@@ -127,10 +139,15 @@ export function ProgramForm({
         >
           <TrackingSection form={form} />
         </Section>
-        <div>
+        <div className="flex gap-2">
           <form.SubmitButton pendingLabel="Saving…">
             {program ? "Save changes" : "Create program"}
           </form.SubmitButton>
+          {onCancel && (
+            <Button type="button" variant="outline" onClick={onCancel}>
+              Cancel
+            </Button>
+          )}
         </div>
       </form.Form>
     </form.AppForm>

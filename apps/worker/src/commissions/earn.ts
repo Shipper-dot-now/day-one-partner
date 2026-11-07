@@ -1,4 +1,5 @@
 import {
+  type CommissionRule,
   commissionableAmount,
   commissionFor,
   dueAt,
@@ -7,7 +8,6 @@ import {
 } from "@dop/core";
 import {
   affiliates,
-  commissionRuleOf,
   commissions,
   type Executor,
   lockWorkspaceMoney,
@@ -16,6 +16,7 @@ import {
   type Referral,
   referrals,
 } from "@dop/db";
+import { emitCommissionEvent } from "@dop/queue";
 import type { CapturedCharge } from "@dop/stripe";
 import { and, count, eq, min } from "drizzle-orm";
 import { reviewSale } from "./fraud.ts";
@@ -24,6 +25,7 @@ import {
   initialPaymentProgression,
 } from "./initial-history.ts";
 import { addEntry } from "./ledger.ts";
+import { earningRule, ruleSnapshot } from "./tiers.ts";
 
 /** A payment by a possibly-referred customer, from an invoice or Checkout. */
 export type Payment = {
@@ -154,10 +156,13 @@ function outsideReferral(
   )
     return "not_commissionable";
   // A customer who paid for months before being referred earns the
-  // affiliate nothing for those months.
+  // affiliate nothing for those months. A customer credited by hand earns
+  // from the moment of the credit, with no allowance for skew: the old
+  // platform may already have paid for anything earlier.
+  const skew = referral.source === "manual" ? 0 : REFERRAL_SKEW_MS;
   if (
     referral.referredAt &&
-    payment.paidAt.getTime() < referral.referredAt.getTime() - REFERRAL_SKEW_MS
+    payment.paidAt.getTime() < referral.referredAt.getTime() - skew
   )
     return "before_referral";
   return null;
@@ -167,7 +172,7 @@ function outsideReferral(
 function importReady(
   referral: Referral,
   input: EarnInput,
-  rule: ReturnType<typeof commissionRuleOf>,
+  rule: CommissionRule,
 ): boolean {
   // Only the activation worker may earn while its verified catch-up is pending.
   if (
@@ -180,8 +185,10 @@ function importReady(
 
 /**
  * Earns the commission on a referred customer's payment, once: works out
- * the amount from the program's rule and the customer's history, holds it
- * for review if it looks like a self-referral, and records it in the ledger.
+ * the amount from the affiliate's rule (their custom rate, else their
+ * program's at the performance tier they've reached) and the customer's
+ * history, holds it for review if it looks
+ * like a self-referral, and records it in the ledger.
  */
 export async function earnCommission(
   db: Executor,
@@ -202,7 +209,8 @@ export async function earnCommission(
   }
 
   const { payment } = input;
-  const rule = commissionRuleOf(owner.program);
+  const earning = await earningRule(db, { owner, referral });
+  const { rule } = earning;
   if (!importReady(referral, input, rule)) return "not_commissionable";
   const base = commissionableAmount({
     paid: money(payment.paid, payment.currency),
@@ -251,7 +259,7 @@ export async function earnCommission(
       saleCurrency: payment.currency,
       amount: earned.amount,
       currency: earned.currency,
-      rule: ruleSnapshot(rule),
+      rule: ruleSnapshot(earning),
       paidAt: payment.paidAt,
       dueAt: dueAt(payment.paidAt, owner.program.holdDays),
       review: pendingCatchup ? "held" : review.review,
@@ -273,21 +281,6 @@ export async function earnCommission(
     idempotencyKey: `earned:${commission.id}`,
     providerEventId: input.providerEventId,
   });
+  await emitCommissionEvent(db, { type: "commission.created", commission });
   return "earned";
-}
-
-/** The rule as plain JSON (bigints as strings), kept with the commission. */
-function ruleSnapshot(rule: ReturnType<typeof commissionRuleOf>) {
-  return {
-    reward:
-      rule.reward.type === "flat"
-        ? {
-            type: "flat",
-            amount: rule.reward.amount.amount.toString(),
-            currency: rule.reward.amount.currency,
-          }
-        : rule.reward,
-    duration: rule.duration,
-    ...(rule.initialReward ? { initialReward: rule.initialReward } : {}),
-  };
 }

@@ -1,10 +1,13 @@
 import { env, exports } from "cloudflare:workers";
 import {
+  affiliates,
   apiKeys,
   createDb,
   member,
   organization,
+  programs,
   queueJobs,
+  referrals,
   user,
 } from "@dop/db";
 import { and, eq, sql } from "drizzle-orm";
@@ -67,7 +70,8 @@ it("rate-limits public endpoints per visitor IP, as Cloudflare reports it", asyn
   expect((await from("192.0.2.77")).status).not.toBe(429);
 });
 
-it("answers an AI agent's MCP call with the API's own data", async () => {
+/** A workspace whose owner made an API key, written straight to the database. */
+async function workspaceWithKey() {
   const id = crypto.randomUUID();
   const now = new Date();
   await database.db.insert(user).values({
@@ -94,6 +98,11 @@ it("answers an AI agent's MCP call with the API's own data", async () => {
     start: key.slice(0, 12),
     keyHash: hashApiKey(key),
   });
+  return { id, key };
+}
+
+it("answers an AI agent's MCP call with the API's own data", async () => {
+  const { id, key } = await workspaceWithKey();
 
   const response = await api("/v1/mcp", {
     method: "POST",
@@ -151,4 +160,48 @@ it("lets an agent find the authorization server, register and be challenged", as
   expect(challenged.headers.get("www-authenticate")).toBe(
     `Bearer resource_metadata="${WEB}/.well-known/oauth-protected-resource/v1/mcp"`,
   );
+});
+
+it("streams a CSV export page by page after the handler has returned", async () => {
+  const { id, key } = await workspaceWithKey();
+  const [program] = await database.db
+    .insert(programs)
+    .values({
+      workspaceId: id,
+      name: "Partners",
+      slug: `partners-${id}`,
+      websiteUrl: "https://example.test",
+      commissionType: "percentage",
+      commissionBasisPoints: 2000,
+    })
+    .returning();
+  if (!program) throw new Error("no program");
+  const [affiliate] = await database.db
+    .insert(affiliates)
+    .values({ workspaceId: id, programId: program.id, userId: id })
+    .returning();
+  if (!affiliate) throw new Error("no affiliate");
+  // More than one page (1,000 rows), so later pages are read while the
+  // body streams, on the request's own connection.
+  const total = 1_205;
+  await database.db.insert(referrals).values(
+    Array.from({ length: total }, (_, i) => ({
+      workspaceId: id,
+      programId: program.id,
+      affiliateId: affiliate.id,
+      livemode: false,
+      stripeCustomerId: `cus_${i}`,
+      source: "checkout" as const,
+    })),
+  );
+
+  const response = await api(`/v1/workspaces/${id}/exports/customers.csv`, {
+    headers: { authorization: `Bearer ${key}` },
+  });
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-type")).toBe("text/csv; charset=utf-8");
+  const lines = (await response.text()).split("\r\n");
+  // The header, every customer, and the empty string after the last CRLF.
+  expect(lines).toHaveLength(total + 2);
+  expect(lines[total]).toContain(`cus_${total - 1}`);
 });

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { customerSummary } from "@/lib/customer-summary";
 import { formatMoney } from "@/lib/money";
+import { BalanceUpdate, canUpdateBalances } from "./balance-update";
 import { ConnectorPrograms } from "./connector-programs";
 import {
   useConnectorActions,
@@ -158,6 +159,9 @@ function ConnectorCard({
         </div>
       )}
       <ConnectorControls workspaceId={workspaceId} item={item} />
+      {canUpdateBalances(item) && (
+        <BalanceUpdate workspaceId={workspaceId} connectorId={item.id} />
+      )}
       {item.cutoverAt &&
         !item.sourceStoppedAt &&
         ["failed", "cancelled", "completed", "attention"].includes(

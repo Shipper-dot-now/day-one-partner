@@ -12,6 +12,7 @@ import {
 import {
   affiliateCounts,
   createProgram,
+  findProgram,
   listPrograms,
   updateProgram,
 } from "../programs/store.ts";
@@ -78,6 +79,7 @@ export function programRoutes(deps: AppDeps) {
   });
 
   return new OpenAPIHono<AppEnv>()
+    .route("/", programReadRoutes(deps))
     .openapi(list, async (c) => {
       const workspaceId = c.get("workspace").id;
       const [programs, counts] = await Promise.all([
@@ -137,4 +139,34 @@ export function programRoutes(deps: AppDeps) {
       }
       return c.json(programToJson(result.program, urls.web), 200);
     });
+}
+
+/** One program, as the list shows it. */
+function programReadRoutes({ db, urls }: AppDeps) {
+  const get = createRoute({
+    method: "get",
+    path: "/v1/workspaces/{workspaceId}/programs/{programId}",
+    summary: "One affiliate program",
+    middleware: [requireWorkspace(db, ["owner", "admin", "member"])] as const,
+    request: { params: ProgramParams },
+    responses: {
+      200: { description: "The program", content: json(ProgramSummaryJson) },
+      ...workspaceErrors,
+      404: errorResponse("No such program in this workspace"),
+    },
+  });
+  return new OpenAPIHono<AppEnv>().openapi(get, async (c) => {
+    const found = await findProgram(db, {
+      workspaceId: c.get("workspace").id,
+      programId: c.req.valid("param").programId,
+    });
+    if (!found) return c.json({ error: "program_not_found" }, 404);
+    return c.json(
+      {
+        ...programToJson(found.program, urls.web),
+        affiliates: found.affiliates,
+      },
+      200,
+    );
+  });
 }

@@ -8,6 +8,8 @@ import { handleAuthRequest } from "./auth/handler.ts";
 import { session } from "./auth/middleware.ts";
 import { refuseLocked } from "./billing/guard.ts";
 import type { AppDeps, AppEnv } from "./context.ts";
+import { invalidRequest } from "./lib/openapi.ts";
+import { documentInfo, publicDocument } from "./lib/openapi-document.ts";
 import { mcpRoutes } from "./mcp/route.ts";
 import { clientIp, withTrustedIp } from "./middleware/client-ip.ts";
 import { rateLimit } from "./middleware/rate-limit.ts";
@@ -24,6 +26,7 @@ import { embedRoutes } from "./routes/embed.ts";
 import { embedInvitationRoutes } from "./routes/embed-invitations.ts";
 import { embedSettingsRoutes } from "./routes/embed-settings.ts";
 import { embedStatsRoutes } from "./routes/embed-stats.ts";
+import { exportRoutes } from "./routes/exports.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { joinRoutes } from "./routes/join.ts";
 import { migrationAiProviderRoutes } from "./routes/migration-ai-providers.ts";
@@ -52,6 +55,7 @@ import { stripeDisconnectRoutes } from "./routes/stripe-disconnect.ts";
 import { stripeKeyRoutes } from "./routes/stripe-key.ts";
 import { stripeWebhookRoutes } from "./routes/stripe-webhook.ts";
 import { trackingRoutes } from "./routes/tracking.ts";
+import { webhookRoutes } from "./routes/webhooks.ts";
 
 /**
  * Builds the HTTP app from its dependencies without binding a port, so tests
@@ -59,7 +63,8 @@ import { trackingRoutes } from "./routes/tracking.ts";
  */
 export function createApp(deps: AppDeps) {
   const { auth, logger, urls } = deps;
-  const app = new OpenAPIHono<AppEnv>();
+  // Requests a route's schema refuses get one JSON shape (lib/openapi.ts).
+  const app = new OpenAPIHono<AppEnv>({ defaultHook: invalidRequest });
 
   // Reuses an incoming X-Request-Id or mints one, and echoes it back so a
   // caller can quote it when reporting a problem.
@@ -103,6 +108,7 @@ export function createApp(deps: AppDeps) {
   app.route("/", programRoutes(deps));
   app.route("/", affiliateRoutes(deps));
   app.route("/", apiKeyRoutes(deps));
+  app.route("/", webhookRoutes(deps));
   app.route("/", embedSettingsRoutes(deps));
   app.route("/", embedRoutes(deps));
   app.route("/", embedInvitationRoutes(deps));
@@ -114,6 +120,7 @@ export function createApp(deps: AppDeps) {
   app.route("/", commissionRoutes(deps));
   app.route("/", commissionDetailRoutes(deps));
   app.route("/", reconciliationRoutes(deps));
+  app.route("/", exportRoutes(deps));
   app.route("/", payoutRoutes(deps));
   app.route("/", payoutBatchRoutes(deps));
   app.route("/", payoutProfileRoutes(deps));
@@ -140,11 +147,18 @@ export function createApp(deps: AppDeps) {
     mcpRoutes(deps, (request) => app.fetch(request)),
   );
 
-  app.doc31("/openapi.json", {
-    openapi: "3.1.0",
-    info: { title: "Day One Partner API", version: "0.1.0" },
-  });
+  // The public reference (docs/api.md); openapi-cli.ts writes the whole
+  // document, dashboard routes included, for the typed client.
+  app.get("/openapi.json", (c) =>
+    c.json(publicDocument(app.getOpenAPI31Document(documentInfo), urls.web)),
+  );
 
+  handleErrors(app, logger);
+  return app;
+}
+
+/** Unknown routes and unexpected failures, as JSON errors. */
+function handleErrors(app: OpenAPIHono<AppEnv>, logger: AppDeps["logger"]) {
   app.notFound((c) => c.json({ error: "not_found" }, 404));
 
   app.onError((error, c) => {
@@ -154,6 +168,4 @@ export function createApp(deps: AppDeps) {
     logger.error({ err: error, requestId: id }, "unhandled error");
     return c.json({ error: "internal_error", requestId: id }, 500);
   });
-
-  return app;
 }

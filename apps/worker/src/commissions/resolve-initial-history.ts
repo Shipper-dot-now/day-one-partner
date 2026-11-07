@@ -2,7 +2,6 @@ import {
   commissions,
   type Database,
   type ProviderEvent,
-  programs,
   providerEvents,
   stripeConnections,
 } from "@dop/db";
@@ -10,6 +9,7 @@ import type { Stripe } from "@dop/stripe";
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { promotionCodeIds } from "../attribution/promotion-code.ts";
+import { workspaceUsesInitialRates } from "./affiliate-rule.ts";
 import { fetchInitialPaymentHistory } from "./fetch-initial-history.ts";
 import type { InitialPaymentHistory } from "./initial-history.ts";
 import { initialRateTarget } from "./initial-program.ts";
@@ -110,16 +110,12 @@ async function scheduledWorkspace(db: Database, event: ProviderEvent) {
       workspaceId: stripeConnections.workspaceId,
     })
     .from(stripeConnections)
-    .innerJoin(
-      programs,
-      eq(programs.workspaceId, stripeConnections.workspaceId),
-    )
     .where(
       and(
         eq(stripeConnections.stripeAccountId, event.providerAccountId),
         eq(stripeConnections.livemode, event.livemode),
         eq(stripeConnections.status, "active"),
-        isNotNull(programs.commissionInitialBasisPoints),
+        workspaceUsesInitialRates(db, stripeConnections.workspaceId),
       ),
     )
     .limit(1);

@@ -1,11 +1,18 @@
 import {
+  type Commission,
   commissions,
   type Database,
+  type Executor,
   ledgerEntries,
   lockWorkspaceMoney,
   referrals,
 } from "@dop/db";
-import { type JobQueue, queueUsageRecount, transactionDb } from "@dop/queue";
+import {
+  emitCommissionEvent,
+  type JobQueue,
+  queueUsageRecount,
+  transactionDb,
+} from "@dop/queue";
 import { and, eq, sql } from "drizzle-orm";
 
 export type ReviewResult =
@@ -69,26 +76,38 @@ export function reviewCommission(
       .where(where);
     // A rejected sale stops counting towards the workspace's usage.
     await queueUsageRecount(boss, input.workspaceId, { db: transactionDb(tx) });
-    if (!rejected) return { ok: true };
-
-    const [left] = await tx
-      .select({ net: sql<string>`coalesce(sum(${ledgerEntries.amount}), 0)` })
-      .from(ledgerEntries)
-      .where(eq(ledgerEntries.commissionId, commission.id));
-    const net = BigInt(left?.net ?? "0");
-    await tx
-      .insert(ledgerEntries)
-      .values({
-        workspaceId: commission.workspaceId,
-        livemode: commission.livemode,
-        affiliateId: commission.affiliateId,
-        commissionId: commission.id,
-        kind: "rejected",
-        amount: net > 0n ? -net : 0n,
-        currency: commission.currency,
-        idempotencyKey: `rejected:${commission.id}`,
-      })
-      .onConflictDoNothing();
+    if (rejected) await takeBackRest(tx, commission);
+    await emitCommissionEvent(
+      tx,
+      {
+        type: "commission.updated",
+        change: rejected ? "reviewed_rejected" : "reviewed_approved",
+        commission,
+      },
+      boss,
+    );
     return { ok: true };
   });
+}
+
+/** Rejecting: a new entry takes back what's left of the commission. */
+async function takeBackRest(tx: Executor, commission: Commission) {
+  const [left] = await tx
+    .select({ net: sql<string>`coalesce(sum(${ledgerEntries.amount}), 0)` })
+    .from(ledgerEntries)
+    .where(eq(ledgerEntries.commissionId, commission.id));
+  const net = BigInt(left?.net ?? "0");
+  await tx
+    .insert(ledgerEntries)
+    .values({
+      workspaceId: commission.workspaceId,
+      livemode: commission.livemode,
+      affiliateId: commission.affiliateId,
+      commissionId: commission.id,
+      kind: "rejected",
+      amount: net > 0n ? -net : 0n,
+      currency: commission.currency,
+      idempotencyKey: `rejected:${commission.id}`,
+    })
+    .onConflictDoNothing();
 }

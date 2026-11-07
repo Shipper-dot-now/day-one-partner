@@ -20,23 +20,26 @@ Stripe only sees the total charged, so tax the billing tool added can't be
 taken out of these. Refunds and disputes find them by their payment, like
 one-off Checkout payments.
 
-- The amount is the program's rule applied to what the customer actually
-  paid, minus tax. Discounts are already out of the invoice total, and a
-  partly paid invoice counts in proportion.
+- The amount is the affiliate's rule (their custom rate, see below, else
+  their program's at the performance tier they've reached) applied to what the customer actually paid, minus tax.
+  Discounts are already out of the invoice total, and a partly paid
+  invoice counts in proportion.
 - Trials and fully credited invoices pay nothing, so they earn nothing and
   don't count as the customer's first payment.
 - Upgrades and downgrades need no special handling: each invoice already
   reflects them.
 - Duration: once (first commissioned payment only), N calendar months from
   the customer's first commissioned payment, or lifetime.
-- The rule is copied onto the commission, so later program changes don't
-  rewrite past earnings.
+- The rule is copied onto the commission, so later program or custom rate
+  changes don't rewrite past earnings.
 - Only payments made after the customer was referred earn: the click's
   time for a link, else when Stripe recorded the event that credited them
   (`referrals.referred_at`), with an hour's allowance for Stripe sending a
   first invoice just before its checkout. A long-time customer who later
   buys through a promoter's link earns them nothing for earlier months.
-  Imported referrals follow their cutover date instead.
+  Imported referrals follow their cutover date instead, and customers
+  credited by hand (below) earn from the second of the credit, with no
+  allowance.
 - A click older than its program's cookie window (plus a day) at the time
   of the sale credits nobody, as the browser would have forgotten it.
 - Payments that arrived before their referral are earned in the order they
@@ -48,6 +51,78 @@ logging an error each time, and "Check my setup" counts it against its
 workspace. Once the cause is fixed and deployed they go through with no
 one having to find them.
 
+### Custom rates
+
+An owner or admin can give one affiliate a **custom rate**
+(`affiliate_commission_rules`, set with
+`PUT /v1/workspaces/{id}/affiliates/{affiliateId}/commission`): a whole
+commission rule, with the same columns and checks as a program's, that
+replaces the program's rule for that affiliate. Each commission uses the
+affiliate's custom rate if one exists when it's earned, else the program's,
+and copies the rule it actually used onto `commissions.rule`. Setting,
+changing or removing a custom rate (`DELETE` on the same path) therefore
+only changes commissions earned afterwards; duration and initial-rate
+counts still follow the customer's payment history, whichever rule applies.
+The affiliate's portal shows the rule they earn under.
+A custom rate with an initial rate needs the same verified Stripe sale
+history as a program with one, so the worker fetches it for that
+affiliate's customers too. FirstPromoter imports set custom rates for
+promoters on their own reward (see `docs/migrations.md`).
+
+### Performance tiers
+
+A program paying a percentage can raise (or lower) that percentage once an
+affiliate has brought enough **paying customers**: `programs.commission_tiers`,
+a JSON list such as `[{ "customers": 5, "basisPoints": 2500 }, { "customers":
+20, "basisPoints": 3000 }]`, or null for none. It's a program setting
+(`commissionTiers` on the programs API), not part of the commission rule,
+so custom rates have none. `commissionTierProblems` in `@dop/core` checks
+it on create and change (422 otherwise): percentage rewards only, 1 to 10
+tiers, each from 1 to 1,000,000 customers and 0.01% to 100%, with
+`customers` strictly increasing. A database check refuses tiers on a flat
+program, so a change that switches the reward to a fixed amount must clear
+them (`commissionTiers: null`).
+
+- An affiliate's paying customers are their referrals in this program and
+  mode with at least one commission whose review isn't `rejected` and whose
+  ledger net (earned plus every reversal, reinstatement and adjustment) is
+  above zero, plus imported referrals the old platform says paid
+  (`imported_first_paid_at`), plus the customer whose payment is being
+  earned on (`payingCustomerCounts` in `@dop/db`). A held commission with a
+  positive net counts. A customer rejected, or refunded, disputed or
+  adjusted to nothing, stops counting for commissions earned afterwards.
+- Each payment earns at the highest tier whose `customers` is at most that
+  count, else the program's base percentage (`tieredRule` in `@dop/core`).
+  An initial rate still decides each customer's first payments; the tier
+  replaces only the recurring rate. A custom rate replaces the program's
+  rule, tiers included.
+- The count is taken in the earning transaction, under the workspace's
+  money lock, so concurrent payments see one consistent number. It's the
+  count when the payment is processed: reaching a tier raises later
+  commissions only, never earlier ones, and payments processed out of
+  order earn at the tier reached at the time.
+- The commission's `rule` snapshot holds the percentage actually applied
+  and, when a tier set it, `tier: { customers, basisPoints,
+  payingCustomers, baseBasisPoints }`.
+- The affiliate's portal shows the tiers and their paying customers
+  (`commissionTiers` and `payingCustomers` on memberships), and members
+  see them in Program settings.
+
+### Crediting a customer by hand
+
+When a referral wasn't tracked, or an imported customer couldn't be
+matched, an owner or admin can credit a Stripe customer to an approved
+affiliate (`POST /v1/workspaces/{id}/affiliates/{affiliateId}/customers`
+with `{ stripeCustomerId }`, or "Credit a customer" on the affiliate's row).
+The API checks the customer exists, undeleted, in the workspace's connected
+Stripe account in the API's mode, then writes a `referrals` row with
+`source = 'manual'`, `credited_by_user_id`, and `referred_at` set to the
+moment of the credit (rounded up to the second). Only payments from then on
+earn: never earlier ones, which the old platform may already have paid, and
+without the hour's allowance tracked referrals get. A customer who already
+has a referral in the workspace and mode keeps it; the request is refused
+(409) and names the affiliate who has them.
+
 ## Status
 
 Worked out from the facts, never moved along by a job:
@@ -58,7 +133,7 @@ Worked out from the facts, never moved along by a job:
 | due | the hold period has passed; ready to pay |
 | held | the fraud check flagged it; the company approves or rejects |
 | rejected | the company rejected it |
-| reversed | refunds or disputes took it all back |
+| reversed | refunds or disputes took it all back (or it was adjusted to zero) |
 
 Totals add a **paid** figure, and **due** there is what's owed now: the
 ledger after payouts, refunds and opening balances, not just the sum of due
@@ -78,6 +153,8 @@ entries:
 - `refund_reversed`, `dispute_reinstated`: money put back when a refund
   fails or the company wins a dispute.
 - `rejected`: what was left of a commission the company rejected.
+- `adjustment`: a company's hand correction to one commission, up or
+  down (see below).
 - `payout`: money the company marked as paid (see `docs/payouts.md`).
 - `opening_balance`: what a promoter was owed before joining us. One the
   old platform hadn't made due yet carries its due date and counts as
@@ -86,10 +163,38 @@ entries:
 Each entry records whether it's test-mode or live money; the two are
 separate balances.
 
+### Adjusting a commission
+
+An owner or admin can correct a commission's amount (a one-off deal, a
+mistake) with
+`POST /v1/workspaces/{id}/commissions/{commissionId}/adjustments`, body
+`{ id, amount: { amount, currency }, reason }`, or "Adjust amount" on the
+commission's page. The change is a new `adjustment` ledger entry tied to
+the commission, a signed amount in the commission's currency, so nothing
+recorded is edited; `commission_adjustments` keeps the reason and who made
+it, one row per entry. Because the entry belongs to the commission, it
+counts exactly as the commission does: pending until its due date, due
+after, held while it's held, and taken back with the rest if it's rejected.
+Its net and status (and the totals, payables and stats) include it.
+
+- What's left of the commission (earned, refunds, disputes and earlier
+  adjustments) can't go below zero; adjusting to exactly zero leaves it
+  reversed. A rejected commission can't be adjusted. Both refusals are 409.
+- `id` is a UUID the caller makes once per adjustment; the ledger key is
+  `adjustment:<id>`. Retrying with the same id and body returns the same
+  adjustment without a second entry; the same id with a different body is
+  refused (409).
+- A later refund or dispute takes back its share of the adjusted
+  commission, so a full refund takes everything back, adjustments included.
+- Usage billing counts the sale, not the commission: an adjustment doesn't
+  change the affiliate revenue a workspace is billed on, except that a
+  commission adjusted to zero counts nothing, like a rejected one.
+
 A refund after a payout leaves a negative balance, which comes off the next
 payout. Each workspace's money changes are applied one at a time (a lock
 on the workspace's `money_locks` row, `lockWorkspaceMoney` from `@dop/db`,
-taken by the worker and by the API's review and payout actions; a row lock
+taken by the worker and by the API's review, adjustment, credit and payout
+actions; a row lock
 because Cloudflare's Hyperdrive pooler doesn't support advisory locks), and
 arriving out of order is handled: a refund stored before its payment's
 commission is applied once the commission exists.

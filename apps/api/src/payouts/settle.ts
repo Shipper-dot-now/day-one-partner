@@ -5,6 +5,7 @@ import {
   migrationPayoutHold,
   payouts,
 } from "@dop/db";
+import { emitPayoutEvent, type JobQueue } from "@dop/queue";
 import { and, eq, inArray } from "drizzle-orm";
 import { type PayoutEmailDeps, queuePayoutSentEmails } from "./payout-email.ts";
 
@@ -75,6 +76,9 @@ export function markPayoutsPaid(
         )
         .onConflictDoNothing();
     }
+    for (const payout of paid) {
+      await emitPayoutEvent(tx, { type: "payout.paid", payout }, deps.boss);
+    }
     await queuePayoutSentEmails(tx, deps, {
       workspaceId: input.workspaceId,
       paid,
@@ -94,6 +98,7 @@ export type CancelResult =
  */
 export function cancelPayout(
   db: Database,
+  deps: { boss: JobQueue },
   input: {
     workspaceId: string;
     livemode: boolean;
@@ -108,10 +113,7 @@ export function cancelPayout(
       eq(payouts.workspaceId, input.workspaceId),
       eq(payouts.livemode, input.livemode),
     );
-    const [payout] = await tx
-      .select({ status: payouts.status })
-      .from(payouts)
-      .where(where);
+    const [payout] = await tx.select().from(payouts).where(where);
     if (!payout) return { ok: false, reason: "not_found" };
     if (payout.status !== "pending")
       return { ok: false, reason: "not_pending" };
@@ -119,6 +121,7 @@ export function cancelPayout(
       .update(payouts)
       .set({ status: "cancelled", cancelledAt: input.now })
       .where(where);
+    await emitPayoutEvent(tx, { type: "payout.cancelled", payout }, deps.boss);
     return { ok: true };
   });
 }

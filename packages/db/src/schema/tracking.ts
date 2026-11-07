@@ -11,7 +11,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { affiliates, programs, referralCodes } from "./affiliates.ts";
-import { organization } from "./auth.ts";
+import { organization, user } from "./auth.ts";
 import { providerEvents } from "./events.ts";
 import { promotionCodeAssignments } from "./promotion-codes.ts";
 
@@ -117,8 +117,14 @@ export const referrals = pgTable(
         "import",
         "promotion_code",
         "signup",
+        // Credited by hand in the dashboard (creditedByUserId).
+        "manual",
       ],
     }).notNull(),
+    /** Who credited the customer by hand, for a manual referral. */
+    creditedByUserId: text().references(() => user.id, {
+      onDelete: "set null",
+    }),
     promotionCodeAssignmentId: uuid().references(
       () => promotionCodeAssignments.id,
     ),

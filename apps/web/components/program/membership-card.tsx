@@ -9,7 +9,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { describeCommission } from "@/lib/commission";
+import {
+  describeCommission,
+  describeTiers,
+  tierProgress,
+} from "@/lib/commission";
 import { formatMoney } from "@/lib/money";
 import { LinkBuilder } from "./link-builder";
 import { ShareLink } from "./share-link";
@@ -41,10 +45,22 @@ function earningsLine(earnings: Membership["earnings"]): string | null {
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
+/** The program's performance tiers and how far the affiliate has got. */
+function tiersLine(membership: Membership): string | null {
+  const tiers = membership.program.commissionTiers;
+  if (!tiers) return null;
+  const progress =
+    membership.status === "approved" && membership.payingCustomers !== null
+      ? ` ${tierProgress(tiers, membership.payingCustomers)}.`
+      : "";
+  return `${describeTiers(tiers)}.${progress}`;
+}
+
 /** One program an affiliate belongs to: what they earn and their links. */
 export function MembershipCard({ membership }: { membership: Membership }) {
   const { program, status, links } = membership;
   const earned = earningsLine(membership.earnings);
+  const tiers = tiersLine(membership);
   const [firstLink, ...otherLinks] = links;
   return (
     <Card>
@@ -58,6 +74,7 @@ export function MembershipCard({ membership }: { membership: Membership }) {
         <CardDescription>
           You earn {describeCommission(program.commission).toLowerCase()}.{" "}
           {statusText[status]}
+          {tiers && <span className="mt-1 block">{tiers}</span>}
         </CardDescription>
       </CardHeader>
       {earned && (

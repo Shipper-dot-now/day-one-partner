@@ -1,8 +1,9 @@
 // Writes this API's OpenAPI document to the path given as the first
 // argument, for generating the typed client in packages/api-client.
 //
-// It builds the real app, so the spec comes from exactly the routes that run,
-// but connects to nothing: Postgres only opens connections on
+// It builds the real app, so the spec comes from exactly the routes that run
+// (all of them: /openapi.json serves customers only the public ones), but
+// connects to nothing: Postgres only opens connections on
 // first use, and no request here reaches them.
 import { writeFileSync } from "node:fs";
 import { createIpHasher } from "@dop/core";
@@ -17,6 +18,7 @@ import {
 } from "@dop/stripe";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth/auth.ts";
+import { documentInfo } from "./lib/openapi-document.ts";
 import { createStateSigner } from "./lib/signed-state.ts";
 
 const output = process.argv[2];
@@ -70,6 +72,7 @@ const app = createApp({
   trackerSource: "",
 });
 
-const spec: unknown = await (await app.request("/openapi.json")).json();
+// The whole document: the dashboard uses routes the public one leaves out.
+const spec = app.getOpenAPI31Document(documentInfo);
 writeFileSync(output, `${JSON.stringify(spec, null, 2)}\n`);
 process.stdout.write(`wrote ${output}\n`);

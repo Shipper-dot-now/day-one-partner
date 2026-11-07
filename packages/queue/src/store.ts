@@ -19,6 +19,15 @@ export type SendOptions = {
 };
 
 /**
+ * The transaction a job is written in, so it's committed or rolled back
+ * together with the data it refers to: a stored event can never lose its
+ * job, and a job never points at a rolled-back row.
+ */
+export function transactionDb(tx: Executor): Executor {
+  return tx;
+}
+
+/**
  * Queues a job, checking its payload against its type. Returns its id, or
  * null when the type's policy refused it as a duplicate.
  */

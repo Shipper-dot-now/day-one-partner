@@ -9,9 +9,12 @@ export type RevenueByCurrency = Map<string, bigint>;
 /**
  * What referred customers paid in the month, before tax: each commission's
  * sale, reduced in the same proportion refunds and disputes reduced the
- * commission, and nothing for rejected ones. Rounded down, so usage is
- * never overstated. One query over what's recorded, so the dashboard shows
- * it live and the worker bills on the same figure.
+ * commission, and nothing for rejected ones. A company's hand adjustments
+ * change the commission, not the sale, so the proportion is measured
+ * against the adjusted commission (and one adjusted to nothing counts
+ * nothing, like a rejected one). Rounded down, so usage is never
+ * overstated. One query over what's recorded, so the dashboard shows it
+ * live and the worker bills on the same figure.
  */
 export async function affiliateRevenue(
   db: Executor,
@@ -22,6 +25,10 @@ export async function affiliateRevenue(
     .select({
       commissionId: ledgerEntries.commissionId,
       net: sql<string>`sum(${ledgerEntries.amount})`.as("net"),
+      adjusted:
+        sql<string>`coalesce(sum(${ledgerEntries.amount}) filter (where ${ledgerEntries.kind} = 'adjustment'), 0)`.as(
+          "adjusted",
+        ),
     })
     .from(ledgerEntries)
     .where(
@@ -37,7 +44,7 @@ export async function affiliateRevenue(
       currency: commissions.saleCurrency,
       // sum() of bigints is numeric, so cast the net back: bigint division
       // truncates, which for a non-negative net rounds down.
-      revenue: sql<string>`coalesce(sum(${commissions.baseAmount} * greatest(${nets.net}, 0)::bigint / ${commissions.amount}), 0)`,
+      revenue: sql<string>`coalesce(sum(${commissions.baseAmount} * least(greatest(${nets.net}, 0), greatest(${commissions.amount} + ${nets.adjusted}, 0))::bigint / nullif(${commissions.amount} + ${nets.adjusted}::bigint, 0)), 0)`,
     })
     .from(commissions)
     .innerJoin(nets, eq(nets.commissionId, commissions.id))

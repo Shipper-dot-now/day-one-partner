@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { commissionKeys } from "@/components/commissions/queries";
 import { api } from "@/lib/api";
+import { fileNameOf, saveFile } from "@/lib/download-file";
 
 export type PayoutFileFormat = "csv" | "paypal" | "wise";
 
@@ -122,8 +123,6 @@ export function useReturnPayout(workspaceId: string) {
   });
 }
 
-const FILE_NAME = /filename="([^"]+)"/;
-
 /** Downloads one currency of a batch, named as the API names it. */
 export async function downloadPayoutFile(input: {
   workspaceId: string;
@@ -147,14 +146,5 @@ export async function downloadPayoutFile(input: {
   );
   const blob = await dataOrThrow(call);
   const { response } = await call;
-  const name =
-    FILE_NAME.exec(response.headers.get("content-disposition") ?? "")?.[1] ??
-    `payouts-${input.currency}.csv`;
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  // Some browsers (Safari) cancel a download whose address goes at once.
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  saveFile(blob, fileNameOf(response, `payouts-${input.currency}.csv`));
 }

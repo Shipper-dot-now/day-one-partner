@@ -32,8 +32,29 @@ export type {
   WorkOptions,
 } from "./run-one.ts";
 export { createJobRunner, type JobRunner } from "./runner.ts";
-export type { JobState, QueuedJob, SendOptions } from "./store.ts";
+export {
+  type JobState,
+  type QueuedJob,
+  type SendOptions,
+  transactionDb,
+} from "./store.ts";
 export { createWakeups } from "./wakeups.ts";
+export {
+  emitAffiliateEvent,
+  emitCommissionEvent,
+  emitPayoutEvent,
+} from "./webhook-emitters.ts";
+export {
+  affiliateWebhookData,
+  commissionWebhookData,
+  payoutWebhookData,
+} from "./webhook-objects.ts";
+export {
+  emitWebhookEvent,
+  type WebhookEvent,
+  type WebhookPayload,
+  type WebhookQueue,
+} from "./webhooks.ts";
 
 /**
  * Background jobs, kept in Postgres next to the data they're about (see
@@ -87,15 +108,6 @@ export function createJobQueue(
       return count;
     },
   };
-}
-
-/**
- * The transaction a job is written in, so it's committed or rolled back
- * together with the data it refers to: a stored event can never lose its
- * job, and a job never points at a rolled-back row.
- */
-export function transactionDb(tx: Executor): Executor {
-  return tx;
 }
 
 export type StripeEventJob = { eventId: string };

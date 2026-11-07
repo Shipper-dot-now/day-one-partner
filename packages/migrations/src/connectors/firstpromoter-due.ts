@@ -4,6 +4,10 @@ import {
   migrationConnectorRecords as records,
 } from "@dop/db";
 import { and, eq, inArray, like, sql } from "drizzle-orm";
+import {
+  datedWithoutSourceStatus,
+  restoreSourceStatus,
+} from "./source-status.ts";
 
 const DAY_MS = 86_400_000;
 const DEFAULT_HOLD_DAYS = 30;
@@ -24,12 +28,16 @@ type Payable = {
  * until then rather than owed now. When the commissions don't add up to the
  * due figure exactly, none counts as due: none is paid early. One whose
  * date has already passed though FirstPromoter still holds it is held for
- * the company's review.
+ * the company's review. It starts again from FirstPromoter's own statuses
+ * each time, so running it again gives the same result.
  */
 export async function dateFirstpromoterCommissions(
   tx: Executor,
   item: MigrationConnector,
 ) {
+  // FirstPromoter gives no dates: any on these commissions were worked out.
+  if (await datedWithoutSourceStatus(tx, item)) return;
+  await restoreSourceStatus(tx, item, { clearDueAt: true });
   const [payable, due, holdDays] = await Promise.all([
     payableCommissions(tx, item),
     dueByCampaign(tx, item),

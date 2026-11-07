@@ -18,6 +18,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCanManage } from "@/components/workspace/queries";
 import { api } from "@/lib/api";
 import { CommissionRow } from "./commission-row";
+import { HeldOpeningBalances } from "./opening-balances";
 import { commissionKeys, useCommissions } from "./queries";
 
 function useReview(workspaceId: string) {
@@ -91,9 +92,12 @@ export function CommissionsPanel({ workspaceId }: { workspaceId: string }) {
         {commissions.isSuccess && rows.length === 0 && (
           <p className="text-muted-foreground text-sm">
             {view === "held"
-              ? "Nothing needs review."
+              ? "No commissions need review."
               : "No commissions yet. They appear when a referred customer pays."}
           </p>
+        )}
+        {view === "held" && commissions.isSuccess && (
+          <HeldOpeningBalances workspaceId={workspaceId} />
         )}
         <ul className="divide-y">
           {rows.map((commission) => (

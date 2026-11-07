@@ -12,12 +12,19 @@ import {
   type Program,
   referralCodes,
 } from "@dop/db";
+import { emitAffiliateEvent } from "@dop/queue";
 import { and, eq } from "drizzle-orm";
 import { queueApplicationEmails } from "./application-email.ts";
 import {
   type ApprovalEmailDeps,
   queueApprovalEmail,
 } from "./approval-email.ts";
+
+/** Who hears of a membership change: the affiliate by email, webhooks. */
+export type MembershipDeps = ApprovalEmailDeps & {
+  /** The app's Stripe mode, for webhook events about affiliates. */
+  livemode: boolean;
+};
 
 /**
  * Enrolls a user in a program, or returns their existing membership if
@@ -33,7 +40,7 @@ export function applyToProgram(
     note: string | null;
     now: Date;
   },
-  notifications: ApprovalEmailDeps,
+  notifications: MembershipDeps,
 ): Promise<Affiliate> {
   const { program, user, note, now } = input;
   const approved = program.approval === "auto";
@@ -59,6 +66,16 @@ export function applyToProgram(
       affiliateId: created.id,
       base: suggestReferralCode(user.name),
     });
+    await emitAffiliateEvent(
+      tx,
+      {
+        type: "affiliate.created",
+        workspaceId: program.workspaceId,
+        affiliateId: created.id,
+        livemode: notifications.livemode,
+      },
+      notifications.boss,
+    );
     if (approved) {
       await queueApprovalEmail(tx, notifications, {
         affiliateId: created.id,
@@ -131,7 +148,7 @@ export function decideOnAffiliate(
     decidedByUserId: string;
     now: Date;
   },
-  notifications: ApprovalEmailDeps,
+  notifications: MembershipDeps,
 ): Promise<DecisionResult> {
   return db.transaction(async (tx) => {
     const where = and(
@@ -157,14 +174,23 @@ export function decideOnAffiliate(
       })
       .where(where)
       .returning();
-    if (affiliate && status === "approved")
+    if (!affiliate) return { ok: false, reason: "not_found" };
+    if (status === "approved")
       await queueApprovalEmail(tx, notifications, {
         affiliateId: affiliate.id,
         workspaceId: input.workspaceId,
         now: input.now,
       });
-    return affiliate
-      ? { ok: true, affiliate }
-      : { ok: false, reason: "not_found" };
+    await emitAffiliateEvent(
+      tx,
+      {
+        type: "affiliate.updated",
+        workspaceId: input.workspaceId,
+        affiliateId: affiliate.id,
+        livemode: notifications.livemode,
+      },
+      notifications.boss,
+    );
+    return { ok: true, affiliate };
   });
 }

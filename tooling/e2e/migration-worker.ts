@@ -6,6 +6,7 @@ import { createTokenCipher, type Stripe } from "@dop/stripe";
 import { z } from "zod";
 import { registerConnectorJobs } from "../../apps/worker/src/migrations/connector-jobs.ts";
 import { registerMigrationJobs } from "../../apps/worker/src/migrations/jobs.ts";
+import { registerWebhookJobs } from "../../apps/worker/src/webhooks/jobs.ts";
 import { connectorSource } from "./connector-source.ts";
 
 const env = z
@@ -34,6 +35,19 @@ registerConnectorJobs(runner, {
       customers: { list: () => Promise.resolve({ data: [] }) },
     } as unknown as Stripe),
   fetch: connectorSource,
+});
+// Webhook endpoints answer here, never on the network: 204, or 500 for an
+// address with "fail" in it.
+registerWebhookJobs(runner, {
+  db: database.db,
+  logger,
+  cipher: createTokenCipher(env.TOKEN_ENCRYPTION_KEY),
+  webhookFetch: (input) =>
+    Promise.resolve(
+      new Response(null, {
+        status: String(input).includes("fail") ? 500 : 204,
+      }),
+    ),
 });
 runner.start();
 const health = createServer((_request, response) => {

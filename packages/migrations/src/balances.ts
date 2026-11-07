@@ -9,9 +9,15 @@ import {
   recordImport,
 } from "./records.ts";
 
+/**
+ * Writes an imported opening balance. `revision` is for updating a
+ * connector import's balances: the update reverses the earlier entries and
+ * writes these, each under its own key.
+ */
 export async function importBalance(
   ctx: ImportContext,
   row: ImportBalance,
+  options: { revision?: number } = {},
 ): Promise<boolean> {
   if (await existingRecord(ctx, { kind: "balance", id: row.id, value: row }))
     return false;
@@ -31,7 +37,7 @@ export async function importBalance(
       `Promoter ${row.promoterId} belongs to another program.`,
     );
   // One balance per currency, plus each not-yet-due part on its own.
-  const idempotencyKey = `migration-opening:${affiliateId}:${ctx.input.livemode}:${row.currency}${row.held ? ":held" : ""}${row.dueAt ? `:due:${row.id}` : ""}`;
+  const idempotencyKey = `migration-opening:${affiliateId}:${ctx.input.livemode}:${row.currency}${row.held ? ":held" : ""}${row.dueAt ? `:due:${row.id}` : ""}${options.revision ? `:r${options.revision}` : ""}`;
   const [existing] = await ctx.tx
     .select({ id: ledgerEntries.id })
     .from(ledgerEntries)

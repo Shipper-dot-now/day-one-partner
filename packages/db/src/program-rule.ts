@@ -1,8 +1,13 @@
-import { type CommissionRule, money } from "@dop/core";
+import {
+  type CommissionRule,
+  type CommissionTier,
+  commissionTierProblems,
+  money,
+} from "@dop/core";
+import type { AffiliateCommissionRule } from "./schema/affiliate-commission-rules.ts";
 import type { Program } from "./schema/affiliates.ts";
 
-type CommissionColumns = Pick<
-  Program,
+type RuleColumn =
   | "commissionType"
   | "commissionBasisPoints"
   | "commissionAmount"
@@ -10,10 +15,13 @@ type CommissionColumns = Pick<
   | "commissionDuration"
   | "commissionMonths"
   | "commissionInitialBasisPoints"
-  | "commissionInitialPayments"
->;
+  | "commissionInitialPayments";
 
-/** A program row's commission columns as the rule they encode. */
+/** The columns a program or an affiliate's custom rate stores a rule in. */
+export type CommissionColumns = Pick<Program, RuleColumn> &
+  Pick<AffiliateCommissionRule, RuleColumn>;
+
+/** A program's (or custom rate's) commission columns as the rule they encode. */
 export function commissionRuleOf(program: CommissionColumns): CommissionRule {
   return {
     reward: rewardOf(program),
@@ -64,7 +72,7 @@ function rewardOf(program: CommissionColumns): CommissionRule["reward"] {
       amount: money(commissionAmount, commissionCurrency),
     };
   }
-  throw new Error("Program has an incomplete commission reward");
+  throw new Error("Stored commission rule has an incomplete reward");
 }
 
 function durationOf(program: CommissionColumns): CommissionRule["duration"] {
@@ -72,7 +80,36 @@ function durationOf(program: CommissionColumns): CommissionRule["duration"] {
     return { type: program.commissionDuration };
   }
   if (!program.commissionMonths) {
-    throw new Error("Program has a monthly duration without months");
+    throw new Error("Stored commission rule has months without a count");
   }
   return { type: "months", months: program.commissionMonths };
+}
+
+function isTier(value: unknown): value is CommissionTier {
+  if (typeof value !== "object" || value === null) return false;
+  const { customers, basisPoints } = value as Record<string, unknown>;
+  return typeof customers === "number" && typeof basisPoints === "number";
+}
+
+/**
+ * A program's performance tiers, or null for none. Written only through
+ * commissionTierProblems, so anything else means the row was edited
+ * outside this code: fail loudly rather than pay a wrong rate.
+ */
+export function commissionTiersOf(
+  program: Pick<Program, RuleColumn | "commissionTiers">,
+): CommissionTier[] | null {
+  const stored: unknown = program.commissionTiers;
+  if (stored === null) return null;
+  if (!Array.isArray(stored) || !stored.every(isTier)) {
+    throw new Error("Stored commission tiers are malformed");
+  }
+  const tiers = stored.map(({ customers, basisPoints }) => ({
+    customers,
+    basisPoints,
+  }));
+  if (commissionTierProblems(commissionRuleOf(program), tiers).length > 0) {
+    throw new Error("Stored commission tiers are invalid");
+  }
+  return tiers;
 }

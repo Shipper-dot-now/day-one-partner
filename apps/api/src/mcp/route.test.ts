@@ -1,9 +1,7 @@
-import { apiKeys, member } from "@dop/db";
+import { apiKeys } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
-import { and, eq } from "drizzle-orm";
+import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { eq } from "drizzle-orm";
 import {
   afterAll,
   afterEach,
@@ -13,16 +11,13 @@ import {
   expect,
   it,
 } from "vitest";
-import { z } from "zod";
+import { createTestApp, type TestApp, WEB_URL } from "../test/harness.ts";
 import {
-  addMember,
-  createTestApp,
-  createWorkspace,
-  signUp,
-  type TestApp,
-  WEB_URL,
-} from "../test/harness.ts";
-import { asUser, newProgram, parsed } from "../test/programs.ts";
+  connectAgent,
+  MCP_URL,
+  workspaceWithKey as makeWorkspace,
+  textOf,
+} from "../test/mcp.ts";
 import { setupGuide } from "./setup-guide.ts";
 
 let t: TestApp;
@@ -37,62 +32,8 @@ afterEach(async () => {
   await Promise.all(clients.splice(0).map((client) => client.close()));
 });
 
-const MCP_URL = new URL("/v1/mcp", WEB_URL);
-
-async function workspaceWithKey(role: "owner" | "member" = "owner") {
-  const cookie = await signUp(t.app, `owner-${crypto.randomUUID()}@x.test`);
-  const workspaceId = await createWorkspace(
-    t.app,
-    cookie,
-    `ws-${crypto.randomUUID()}`,
-  );
-  await t.app.request(
-    `/v1/workspaces/${workspaceId}/programs`,
-    asUser(cookie, "POST", newProgram({ name: "Acme Partners" })),
-  );
-  const keyOwner =
-    role === "owner"
-      ? cookie
-      : await addMember(t, {
-          workspaceId,
-          email: `member-${crypto.randomUUID()}@x.test`,
-          role: "admin",
-        });
-  const { key } = await parsed(
-    t.app.request(
-      `/v1/workspaces/${workspaceId}/api-keys`,
-      asUser(keyOwner, "POST", { name: "Agent" }),
-    ),
-    z.object({ key: z.string() }),
-  );
-  if (role === "member") {
-    // Demoted after making the key: the key follows the role it has now.
-    await t.deps.db
-      .update(member)
-      .set({ role: "member" })
-      .where(
-        and(eq(member.organizationId, workspaceId), eq(member.role, "admin")),
-      );
-  }
-  return { workspaceId, key };
-}
-
-/** An MCP client as Claude Code or Cursor runs it, over real HTTP. */
-async function connect(key: string) {
-  const transport = new StreamableHTTPClientTransport(MCP_URL, {
-    requestInit: { headers: { Authorization: `Bearer ${key}` } },
-    fetch: async (input, init) => t.app.fetch(new Request(input, init)),
-  });
-  const client = new Client({ name: "test-agent", version: "1.0.0" });
-  // Its `sessionId` getter may be undefined, which the SDK's own Transport
-  // type doesn't allow under exactOptionalPropertyTypes.
-  await client.connect(transport as Transport);
-  clients.push(client);
-  return client;
-}
-
-const textOf = (result: Awaited<ReturnType<Client["callTool"]>>) =>
-  z.array(z.object({ text: z.string() })).parse(result.content)[0]?.text ?? "";
+const workspaceWithKey = (role?: "owner" | "member") => makeWorkspace(t, role);
+const connect = (key: string) => connectAgent(t, { key, clients });
 
 describe("MCP server", () => {
   it("refuses requests without a valid key, saying how to sign in", async () => {
@@ -110,25 +51,75 @@ describe("MCP server", () => {
     expect(get.headers.get("Allow")).toBe("POST");
   });
 
-  it("offers the setup and migration tools", async () => {
+  it("offers the setup, program, money and migration tools", async () => {
     const { key } = await workspaceWithKey();
     const client = await connect(key);
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual([
+      "activate_imported_customer",
+      "adjust_commission",
+      "apply_balance_update",
+      "assign_promotion_code",
+      "cancel_payout",
       "confirm_migration_attribution",
       "confirm_migration_source_stopped",
+      "create_payout_batch",
+      "create_program",
+      "create_promo_post",
+      "create_webhook",
+      "credit_customer",
+      "decide_affiliate",
       "delete_migration_connector",
+      "delete_promo_post",
+      "delete_webhook",
+      "export_affiliates",
+      "export_commissions",
+      "export_customers",
+      "get_commission",
+      "get_commission_totals",
+      "get_embed_settings",
+      "get_import_history",
+      "get_imported_customer",
       "get_migration_connector",
+      "get_payout_file",
+      "get_program",
+      "get_reconciliation",
       "get_setup_guide",
       "get_setup_status",
+      "get_stats",
+      "list_affiliates",
+      "list_commissions",
       "list_imported_customers",
       "list_migration_connectors",
+      "list_opening_balances",
+      "list_payable",
+      "list_payout_batches",
       "list_programs",
+      "list_promo_posts",
+      "list_promotion_codes",
+      "list_webhook_deliveries",
+      "list_webhooks",
       "map_migration_program",
+      "mark_payout_batch_paid",
+      "mark_payout_returned",
+      "preview_balance_update",
+      "release_opening_balance",
+      "remove_affiliate_rate",
+      "remove_promotion_code",
       "restart_migration_connector",
       "retry_migration_connector",
+      "reverse_opening_balance",
+      "review_commission",
+      "review_imported_customer",
+      "rotate_embed_secret",
+      "send_test_webhook",
+      "set_affiliate_rate",
       "switch_migration_source",
+      "update_program",
+      "update_promo_post",
+      "update_webhook",
     ]);
+    expect(client.getInstructions()).toMatch(/minor units/);
     const guide = await client.readResource({
       uri: "day-one-partner://setup/guide",
     });

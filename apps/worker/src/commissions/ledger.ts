@@ -47,9 +47,9 @@ const TAKEN_BACK = [
 ] as const;
 
 /**
- * A commission's running totals: what's left of it (net), and for refunds
- * and disputes, how much of the payment was taken back and how much
- * commission that reversed.
+ * A commission's running totals: what's left of it (net), the company's
+ * hand adjustments to it, and for refunds and disputes, how much of the
+ * payment was taken back and how much commission that reversed.
  */
 export async function commissionTotals(db: Executor, commissionId: string) {
   const [totals] = await db
@@ -57,6 +57,7 @@ export async function commissionTotals(db: Executor, commissionId: string) {
       net: sql<string>`coalesce(sum(${ledgerEntries.amount}), 0)`,
       takenBack: sql<string>`coalesce(sum(${ledgerEntries.stripeAmount}) filter (where ${inArray(ledgerEntries.kind, [...TAKEN_BACK])}), 0)`,
       reversed: sql<string>`coalesce(-sum(${ledgerEntries.amount}) filter (where ${inArray(ledgerEntries.kind, [...TAKEN_BACK])}), 0)`,
+      adjustments: sql<string>`coalesce(sum(${ledgerEntries.amount}) filter (where ${eq(ledgerEntries.kind, "adjustment")}), 0)`,
     })
     .from(ledgerEntries)
     .where(eq(ledgerEntries.commissionId, commissionId));
@@ -64,5 +65,6 @@ export async function commissionTotals(db: Executor, commissionId: string) {
     net: BigInt(totals?.net ?? "0"),
     takenBack: BigInt(totals?.takenBack ?? "0"),
     reversed: BigInt(totals?.reversed ?? "0"),
+    adjustments: BigInt(totals?.adjustments ?? "0"),
   };
 }

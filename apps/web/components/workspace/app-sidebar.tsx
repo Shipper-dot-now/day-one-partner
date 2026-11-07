@@ -15,6 +15,7 @@ import {
   UsersIcon,
   UsersRoundIcon,
   WalletIcon,
+  WebhookIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -42,6 +43,7 @@ const setup: NavItem[] = [
   { title: "Import", path: "/migrations", icon: UsersRoundIcon },
   { title: "Tracking", path: "/tracking", icon: CodeIcon },
   { title: "AI agents", path: "/agents", icon: BotIcon },
+  { title: "Webhooks", path: "/settings/webhooks", icon: WebhookIcon },
   { title: "Team", path: "/team", icon: UsersIcon },
   { title: "Billing", path: "/settings/billing", icon: WalletIcon },
   { title: "Settings", path: "/settings", icon: SettingsIcon },

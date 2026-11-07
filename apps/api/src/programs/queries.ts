@@ -1,5 +1,6 @@
 import { referralLink } from "@dop/core";
 import {
+  affiliateCommissionRules,
   affiliates,
   commissionRuleOf,
   type Database,
@@ -14,6 +15,7 @@ import { visibleToOwner } from "../embed/invitations.ts";
 import { totalsByCurrency } from "../ledger/totals.ts";
 import { ruleToJson } from "./convert.ts";
 import type { MembershipJson } from "./json.ts";
+import { membershipTiers } from "./membership-tiers.ts";
 import { postsByProgram, postToJson } from "./posts.ts";
 
 /** Each affiliate's codes, oldest (their first link) first. */
@@ -62,11 +64,16 @@ export async function listMemberships(
     .select({
       affiliate: affiliates,
       program: programs,
+      rate: affiliateCommissionRules,
       companyName: organization.name,
     })
     .from(affiliates)
     .innerJoin(programs, eq(programs.id, affiliates.programId))
     .innerJoin(organization, eq(organization.id, affiliates.workspaceId))
+    .leftJoin(
+      affiliateCommissionRules,
+      eq(affiliateCommissionRules.affiliateId, affiliates.id),
+    )
     .where(
       and(
         eq(affiliates.userId, filter.userId),
@@ -81,7 +88,7 @@ export async function listMemberships(
   );
   const approved = (row: (typeof rows)[number]) =>
     row.affiliate.status === "approved";
-  const [balances, posts] = await Promise.all([
+  const [balances, posts, tiersOf] = await Promise.all([
     ledgerBalances(db, {
       affiliateIds: rows.map((row) => row.affiliate.id),
       livemode: filter.livemode,
@@ -91,8 +98,9 @@ export async function listMemberships(
       db,
       rows.filter(approved).map((row) => row.program.id),
     ),
+    membershipTiers(db, rows, filter.livemode),
   ]);
-  return rows.map(({ affiliate, program, companyName }) => ({
+  return rows.map(({ affiliate, program, rate, companyName }) => ({
     id: affiliate.id,
     status: affiliate.status,
     program: {
@@ -100,8 +108,11 @@ export async function listMemberships(
       slug: program.slug,
       companyName,
       websiteUrl: program.websiteUrl,
-      commission: ruleToJson(commissionRuleOf(program)),
+      // What this affiliate earns: their custom rate, else the program's.
+      commission: ruleToJson(commissionRuleOf(rate ?? program)),
+      commissionTiers: tiersOf(affiliate.id).commissionTiers,
     },
+    payingCustomers: tiersOf(affiliate.id).payingCustomers,
     links:
       affiliate.status === "approved"
         ? (codes.get(affiliate.id) ?? []).map((code) => ({

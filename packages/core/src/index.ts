@@ -47,12 +47,27 @@ export {
   reversalFor,
 } from "./commission.ts";
 export {
+  ADJUSTMENT_REASON_MAX,
+  type AdjustmentProblem,
+  adjustedCommission,
+  adjustmentProblem,
+} from "./commission-adjustment.ts";
+export {
   type CommissionDuration,
   type CommissionReward,
   type CommissionRule,
   commissionRuleProblems,
 } from "./commission-rule.ts";
+export {
+  type CommissionTier,
+  commissionTierProblems,
+  MAX_COMMISSION_TIERS,
+  MAX_TIER_CUSTOMERS,
+  tieredRule,
+  tierFor,
+} from "./commission-tier.ts";
 export { type CronSchedule, cronMatches, parseCron } from "./cron.ts";
+export { csvField, csvPlain, csvRows, csvText } from "./csv.ts";
 export {
   formatAmounts,
   formatMoney,
@@ -121,3 +136,19 @@ export {
   type ReferralToken,
   TRACKING_PARAMETERS,
 } from "./tracking.ts";
+export {
+  COMMISSION_CHANGES,
+  type CommissionChange,
+  WEBHOOK_EVENT_TYPES,
+  WEBHOOK_TEST_EVENT,
+  WEBHOOK_URL_MAX,
+  type WebhookEventType,
+  webhookUrlProblems,
+  webhookWants,
+} from "./webhook-events.ts";
+export {
+  newWebhookSecret,
+  signWebhook,
+  verifyWebhook,
+  type WebhookMessage,
+} from "./webhook-signature.ts";

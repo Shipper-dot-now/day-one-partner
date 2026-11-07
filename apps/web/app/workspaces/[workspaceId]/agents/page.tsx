@@ -19,7 +19,7 @@ export default function AgentsPage() {
     <>
       <PageHeader
         title="AI agents"
-        description="Connect Claude Code, Cursor or any MCP client. Your agent can set up tracking in your app and move your program over from Rewardful, FirstPromoter, Tolt or Dub, asking you before anything that touches money."
+        description="Connect Claude, ChatGPT, Cursor or any MCP client. Your agent can set up tracking in your app, move your program over from Rewardful, FirstPromoter, Tolt or Dub, and run it with you: program settings, affiliates, commissions and payouts, asking you before anything that touches money."
       />
       {canManage ? (
         <SettingsCard
@@ -47,7 +47,8 @@ export default function AgentsPage() {
           description="Ask an owner or admin of this workspace to create a key for your agent."
         >
           <p className="text-sm text-muted-foreground">
-            Agents act with the role of whoever made their key.
+            Agents act with the role of whoever made their key: a member's agent
+            can read but not change anything.
           </p>
         </SettingsCard>
       )}

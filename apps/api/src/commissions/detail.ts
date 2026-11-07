@@ -9,6 +9,7 @@ import {
 } from "@dop/db";
 import type { z } from "@hono/zod-openapi";
 import { and, asc, eq } from "drizzle-orm";
+import { adjustmentsOf } from "./adjustments.ts";
 import { type CommissionDetailJson, storedRule } from "./detail-json.ts";
 import { commissionToJson, moneyJson } from "./serialize.ts";
 
@@ -44,7 +45,10 @@ function entriesFor(db: Executor, input: Input) {
     .orderBy(asc(ledgerEntries.createdAt), asc(ledgerEntries.id));
 }
 
-/** One consistent read of the earned snapshot, review and every ledger adjustment. */
+/**
+ * One consistent read of the earned snapshot, review, every ledger change
+ * and the company's hand adjustments (with who made them and why).
+ */
 export function commissionDetail(
   db: Database,
   input: Input,
@@ -66,6 +70,7 @@ export function commissionDetail(
       if (!row) return null;
       const c = row.commission;
       const entries = await entriesFor(tx, input);
+      const adjustments = await adjustmentsOf(tx, input);
       const [reviewer] = c.reviewedByUserId
         ? await tx
             .select({ id: user.id, name: user.name })
@@ -100,6 +105,7 @@ export function commissionDetail(
           stripeEventId,
           createdAt: entry.createdAt.toISOString(),
         })),
+        adjustments,
       };
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },

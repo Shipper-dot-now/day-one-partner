@@ -1,10 +1,17 @@
 # AI agents and the MCP server
 
 A company's AI agent (Claude.ai, ChatGPT, Claude Code, Cursor, VS Code or
-any MCP client) can set up tracking in the company's app and move its
-affiliate program over from Rewardful, FirstPromoter, Tolt or Dub. It talks
-to Day One Partner through an MCP server, connected either by the person
-signing in (OAuth, for chat apps) or with an API key (for coding tools).
+any MCP client) can set up tracking in the company's app, move its
+affiliate program over from Rewardful, FirstPromoter, Tolt or Dub, and run
+the program day to day: change its terms, review affiliates and held
+commissions, adjust commissions and record payouts. It talks to Day One
+Partner through an MCP server, connected either by the person signing in
+(OAuth, for chat apps) or with an API key (for coding tools).
+
+An agent acts as that person, with their role in the workspace at the time
+of each call: a member's agent can read everything a member sees but
+change nothing; an owner's or admin's can run the program as they would
+in the dashboard. The API's own role checks decide, not the tools.
 
 ## For companies
 
@@ -102,13 +109,62 @@ the API's own routes in process (`app.fetch`) with the same key, through
 the typed `@dop/api-client`, so they get the routes' permission checks,
 validation, billing lock and rate limit, and nothing is reimplemented. When
 the API refuses, the tool returns its status and plain-language reasons
-for the agent to relay.
+for the agent to relay: a request that doesn't match a route's schema
+comes back as `400 (invalid_request)` with each problem's place, such as
+`query.tz: Unknown time zone` (see [api.md](api.md#errors)).
+
+The server's `instructions` (`mcp/instructions.ts`) tell the agent about
+roles, money units and asking the owner first. Reads are annotated
+`readOnlyHint`; tools that change money owed or can't be undone are
+`destructiveHint`, so clients ask before running them.
+
+**Setup** (`setup-tools.ts`)
 
 | Tool | Does |
 | --- | --- |
 | `get_setup_guide` (also the `setup_guide` resource) | The setup skill, word for word |
 | `get_setup_status` | Tracker script, Stripe connection, and links to the dashboard pages only a person can use |
-| `list_programs` | Programs and their terms |
+
+**Programs** (`program-tools.ts`)
+
+| Tool | Does |
+| --- | --- |
+| `list_programs` (in `setup-tools.ts`), `get_program` | Programs and their terms (`get_program` reads one, `GET …/programs/{programId}`) |
+| `create_program`, `update_program` | Start a program, or change any setting: commission rule, tiers, approval, attribution, cookie and hold days, coupon, commission emails |
+| `get_stats` | Clicks, referred customers, money and top affiliates over 7, 30 or 90 days |
+
+**Affiliates** (`affiliate-tools.ts`)
+
+| Tool | Does |
+| --- | --- |
+| `list_affiliates` | A program's affiliates and applicants, by status or search, paged |
+| `decide_affiliate` | Approve, reject or suspend |
+| `set_affiliate_rate`, `remove_affiliate_rate` | An affiliate's custom rate |
+| `credit_customer` | Credits a Stripe customer to an affiliate by hand (destructive) |
+
+**Commissions** (`commission-tools.ts`)
+
+| Tool | Does |
+| --- | --- |
+| `list_commissions`, `get_commission` | Commissions (all or held for review, paged) and one's rule, sale and adjustments |
+| `get_commission_totals`, `list_opening_balances` | Pending, due, held and paid per currency; imported balances |
+| `review_commission` | Approves or rejects a held commission (destructive) |
+| `adjust_commission` | A signed adjustment with a reason; makes the idempotency id when the agent doesn't pass one (destructive) |
+
+**Payouts** (`payout-tools.ts`). Day One Partner never sends money; these
+record what the company did.
+
+| Tool | Does |
+| --- | --- |
+| `list_payable`, `list_payout_batches` | Who is owed now; the latest batches |
+| `create_payout_batch` | Puts everyone ready to be paid into a batch |
+| `get_payout_file` | One currency of a batch as a CSV, PayPal or Wise file |
+| `mark_payout_batch_paid`, `cancel_payout`, `mark_payout_returned` | Records payouts as sent, dropped or come back (destructive) |
+
+**Imports** (`migration-tools.ts`, `balance-update-tools.ts`)
+
+| Tool | Does |
+| --- | --- |
 | `list_migration_connectors`, `get_migration_connector` | Connected sources and their summaries |
 | `list_imported_customers` | Imported customers and what blocks their activation |
 | `switch_migration_source` | Imports an approved summary, by its fingerprint |
@@ -117,6 +173,53 @@ for the agent to relay.
 | `retry_migration_connector` | Resumes a failed migration |
 | `restart_migration_connector` | Starts a migration over before the switch |
 | `delete_migration_connector` | Deletes a migration before the switch |
+| `preview_balance_update`, `apply_balance_update` | Brings an import's opening balances up to its current rules, by the preview's fingerprint (apply is destructive) |
+
+**Webhooks** (`webhook-tools.ts`); see [webhooks.md](webhooks.md)
+
+| Tool | Does |
+| --- | --- |
+| `list_webhooks`, `list_webhook_deliveries` | Endpoints (never their secrets); an endpoint's latest 50 deliveries |
+| `create_webhook` | Adds an endpoint and returns its signing secret, shown once |
+| `update_webhook` | Changes an endpoint's address, description, events or switch |
+| `send_test_webhook` | Queues a `webhook.test` event to one endpoint |
+| `delete_webhook` | Deletes an endpoint and its log (destructive) |
+
+**Promotion** (`promo-tools.ts`)
+
+| Tool | Does |
+| --- | --- |
+| `list_promotion_codes`, `assign_promotion_code` | An affiliate's Stripe promotion codes; assigns an existing one |
+| `remove_promotion_code` | Stops a code crediting new customers (destructive) |
+| `list_promo_posts`, `create_promo_post`, `update_promo_post` | Ready-made posts promoters share |
+| `delete_promo_post` | Removes a post (destructive) |
+
+**Integrations** (`integration-tools.ts`)
+
+| Tool | Does |
+| --- | --- |
+| `get_embed_settings` | The refer-a-friend embed's address and secret date |
+| `rotate_embed_secret` | A new embed signing secret, shown once; the old one stops at once (destructive) |
+| `get_reconciliation` | The latest daily check against Stripe |
+
+**Import review** (`import-review-tools.ts`)
+
+| Tool | Does |
+| --- | --- |
+| `get_import_history` | Imports and every imported opening balance, with the `recordId` the corrections take |
+| `get_imported_customer`, `review_imported_customer` | One imported customer; records a verified referrer, Stripe customer and history |
+| `activate_imported_customer` | Starts a reviewed customer's commissions with a Stripe catch-up (destructive) |
+| `release_opening_balance`, `reverse_opening_balance` | Makes a held imported balance payable, or cancels one, with a reason (destructive) |
+
+**Exports** (`export-tools.ts`); see [api.md](api.md#csv-exports)
+
+| Tool | Does |
+| --- | --- |
+| `export_affiliates`, `export_commissions`, `export_customers` | The CSV exports, at most 5,000 rows (`MCP_EXPORT_ROWS`), with a note when there were more |
+
+Money crosses as the API sends it: integer minor units in a string, with
+a currency. Tools answering 204 return a small confirmation instead, such
+as `{ affiliateId, decision, recorded: true }`.
 
 Schemas are validated with `@cfworker/json-schema`: the SDK's default,
 Ajv, compiles them with `new Function`, which Workers refuse.
@@ -135,11 +238,15 @@ pnpm --filter @dop/api setup-guide:generate
 
 ### Adding a tool
 
-Add it to `setup-tools.ts` or `migration-tools.ts`, calling an existing
-route through `context.api`. If no route does what the tool needs, add the
-route first: tools never touch the database themselves. Mark tools that
-change anything with `changes`, and say in the description when the agent
-must ask the owner first.
+Add it to the file for its area, calling an existing route through
+`context.api`. If no route does what the tool needs, add the route first:
+tools never touch the database themselves. Reuse the route's Zod schema
+for the input where it has one (`create_program` takes `NewProgramJson`)
+and drop fields the agent left out with `defined` (`mcp/inputs.ts`). Mark
+tools that change anything with `changes`, those that change money owed or
+can't be undone with `destructive`, and say in the description when the
+agent must ask the owner first. Add the name to the list in
+`route.test.ts`.
 
 ## Not yet
 
@@ -150,5 +257,3 @@ must ask the owner first.
 - **Client ID Metadata Documents**, which newer MCP clients prefer over
   registration. On Workers they need a fetch transport that pins DNS
   (`@better-auth/cimd`); registration covers today's clients.
-- **Day-to-day tools**, such as approving affiliates or paying out, are a
-  tool each on top of routes that already exist.

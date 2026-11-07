@@ -1,3 +1,4 @@
+import { csvPlain, csvRows, csvText } from "./csv.ts";
 import { toDecimalString } from "./currency.ts";
 import type { Money } from "./money.ts";
 
@@ -40,20 +41,9 @@ export function payableAmount(method: string, due: Money): Money {
   return { amount: due.amount - (due.amount % 100n), currency: due.currency };
 }
 
-/**
- * Quotes a CSV field when it needs it (RFC 4180). Text a person typed is
- * also kept from running as a spreadsheet formula when the company opens
- * the file: a leading =, +, -, @, tab or carriage return gets an apostrophe.
- */
-function field(value: string, { typed }: { typed: boolean }): string {
-  const safe = typed && /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
-}
-
-const text = (value: string) => field(value, { typed: true });
-const plain = (value: string) => field(value, { typed: false });
-const csv = (rows: string[][]) =>
-  rows.map((row) => `${row.join(",")}\r\n`).join("");
+const text = csvText;
+const plain = csvPlain;
+const csv = csvRows;
 
 function paypalAmount(amount: Money): string {
   const decimal = toDecimalString(amount);

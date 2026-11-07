@@ -16,7 +16,7 @@ never returned in status responses, and deleted when processing finishes.
 
 | Source | Credentials and documented behavior |
 | --- | --- |
-| [Rewardful](https://developers.rewardful.com/rest-api/overview) | Company API secret using Basic authentication. Campaigns expose commission, duration, cookie and hold settings; the API omits first/last-click attribution, so the summary shows first click, Rewardful's default for new campaigns, and the owner can change it. A cap of at least as many payments as months ("12 payments within 12 months") copies as the months limit, since with at most one payment a month it never binds first; a tighter cap needs review. Only referrals that signed up or converted are read, not visitors. A confirmed PayPal or Wise email becomes the payout details of a person new to Day One Partner, never of someone already here. |
+| [Rewardful](https://developers.rewardful.com/rest-api/overview) | Company API secret using Basic authentication. Campaigns expose commission, duration, cookie and hold settings; the API omits first/last-click attribution, so the summary shows first click, Rewardful's default for new campaigns, and the owner can change it. A cap of at least as many payments as months ("12 payments within 12 months") copies as the months limit, since with at most one payment a month it never binds first; a tighter cap needs review. Only referrals that signed up or converted are read, not visitors. A pending commission isn't awaiting approval at Rewardful, it becomes due by itself at its `due_at`: one due after the switch imports pending until that date; one still pending past its date (held back by the campaign's minimum payout) is held for review. A confirmed PayPal or Wise email becomes the payout details of a person new to Day One Partner, never of someone already here. |
 | [FirstPromoter](https://docs.firstpromoter.com/api-reference-v2/api-admin/authentication) | A v2 Bearer API key plus Account ID; key creation requires Super Admin or Admin Plus access. Campaigns, rewards and payouts are read alongside memberships (archived promoters included), links, referrals and commissions. Unsupported schedules and missing hold evidence stay available for review without stopping the import. Balances import when the commissions add up to FirstPromoter's own figure (see below). |
 | [Tolt](https://docs.tolt.com/api-reference/authentication) | Secret Bearer API key for v2. Groups map to programs, and a group without its own website uses the program's. Simple percentage flows copy automatically; overlapping flows, overrides, product limits, unknown options and other unsupported conditions need review. Paid commissions are settled; refunded and rejected ones never become a balance; an unpaid commission already in a payout run is held back (Tolt has no payout API). Disabled links aren't imported, and a link whose parameter the tracking script doesn't read is flagged. |
 | [Dub](https://dub.co/docs/api-reference/introduction) | Workspace Bearer API key with read access. Its public API omits reward definitions, so confirm a matching destination program. Partners outside the program's largest reward group are held for review, since one program pays one rate. A commission Dub has put in a payout (`processed`) is held back. Keep hosted short links active or arrange redirects before retiring Dub. |
@@ -44,8 +44,14 @@ level only and doesn't match what it pays, so it's never copied, but the
 company confirms a program with the terms it knows (the summary names the
 reward as FirstPromoter shows it). Changed reward evidence clears the previous
 program mapping and requires review. A promoter whose membership earns under
-another reward than its campaign is paused for review, whether or not
-FirstPromoter marks it customized. Unsupported records remain paused for
+another reward than its campaign, whether or not FirstPromoter marks it
+customized, is imported with that reward as their custom rate when it's one
+reward that maps to a rule the way a campaign's does (the summary's approval
+covers these rates too, so one changing before the switch returns to it).
+Any other override (several rewards, or one that can't be copied) is paused
+for review. A custom rate is only set when the import first creates the
+affiliate's membership: one the company changed or removed since is left
+alone. Unsupported records remain paused for
 review while supported records import. No substitute commission rule is
 invented.
 
@@ -118,6 +124,21 @@ automatically. In **Opening balance corrections**, enter reconciliation evidence
 and confirm the amount is due and will not be paid by the source, then select
 **Release held balance**. Release appends offsetting held and due entries;
 refunds against pre-cutover opening balances need an explicit correction.
+
+**Updating an import's balances.** When the import's rules improve (how a
+source's not-yet-due commissions are dated, say), a finished import doesn't
+need running again: **Update balances** on the Import page works out each
+affiliate's opening balance again with today's rules, from the commission
+records the import kept, and shows what would change before anything is
+saved (`GET …/connectors/{id}/balance-update`). Applying it (`POST`, with the
+preview's fingerprint) reverses a changed affiliate's balances and writes the
+new ones, each under its own idempotency key; nothing is edited or deleted,
+applying twice changes nothing, and a preview that no longer matches is
+refused. Affiliates are left as they are when a held balance was released or
+a balance reversed by hand, or when they've been paid out since the switch.
+Dating restores each commission's source status (kept as `sourceStatus`)
+before working it out again, so it gives the same result every time;
+FirstPromoter commissions dated before statuses were kept are left as dated.
 
 Customers with supported terms and an explicit Stripe ID are verified against
 the connected account. Eligible customers enter the existing billing catch-up

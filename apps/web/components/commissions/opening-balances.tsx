@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { formatMoney } from "@/lib/money";
 import { openingTotals } from "@/lib/opening-balances";
 import { useOpeningBalances } from "./queries";
@@ -28,8 +29,8 @@ export function OpeningBalances({ workspaceId }: { workspaceId: string }) {
       <p className="mt-3 text-sm text-muted-foreground">
         What each affiliate was owed when they came across. It counts in the
         totals above. Pending is what the old platform hadn't made due yet: it
-        becomes owed when its hold period ends. Held balances wait for review
-        under Import details.
+        becomes owed when its hold period ends. Held balances wait for your
+        review: <ImportLink workspaceId={workspaceId} />.
       </p>
       <ul className="mt-4 divide-y">
         {rows.map((row) => (
@@ -62,5 +63,36 @@ export function OpeningBalances({ workspaceId }: { workspaceId: string }) {
         ))}
       </ul>
     </details>
+  );
+}
+
+function ImportLink({ workspaceId }: { workspaceId: string }) {
+  return (
+    <Link
+      href={`/workspaces/${workspaceId}/migrations`}
+      className="underline underline-offset-4"
+    >
+      release or reverse them on the Import page
+    </Link>
+  );
+}
+
+/**
+ * Imported balances held for review, for the empty "Needs review" list:
+ * they aren't commissions, so they're reviewed on the Import page.
+ */
+export function HeldOpeningBalances({ workspaceId }: { workspaceId: string }) {
+  const balances = useOpeningBalances(workspaceId);
+  const rows = (balances.data ?? []).filter(
+    (row) => BigInt(row.held.amount) !== 0n,
+  );
+  if (!rows.length) return null;
+  const amounts = openingTotals(rows).map((total) => formatMoney(total.held));
+  return (
+    <p className="mt-2 text-muted-foreground text-sm">
+      {rows.length.toLocaleString()} imported{" "}
+      {rows.length === 1 ? "balance is" : "balances are"} held for review (
+      {amounts.join(" + ")}): <ImportLink workspaceId={workspaceId} />.
+    </p>
   );
 }

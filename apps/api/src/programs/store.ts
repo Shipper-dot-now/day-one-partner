@@ -1,14 +1,22 @@
-import { type CommissionRule, commissionRuleProblems } from "@dop/core";
+import {
+  type CommissionRule,
+  type CommissionTier,
+  commissionRuleProblems,
+  commissionTierProblems,
+} from "@dop/core";
 import {
   affiliates,
   commissionColumns,
+  commissionRuleOf,
+  commissionTiersOf,
   type Database,
+  type Executor,
   isUniqueViolation,
   organization,
   type Program,
   programs,
 } from "@dop/db";
-import { and, asc, count, eq } from "drizzle-orm";
+import { and, asc, count, eq, sql } from "drizzle-orm";
 
 export type ProgramSettings = {
   name: string;
@@ -20,6 +28,8 @@ export type ProgramSettings = {
   holdDays: number;
   customerCouponId: string | null;
   commission: CommissionRule;
+  /** Performance tiers for a percentage commission; null for none. */
+  commissionTiers: CommissionTier[] | null;
   commissionEmails: boolean;
 };
 
@@ -39,6 +49,26 @@ export function listPrograms(db: Database, workspaceId: string) {
     .from(programs)
     .where(eq(programs.workspaceId, workspaceId))
     .orderBy(asc(programs.createdAt));
+}
+
+/** One of the workspace's programs, with how many affiliates it has. */
+export async function findProgram(
+  db: Database,
+  input: { workspaceId: string; programId: string },
+) {
+  const [found] = await db
+    .select({
+      program: programs,
+      affiliates: sql<number>`(select count(*)::int from ${affiliates} where ${affiliates.programId} = ${programs.id})`,
+    })
+    .from(programs)
+    .where(
+      and(
+        eq(programs.workspaceId, input.workspaceId),
+        eq(programs.id, input.programId),
+      ),
+    );
+  return found ?? null;
 }
 
 /** How many affiliates each of the workspace's programs has. */
@@ -65,7 +95,10 @@ export async function createProgram(
   db: Database,
   { workspaceId, settings }: { workspaceId: string; settings: ProgramSettings },
 ): Promise<ProgramWrite> {
-  const problems = commissionRuleProblems(settings.commission);
+  const problems = [
+    ...commissionRuleProblems(settings.commission),
+    ...commissionTierProblems(settings.commission, settings.commissionTiers),
+  ];
   if (problems.length > 0) {
     return { ok: false, reason: "invalid_commission", problems };
   }
@@ -78,6 +111,39 @@ export async function createProgram(
   return program ? { ok: true, program } : { ok: false, reason: "slug_taken" };
 }
 
+/**
+ * What's wrong with the commission a change leaves the program with: the
+ * new rule and tiers, each falling back to the stored one, since tiers
+ * only work with a percentage rule. Locks the program until the update.
+ */
+async function changedCommissionProblems(
+  tx: Executor,
+  input: { workspaceId: string; programId: string; changes: ProgramChanges },
+): Promise<string[]> {
+  const { commission, commissionTiers } = input.changes;
+  if (commission === undefined && commissionTiers === undefined) return [];
+  const [current] = await tx
+    .select()
+    .from(programs)
+    .where(
+      and(
+        eq(programs.id, input.programId),
+        eq(programs.workspaceId, input.workspaceId),
+      ),
+    )
+    .for("update");
+  if (!current) return [];
+  const rule = commission ?? commissionRuleOf(current);
+  const tiers =
+    commissionTiers === undefined
+      ? commissionTiersOf(current)
+      : commissionTiers;
+  return [
+    ...(commission ? commissionRuleProblems(commission) : []),
+    ...commissionTierProblems(rule, tiers),
+  ];
+}
+
 export async function updateProgram(
   db: Database,
   input: {
@@ -87,22 +153,26 @@ export async function updateProgram(
   },
 ): Promise<ProgramWrite> {
   const { commission, ...rest } = input.changes;
-  const problems = commission ? commissionRuleProblems(commission) : [];
-  if (problems.length > 0) {
-    return { ok: false, reason: "invalid_commission", problems };
-  }
   try {
-    const [program] = await db
-      .update(programs)
-      .set({ ...rest, ...(commission ? commissionColumns(commission) : {}) })
-      .where(
-        and(
-          eq(programs.id, input.programId),
-          eq(programs.workspaceId, input.workspaceId),
-        ),
-      )
-      .returning();
-    return program ? { ok: true, program } : { ok: false, reason: "not_found" };
+    return await db.transaction(async (tx): Promise<ProgramWrite> => {
+      const problems = await changedCommissionProblems(tx, input);
+      if (problems.length > 0) {
+        return { ok: false, reason: "invalid_commission", problems };
+      }
+      const [program] = await tx
+        .update(programs)
+        .set({ ...rest, ...(commission ? commissionColumns(commission) : {}) })
+        .where(
+          and(
+            eq(programs.id, input.programId),
+            eq(programs.workspaceId, input.workspaceId),
+          ),
+        )
+        .returning();
+      return program
+        ? { ok: true, program }
+        : { ok: false, reason: "not_found" };
+    });
   } catch (error) {
     if (isUniqueViolation(error, "programs_slug_key")) {
       return { ok: false, reason: "slug_taken" };
