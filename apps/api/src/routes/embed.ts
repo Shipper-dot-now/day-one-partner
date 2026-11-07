@@ -79,7 +79,11 @@ export function embedRoutes(deps: AppDeps) {
         program: found.program,
         customer: checked.customer,
         now,
-        notifications: { boss: deps.boss, webUrl: deps.urls.web },
+        notifications: {
+          boss: deps.boss,
+          webUrl: deps.urls.web,
+          livemode: deps.stripe.livemode,
+        },
       });
       const pass = issuePass(stateSigner, {
         affiliateId: affiliate.id,

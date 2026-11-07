@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { type ReactNode, Suspense } from "react";
+import { type ReactNode, Suspense, useEffect } from "react";
 import { BillingGate } from "@/components/billing/billing-lock";
 import { RequireSession } from "@/components/require-session";
 import { Separator } from "@/components/ui/separator";
@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/workspace/app-sidebar";
 import { useWorkspace } from "@/components/workspace/queries";
+import { rememberWorkspace } from "@/lib/last-workspace";
 
 function TopBar({ workspaceId }: { workspaceId: string }) {
   const { data: workspace } = useWorkspace(workspaceId);
@@ -26,6 +27,8 @@ function TopBar({ workspaceId }: { workspaceId: string }) {
 
 export default function WorkspaceLayout({ children }: { children: ReactNode }) {
   const { workspaceId } = useParams<{ workspaceId: string }>();
+  // Coming back to the app opens this workspace again (see app/page.tsx).
+  useEffect(() => rememberWorkspace(workspaceId), [workspaceId]);
 
   return (
     <RequireSession>

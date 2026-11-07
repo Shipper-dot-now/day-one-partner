@@ -7,13 +7,11 @@ import {
   embedIdentities,
   type Program,
 } from "@dop/db";
+import { emitAffiliateEvent } from "@dop/queue";
 import { and, eq } from "drizzle-orm";
 import type { Auth } from "../auth/auth.ts";
-import {
-  type ApprovalEmailDeps,
-  queueApprovalEmail,
-} from "../programs/approval-email.ts";
-import { reserveCode } from "../programs/enrollment.ts";
+import { queueApprovalEmail } from "../programs/approval-email.ts";
+import { type MembershipDeps, reserveCode } from "../programs/enrollment.ts";
 import type { Customer } from "./customer-token.ts";
 import { awaitingConsent } from "./invitations.ts";
 
@@ -68,7 +66,7 @@ async function approvedMembership(
     program: Program;
     user: Account;
     now: Date;
-    notifications: ApprovalEmailDeps;
+    notifications: MembershipDeps;
   },
 ): Promise<{ affiliate: Affiliate; joinedBefore: boolean }> {
   const { program, user, now } = input;
@@ -89,6 +87,16 @@ async function approvedMembership(
       affiliateId: created.id,
       base: suggestReferralCode(user.name),
     });
+    await emitAffiliateEvent(
+      tx,
+      {
+        type: "affiliate.created",
+        workspaceId: program.workspaceId,
+        affiliateId: created.id,
+        livemode: input.notifications.livemode,
+      },
+      input.notifications.boss,
+    );
     return { affiliate: created, joinedBefore: false };
   }
   const [existing] = await tx
@@ -110,6 +118,16 @@ async function approvedMembership(
       workspaceId: program.workspaceId,
       now,
     });
+    await emitAffiliateEvent(
+      tx,
+      {
+        type: "affiliate.updated",
+        workspaceId: program.workspaceId,
+        affiliateId: existing.id,
+        livemode: input.notifications.livemode,
+      },
+      input.notifications.boss,
+    );
     return { affiliate: existing, joinedBefore: true };
   }
   const [current] = await tx
@@ -139,7 +157,7 @@ export async function enrollCustomer(
     program: Program;
     customer: Customer;
     now: Date;
-    notifications: ApprovalEmailDeps;
+    notifications: MembershipDeps;
   },
 ): Promise<Affiliate> {
   const { program, customer } = input;

@@ -27,7 +27,11 @@ async function joinProgram(
   const affiliate = await applyToProgram(
     db,
     { ...input, now },
-    { boss: deps.boss, webUrl: deps.urls.web },
+    {
+      boss: deps.boss,
+      webUrl: deps.urls.web,
+      livemode: deps.stripe.livemode,
+    },
   );
   // Applying is a yes to any link a company's app made to this account.
   await acceptInvitation(db, {

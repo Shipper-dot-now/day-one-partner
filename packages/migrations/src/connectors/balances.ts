@@ -8,7 +8,8 @@ import type { JobQueue } from "@dop/queue";
 import { and, eq, sql } from "drizzle-orm";
 import { importBalance } from "../balances.ts";
 import { MigrationConflict } from "../records.ts";
-import { importContext, membershipId } from "./context.ts";
+import { planBalances, referrerKey } from "./balance-plan.ts";
+import { importContext } from "./context.ts";
 import { checkAuthority, enqueueConnector, findConnector } from "./store.ts";
 
 const UNRECONCILED =
@@ -18,12 +19,6 @@ const UNRECONCILED =
 const GROUPS_PER_STEP = 25;
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
-
-/** A commission the source says is owed, as of the cutover, in whole units. */
-function owedBy(cutover: string | undefined) {
-  const data = migrationConnectorRecords.data;
-  return sql`${data}->>'status' in ('payable','held') and ${data}->>'amount' ~ '^-?[0-9]+$' and ${data}->>'currency' ~ '^[A-Z]{3}$' and coalesce(${data}->>'createdAt', ${data}->>'paidAt')::timestamptz <= ${cutover}`;
-}
 
 export async function commitConnectorBalances(
   deps: { db: Database; boss: JobQueue },
@@ -107,48 +102,20 @@ async function importGroup(input: {
   programKey: string;
 }) {
   const { tx, item, group } = input;
-  const cutover = item.cutoverAt?.toISOString();
-  const data = migrationConnectorRecords.data;
-  // Approved at the source but not due there until after the cutover: each
-  // comes across pending until its own date instead of owed now. Clawbacks
-  // still net against what's owed.
-  const notYetDue = sql`(${data}->>'status' = 'payable' and ${data}->>'amount' ~ '^[0-9]+$' and (${data}->>'amount')::numeric > 0 and (${data}->>'dueAt')::timestamptz > ${cutover})`;
-  const totals = await tx
-    .select({
-      status: sql<
-        "payable" | "held"
-      >`${migrationConnectorRecords.data}->>'status'`,
-      currency: sql<string>`${migrationConnectorRecords.data}->>'currency'`,
-      amount: sql<string>`sum((${migrationConnectorRecords.data}->>'amount')::numeric)`,
-    })
-    .from(migrationConnectorRecords)
-    .where(and(group, owedBy(cutover), sql`not coalesce(${notYetDue}, false)`))
-    .groupBy(sql`${data}->>'currency'`, sql`${data}->>'status'`);
-  const pending = await tx
-    .select({
-      id: migrationConnectorRecords.externalId,
-      currency: sql<string>`${data}->>'currency'`,
-      amount: sql<string>`${data}->>'amount'`,
-      dueAt: sql<string>`${data}->>'dueAt'`,
-    })
-    .from(migrationConnectorRecords)
-    .where(and(group, owedBy(cutover), notYetDue));
   try {
     await tx.transaction(async (savepoint) => {
+      if (!item.cutoverAt)
+        throw new MigrationConflict("Confirm the cutover before importing.");
+      const plans = await planBalances(savepoint, {
+        where: group,
+        cutoverAt: item.cutoverAt,
+      });
+      const plan = plans.get(referrerKey(input));
+      if (plan && "conflict" in plan)
+        throw new MigrationConflict(plan.conflict);
       const ctx = await importContext(savepoint, item, input.programKey);
-      const balance = {
-        promoterId: membershipId(input.programKey, input.promoter),
-        prefix: `connector:${input.programKey}:${input.promoter}`,
-      };
-      for (const total of totals) await importTotal(ctx, balance, total);
-      for (const commission of pending)
-        await importBalance(ctx, {
-          id: `${balance.prefix}:${commission.currency}:due:${commission.id}`,
-          promoterId: balance.promoterId,
-          amount: commission.amount,
-          currency: commission.currency,
-          dueAt: new Date(commission.dueAt).toISOString(),
-        });
+      for (const balance of plan?.balances ?? [])
+        await importBalance(ctx, balance);
     });
     await tx
       .update(migrationConnectorRecords)
@@ -161,30 +128,4 @@ async function importGroup(input: {
       .set({ processed: true, issues: [error.message] })
       .where(group);
   }
-}
-
-/** One currency's owed-now (or held) total as an opening balance. */
-async function importTotal(
-  ctx: Awaited<ReturnType<typeof importContext>>,
-  balance: { promoterId: string; prefix: string },
-  total: { status: "payable" | "held"; currency: string; amount: string },
-) {
-  if (BigInt(total.amount) > 9223372036854775807n)
-    throw new MigrationConflict(
-      "This opening balance exceeds the supported ledger amount. Reconcile it before importing.",
-    );
-  // Clawbacks (negative commissions) net against what's owed; more taken
-  // back than owed isn't a balance this can open.
-  if (BigInt(total.amount) < 0n)
-    throw new MigrationConflict(
-      "This referrer's clawbacks exceed their unpaid commissions. Reconcile it before importing their balance.",
-    );
-  if (BigInt(total.amount) > 0n)
-    await importBalance(ctx, {
-      id: `${balance.prefix}:${total.currency}:${total.status}`,
-      ...(total.status === "held" ? { held: true } : {}),
-      promoterId: balance.promoterId,
-      amount: total.amount,
-      currency: total.currency,
-    });
 }

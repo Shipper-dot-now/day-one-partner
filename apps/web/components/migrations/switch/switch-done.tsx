@@ -2,6 +2,7 @@
 import type { Schemas } from "@dop/api-client";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { BalanceUpdate, canUpdateBalances } from "../balance-update";
 import { SwitchReceipt } from "./receipt";
 import { SourcePayoutStep } from "./source-payout-step";
 import { monthlySaving, sources } from "./sources";
@@ -46,6 +47,12 @@ export function SwitchDone({
             year={year}
           />
           <SwitchEvidence connector={connector} />
+          {canUpdateBalances(connector) && (
+            <BalanceUpdate
+              workspaceId={workspaceId}
+              connectorId={connector.id}
+            />
+          )}
         </div>
         <LastSteps workspaceId={workspaceId} connector={connector} />
       </div>

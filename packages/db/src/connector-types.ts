@@ -37,6 +37,12 @@ export type SourcePromoter = {
   /** Archived at the source: imported, suspended, but not counted as active. */
   archived?: true;
   promoter: Omit<MigrationPromoterData, "id" | "sourceCampaign">;
+  /**
+   * What this membership earns when it differs from its program's rule
+   * (a FirstPromoter promoter on another reward than their campaign's):
+   * imported as the affiliate's custom rate.
+   */
+  rule?: SourceRule;
   issues: string[];
 };
 export type SourceLink = {

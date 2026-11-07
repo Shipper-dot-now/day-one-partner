@@ -6,9 +6,11 @@ import { useMemberships } from "@/components/program/queries";
 import { QueryReadError } from "@/components/query-read-error";
 import { PageSkeleton, RequireSession } from "@/components/require-session";
 import { useWorkspaces } from "@/components/workspace/queries";
+import { lastWorkspace, pickWorkspace } from "@/lib/last-workspace";
 
 /**
- * Sends signed-in users to their first workspace; affiliates without one
+ * Sends signed-in users to the workspace they last opened here (else their
+ * first); affiliates without one
  * to their programs; everyone else to create a workspace.
  */
 function Redirect() {
@@ -20,8 +22,8 @@ function Redirect() {
 
   useEffect(() => {
     if (!workspaces || joined === null) return;
-    const [first] = workspaces;
-    if (first) router.replace(`/workspaces/${first.id}`);
+    const workspace = pickWorkspace(workspaces, lastWorkspace());
+    if (workspace) router.replace(`/workspaces/${workspace.id}`);
     else router.replace(joined > 0 ? "/portal" : "/onboarding");
   }, [workspaces, joined, router]);
 

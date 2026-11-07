@@ -12,7 +12,7 @@ import { importPromoter } from "../promoters.ts";
 import { type ImportContext, MigrationConflict } from "../records.ts";
 import type { BatchLookups } from "./commit-lookups.ts";
 import { membershipId } from "./context.ts";
-import { importSourceProgram } from "./programs.ts";
+import { importSourceProgram, sourceCommissionColumns } from "./programs.ts";
 
 /**
  * Imports one source record. The caller marks it processed once it's in,
@@ -91,7 +91,12 @@ async function commitPromoter(
       codes: storedCodes(codes),
       links: [...urls],
     },
-    { payout: payoutDetails },
+    {
+      payout: payoutDetails,
+      ...(row.data.rule
+        ? { commission: sourceCommissionColumns(row.data.rule) }
+        : {}),
+    },
   );
 }
 

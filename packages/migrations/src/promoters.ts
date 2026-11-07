@@ -1,5 +1,7 @@
 import {
+  affiliateCommissionRules,
   affiliates,
+  type CommissionColumns,
   type MigrationPromoterData,
   migrationRecords,
   payoutProfiles,
@@ -18,7 +20,11 @@ import {
 export async function importPromoter(
   ctx: ImportContext,
   row: ImportPromoter,
-  options: { payout?: MigrationPromoterData["payout"] } = {},
+  options: {
+    payout?: MigrationPromoterData["payout"];
+    /** What the source pays this promoter instead of the program's rule. */
+    commission?: CommissionColumns;
+  } = {},
 ): Promise<boolean> {
   const existing = await existingRecord(ctx, {
     kind: "promoter",
@@ -86,6 +92,17 @@ export async function importPromoter(
     throw new MigrationConflict(
       `Promoter ${row.id} conflicts with an existing membership.`,
     );
+  // A custom rate the company already set (or removed) since is theirs:
+  // only a promoter imported for the first time gets the source's.
+  if (options.commission)
+    await ctx.tx
+      .insert(affiliateCommissionRules)
+      .values({
+        workspaceId: ctx.workspaceId,
+        affiliateId: affiliate.id,
+        ...options.commission,
+      })
+      .onConflictDoNothing({ target: affiliateCommissionRules.affiliateId });
   for (const code of row.codes)
     await reserveCode(ctx, { code, affiliateId: affiliate.id });
   await recordImport(ctx, {

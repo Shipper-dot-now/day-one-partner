@@ -11,7 +11,7 @@ import { and, asc, eq, gt } from "drizzle-orm";
 import { balanceFingerprint } from "./approval-balances.ts";
 import { withConfirmedAttribution } from "./confirmed-attribution.ts";
 import { flagDubRewardGroups } from "./dub-groups.ts";
-import { flagFirstpromoterRewardOverrides } from "./firstpromoter-overrides.ts";
+import { applyFirstpromoterRewardOverrides } from "./firstpromoter-overrides.ts";
 import { deriveFirstpromoterProgram } from "./firstpromoter-programs.ts";
 import { canonicalFingerprint, stableRecord } from "./stable-terms.ts";
 import {
@@ -107,36 +107,51 @@ async function hashRows(
 ) {
   let hash = initial;
   for (const row of rows) {
-    if (row.data.kind === "program") {
-      const previousTerms = row.data.termsFingerprint;
-      row.data = await deriveToltProgram(tx, item, row.data);
-      row.data = await deriveFirstpromoterProgram(tx, item, row.data);
-      await flagFirstpromoterRewardOverrides(tx, item, row.data);
-      row.data = await flagDubRewardGroups(tx, item, row.data);
-      row.data = withConfirmedAttribution(row.data, row.confirmedAttribution);
-      if (row.data.termsFingerprint !== previousTerms) {
-        row.destinationId = null;
-        row.destinationFingerprint = null;
-      }
-      await tx
-        .update(migrationConnectorRecords)
-        .set({
-          data: row.data,
-          issues: row.destinationId ? [] : row.data.issues,
-          destinationId: row.destinationId,
-          destinationFingerprint: row.destinationFingerprint,
-        })
-        .where(eq(migrationConnectorRecords.id, row.id));
-    }
     // Approval covers reward terms and money (added at the end), not every
     // record: affiliates and referrals keep changing in a live source.
     if (row.data.kind !== "program") continue;
+    const customRates = await deriveProgram(tx, item, row);
     hash = canonicalFingerprint({
       previous: hash,
       data: stableRecord(row.data),
       destination: row.destinationId,
+      // Promoters' own rewards are reward terms too: approval covers them.
+      ...(customRates.length ? { customRates } : {}),
     });
   }
 
   return hash;
+}
+
+/** Works out a source program's terms, in place, and stores them. */
+async function deriveProgram(
+  tx: Executor,
+  item: MigrationConnector,
+  row: MigrationConnectorRecord,
+) {
+  if (row.data.kind !== "program") return [];
+  const previousTerms = row.data.termsFingerprint;
+  row.data = await deriveToltProgram(tx, item, row.data);
+  row.data = await deriveFirstpromoterProgram(tx, item, row.data);
+  const customRates = await applyFirstpromoterRewardOverrides(
+    tx,
+    item,
+    row.data,
+  );
+  row.data = await flagDubRewardGroups(tx, item, row.data);
+  row.data = withConfirmedAttribution(row.data, row.confirmedAttribution);
+  if (row.data.termsFingerprint !== previousTerms) {
+    row.destinationId = null;
+    row.destinationFingerprint = null;
+  }
+  await tx
+    .update(migrationConnectorRecords)
+    .set({
+      data: row.data,
+      issues: row.destinationId ? [] : row.data.issues,
+      destinationId: row.destinationId,
+      destinationFingerprint: row.destinationFingerprint,
+    })
+    .where(eq(migrationConnectorRecords.id, row.id));
+  return customRates;
 }

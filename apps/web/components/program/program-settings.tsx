@@ -1,8 +1,11 @@
 "use client";
 
 import type { Schemas } from "@dop/api-client";
+import { Plus } from "lucide-react";
+import { useState } from "react";
 import { PostsPanel } from "@/components/promo/posts-panel";
 import { QueryReadError } from "@/components/query-read-error";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardDescription,
@@ -11,12 +14,16 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCanManage } from "@/components/workspace/queries";
-import { describeCommission } from "@/lib/commission";
+import { describeCommission, describeTiers } from "@/lib/commission";
 import { ProgramForm } from "./program-form";
 import { ProgramPicker, useSelectedProgram } from "./program-picker";
 
-/** Owners and admins edit the program; members see what it offers. */
+/**
+ * Owners and admins edit the program, or add another; members see what it
+ * offers.
+ */
 export function ProgramSettings({ workspaceId }: { workspaceId: string }) {
+  const [adding, setAdding] = useState(false);
   const {
     data: programs,
     program,
@@ -49,10 +56,39 @@ export function ProgramSettings({ workspaceId }: { workspaceId: string }) {
       canManage={canManage}
     />
   );
+  if (canManage && adding) {
+    return (
+      <div className="flex flex-col gap-6">
+        <h2 className="font-semibold text-lg">New program</h2>
+        <ProgramForm
+          key="new"
+          workspaceId={workspaceId}
+          onSaved={(created) => {
+            setAdding(false);
+            select(created.id);
+          }}
+          onCancel={() => setAdding(false)}
+        />
+      </div>
+    );
+  }
   if (canManage) {
     return (
       <div className="flex flex-col gap-6">
-        {picker}
+        {program && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {picker}
+            <Button
+              variant="outline"
+              size="sm"
+              className="ml-auto"
+              onClick={() => setAdding(true)}
+            >
+              <Plus />
+              Add program
+            </Button>
+          </div>
+        )}
         <ProgramForm
           key={program?.id ?? "new"}
           workspaceId={workspaceId}
@@ -84,6 +120,8 @@ function ProgramSummary({
           {program
             ? `Affiliates earn ${describeCommission(program.commission).toLowerCase()}.`
             : "An owner or admin can set up the affiliate program."}
+          {program?.commissionTiers &&
+            ` ${describeTiers(program.commissionTiers)}.`}
         </CardDescription>
       </CardHeader>
     </Card>

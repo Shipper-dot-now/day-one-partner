@@ -5,10 +5,8 @@ import { asc, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { OpeningBalanceJson } from "../commissions/opening-balances.ts";
 import { driveConnector, status } from "../test/connector-source.ts";
-import {
-  firstpromoterContext,
-  firstpromoterSource,
-} from "../test/firstpromoter-source.ts";
+import { DAY_MS, goldPromoterAccount } from "../test/firstpromoter-gold-promoter.ts";
+import { firstpromoterContext } from "../test/firstpromoter-source.ts";
 import { createTestApp, type TestApp } from "../test/harness.ts";
 import { asUser, parsed } from "../test/programs.ts";
 
@@ -23,60 +21,6 @@ beforeAll(async () => {
 });
 beforeEach(() => resetDatabase(t.databaseUrl));
 afterAll(() => t.close());
-
-const DAY_MS = 86_400_000;
-const daysAgo = (days: number) =>
-  new Date(Date.now() - days * DAY_MS).toISOString();
-
-function commission(id: number, amount: number, createdAt: string) {
-  return {
-    id,
-    status: "approved",
-    is_paid: false,
-    amount,
-    unit: "cash",
-    sale_amount: amount * 5,
-    original_sale_amount: amount * 5,
-    original_sale_currency: "USD",
-    created_at: createdAt,
-    event_id: `in_${id}`,
-    promoter_campaign: { campaign_id: 4210, promoter_id: 1 },
-    referral: null,
-  };
-}
-
-function account(due: number) {
-  return firstpromoterSource({
-    promoters: [
-      {
-        id: 1,
-        email: "rowan@tidewren-partners.example",
-        name: "Rowan",
-        balances: {
-          current_balance: { cash: 33_900 },
-          camp_4210_pending_balance: { cash: due },
-        },
-        promoter_campaigns: [
-          {
-            id: 9,
-            campaign_id: 4210,
-            promoter_id: 1,
-            state: "accepted",
-            ref_token: "tidewren-partners",
-            campaign: { id: 4210, name: "Gold Affiliates" },
-          },
-        ],
-      },
-    ],
-    commissions: [
-      commission(21, 4_950, daysAgo(33)),
-      commission(22, 17_070, daysAgo(28)),
-      commission(23, 2_970, daysAgo(28)),
-      commission(24, 5_940, daysAgo(26)),
-      commission(25, 2_970, daysAgo(2)),
-    ],
-  });
-}
 
 async function switchWith(source: typeof fetch) {
   const ctx = await firstpromoterContext(t);
@@ -106,7 +50,7 @@ const entries = () =>
     .orderBy(asc(ledgerEntries.amount));
 
 it("owes now only what FirstPromoter says is due; the newest is pending until its hold ends", async () => {
-  const ctx = await switchWith(account(30_930));
+  const ctx = await switchWith(goldPromoterAccount(30_930));
   const [program] = await t.deps.db
     .select({ holdDays: programs.holdDays })
     .from(programs)
@@ -137,7 +81,7 @@ it("owes now only what FirstPromoter says is due; the newest is pending until it
 });
 
 it("owes nothing early when the commissions don't add up to FirstPromoter's due figure", async () => {
-  await switchWith(account(10_000));
+  await switchWith(goldPromoterAccount(10_000));
   const rows = await entries();
   expect(rows.every((row) => row.dueAt !== null || row.held)).toBe(true);
   // The oldest is past its hold period here yet FirstPromoter still holds

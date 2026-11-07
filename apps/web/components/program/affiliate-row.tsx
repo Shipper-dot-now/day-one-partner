@@ -5,6 +5,8 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
+import { AffiliateRate } from "./affiliate-rate";
+import { CreditCustomer } from "./credit-customer";
 import { PromotionCodes } from "./promotion-codes";
 
 type Affiliate = Schemas["Affiliate"];
@@ -34,12 +36,14 @@ const decisionLabels: Record<Decision, string> = {
 export function AffiliateRow({
   affiliate,
   workspaceId,
+  programId,
   canManage,
   busy,
   onDecide,
 }: {
   affiliate: Affiliate;
   workspaceId: string;
+  programId: string;
   canManage: boolean;
   busy: boolean;
   onDecide: (decision: Decision) => void;
@@ -83,11 +87,22 @@ export function AffiliateRow({
           ))}
         </div>
       )}
+      <AffiliateRate
+        scope={{ workspaceId, programId, affiliateId: affiliate.id }}
+        rule={affiliate.commission}
+        canManage={canManage}
+      />
       <PromotionCodes
         scope={{ workspaceId, affiliateId: affiliate.id }}
         canManage={canManage}
         approved={affiliate.status === "approved"}
       />
+      {canManage && affiliate.status === "approved" && (
+        <CreditCustomer
+          scope={{ workspaceId, affiliateId: affiliate.id }}
+          name={affiliate.name}
+        />
+      )}
     </li>
   );
 }

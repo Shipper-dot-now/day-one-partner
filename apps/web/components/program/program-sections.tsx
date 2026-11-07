@@ -3,7 +3,6 @@
 import { slugify } from "@dop/core";
 import { withForm } from "@/components/form/use-app-form";
 import { FieldGroup } from "@/components/ui/field";
-import { InitialRateSection } from "./initial-rate-section";
 import { emptyProgram } from "./program-form-values";
 
 const approvals = [
@@ -14,17 +13,6 @@ const approvals = [
 const commissionEmails = [
   { value: "on", label: "Email them when they earn" },
   { value: "off", label: "Don't email them" },
-] as const;
-
-const rewardTypes = [
-  { value: "percentage", label: "A percentage of each payment" },
-  { value: "flat", label: "A fixed amount" },
-] as const;
-
-const durations = [
-  { value: "months", label: "For a number of months" },
-  { value: "once", label: "Only the first payment" },
-  { value: "lifetime", label: "For as long as the customer pays" },
 ] as const;
 
 const attributions = [
@@ -86,61 +74,6 @@ export const ProgramBasics = withForm({
             />
           )}
         </form.AppField>
-      </FieldGroup>
-    );
-  },
-});
-
-/** What affiliates earn, and for how long. */
-export const CommissionSection = withForm({
-  defaultValues: emptyProgram,
-  render: function Commission({ form }) {
-    return (
-      <FieldGroup>
-        <form.AppField name="rewardType">
-          {(field) => (
-            <field.SelectField label="Affiliates earn" options={rewardTypes} />
-          )}
-        </form.AppField>
-        <form.Subscribe selector={(state) => state.values.rewardType}>
-          {(rewardType) =>
-            rewardType === "percentage" ? (
-              <form.AppField name="percent">
-                {(field) => (
-                  <field.TextField label="Percentage" inputMode="decimal" />
-                )}
-              </form.AppField>
-            ) : (
-              <div className="grid grid-cols-[1fr_7rem] gap-3">
-                <form.AppField name="flatAmount">
-                  {(field) => (
-                    <field.TextField label="Amount" inputMode="decimal" />
-                  )}
-                </form.AppField>
-                <form.AppField name="currency">
-                  {(field) => (
-                    <field.TextField label="Currency" maxLength={3} />
-                  )}
-                </form.AppField>
-              </div>
-            )
-          }
-        </form.Subscribe>
-        <InitialRateSection form={form} />
-        <form.AppField name="duration">
-          {(field) => <field.SelectField label="Paid" options={durations} />}
-        </form.AppField>
-        <form.Subscribe selector={(state) => state.values.duration}>
-          {(duration) =>
-            duration === "months" && (
-              <form.AppField name="months">
-                {(field) => (
-                  <field.TextField label="Months" inputMode="numeric" />
-                )}
-              </form.AppField>
-            )
-          }
-        </form.Subscribe>
       </FieldGroup>
     );
   },

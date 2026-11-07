@@ -23,6 +23,8 @@ const API_PREFIXES = [
 /** @param {string} pathname */
 const isApiPath = (pathname) =>
   pathname === "/health" ||
+  // The API's public OpenAPI document, which /docs/api renders.
+  pathname === "/openapi.json" ||
   API_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 
 /**

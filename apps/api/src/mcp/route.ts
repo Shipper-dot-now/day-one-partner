@@ -5,9 +5,20 @@ import { CfWorkerJsonSchemaValidator } from "@modelcontextprotocol/sdk/validatio
 import { Hono } from "hono";
 import { type BearerDeps, checkBearer } from "../auth/bearer.ts";
 import type { AppEnv } from "../context.ts";
+import { registerAffiliateTools } from "./affiliate-tools.ts";
+import { registerBalanceUpdateTools } from "./balance-update-tools.ts";
+import { registerCommissionTools } from "./commission-tools.ts";
 import { discoveryRoutes, resourceMetadataUrl } from "./discovery.ts";
+import { registerExportTools } from "./export-tools.ts";
+import { registerImportReviewTools } from "./import-review-tools.ts";
+import { serverInstructions } from "./instructions.ts";
+import { registerIntegrationTools } from "./integration-tools.ts";
 import { registerMigrationTools } from "./migration-tools.ts";
+import { registerPayoutTools } from "./payout-tools.ts";
+import { registerProgramTools } from "./program-tools.ts";
+import { registerPromoTools } from "./promo-tools.ts";
 import { type McpContext, registerSetupTools } from "./setup-tools.ts";
+import { registerWebhookTools } from "./webhook-tools.ts";
 
 /** Hands a request to the API itself, in process. */
 export type ApiFetch = (request: Request) => Response | Promise<Response>;
@@ -16,12 +27,25 @@ export type ApiFetch = (request: Request) => Response | Promise<Response>;
 export function createMcpServer(context: McpContext) {
   const server = new McpServer(
     { name: "day-one-partner", version: "1.0.0" },
-    // Ajv, the default, compiles schemas with `new Function`, which
-    // Workers refuse.
-    { jsonSchemaValidator: new CfWorkerJsonSchemaValidator() },
+    {
+      // Ajv, the default, compiles schemas with `new Function`, which
+      // Workers refuse.
+      jsonSchemaValidator: new CfWorkerJsonSchemaValidator(),
+      instructions: serverInstructions,
+    },
   );
   registerSetupTools(server, context);
+  registerProgramTools(server, context);
+  registerAffiliateTools(server, context);
+  registerCommissionTools(server, context);
+  registerPayoutTools(server, context);
   registerMigrationTools(server, context);
+  registerBalanceUpdateTools(server, context);
+  registerWebhookTools(server, context);
+  registerPromoTools(server, context);
+  registerIntegrationTools(server, context);
+  registerImportReviewTools(server, context);
+  registerExportTools(server, context);
   return server;
 }
 

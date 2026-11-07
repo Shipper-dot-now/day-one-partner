@@ -2,7 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Day One Partner API",
-    "version": "0.1.0"
+    "version": "1.0.0",
+    "description": "Run an affiliate program on Day One Partner from your own code: programs, affiliates, commissions, payouts, imports, webhooks and CSV exports.\n\n**Authentication.** Send an API key as `Authorization: Bearer dop_api_…`. Owners and admins create keys on the dashboard's **AI agents** page. A key belongs to one workspace and acts as the member who made it, with their role at the time of each request.\n\n**Money** is an integer count of minor units in a string, with an ISO currency code: `{ \"amount\": \"1500\", \"currency\": \"USD\" }` is $15.00. Never a float.\n\n**Errors** are JSON: `{ \"error\": \"code\", \"problems\": [\"…\"] }`. A request that doesn't match the schema gets 400 `invalid_request`, with one problem per field, such as `body.commission.reward.basisPoints: Too big…`."
   },
   "components": {
     "schemas": {
@@ -229,6 +230,20 @@
         },
         "required": ["amount", "currency"]
       },
+      "CommissionTier": {
+        "type": "object",
+        "properties": {
+          "customers": {
+            "type": "integer",
+            "description": "Paying customers the affiliate has brought: referred customers with a commission that wasn't rejected, plus imported customers who paid."
+          },
+          "basisPoints": {
+            "type": "integer",
+            "description": "2500 = 25%"
+          }
+        },
+        "required": ["customers", "basisPoints"]
+      },
       "Program": {
         "type": "object",
         "properties": {
@@ -277,6 +292,13 @@
           "commission": {
             "$ref": "#/components/schemas/CommissionRule"
           },
+          "commissionTiers": {
+            "type": ["array", "null"],
+            "items": {
+              "$ref": "#/components/schemas/CommissionTier"
+            },
+            "description": "Performance tiers for percentage commissions, fewest customers first: the recurring rate rises to the highest tier the affiliate has reached. Null for none. An initial rate still applies to each customer's first payments; a custom rate replaces the tiers."
+          },
           "commissionEmails": {
             "type": "boolean",
             "description": "Whether affiliates are emailed when they earn. Commissions earned while it's off are never announced."
@@ -301,6 +323,7 @@
           "holdDays",
           "customerCouponId",
           "commission",
+          "commissionTiers",
           "commissionEmails",
           "signupUrl",
           "createdAt"
@@ -355,6 +378,14 @@
           "commission": {
             "$ref": "#/components/schemas/CommissionRule"
           },
+          "commissionTiers": {
+            "type": ["array", "null"],
+            "items": {
+              "$ref": "#/components/schemas/CommissionTier"
+            },
+            "default": null,
+            "description": "Performance tiers for percentage commissions, fewest customers first: the recurring rate rises to the highest tier the affiliate has reached. Null for none. An initial rate still applies to each customer's first payments; a custom rate replaces the tiers."
+          },
           "commissionEmails": {
             "type": "boolean",
             "default": true,
@@ -406,6 +437,13 @@
           },
           "commission": {
             "$ref": "#/components/schemas/CommissionRule"
+          },
+          "commissionTiers": {
+            "type": ["array", "null"],
+            "items": {
+              "$ref": "#/components/schemas/CommissionTier"
+            },
+            "description": "Performance tiers for percentage commissions, fewest customers first: the recurring rate rises to the highest tier the affiliate has reached. Null for none. An initial rate still applies to each customer's first payments; a custom rate replaces the tiers."
           },
           "commissionEmails": {
             "type": "boolean",
@@ -470,6 +508,16 @@
           "decidedAt": {
             "type": ["string", "null"],
             "format": "date-time"
+          },
+          "commission": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CommissionRule"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -480,7 +528,38 @@
           "applicationNote",
           "codes",
           "appliedAt",
-          "decidedAt"
+          "decidedAt",
+          "commission"
+        ]
+      },
+      "CreditedCustomer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "affiliateId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stripeCustomerId": {
+            "type": "string"
+          },
+          "livemode": {
+            "type": "boolean"
+          },
+          "referredAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "affiliateId",
+          "stripeCustomerId",
+          "livemode",
+          "referredAt"
         ]
       },
       "ApiKey": {
@@ -524,6 +603,206 @@
           "createdAt",
           "lastUsedAt",
           "createdBy"
+        ]
+      },
+      "WebhookEndpoint": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string"
+          },
+          "description": {
+            "type": ["string", "null"]
+          },
+          "eventTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "affiliate.created",
+                "affiliate.updated",
+                "commission.created",
+                "commission.updated",
+                "payout.paid",
+                "payout.returned",
+                "payout.cancelled"
+              ]
+            },
+            "maxItems": 7,
+            "description": "The events it gets; empty for every event"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "description",
+          "eventTypes",
+          "enabled",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "CreatedWebhookEndpoint": {
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "$ref": "#/components/schemas/WebhookEndpoint"
+          },
+          "secret": {
+            "type": "string"
+          }
+        },
+        "required": ["endpoint", "secret"]
+      },
+      "NewWebhookEndpoint": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "eventTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "affiliate.created",
+                "affiliate.updated",
+                "commission.created",
+                "commission.updated",
+                "payout.paid",
+                "payout.returned",
+                "payout.cancelled"
+              ]
+            },
+            "maxItems": 7,
+            "description": "The events it gets; empty for every event"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": ["url"]
+      },
+      "WebhookEndpointChanges": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "description": {
+            "type": ["string", "null"],
+            "maxLength": 200
+          },
+          "eventTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "affiliate.created",
+                "affiliate.updated",
+                "commission.created",
+                "commission.updated",
+                "payout.paid",
+                "payout.returned",
+                "payout.cancelled"
+              ]
+            },
+            "maxItems": 7,
+            "description": "The events it gets; empty for every event"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "WebhookSecret": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": "string"
+          }
+        },
+        "required": ["secret"]
+      },
+      "WebhookDelivery": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventType": {
+            "type": "string"
+          },
+          "livemode": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "delivered", "failed"]
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lastStatusCode": {
+            "type": ["integer", "null"]
+          },
+          "lastError": {
+            "type": ["string", "null"]
+          },
+          "nextAttemptAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "deliveredAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "id",
+          "eventType",
+          "livemode",
+          "status",
+          "attempts",
+          "lastStatusCode",
+          "lastError",
+          "nextAttemptAt",
+          "deliveredAt",
+          "createdAt",
+          "payload"
         ]
       },
       "EmbedSettings": {
@@ -582,6 +861,12 @@
               },
               "commission": {
                 "$ref": "#/components/schemas/CommissionRule"
+              },
+              "commissionTiers": {
+                "type": ["array", "null"],
+                "items": {
+                  "$ref": "#/components/schemas/CommissionTier"
+                }
               }
             },
             "required": [
@@ -589,8 +874,13 @@
               "slug",
               "companyName",
               "websiteUrl",
-              "commission"
+              "commission",
+              "commissionTiers"
             ]
+          },
+          "payingCustomers": {
+            "type": ["integer", "null"],
+            "minimum": 0
           },
           "links": {
             "type": "array",
@@ -621,7 +911,15 @@
             }
           }
         },
-        "required": ["id", "status", "program", "links", "earnings", "posts"]
+        "required": [
+          "id",
+          "status",
+          "program",
+          "payingCustomers",
+          "links",
+          "earnings",
+          "posts"
+        ]
       },
       "CommissionTotals": {
         "type": "object",
@@ -957,6 +1255,71 @@
         },
         "required": ["affiliate", "owed", "pending", "held"]
       },
+      "CommissionAdjustment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "entryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "by": {
+            "type": ["object", "null"],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "name"]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["id", "entryId", "amount", "reason", "by", "createdAt"]
+      },
+      "CommissionAdjustmentRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "string",
+                "pattern": "^-?[1-9]\\d{0,17}$"
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            },
+            "required": ["amount", "currency"]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": ["id", "amount", "reason"]
+      },
       "Commission": {
         "type": "object",
         "properties": {
@@ -1079,9 +1442,22 @@
             "items": {
               "$ref": "#/components/schemas/CommissionEntry"
             }
+          },
+          "adjustments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommissionAdjustment"
+            }
           }
         },
-        "required": ["commission", "base", "rule", "review", "entries"]
+        "required": [
+          "commission",
+          "base",
+          "rule",
+          "review",
+          "entries",
+          "adjustments"
+        ]
       },
       "CommissionEntry": {
         "type": "object",
@@ -1101,7 +1477,8 @@
               "rejected",
               "opening_balance",
               "payout",
-              "payout_returned"
+              "payout_returned",
+              "adjustment"
             ]
           },
           "amount": {
@@ -3345,6 +3722,180 @@
         },
         "required": ["id", "source", "apiKey"]
       },
+      "MigrationBalanceUpdatePreview": {
+        "type": "object",
+        "properties": {
+          "fingerprint": {
+            "type": "string"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "affiliate": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "name", "email"]
+                },
+                "before": {
+                  "type": "object",
+                  "properties": {
+                    "owed": {
+                      "type": "object",
+                      "properties": {
+                        "amount": {
+                          "type": "string"
+                        },
+                        "currency": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["amount", "currency"]
+                    },
+                    "pending": {
+                      "type": "object",
+                      "properties": {
+                        "amount": {
+                          "type": "string"
+                        },
+                        "currency": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["amount", "currency"]
+                    },
+                    "held": {
+                      "type": "object",
+                      "properties": {
+                        "amount": {
+                          "type": "string"
+                        },
+                        "currency": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["amount", "currency"]
+                    }
+                  },
+                  "required": ["owed", "pending", "held"]
+                },
+                "after": {
+                  "type": "object",
+                  "properties": {
+                    "owed": {
+                      "type": "object",
+                      "properties": {
+                        "amount": {
+                          "type": "string"
+                        },
+                        "currency": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["amount", "currency"]
+                    },
+                    "pending": {
+                      "type": "object",
+                      "properties": {
+                        "amount": {
+                          "type": "string"
+                        },
+                        "currency": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["amount", "currency"]
+                    },
+                    "held": {
+                      "type": "object",
+                      "properties": {
+                        "amount": {
+                          "type": "string"
+                        },
+                        "currency": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["amount", "currency"]
+                    }
+                  },
+                  "required": ["owed", "pending", "held"]
+                }
+              },
+              "required": ["affiliate", "before", "after"]
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "referrer": {
+                  "type": "string"
+                },
+                "affiliate": {
+                  "type": ["object", "null"],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "name", "email"]
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": ["released", "reversed", "paid_out", "conflict"]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": ["referrer", "affiliate", "reason", "message"]
+            }
+          }
+        },
+        "required": ["fingerprint", "changes", "skipped"]
+      },
+      "MigrationBalanceUpdateResult": {
+        "type": "object",
+        "properties": {
+          "updated": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": ["updated"]
+      },
+      "MigrationBalanceUpdateApply": {
+        "type": "object",
+        "properties": {
+          "fingerprint": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": ["fingerprint"]
+      },
       "MigrationConnectorList": {
         "type": "object",
         "properties": {
@@ -3548,6 +4099,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -3607,6 +4168,16 @@
         "responses": {
           "204": {
             "description": "Disconnected"
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "401": {
             "description": "Not signed in",
@@ -3689,6 +4260,16 @@
                     }
                   },
                   "required": ["url"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -3815,6 +4396,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -3878,6 +4469,208 @@
         }
       }
     },
+    "/v1/workspaces/{workspaceId}/programs/{programId}": {
+      "get": {
+        "summary": "One affiliate program",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "programId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The program",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such program in this workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Change a program's settings",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "programId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProgramChanges"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Program"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "That sign-up address is taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The commission rule can't be used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/workspaces/{workspaceId}/programs": {
       "get": {
         "summary": "The workspace's affiliate programs",
@@ -3908,6 +4701,16 @@
                     }
                   },
                   "required": ["programs"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -3988,109 +4791,12 @@
               }
             }
           },
-          "401": {
-            "description": "Not signed in",
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "402": {
-            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Role not allowed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such workspace",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "That sign-up address is taken",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "The commission rule can't be used",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/workspaces/{workspaceId}/programs/{programId}": {
-      "patch": {
-        "summary": "Change a program's settings",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "workspaceId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "programId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ProgramChanges"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Updated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Program"
                 }
               }
             }
@@ -4231,6 +4937,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -4318,6 +5034,16 @@
           "204": {
             "description": "Decision recorded"
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -4371,6 +5097,318 @@
         }
       }
     },
+    "/v1/workspaces/{workspaceId}/affiliates/{affiliateId}/commission": {
+      "put": {
+        "summary": "Give an affiliate a custom commission rate",
+        "description": "Replaces the program's rule for the commissions this affiliate earns from now on. Commissions already earned keep the rule they were worked out with.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "affiliateId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommissionRule"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The affiliate's custom rate",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommissionRule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace or affiliate",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The commission rule can't be used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Put an affiliate back on their program's rate",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "affiliateId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The affiliate earns the program's rule again"
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace or affiliate",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/affiliates/{affiliateId}/customers": {
+      "post": {
+        "summary": "Credit a Stripe customer to an affiliate by hand",
+        "description": "For a referral that wasn't tracked, or an imported customer that couldn't be matched. The customer's payments from now on earn the affiliate commission; earlier payments never do. A customer already credited to an affiliate stays with them.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "affiliateId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "stripeCustomerId": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "pattern": "^cus_[A-Za-z0-9]+$"
+                  }
+                },
+                "required": ["stripeCustomerId"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The customer now earns the affiliate commission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditedCustomer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such affiliate, or no such Stripe customer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The customer can't be credited to this affiliate",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Stripe didn't let us read the customer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/workspaces/{workspaceId}/api-keys": {
       "get": {
         "summary": "The workspace's API keys",
@@ -4401,6 +5439,16 @@
                     }
                   },
                   "required": ["apiKeys"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -4498,6 +5546,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -4578,6 +5636,16 @@
           "204": {
             "description": "Revoked"
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -4621,6 +5689,739 @@
         }
       }
     },
+    "/v1/workspaces/{workspaceId}/webhooks": {
+      "get": {
+        "summary": "The workspace's webhook endpoints",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Endpoints, newest first; never their secrets",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "endpoints": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/WebhookEndpoint"
+                      }
+                    }
+                  },
+                  "required": ["endpoints"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add an endpoint that gets signed events",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewWebhookEndpoint"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The endpoint, and its signing secret shown this once",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedWebhookEndpoint"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The workspace has the most endpoints allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The address isn't a public https URL with a domain name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/webhooks/{endpointId}": {
+      "get": {
+        "summary": "One webhook endpoint",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "endpointId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The endpoint",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEndpoint"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such webhook endpoint",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Change an endpoint's address, description, events or switch",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "endpointId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookEndpointChanges"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The endpoint",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEndpoint"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such webhook endpoint",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The address isn't a public https URL with a domain name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete an endpoint and its delivery log",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "endpointId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted; nothing more is sent to it"
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such webhook endpoint",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/webhooks/{endpointId}/secret": {
+      "post": {
+        "summary": "Replace an endpoint's signing secret",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "endpointId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The new secret, shown this once; the old one stops now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookSecret"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such webhook endpoint",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/webhooks/{endpointId}/deliveries": {
+      "get": {
+        "summary": "An endpoint's latest 50 deliveries",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "endpointId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deliveries, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deliveries": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/WebhookDelivery"
+                      }
+                    }
+                  },
+                  "required": ["deliveries"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such webhook endpoint",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/webhooks/{endpointId}/test": {
+      "post": {
+        "summary": "Send a webhook.test event to an endpoint",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "endpointId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Queued; it's sent in a moment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookDelivery"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such webhook endpoint",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/workspaces/{workspaceId}/programs/{programId}/embed": {
       "get": {
         "summary": "The program's refer-a-friend embed settings",
@@ -4651,6 +6452,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/EmbedSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -4734,6 +6545,16 @@
                     }
                   },
                   "required": ["secret"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -5062,6 +6883,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -5155,6 +6986,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -5244,6 +7085,16 @@
           "204": {
             "description": "Assignment disabled; existing customers keep their attribution"
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -5330,6 +7181,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -5411,6 +7272,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PromoPost"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -5511,6 +7382,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -5587,6 +7468,16 @@
         "responses": {
           "204": {
             "description": "Removed"
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "401": {
             "description": "Not signed in",
@@ -5681,6 +7572,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProgramStats"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -5821,6 +7722,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -5898,6 +7809,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -5930,6 +7851,124 @@
           },
           "404": {
             "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/commissions/{commissionId}/adjustments": {
+      "post": {
+        "summary": "Adjust a commission's amount by hand",
+        "description": "Adds a signed change to the commission, with a reason, as a new ledger entry: nothing already recorded changes. The adjustment is pending, held or due as the commission is. What's left of the commission can't go below zero, and rejected commissions can't be adjusted. Send the same id to retry safely.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "commissionId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommissionAdjustmentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The adjustment (the same one when the id is retried)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommissionAdjustment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace or commission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The commission can't take this adjustment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The amount can't be used for this commission",
             "content": {
               "application/json": {
                 "schema": {
@@ -6008,6 +8047,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -6081,6 +8130,16 @@
                     }
                   },
                   "required": ["totals"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -6172,6 +8231,16 @@
           "204": {
             "description": "Reviewed"
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -6259,6 +8328,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -6340,6 +8419,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -6383,6 +8472,432 @@
         }
       }
     },
+    "/v1/workspaces/{workspaceId}/exports/affiliates.csv": {
+      "get": {
+        "summary": "Export affiliates as CSV",
+        "description": "Every affiliate and applicant, in the order they joined; from/to filter on when they applied. paying_customers counts customers in the current Stripe mode with a commission that still nets above zero. custom_rate is empty on the program's rate. Columns: affiliate_id, program_id, program_name, name, email, status, applied_at, decided_at, referral_codes, custom_rate, paying_customers.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Only this program; default every program"
+            },
+            "required": false,
+            "description": "Only this program; default every program",
+            "name": "programId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              ],
+              "description": "On or after this time (ISO 8601). A date alone means its start, in UTC.",
+              "example": "2026-10-01"
+            },
+            "required": false,
+            "description": "On or after this time (ISO 8601). A date alone means its start, in UTC.",
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              ],
+              "description": "Before this time (ISO 8601). A date alone includes that whole day, in UTC.",
+              "example": "2026-10-31"
+            },
+            "required": false,
+            "description": "Before this time (ISO 8601). A date alone includes that whole day, in UTC.",
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000,
+              "description": "At most this many rows; default all"
+            },
+            "required": false,
+            "description": "At most this many rows; default all",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A CSV file (RFC 4180, UTF-8, CRLF) with a header row, streamed",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace, or no such program in it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/exports/commissions.csv": {
+      "get": {
+        "summary": "Export commissions as CSV",
+        "description": "Commissions in the current Stripe mode, oldest payment first; from/to filter on when the customer paid (customer_paid_at). Each amount comes twice: as a decimal in major units (sale_amount) and as the exact integer of minor units (sale_amount_minor), with its currency. net is what the commission is worth now, after refunds, disputes, rejection and adjustments; adjustments_total is the sum of hand adjustments. Columns: commission_id, created_at, customer_paid_at, due_at, status, review, review_reason, affiliate_id, affiliate_name, affiliate_email, program_id, program_name, stripe_customer_id, stripe_invoice_id, stripe_payment_intent_id, sale_amount, sale_amount_minor, sale_currency, earned_amount, earned_amount_minor, net_amount, net_amount_minor, adjustments_total, adjustments_total_minor, commission_currency, livemode.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Only this program; default every program"
+            },
+            "required": false,
+            "description": "Only this program; default every program",
+            "name": "programId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              ],
+              "description": "On or after this time (ISO 8601). A date alone means its start, in UTC.",
+              "example": "2026-10-01"
+            },
+            "required": false,
+            "description": "On or after this time (ISO 8601). A date alone means its start, in UTC.",
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              ],
+              "description": "Before this time (ISO 8601). A date alone includes that whole day, in UTC.",
+              "example": "2026-10-31"
+            },
+            "required": false,
+            "description": "Before this time (ISO 8601). A date alone includes that whole day, in UTC.",
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000,
+              "description": "At most this many rows; default all"
+            },
+            "required": false,
+            "description": "At most this many rows; default all",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A CSV file (RFC 4180, UTF-8, CRLF) with a header row, streamed",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace, or no such program in it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/exports/customers.csv": {
+      "get": {
+        "summary": "Export referred customers as CSV",
+        "description": "Customers credited to affiliates in the current Stripe mode, in the order they were recorded; from/to filter on referred_at. source says how: checkout (a tracked link), customer_metadata, subscription_metadata, promotion_code, signup, import or manual (credited by hand). A guest checkout has a payment intent instead of a customer. Columns: referral_id, referred_at, source, stripe_customer_id, stripe_payment_intent_id, affiliate_id, affiliate_name, affiliate_email, program_id, program_name, livemode.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Only this program; default every program"
+            },
+            "required": false,
+            "description": "Only this program; default every program",
+            "name": "programId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              ],
+              "description": "On or after this time (ISO 8601). A date alone means its start, in UTC.",
+              "example": "2026-10-01"
+            },
+            "required": false,
+            "description": "On or after this time (ISO 8601). A date alone means its start, in UTC.",
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              ],
+              "description": "Before this time (ISO 8601). A date alone includes that whole day, in UTC.",
+              "example": "2026-10-31"
+            },
+            "required": false,
+            "description": "Before this time (ISO 8601). A date alone includes that whole day, in UTC.",
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000,
+              "description": "At most this many rows; default all"
+            },
+            "required": false,
+            "description": "At most this many rows; default all",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A CSV file (RFC 4180, UTF-8, CRLF) with a header row, streamed",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace, or no such program in it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/workspaces/{workspaceId}/payouts/payable": {
       "get": {
         "summary": "Who is owed money now, and whether they can be paid",
@@ -6413,6 +8928,16 @@
                     }
                   },
                   "required": ["payable"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -6487,6 +9012,16 @@
                     }
                   },
                   "required": ["batch"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -6572,6 +9107,16 @@
                     }
                   },
                   "required": ["batches"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -6667,6 +9212,16 @@
               "text/csv": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -6785,6 +9340,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -6865,6 +9430,16 @@
           "204": {
             "description": "Cancelled; the money is payable again"
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -6944,6 +9519,16 @@
         "responses": {
           "204": {
             "description": "Recorded; the money is payable again"
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "401": {
             "description": "Not signed in",
@@ -7157,6 +9742,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -7237,6 +9832,16 @@
                     }
                   },
                   "required": ["url"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -7322,6 +9927,16 @@
                     }
                   },
                   "required": ["url"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -7417,6 +10032,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Billing"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -7784,6 +10409,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -7870,6 +10505,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -7944,6 +10589,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MigrationNormalizedExport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -8063,6 +10718,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -8172,6 +10837,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -8256,6 +10931,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MigrationMappingResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -8348,6 +11033,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -8430,6 +11125,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MigrationAiProviderList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -8521,6 +11226,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -8602,6 +11317,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MigrationAiProviderList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -8694,6 +11419,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -8778,6 +11513,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MigrationExportColumns"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -8876,6 +11621,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MigrationUploadStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -8997,6 +11752,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -9100,6 +11865,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MigrationUploadStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -9211,6 +11986,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -9314,6 +12099,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MigrationUploadStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -9426,6 +12221,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -9527,6 +12332,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MigrationImportList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -9634,6 +12449,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MigrationImportStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -9755,6 +12580,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -9858,6 +12693,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MigrationImportStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -9979,6 +12824,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -10086,6 +12941,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -10179,6 +13044,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ImportedCustomer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -10290,6 +13165,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -10397,6 +13282,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -10500,6 +13395,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MigrationConnectorStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -10612,6 +13517,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -10713,6 +13628,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MigrationConnectorList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -10824,6 +13749,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -10931,6 +13866,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -11030,6 +13975,16 @@
         "responses": {
           "204": {
             "description": "Deleted"
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "401": {
             "description": "Not signed in",
@@ -11136,6 +14091,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -11209,6 +14174,210 @@
         }
       }
     },
+    "/v1/workspaces/{workspaceId}/migrations/connectors/{connectorId}/balance-update": {
+      "get": {
+        "summary": "Preview updating an import's opening balances to its current rules",
+        "description": "Works out each imported affiliate's opening balance again with the import's current rules (what's owed now, pending until the source's date, or held for review) and lists what would change. Writes nothing. Affiliates whose balances were released, reversed or paid out are left as they are.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "connectorId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the update would change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationBalanceUpdatePreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The balances can't be updated as they stand",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Apply a previewed update of an import's opening balances",
+        "description": "Reverses the changed affiliates' imported balances and writes the current rules' ones, as new ledger entries. Refused if anything changed since the preview with this fingerprint.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "connectorId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MigrationBalanceUpdateApply"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "How many affiliates' balances were updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationBalanceUpdateResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The balances can't be updated as they stand",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/workspaces/{workspaceId}/migrations/connectors/{connectorId}/switch": {
       "post": {
         "summary": "Approve a source migration and set its cutover",
@@ -11249,6 +14418,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MigrationConnectorStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -11370,6 +14549,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -11487,6 +14676,16 @@
               }
             }
           },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -11600,6 +14799,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MigrationConnectorStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }

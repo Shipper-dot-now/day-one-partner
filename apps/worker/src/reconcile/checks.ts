@@ -1,4 +1,5 @@
 import {
+  affiliateCommissionRules,
   affiliates,
   type Database,
   invoicePayments,
@@ -14,6 +15,7 @@ import {
   type Stripe,
 } from "@dop/stripe";
 import { and, eq, isNotNull } from "drizzle-orm";
+import { initialBasisPointsSql } from "../commissions/affiliate-rule.ts";
 import { earnCommission } from "../commissions/earn.ts";
 import {
   reinstate,
@@ -68,16 +70,23 @@ export async function recoverRecentEvents(scope: Scope, tally: Tally) {
   }
 }
 
-/** Each referred customer, and whether their program has an initial rate. */
+/**
+ * Each referred customer, and whether their affiliate's rule (custom rate,
+ * else program) has an initial rate.
+ */
 export function referredCustomers(scope: Scope) {
   return scope.db
     .select({
       id: referrals.stripeCustomerId,
-      initialBasisPoints: programs.commissionInitialBasisPoints,
+      initialBasisPoints: initialBasisPointsSql(),
     })
     .from(referrals)
     .innerJoin(affiliates, eq(affiliates.id, referrals.affiliateId))
     .innerJoin(programs, eq(programs.id, affiliates.programId))
+    .leftJoin(
+      affiliateCommissionRules,
+      eq(affiliateCommissionRules.affiliateId, affiliates.id),
+    )
     .where(
       and(
         eq(referrals.workspaceId, scope.workspaceId),

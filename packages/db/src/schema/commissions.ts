@@ -135,6 +135,9 @@ export const ledgerEntries = pgTable(
         "payout",
         // A paid payout that came back: its amount is owed again.
         "payout_returned",
+        // A company's correction to one commission, up or down, with its
+        // reason in commission_adjustments.
+        "adjustment",
       ],
     }).notNull(),
     amount: bigint({ mode: "bigint" }).notNull(),
@@ -177,6 +180,10 @@ export const ledgerEntries = pgTable(
     check(
       "ledger_entries_payout_check",
       sql`(${table.kind} in ('payout', 'payout_returned')) = (${table.payoutId} is not null)`,
+    ),
+    check(
+      "ledger_entries_adjustment_check",
+      sql`${table.kind} <> 'adjustment' or (${table.commissionId} is not null and ${table.amount} <> 0)`,
     ),
   ],
 );

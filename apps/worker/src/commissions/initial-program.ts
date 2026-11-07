@@ -1,10 +1,11 @@
-import { type Database, programs, referrals } from "@dop/db";
+import { type Database, referrals } from "@dop/db";
 import { and, eq } from "drizzle-orm";
 import { creditFor } from "../attribution/attribute-sale.ts";
 import {
   type PromotionCreditInput,
   promotionCredit,
 } from "../attribution/promotion-code.ts";
+import { earnsInitialRate } from "./affiliate-rule.ts";
 
 /** A persisted referral wins, just as it does when the event is attributed. */
 export async function initialRateTarget(input: {
@@ -21,7 +22,7 @@ export async function initialRateTarget(input: {
     ? eq(referrals.stripeCustomerId, customerId)
     : eq(referrals.stripePaymentIntentId, paymentIntentId ?? "");
   const [existing] = await db
-    .select({ programId: referrals.programId })
+    .select({ affiliateId: referrals.affiliateId })
     .from(referrals)
     .where(
       and(
@@ -39,16 +40,9 @@ export async function initialRateTarget(input: {
     })) ??
     (await promotionCredit(db, { ...promotion, workspaceId }));
   if (!credit) return null;
-  const [program] = await db
-    .select({ initial: programs.commissionInitialBasisPoints })
-    .from(programs)
-    .where(
-      and(
-        eq(programs.id, credit.programId),
-        eq(programs.workspaceId, workspaceId),
-      ),
-    );
-  return program?.initial !== null && program?.initial !== undefined
-    ? { existing: Boolean(existing) }
-    : null;
+  const initial = await earnsInitialRate(db, {
+    workspaceId,
+    affiliateId: credit.affiliateId,
+  });
+  return initial ? { existing: Boolean(existing) } : null;
 }

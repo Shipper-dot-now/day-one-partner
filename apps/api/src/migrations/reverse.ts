@@ -1,5 +1,6 @@
 import {
   type Database,
+  type Executor,
   ledgerEntries,
   lockWorkspaceMoney,
   migrationRecords,
@@ -32,6 +33,8 @@ export function reverseImportedBalance(
       throw new MigrationConflict(
         "Imported balance not found in this workspace.",
       );
+    const reversed = await reversalOf(tx, record);
+    if (reversed) return { entryId: reversed };
     const [release] = await tx
       .select({ targetId: migrationRecords.targetId })
       .from(migrationRecords)
@@ -54,17 +57,8 @@ export function reverseImportedBalance(
       );
     if (!original)
       throw new MigrationConflict("Opening ledger entry not found.");
+    // Recorded with the reversal record below, which reversalOf finds.
     const key = `migration-reversal:${original.id}`;
-    const [existing] = await tx
-      .select()
-      .from(ledgerEntries)
-      .where(
-        and(
-          eq(ledgerEntries.workspaceId, input.workspaceId),
-          eq(ledgerEntries.idempotencyKey, key),
-        ),
-      );
-    if (existing) return { entryId: existing.id };
     const [entry] = await tx
       .insert(ledgerEntries)
       .values({
@@ -100,4 +94,22 @@ export function reverseImportedBalance(
     });
     return { entryId: entry.id };
   });
+}
+
+/** A balance reversed already, by hand or when the balances were updated. */
+async function reversalOf(
+  tx: Executor,
+  record: { id: string; workspaceId: string },
+) {
+  const [reversal] = await tx
+    .select({ targetId: migrationRecords.targetId })
+    .from(migrationRecords)
+    .where(
+      and(
+        eq(migrationRecords.workspaceId, record.workspaceId),
+        eq(migrationRecords.externalId, record.id),
+        eq(migrationRecords.kind, "balance_reversal"),
+      ),
+    );
+  return reversal?.targetId;
 }

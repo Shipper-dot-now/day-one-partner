@@ -2,6 +2,7 @@ import type { Schemas } from "@dop/api-client";
 import { formatMoney } from "./money";
 
 type Rule = Schemas["CommissionRule"];
+type Tier = Schemas["CommissionTier"];
 
 const PERCENT = /^(\d{1,3})(?:\.(\d{1,2}))?$/;
 
@@ -50,4 +51,42 @@ function describeInitialCommission(rule: Rule): string {
   const months =
     rule.duration.months === 1 ? "month" : `${rule.duration.months} months`;
   return `${beginning}, for ${months} from the first payment`;
+}
+
+const customers = (count: number) =>
+  count === 1
+    ? "1 paying customer"
+    : `${count.toLocaleString()} paying customers`;
+
+/** "Performance tiers: 25% from 5 paying customers, 30% from 20". */
+export function describeTiers(tiers: readonly Tier[]): string {
+  const steps = tiers.map(
+    (tier, index) =>
+      `${basisPointsToPercent(tier.basisPoints)}% from ${
+        index === 0
+          ? customers(tier.customers)
+          : tier.customers.toLocaleString()
+      }`,
+  );
+  return `Performance tiers: ${steps.join(", ")}`;
+}
+
+/**
+ * Where an affiliate stands against the tiers: "You have 6 paying
+ * customers, so your rate is 25%" or "...; 4 more to reach 30%".
+ */
+export function tierProgress(
+  tiers: readonly Tier[],
+  payingCustomers: number,
+): string {
+  const reached = tiers.filter((tier) => tier.customers <= payingCustomers);
+  const next = tiers.find((tier) => tier.customers > payingCustomers);
+  const have = `You have ${customers(payingCustomers)}`;
+  const current = reached.at(-1);
+  const now = current
+    ? `, so your rate is ${basisPointsToPercent(current.basisPoints)}%`
+    : "";
+  if (!next) return `${have}${now}`;
+  const more = next.customers - payingCustomers;
+  return `${have}${now}; ${more.toLocaleString()} more to reach ${basisPointsToPercent(next.basisPoints)}%`;
 }

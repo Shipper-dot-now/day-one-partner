@@ -53,6 +53,8 @@ export function rewardfulSource(
     paid?: boolean;
     payout?: boolean;
     pending?: boolean;
+    /** The commission's due_at; by default long past. */
+    dueAt?: string;
     stripeCustomerId?: string;
     campaignPaymentLimit?: number;
     affiliateName?: string;
@@ -92,7 +94,7 @@ export function rewardfulSource(
           amount: options.amount ?? 12345,
           currency: "USD",
           state: options.pending ? "pending" : "due",
-          due_at: "2026-02-01T00:00:00Z",
+          due_at: options.dueAt ?? "2026-02-01T00:00:00Z",
           paid_at: null,
           campaign: { id: "campaign1" },
           sale: {

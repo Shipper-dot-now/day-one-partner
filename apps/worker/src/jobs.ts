@@ -26,11 +26,14 @@ import {
   type SyncDeps,
   syncKeyConnection,
 } from "./stripe-sync/sync-events.ts";
+import type { WebhookDeps } from "./webhooks/deliver.ts";
+import { registerWebhookJobs } from "./webhooks/jobs.ts";
 
 export type JobDeps = SyncDeps &
   ReconcileDeps &
   NotificationDeps &
-  BillingDeps & {
+  BillingDeps &
+  WebhookDeps & {
     db: Database;
     logger: Logger;
     emailTransport: EmailTransport;
@@ -150,6 +153,7 @@ export function registerJobs(runner: JobRegistry, deps: JobDeps): void {
   });
 
   registerNotificationJobs(runner, deps);
+  registerWebhookJobs(runner, deps);
   registerBillingJobs(runner, {
     ...deps,
     paused: pausedFor(deps),

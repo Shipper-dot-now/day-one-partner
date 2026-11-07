@@ -4,6 +4,7 @@ import {
   lockWorkspaceMoney,
   payouts,
 } from "@dop/db";
+import { emitPayoutEvent, type JobQueue } from "@dop/queue";
 import { and, eq } from "drizzle-orm";
 
 export type ReturnResult =
@@ -18,6 +19,7 @@ export type ReturnResult =
  */
 export function returnPayout(
   db: Database,
+  deps: { boss: JobQueue },
   input: {
     workspaceId: string;
     livemode: boolean;
@@ -53,6 +55,7 @@ export function returnPayout(
         idempotencyKey: `payout-returned:${payout.id}`,
       })
       .onConflictDoNothing();
+    await emitPayoutEvent(tx, { type: "payout.returned", payout }, deps.boss);
     return { ok: true };
   });
 }

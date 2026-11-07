@@ -29,6 +29,17 @@ export const CommissionRuleJson = z
   })
   .openapi("CommissionRule");
 
+/** From `customers` paying customers on, affiliates earn `basisPoints`. */
+export const CommissionTierJson = z
+  .object({
+    customers: z.int().openapi({
+      description:
+        "Paying customers the affiliate has brought: referred customers with a commission that wasn't rejected, plus imported customers who paid.",
+    }),
+    basisPoints: z.int().openapi({ description: "2500 = 25%" }),
+  })
+  .openapi("CommissionTier");
+
 const slug = z
   .string()
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
@@ -53,6 +64,10 @@ const settings = {
         "A Stripe coupon ID referred customers get. The company's checkout applies it when there's a referral.",
     }),
   commission: CommissionRuleJson,
+  commissionTiers: z.array(CommissionTierJson).nullable().openapi({
+    description:
+      "Performance tiers for percentage commissions, fewest customers first: the recurring rate rises to the highest tier the affiliate has reached. Null for none. An initial rate still applies to each customer's first payments; a custom rate replaces the tiers.",
+  }),
   commissionEmails: z.boolean().openapi({
     description:
       "Whether affiliates are emailed when they earn. Commissions earned while it's off are never announced.",
@@ -83,6 +98,7 @@ export const NewProgramJson = z
     cookieDays: settings.cookieDays.default(60),
     holdDays: settings.holdDays.default(30),
     customerCouponId: settings.customerCouponId.default(null),
+    commissionTiers: settings.commissionTiers.default(null),
     commissionEmails: settings.commissionEmails.default(true),
   })
   .openapi("NewProgram");
@@ -110,6 +126,11 @@ export const AffiliateJson = z
     codes: z.array(z.string()),
     appliedAt: z.iso.datetime(),
     decidedAt: z.iso.datetime().nullable(),
+    /**
+     * The affiliate's custom rate, which replaces the program's rule for the
+     * commissions they earn from now on; null when they earn the program's.
+     */
+    commission: z.union([CommissionRuleJson, z.null()]),
   })
   .openapi("Affiliate");
 
@@ -156,8 +177,13 @@ export const MembershipJson = z
       companyName: z.string(),
       /** Links may point to any page of this site or its subdomains. */
       websiteUrl: z.url(),
+      /** What this affiliate earns: their custom rate, else the program's. */
       commission: CommissionRuleJson,
+      /** The program's performance tiers; null without any or under a custom rate. */
+      commissionTiers: z.array(CommissionTierJson).nullable(),
     }),
+    /** Paying customers as performance tiers count them; null without tiers. */
+    payingCustomers: z.int().nonnegative().nullable(),
     /** Shareable links; empty until the company approves the affiliate. */
     links: z.array(z.object({ code: z.string(), url: z.url() })),
     /** What the affiliate has earned here, by currency. */

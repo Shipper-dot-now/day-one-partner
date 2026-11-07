@@ -1,4 +1,10 @@
-import { affiliates, payoutProfiles, referralCodes, user } from "@dop/db";
+import {
+  affiliates,
+  ledgerBalances,
+  payoutProfiles,
+  referralCodes,
+  user,
+} from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
@@ -92,4 +98,36 @@ it("never sets payout details for someone already on Day One Partner", async () 
   await importAccount(rewardfulSource({ paypalEmail: "ada@pay.example" }));
   expect(await t.deps.db.select().from(affiliates)).toHaveLength(1);
   expect(await t.deps.db.select().from(payoutProfiles)).toEqual([]);
+});
+
+it("imports a commission Rewardful hasn't made due yet as pending until its date, and holds one past it", async () => {
+  const later = new Date(Date.now() + 10 * 86_400_000);
+  const ctx = await importAccount(
+    rewardfulSource({ pending: true, dueAt: later.toISOString() }),
+  );
+  const at = (now: Date) =>
+    ledgerBalances(t.deps.db, {
+      workspaceId: ctx.workspaceId,
+      livemode: false,
+      now,
+    });
+  expect((await at(new Date()))[0]).toMatchObject({
+    pending: 12345n,
+    due: 0n,
+    held: 0n,
+  });
+  expect((await at(new Date(later.getTime() + 1000)))[0]).toMatchObject({
+    pending: 0n,
+    due: 12345n,
+  });
+});
+
+it("holds a commission still pending at Rewardful after its due date, for review", async () => {
+  const ctx = await importAccount(rewardfulSource({ pending: true }));
+  const [balance] = await ledgerBalances(t.deps.db, {
+    workspaceId: ctx.workspaceId,
+    livemode: false,
+    now: new Date(),
+  });
+  expect(balance).toMatchObject({ pending: 0n, due: 0n, held: 12345n });
 });

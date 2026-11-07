@@ -25,6 +25,8 @@ function apiRewrites() {
     { source: "/api/auth/:path*", destination: `${api}/api/auth/:path*` },
     { source: "/v1/:path*", destination: `${api}/v1/:path*` },
     { source: "/t.js", destination: `${api}/t.js` },
+    // The public API reference (/docs/api) reads the API's document here.
+    { source: "/openapi.json", destination: `${api}/openapi.json` },
     ...WELL_KNOWN.map((name) => ({
       source: `/.well-known/${name}/:path*`,
       destination: `${api}/.well-known/${name}/:path*`,

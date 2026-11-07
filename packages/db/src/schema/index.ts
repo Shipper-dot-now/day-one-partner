@@ -1,8 +1,10 @@
+import { affiliateCommissionRules } from "./affiliate-commission-rules.ts";
 import * as affiliates from "./affiliates.ts";
 import * as aiCredentials from "./ai-credentials.ts";
 import { apiKeys } from "./api-keys.ts";
 import * as auth from "./auth.ts";
 import * as billing from "./billing.ts";
+import { commissionAdjustments } from "./commission-adjustments.ts";
 import * as commissions from "./commissions.ts";
 import * as embed from "./embed.ts";
 import * as events from "./events.ts";
@@ -30,15 +32,18 @@ import * as promotionCodes from "./promotion-codes.ts";
 import { rateLimits } from "./rate-limits.ts";
 import * as stripe from "./stripe.ts";
 import * as tracking from "./tracking.ts";
+import { webhookDeliveries, webhookEndpoints } from "./webhooks.ts";
 
 /** Every table, for the Drizzle client's relational queries. */
 export const schema = {
   ...affiliates,
+  affiliateCommissionRules,
   aiCredentials: aiCredentials.aiCredentials,
   apiKeys,
   ...auth,
   ...billing,
   ...commissions,
+  commissionAdjustments,
   ...embed,
   ...events,
   queueJobs: jobs.queueJobs,
@@ -61,6 +66,8 @@ export const schema = {
   rateLimits,
   ...stripe,
   ...tracking,
+  webhookEndpoints,
+  webhookDeliveries,
 };
 
 /** The tables Better Auth's Drizzle adapter reads and writes. */

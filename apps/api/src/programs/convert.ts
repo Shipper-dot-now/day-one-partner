@@ -1,6 +1,6 @@
 import { type CommissionRule, money } from "@dop/core";
 import type { Program } from "@dop/db";
-import { commissionRuleOf } from "@dop/db";
+import { commissionRuleOf, commissionTiersOf } from "@dop/db";
 import type { z } from "@hono/zod-openapi";
 import type { CommissionRuleJson, ProgramJson } from "./json.ts";
 
@@ -60,6 +60,7 @@ export function programToJson(
     holdDays: program.holdDays,
     customerCouponId: program.customerCouponId,
     commission: ruleToJson(commissionRuleOf(program)),
+    commissionTiers: commissionTiersOf(program),
     commissionEmails: program.commissionEmails,
     signupUrl: new URL(`/join/${program.slug}`, webUrl).toString(),
     createdAt: program.createdAt.toISOString(),

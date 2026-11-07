@@ -246,3 +246,33 @@ describe("the discount for referred customers", () => {
     expect(response.status).toBe(400);
   });
 });
+
+describe("reading one program", () => {
+  it("returns it with its affiliate count, to members too, and only in its workspace", async () => {
+    const { cookie, workspaceId, base } = await owner();
+    const created = await parsed(
+      t.app.request(base, asUser(cookie, "POST", newProgram())),
+      ProgramJson,
+    );
+    const member = await addMember(t, {
+      workspaceId,
+      email: `member-${crypto.randomUUID()}@x.test`,
+      role: "member",
+    });
+    const read = await parsed(
+      t.app.request(`${base}/${created.id}`, asUser(member, "GET")),
+      ProgramSummaryJson,
+    );
+    expect(read).toEqual({ ...created, affiliates: 0 });
+
+    const other = await owner();
+    const foreign = await t.app.request(
+      `${other.base}/${created.id}`,
+      asUser(other.cookie, "GET"),
+    );
+    expect(foreign.status).toBe(404);
+    expect(await parsed(foreign, ErrorBody)).toEqual({
+      error: "program_not_found",
+    });
+  });
+});

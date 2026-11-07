@@ -1,7 +1,12 @@
 "use client";
 
-import { dataOrThrow } from "@dop/api-client";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { ApiError, dataOrThrow, type Schemas } from "@dop/api-client";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
 export const commissionKeys = {
@@ -98,4 +103,35 @@ export function useCommissionDetail(workspaceId: string, commissionId: string) {
         }),
       ),
   });
+}
+
+/** Adjusts a commission by hand; refreshes every commission view after. */
+export function useAdjustCommission(
+  workspaceId: string,
+  commissionId: string,
+  onDone: () => void,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas["CommissionAdjustmentRequest"]) =>
+      dataOrThrow(
+        api.POST(
+          "/v1/workspaces/{workspaceId}/commissions/{commissionId}/adjustments",
+          { params: { path: { workspaceId, commissionId } }, body },
+        ),
+      ),
+    onSuccess: async () => {
+      onDone();
+      await queryClient.invalidateQueries({
+        queryKey: commissionKeys.all(workspaceId),
+      });
+    },
+  });
+}
+
+export function adjustError(error: Error | null): string | null {
+  if (!error) return null;
+  if (error instanceof ApiError && error.problems.length > 0)
+    return error.problems.join(" ");
+  return "Couldn't adjust the commission. Try again.";
 }

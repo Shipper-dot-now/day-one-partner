@@ -135,7 +135,7 @@ export function payoutBatchRoutes(deps: AppDeps) {
       return c.json({ paid: result.paid }, 200);
     })
     .openapi(cancel, async (c) => {
-      const result = await cancelPayout(db, {
+      const result = await cancelPayout(db, notifications, {
         ...scope(c.get("workspace").id),
         payoutId: c.req.valid("param").payoutId,
         now: new Date(),
@@ -146,7 +146,7 @@ export function payoutBatchRoutes(deps: AppDeps) {
       return c.json({ error: "payout_not_found" }, 404);
     })
     .openapi(returned, async (c) => {
-      const result = await returnPayout(db, {
+      const result = await returnPayout(db, notifications, {
         ...scope(c.get("workspace").id),
         payoutId: c.req.valid("param").payoutId,
         now: new Date(),

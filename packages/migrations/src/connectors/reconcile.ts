@@ -7,6 +7,7 @@ import type { JobQueue } from "@dop/queue";
 import { and, eq, sql } from "drizzle-orm";
 import { checkFirstpromoterBalances } from "./firstpromoter-balances.ts";
 import { dateFirstpromoterCommissions } from "./firstpromoter-due.ts";
+import { dateRewardfulCommissions } from "./rewardful-due.ts";
 import { checkAuthority, enqueueConnector, findConnector } from "./store.ts";
 export async function reconcileSourceSnapshot(
   deps: { db: Database; boss: JobQueue },
@@ -52,6 +53,7 @@ export async function reconcileSourceSnapshot(
     // Last, once every commission's status is settled.
     if (item.source === "firstpromoter")
       await dateFirstpromoterCommissions(tx, item);
+    if (item.source === "rewardful") await dateRewardfulCommissions(tx, item);
     await enqueueConnector({ tx, boss: deps.boss }, current, {
       phase: "prepare",
       cursor: null,

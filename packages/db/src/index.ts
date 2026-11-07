@@ -47,8 +47,14 @@ export type {
 } from "./migration-types.ts";
 export { lockWorkspaceMoney } from "./money-lock.ts";
 export { isReady, type Payable, payables } from "./payables.ts";
+export { payingCustomerCounts } from "./paying-customers.ts";
 export { createDatabaseProbe } from "./probe.ts";
-export { commissionColumns, commissionRuleOf } from "./program-rule.ts";
+export {
+  type CommissionColumns,
+  commissionColumns,
+  commissionRuleOf,
+  commissionTiersOf,
+} from "./program-rule.ts";
 export {
   databaseRateLimiter,
   pruneRateLimits,
@@ -56,6 +62,10 @@ export {
   type RateLimitRule,
 } from "./rate-limits.ts";
 export { createRequestDatabase } from "./request-database.ts";
+export {
+  type AffiliateCommissionRule,
+  affiliateCommissionRules,
+} from "./schema/affiliate-commission-rules.ts";
 export {
   type Affiliate,
   affiliates,
@@ -84,6 +94,10 @@ export {
   type WorkspaceBilling,
   workspaceBilling,
 } from "./schema/billing.ts";
+export {
+  type CommissionAdjustment,
+  commissionAdjustments,
+} from "./schema/commission-adjustments.ts";
 export {
   type Commission,
   commissions,
@@ -157,4 +171,10 @@ export {
   scriptSightings,
   signups,
 } from "./schema/tracking.ts";
+export {
+  type WebhookDelivery,
+  type WebhookEndpoint,
+  webhookDeliveries,
+  webhookEndpoints,
+} from "./schema/webhooks.ts";
 export { workspaceAdmins } from "./workspace-admins.ts";

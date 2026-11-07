@@ -1,10 +1,11 @@
+import type { CommissionTier } from "@dop/core";
 import { sql } from "drizzle-orm";
 import {
-  bigint,
   boolean,
   check,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -12,6 +13,10 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { organization, user } from "./auth.ts";
+import {
+  commissionRuleChecks,
+  commissionRuleColumns,
+} from "./commission-rule-columns.ts";
 
 /**
  * A company's affiliate program: who may join, how sales are attributed and
@@ -45,19 +50,13 @@ export const programs = pgTable(
      * checkout when there's a referral (the Tracking page shows how).
      */
     customerCouponId: text(),
-    commissionType: text({ enum: ["percentage", "flat"] }).notNull(),
-    /** Percentage commissions, in basis points (2_000 = 20%). */
-    commissionBasisPoints: integer(),
-    /** Flat commissions, in the currency's minor unit. */
-    commissionAmount: bigint({ mode: "bigint" }),
-    commissionCurrency: text(),
-    commissionDuration: text({ enum: ["once", "months", "lifetime"] })
-      .notNull()
-      .default("once"),
-    commissionMonths: integer(),
-    /** Optional initial percentage, selected by successful payment ordinal. */
-    commissionInitialBasisPoints: integer(),
-    commissionInitialPayments: integer(),
+    ...commissionRuleColumns(),
+    /**
+     * Performance tiers for percentage commissions, fewest customers first:
+     * from `customers` paying customers on, an affiliate earns `basisPoints`
+     * instead of the base rate. Null for none. Read with commissionTiersOf.
+     */
+    commissionTiers: jsonb().$type<CommissionTier[]>(),
     /**
      * Whether affiliates are emailed when they earn. Off while a company
      * tries an import out; commissions earned meanwhile are never announced.
@@ -72,32 +71,13 @@ export const programs = pgTable(
   (table) => [
     uniqueIndex("programs_slug_key").on(table.slug),
     index("programs_workspace_idx").on(table.workspaceId),
-    // The database refuses a rule the commission engine couldn't apply.
+    ...commissionRuleChecks("programs", table),
     check(
-      "programs_commission_reward_check",
-      sql`(${table.commissionType} = 'percentage'
-            and ${table.commissionBasisPoints} between 1 and 10000
-            and ${table.commissionAmount} is null
-            and ${table.commissionCurrency} is null)
-        or (${table.commissionType} = 'flat'
-            and ${table.commissionAmount} > 0
-            and ${table.commissionCurrency} ~ '^[A-Z]{3}$'
-            and ${table.commissionBasisPoints} is null)`,
-    ),
-    check(
-      "programs_commission_duration_check",
-      sql`(${table.commissionDuration} = 'months') = (${table.commissionMonths} is not null)
-        and coalesce(${table.commissionMonths} between 1 and 120, true)`,
-    ),
-    check(
-      "programs_commission_initial_check",
-      sql`(${table.commissionInitialBasisPoints} is null and ${table.commissionInitialPayments} is null)
+      "programs_commission_tiers_check",
+      sql`${table.commissionTiers} is null
         or (${table.commissionType} = 'percentage'
-          and ${table.commissionDuration} <> 'once'
-          and ${table.commissionInitialBasisPoints} is not null
-          and ${table.commissionInitialPayments} is not null
-          and ${table.commissionInitialBasisPoints} between 1 and 10000
-          and ${table.commissionInitialPayments} between 1 and 10000)`,
+          and jsonb_typeof(${table.commissionTiers}) = 'array'
+          and jsonb_array_length(${table.commissionTiers}) between 1 and 10)`,
     ),
     check(
       "programs_days_check",

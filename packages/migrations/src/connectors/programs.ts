@@ -1,4 +1,5 @@
 import {
+  type CommissionColumns,
   type Executor,
   type MigrationConnector,
   type MigrationConnectorRecord,
@@ -44,7 +45,11 @@ const ruleSchema = z.object({
     .nullable()
     .optional(),
 });
-function columns(rule: SourceRule) {
+/**
+ * A source rule's commission columns: a destination program's, or an
+ * imported affiliate's custom rate.
+ */
+export function sourceCommissionColumns(rule: SourceRule): CommissionColumns {
   const r = ruleSchema.parse(rule);
   if (
     (r.commissionType === "percentage") !== (r.basisPoints !== null) ||
@@ -63,14 +68,22 @@ function columns(rule: SourceRule) {
     commissionCurrency: r.currency,
     commissionDuration: r.duration,
     commissionMonths: r.months,
+    commissionInitialBasisPoints: r.initialReward?.basisPoints ?? null,
+    commissionInitialPayments: r.initialReward?.payments ?? null,
+  };
+}
+
+function columns(rule: SourceRule) {
+  const r = ruleSchema.parse(rule);
+  return {
+    ...sourceCommissionColumns(rule),
     attribution: r.attribution,
     cookieDays: r.cookieDays,
     holdDays: r.holdDays,
-    commissionInitialBasisPoints: r.initialReward?.basisPoints ?? null,
-    commissionInitialPayments: r.initialReward?.payments ?? null,
     customerCouponId: r.customerCouponId ?? null,
   };
 }
+
 export async function importSourceProgram(
   tx: Executor,
   item: MigrationConnector,

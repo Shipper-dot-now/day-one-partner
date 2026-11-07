@@ -76,9 +76,9 @@ export async function processStripeEvent(
       const at = now();
       const owner = event.providerAccountId
         ? await connectionFor(tx, {
+            eventId: event.id,
             accountId: event.providerAccountId,
             livemode: event.livemode,
-            receivedAt: event.receivedAt,
           })
         : null;
       // One workspace's money changes apply one at a time (see the lock).
@@ -181,14 +181,14 @@ async function workspaceOfEvent(
     .select({
       accountId: providerEvents.providerAccountId,
       livemode: providerEvents.livemode,
-      receivedAt: providerEvents.receivedAt,
     })
     .from(providerEvents)
     .where(eq(providerEvents.id, eventId));
   if (!event?.accountId) return null;
   const owner = await connectionFor(db, {
-    ...event,
+    eventId,
     accountId: event.accountId,
+    livemode: event.livemode,
   });
   return owner?.workspaceId ?? null;
 }
@@ -201,7 +201,7 @@ async function workspaceOfEvent(
  */
 async function connectionFor(
   db: Executor,
-  event: { accountId: string; livemode: boolean; receivedAt: Date },
+  event: { eventId: string; accountId: string; livemode: boolean },
 ) {
   const [connection] = await db
     .select({
@@ -217,7 +217,8 @@ async function connectionFor(
     )
     .orderBy(
       desc(
-        sql`${stripeConnections.connectedAt} <= ${event.receivedAt.toISOString()}::timestamptz`,
+        // The stored time, to the microsecond: a JS Date would round it.
+        sql`${stripeConnections.connectedAt} <= (select ${providerEvents.receivedAt} from ${providerEvents} where ${providerEvents.id} = ${event.eventId})`,
       ),
       desc(stripeConnections.connectedAt),
     )

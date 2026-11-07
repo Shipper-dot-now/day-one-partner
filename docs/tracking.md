@@ -60,6 +60,11 @@ For customers or subscriptions created without Checkout, set
 The first sale credits the customer to that affiliate for good: later links
 or checkouts through another affiliate don't move them.
 
+A customer whose referral wasn't tracked can be credited by hand from the
+affiliate's row ("Credit a customer", with their Stripe customer ID). Their
+payments from that moment on earn; earlier ones never do. See
+`docs/commissions.md`.
+
 The script also emits a `dayonepartner:ready` event on `window` with
 `event.detail.referral`.
 

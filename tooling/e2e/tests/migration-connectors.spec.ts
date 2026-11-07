@@ -81,6 +81,7 @@ test("switches with one click and confirms source payouts after import", async (
     await expect(payoutsOff).toBeDisabled();
     await page.reload();
     await expect(payoutsOff).toBeChecked();
+    await verifyNothingToUpdate(page);
     await verifyRecovery(page);
     // The imported balance is listed apart from commissions earned here.
     await page.goto(`/workspaces/${workspaceId}/commissions`);
@@ -210,4 +211,19 @@ async function verifyRecovery(page: Page) {
   await expect(
     page.getByRole("button", { name: "Restore import" }),
   ).toBeVisible();
+}
+
+/** Imported under today's rules: updating the balances changes nothing. */
+async function verifyNothingToUpdate(page: Page) {
+  const imported = page.getByRole("region", {
+    name: "Import needs attention",
+    exact: true,
+  });
+  await imported
+    .getByRole("button", { name: "Update balances", exact: true })
+    .click();
+  await expect(
+    imported.getByText("Every balance already matches the current rules."),
+  ).toBeVisible();
+  await imported.getByRole("button", { name: "Close", exact: true }).click();
 }

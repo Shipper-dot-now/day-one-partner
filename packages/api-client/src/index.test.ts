@@ -55,3 +55,47 @@ describe("dataOrThrow", () => {
     });
   });
 });
+
+describe("ApiError details", () => {
+  it("keeps where each validation problem is", async () => {
+    const client = clientReturning(
+      Response.json(
+        {
+          error: "invalid_request",
+          problems: ["body.decision: Invalid option"],
+        },
+        { status: 400 },
+      ),
+    );
+    await expect(
+      dataOrThrow(client.GET(path, { params })),
+    ).rejects.toMatchObject({
+      status: 400,
+      message: "invalid_request",
+      problems: ["body.decision: Invalid option"],
+    });
+  });
+
+  it("reads raw Zod issues and auth messages", async () => {
+    const zod = clientReturning(
+      Response.json(
+        {
+          success: false,
+          error: {
+            issues: [{ path: ["limit"], message: "Too big" }, { bad: true }],
+          },
+        },
+        { status: 400 },
+      ),
+    );
+    await expect(dataOrThrow(zod.GET(path, { params }))).rejects.toMatchObject({
+      problems: ["limit: Too big"],
+    });
+    const auth = clientReturning(
+      Response.json({ message: "Invalid email" }, { status: 400 }),
+    );
+    await expect(dataOrThrow(auth.GET(path, { params }))).rejects.toMatchObject(
+      { message: "Invalid email", problems: [] },
+    );
+  });
+});

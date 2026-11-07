@@ -13,6 +13,7 @@ import {
 } from "@dop/migrations/connectors";
 import type { AppDeps } from "../context.ts";
 import { migrationApp } from "../migrations/http.ts";
+import { balanceUpdateRoutes } from "./migration-connector-balances.ts";
 import {
   createConnectorRoute,
   deleteConnectorRoute,
@@ -30,6 +31,7 @@ export function migrationConnectorRoutes(deps: AppDeps) {
   return migrationApp(deps, "connectors")
     .route("/", createRoutes(deps))
     .route("/", recoveryRoutes(deps))
+    .route("/", balanceUpdateRoutes(deps))
     .openapi(listConnectorRoute, async (c) =>
       c.json(
         await listConnectors(

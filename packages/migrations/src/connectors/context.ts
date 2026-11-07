@@ -11,10 +11,16 @@ import { destinationFingerprint } from "./destination.ts";
 export function membershipId(programId: string, promoterId: string) {
   return `${programId}:${promoterId}`;
 }
+/**
+ * What importing into a source program's destination needs. Its reward
+ * terms must still be the ones confirmed, unless `checkTerms` is off: an
+ * update of the opening balances after the switch doesn't depend on them.
+ */
 export async function importContext(
   tx: Executor,
   item: MigrationConnector,
   programKey: string,
+  options: { checkTerms: boolean } = { checkTerms: true },
 ): Promise<ImportContext> {
   const [program] = await tx
     .select({
@@ -45,7 +51,8 @@ export async function importContext(
     );
   if (
     !destination ||
-    destinationFingerprint(destination) !== program.fingerprint
+    (options.checkTerms &&
+      destinationFingerprint(destination) !== program.fingerprint)
   )
     throw new MigrationConflict(
       "Destination reward terms changed during migration. Review them before continuing.",

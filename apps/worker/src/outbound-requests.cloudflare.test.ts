@@ -1,6 +1,7 @@
 import { createEnchargeTransport } from "@dop/email";
 import { sourceRequest } from "@dop/migrations/connectors";
 import { expect, it } from "vitest";
+import { postWebhook } from "./webhooks/deliver.ts";
 
 // Outbound requests built in Cloudflare's runtime, without the network:
 // constructing the Request applies fetch's own option checks, which Node
@@ -46,4 +47,20 @@ it("sends an email", async () => {
       text: "Hello",
     }),
   ).resolves.toBeUndefined();
+});
+
+it("posts a signed webhook and refuses to follow its redirect", async () => {
+  const target = {
+    url: "https://hooks.example.com/in",
+    secret: "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
+    delivery: { id: crypto.randomUUID(), payload: { type: "webhook.test" } },
+  };
+  const signal = new AbortController().signal;
+  await expect(postWebhook(answering(200), target, signal)).resolves.toEqual({
+    ok: true,
+    status: 200,
+  });
+  await expect(
+    postWebhook(answering(302), target, signal),
+  ).resolves.toMatchObject({ ok: false, status: 302, retry: false });
 });
