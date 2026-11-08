@@ -38,7 +38,10 @@ nothing.
 **Hidden for now.** Until Stripe publishes the app, its install link only
 works for test accounts, so the dashboard offers restricted keys alone
 (`STRIPE_APP_LISTED` in `apps/web/components/workspace/stripe-connection-card.tsx`).
-Once it's published, set that to `true`, set production's
+Only the workspace Stripe's reviewers sign in to
+(`STRIPE_APP_REVIEW_WORKSPACES`, next to it) is offered the app.
+Once it's published, set `STRIPE_APP_LISTED` to `true`, remove the review
+workspace, set production's
 `STRIPE_APP_INSTALL_URL` to the public install link, and click "Install the
 app" again in `tooling/e2e/tests/stripe.spec.ts`. The API route and any
 existing app connections are unaffected.
