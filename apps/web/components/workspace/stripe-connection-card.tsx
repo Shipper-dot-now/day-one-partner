@@ -35,7 +35,15 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
  * it (docs/stripe-app.md): before then its install link only works for test
  * accounts. Connections made with it keep working either way.
  */
-export const STRIPE_APP_LISTED = false;
+const STRIPE_APP_LISTED = false;
+
+/** Stripe's app review workspace, offered the app before it's published. */
+const STRIPE_APP_REVIEW_WORKSPACES = new Set([
+  "yazUlm0e9EtHE2Lh84T17B0K2YLG8UbG",
+]);
+
+export const offersStripeApp = (workspaceId: string) =>
+  STRIPE_APP_LISTED || STRIPE_APP_REVIEW_WORKSPACES.has(workspaceId);
 
 const methodLabels: Record<StripeConnection["method"], string> = {
   app: "Stripe App",
@@ -148,7 +156,7 @@ function ConnectOptions({
   workspaceId: string;
   setup: Schemas["StripeKeySetup"];
 }) {
-  if (!STRIPE_APP_LISTED) {
+  if (!offersStripeApp(workspaceId)) {
     return (
       <section className="space-y-2 border-t pt-6">
         <h3 className="font-medium text-sm">Paste a restricted key</h3>

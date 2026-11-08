@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
 import { ConnectResult } from "@/components/workspace/connect-result";
 import {
-  STRIPE_APP_LISTED,
+  offersStripeApp,
   StripeConnectionCard,
 } from "@/components/workspace/stripe-connection-card";
 
@@ -16,7 +16,7 @@ export default function StripeSettingsPage() {
       <PageHeader
         title="Stripe"
         description={
-          STRIPE_APP_LISTED
+          offersStripeApp(workspaceId)
             ? "Connect the Stripe account your customers pay through, with our Stripe App or a read-only key."
             : "Connect the Stripe account your customers pay through, with a read-only key."
         }
