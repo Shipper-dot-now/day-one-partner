@@ -113,6 +113,31 @@ describe("agents connected with OAuth", () => {
     expect(await list(w.owner, w.workspaceId)).toEqual([]);
   });
 
+  it("never revives an old token when the same agent connects again", async () => {
+    const w = await workspaceWithMember();
+    const first = await connectWithOAuth(t, {
+      cookie: w.owner,
+      workspaceId: w.workspaceId,
+    });
+    await first.client.close();
+    const oldToken = first.provider.saved?.access_token ?? "";
+    const [connection] = await list(w.owner, w.workspaceId);
+    await disconnect(w.owner, w.workspaceId, connection?.id ?? "");
+
+    // Tokens carry whole seconds; reconnect in a later one.
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    const again = await connectWithOAuth(t, {
+      cookie: w.owner,
+      workspaceId: w.workspaceId,
+      provider: first.provider,
+    });
+    await again.client.close();
+    const newToken = again.provider.saved?.access_token ?? "";
+
+    expect((await programs(w.workspaceId, newToken)).status).toBe(200);
+    expect((await programs(w.workspaceId, oldToken)).status).toBe(401);
+  });
+
   it("lets a member disconnect their own agent but not someone else's", async () => {
     const w = await workspaceWithMember();
     for (const cookie of [w.owner, w.member]) {

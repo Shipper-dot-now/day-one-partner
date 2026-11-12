@@ -131,15 +131,23 @@ export function revokeAgentConnection(
 }
 
 /**
- * Whether the person still lets this agent into the workspace; checked on
- * every call so a revoked agent's access token stops working at once.
+ * Whether the person still lets this agent into the workspace, for a token
+ * issued at `issuedAt` (epoch seconds); checked on every call so a revoked
+ * agent's access token stops working at once. A token issued before the
+ * current consent was given belongs to an earlier, disconnected connection,
+ * so reconnecting the same agent never revives it.
  */
 export async function hasAgentConsent(
   db: Database,
-  input: { clientId: string; userId: string; workspaceId: string },
+  input: {
+    clientId: string;
+    userId: string;
+    workspaceId: string;
+    issuedAt: number;
+  },
 ): Promise<boolean> {
   const [row] = await db
-    .select({ id: oauthConsent.id })
+    .select({ createdAt: oauthConsent.createdAt })
     .from(oauthConsent)
     .where(
       and(
@@ -149,5 +157,10 @@ export async function hasAgentConsent(
       ),
     )
     .limit(1);
-  return row !== undefined;
+  // `iat` is whole seconds, so compare at that precision: a token issued in
+  // the same second as the consent is the one it was given for.
+  return (
+    row !== undefined &&
+    input.issuedAt >= Math.floor(row.createdAt.getTime() / 1000)
+  );
 }

@@ -44,11 +44,17 @@ export async function verifyAgentToken(
   if (
     typeof payload.sub !== "string" ||
     typeof workspaceId !== "string" ||
-    typeof clientId !== "string"
+    typeof clientId !== "string" ||
+    typeof payload.iat !== "number"
   ) {
     return null;
   }
-  const caller = { userId: payload.sub, workspaceId, clientId };
+  const caller = {
+    userId: payload.sub,
+    workspaceId,
+    clientId,
+    issuedAt: payload.iat,
+  };
   // A disconnected agent's token is refused at once, not when it expires.
   const [[row], consented] = await Promise.all([
     db.select().from(user).where(eq(user.id, payload.sub)),

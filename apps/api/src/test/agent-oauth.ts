@@ -18,7 +18,7 @@ const CALLBACK = "http://localhost:6274/oauth/callback";
 /** An agent's OAuth state, as an MCP client such as Claude.ai keeps it. */
 export class AgentAuth implements OAuthClientProvider {
   client?: OAuthClientInformationMixed;
-  saved?: OAuthTokens;
+  saved?: OAuthTokens | undefined;
   verifier = "";
   authorizationUrl?: URL;
   readonly name: string;
@@ -125,12 +125,21 @@ export async function approve(
   return new URL(Redirect.parse(await answered.json()).url);
 }
 
-/** Runs the whole sign-in as the official MCP client does it. */
+/**
+ * Runs the whole sign-in as the official MCP client does it; with
+ * `provider`, as that already registered agent signing in again.
+ */
 export async function connectWithOAuth(
   t: TestApp,
-  input: { cookie: string; workspaceId: string; name?: string },
+  input: {
+    cookie: string;
+    workspaceId: string;
+    name?: string;
+    provider?: AgentAuth;
+  },
 ) {
-  const provider = new AgentAuth(input.name);
+  const provider = input.provider ?? new AgentAuth(input.name);
+  provider.saved = undefined;
   const first = new Client({ name: "agent", version: "1.0.0" });
   await expect(
     first.connect(transportFor(t, provider) as Transport),
