@@ -79,6 +79,9 @@ export { type ApiKey, apiKeys } from "./schema/api-keys.ts";
 export {
   invitation,
   member,
+  oauthClient,
+  oauthConsent,
+  oauthRefreshToken,
   organization,
   session,
   user,

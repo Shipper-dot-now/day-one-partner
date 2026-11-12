@@ -71,6 +71,16 @@ After that a token works exactly like an API key of the person who
 approved it: same routes, same role checks, same rate limit, one
 workspace, and it can't manage keys.
 
+**Connected agents.** The **AI agents** page lists agents connected this
+way (`GET /v1/workspaces/:id/agent-connections`, from `oauth_consent`):
+the name the agent chose, the host it returns people to (which the name
+can't fake), who approved it, and when it last signed in or refreshed.
+Owners and admins see and disconnect everyone's; a member sees and
+disconnects their own. Disconnecting deletes the consent and the agent's
+refresh tokens, and `oauth-token.ts` looks for the consent on every call,
+so its current access token stops working at once rather than within the
+hour. Like API keys, this is dashboard-only: an agent's token gets 403.
+
 The plugin writes its resource to `oauth_resource` once per process. On
 Workers the first attempt, at startup, has no database and fails; the
 first OAuth request writes it instead. That failure is logged at debug
@@ -250,10 +260,6 @@ agent must ask the owner first. Add the name to the list in
 
 ## Not yet
 
-- **Seeing and revoking connected agents in the dashboard.** An agent's
-  access ends when the person leaves the workspace, and its access token
-  within the hour once its refresh token is gone; there's no page listing
-  them yet.
 - **Client ID Metadata Documents**, which newer MCP clients prefer over
   registration. On Workers they need a fetch transport that pins DNS
   (`@better-auth/cimd`); registration covers today's clients.
