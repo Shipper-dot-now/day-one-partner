@@ -1,5 +1,11 @@
 import { type BillingMonth, billingMonth } from "@dop/core";
-import { type Database, providerEvents, stripeConnections } from "@dop/db";
+import {
+  type Database,
+  type ProviderEvent,
+  providerConnections,
+  providerEvents,
+  stripeConnections,
+} from "@dop/db";
 import type { Logger } from "@dop/logger";
 import { and, asc, eq, isNotNull, isNull, min } from "drizzle-orm";
 import type { IsPaused } from "../stripe-events/hold.ts";
@@ -18,32 +24,39 @@ export type ResumeDeps = {
   collectFees: (workspaceId: string, from: BillingMonth) => Promise<unknown>;
 };
 
-const held = (accountId: string, livemode: boolean) =>
+type HeldAccount = {
+  provider: ProviderEvent["provider"];
+  accountId: string;
+  livemode: boolean;
+  workspaceId: string;
+};
+
+const held = (account: Omit<HeldAccount, "workspaceId">) =>
   and(
-    eq(providerEvents.provider, "stripe"),
-    eq(providerEvents.providerAccountId, accountId),
-    eq(providerEvents.livemode, livemode),
+    eq(providerEvents.provider, account.provider),
+    eq(providerEvents.providerAccountId, account.accountId),
+    eq(providerEvents.livemode, account.livemode),
     isNotNull(providerEvents.heldAt),
     isNull(providerEvents.processedAt),
   );
 
 /**
- * Credits one paying workspace's held events in the order Stripe sent
- * them; true once none are left. A failure stops there, keeping the order,
+ * Credits one paying workspace's held events in the order its provider
+ * sent them; true once none are left. A failure stops there, keeping the order,
  * and is tried again on the next run.
  */
 async function resumeAccount(
   deps: ResumeDeps,
-  input: { accountId: string; livemode: boolean; workspaceId: string },
+  input: HeldAccount,
 ): Promise<boolean> {
   const [first] = await deps.db
     .select({ at: min(providerEvents.receivedAt) })
     .from(providerEvents)
-    .where(held(input.accountId, input.livemode));
+    .where(held(input));
   const batch = await deps.db
     .select({ id: providerEvents.id })
     .from(providerEvents)
-    .where(held(input.accountId, input.livemode))
+    .where(held(input))
     .orderBy(asc(providerEvents.receivedAt), asc(providerEvents.id))
     .limit(PER_RUN);
   for (const { id } of batch) {
@@ -64,8 +77,39 @@ export async function resumeHeldEvents(
   deps: ResumeDeps,
   input: { now: Date; workspaceId?: string | undefined },
 ): Promise<{ resumed: number }> {
-  const accounts = await deps.db
+  const accounts = [
+    ...(await heldStripeAccounts(deps.db, input.workspaceId)),
+    ...(await heldProviderAccounts(deps.db, input.workspaceId)),
+  ];
+  let resumed = 0;
+  for (const { accountId, ...account } of accounts) {
+    if (!accountId || (await deps.paused(account.workspaceId, input.now)))
+      continue;
+    const { workspaceId } = account;
+    try {
+      if (await resumeAccount(deps, { ...account, accountId })) {
+        resumed += 1;
+      }
+    } catch (error) {
+      deps.logger?.error(
+        { err: error, workspaceId },
+        "crediting held sales failed; tried again on the next run",
+      );
+    }
+  }
+  return { resumed };
+}
+
+const heldEvents = and(
+  isNotNull(providerEvents.heldAt),
+  isNull(providerEvents.processedAt),
+);
+
+/** Stripe accounts with held events, and the workspaces they're active in. */
+function heldStripeAccounts(db: Database, workspaceId: string | undefined) {
+  return db
     .selectDistinct({
+      provider: providerEvents.provider,
       accountId: providerEvents.providerAccountId,
       livemode: providerEvents.livemode,
       workspaceId: stripeConnections.workspaceId,
@@ -82,26 +126,41 @@ export async function resumeHeldEvents(
     .where(
       and(
         eq(providerEvents.provider, "stripe"),
-        isNotNull(providerEvents.heldAt),
-        isNull(providerEvents.processedAt),
-        input.workspaceId
-          ? eq(stripeConnections.workspaceId, input.workspaceId)
+        heldEvents,
+        workspaceId
+          ? eq(stripeConnections.workspaceId, workspaceId)
           : undefined,
       ),
     );
-  let resumed = 0;
-  for (const { accountId, livemode, workspaceId } of accounts) {
-    if (!accountId || (await deps.paused(workspaceId, input.now))) continue;
-    try {
-      if (await resumeAccount(deps, { accountId, livemode, workspaceId })) {
-        resumed += 1;
-      }
-    } catch (error) {
-      deps.logger?.error(
-        { err: error, workspaceId },
-        "crediting held sales failed; tried again on the next run",
-      );
-    }
-  }
-  return { resumed };
+}
+
+/** The same for Paddle and Polar accounts. */
+function heldProviderAccounts(db: Database, workspaceId: string | undefined) {
+  return db
+    .selectDistinct({
+      provider: providerEvents.provider,
+      accountId: providerEvents.providerAccountId,
+      livemode: providerEvents.livemode,
+      workspaceId: providerConnections.workspaceId,
+    })
+    .from(providerEvents)
+    .innerJoin(
+      providerConnections,
+      and(
+        // The workspace that received the events (see eventOwner).
+        eq(providerConnections.workspaceId, providerEvents.workspaceId),
+        eq(providerConnections.provider, providerEvents.provider),
+        eq(providerConnections.accountId, providerEvents.providerAccountId),
+        eq(providerConnections.livemode, providerEvents.livemode),
+        eq(providerConnections.status, "active"),
+      ),
+    )
+    .where(
+      and(
+        heldEvents,
+        workspaceId
+          ? eq(providerConnections.workspaceId, workspaceId)
+          : undefined,
+      ),
+    );
 }

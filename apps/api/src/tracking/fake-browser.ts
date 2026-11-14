@@ -41,6 +41,8 @@ type BrowserOptions = {
   storage?: Map<string, string>;
   links?: string[];
   stripeElements?: number;
+  /** Paddle's no-code buttons, with any data-custom-data they start with. */
+  paddleButtons?: (string | null)[];
   dataKey?: string;
   dataReferralParam?: string;
   loading?: boolean;
@@ -68,6 +70,11 @@ export function browser(url: string, options: BrowserOptions = {}) {
     { length: stripeElements },
     () => new FakeElement(),
   );
+  const paddleButtons = (options.paddleButtons ?? []).map((data) => {
+    const button = new FakeElement();
+    if (data !== null) button.setAttribute("data-custom-data", data);
+    return button;
+  });
   const scriptTag = new FakeElement();
   scriptTag.src = "https://dash.example/t.js";
   if (dataKey) scriptTag.setAttribute("data-key", dataKey);
@@ -98,8 +105,11 @@ export function browser(url: string, options: BrowserOptions = {}) {
         jar.set(name, { value, domain });
       }
     },
-    querySelectorAll: (selector: string) =>
-      selector === "a[href]" ? anchors : elements,
+    querySelectorAll: (selector: string) => {
+      if (selector === "a[href]") return anchors;
+      if (selector === ".paddle_button") return paddleButtons;
+      return elements;
+    },
     addEventListener: (
       type: string,
       listener: (event: { target: FakeElement }) => void,
@@ -130,6 +140,7 @@ export function browser(url: string, options: BrowserOptions = {}) {
     storage,
     anchors,
     elements,
+    paddleButtons,
     events,
     finishLoading: () => {
       for (const listener of domListeners) listener();

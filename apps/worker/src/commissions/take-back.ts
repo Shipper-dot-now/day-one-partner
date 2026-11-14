@@ -10,6 +10,7 @@ import {
   type Executor,
   invoicePayments,
   lockWorkspaceMoney,
+  type PaymentProvider,
 } from "@dop/db";
 import { emitCommissionEvent } from "@dop/queue";
 import type { MoneyTakenBack } from "@dop/stripe";
@@ -22,8 +23,21 @@ export type TakeBackInput = {
   /** A refund, or the money a dispute withdrew. */
   kind: "refund" | "dispute";
   object: MoneyTakenBack;
+  /**
+   * For Paddle and Polar: the transaction or order the money came from
+   * (object.paymentIntentId is then null).
+   */
+  providerPayment?: { provider: PaymentProvider; paymentId: string };
   providerEventId: string | null;
 };
+
+/** The ledger key for a take-back or its reinstatement, once per object. */
+function keyOf(input: TakeBackInput, kind: string) {
+  const key = `${kind}:${input.object.id}`;
+  return input.providerPayment
+    ? `${input.providerPayment.provider}:${key}`
+    : key;
+}
 
 export type TakeBackOutcome =
   | "reversed"
@@ -45,12 +59,26 @@ async function commissionForPayment(
   db: Executor,
   input: TakeBackInput,
 ): Promise<Commission | null> {
-  const paymentIntentId = input.object.paymentIntentId;
-  if (!paymentIntentId) return null;
   const scope = and(
     eq(commissions.workspaceId, input.workspaceId),
     eq(commissions.livemode, input.livemode),
   );
+  if (input.providerPayment) {
+    const [commission] = await db
+      .select()
+      .from(commissions)
+      .where(
+        and(
+          scope,
+          eq(commissions.provider, input.providerPayment.provider),
+          eq(commissions.providerPaymentId, input.providerPayment.paymentId),
+        ),
+      )
+      .for("update");
+    return commission ?? null;
+  }
+  const paymentIntentId = input.object.paymentIntentId;
+  if (!paymentIntentId) return null;
   const invoices = db
     .select({ id: invoicePayments.stripeInvoiceId })
     .from(invoicePayments)
@@ -113,7 +141,7 @@ export async function takeBack(
   await lockWorkspaceMoney(db, input.workspaceId);
   const commission = await commissionForPayment(db, input);
   if (!commission) return "no_commission";
-  const key = `${input.kind}:${input.object.id}`;
+  const key = keyOf(input, input.kind);
   if (await findEntry(db, input.workspaceId, key)) return "already_done";
 
   const totals = await commissionTotals(db, commission.id);
@@ -165,7 +193,7 @@ export async function reinstate(
   const original = await findEntry(
     db,
     input.workspaceId,
-    `${input.kind}:${input.object.id}`,
+    keyOf(input, input.kind),
   );
   if (!original || commission.review === "rejected") {
     return "nothing_to_reinstate";
@@ -181,7 +209,7 @@ export async function reinstate(
     stripeAmount:
       original.stripeAmount === null ? null : -original.stripeAmount,
     stripeObjectId: input.object.id,
-    idempotencyKey: `${reinstatedKind[input.kind]}:${input.object.id}`,
+    idempotencyKey: keyOf(input, reinstatedKind[input.kind]),
     providerEventId: input.providerEventId,
   });
   if (!added) return "already_done";

@@ -29,6 +29,7 @@ import { moneyLocks } from "./money-locks.ts";
 import * as payouts from "./payouts.ts";
 import * as promo from "./promo.ts";
 import * as promotionCodes from "./promotion-codes.ts";
+import { providerConnections } from "./provider-connections.ts";
 import { rateLimits } from "./rate-limits.ts";
 import * as stripe from "./stripe.ts";
 import * as tracking from "./tracking.ts";
@@ -63,6 +64,7 @@ export const schema = {
   ...payouts,
   ...promo,
   ...promotionCodes,
+  providerConnections,
   rateLimits,
   ...stripe,
   ...tracking,

@@ -11,6 +11,7 @@ import {
   commissions,
   type Executor,
   lockWorkspaceMoney,
+  type PaymentProvider,
   programs,
   promotionCodeAssignments,
   type Referral,
@@ -27,8 +28,14 @@ import {
 import { addEntry } from "./ledger.ts";
 import { earningRule, ruleSnapshot } from "./tiers.ts";
 
-/** A payment by a possibly-referred customer, from an invoice or Checkout. */
+/**
+ * A payment by a possibly-referred customer: a Stripe invoice or Checkout
+ * payment, or a Paddle transaction or Polar order (`provider` set, with
+ * its id as providerPaymentId and the customer as customerId).
+ */
 export type Payment = {
+  provider?: PaymentProvider;
+  providerPaymentId?: string;
   /** Null for one-off Checkout payments, which have no invoice. */
   invoiceId: string | null;
   paymentIntentId: string | null;
@@ -87,8 +94,19 @@ export type EarnOutcome =
  */
 const REFERRAL_SKEW_MS = 60 * 60 * 1000;
 
-/** How a payment names its customer: the Stripe customer, else the payment. */
+/**
+ * How a payment names its customer: the provider's customer for Paddle and
+ * Polar; for Stripe, the customer, else the payment.
+ */
 function paymentSubject(payment: Payment) {
+  if (payment.provider) {
+    return payment.customerId
+      ? and(
+          eq(referrals.provider, payment.provider),
+          eq(referrals.providerCustomerId, payment.customerId),
+        )
+      : null;
+  }
   if (payment.customerId) {
     return eq(referrals.stripeCustomerId, payment.customerId);
   }
@@ -183,6 +201,21 @@ function importReady(
   return referral.importedHistoryKnown || rule.duration.type === "lifetime";
 }
 
+/** Which payment a commission is for, in its provider's columns. */
+function paymentColumns(payment: Payment) {
+  if (payment.provider)
+    return {
+      provider: payment.provider,
+      providerPaymentId: payment.providerPaymentId ?? null,
+      providerCustomerId: payment.customerId,
+    };
+  return {
+    stripeInvoiceId: payment.invoiceId,
+    stripePaymentIntentId: payment.invoiceId ? null : payment.paymentIntentId,
+    stripeCustomerId: payment.customerId,
+  };
+}
+
 /**
  * Earns the commission on a referred customer's payment, once: works out
  * the amount from the affiliate's rule (their custom rate, else their
@@ -251,9 +284,7 @@ export async function earnCommission(
       affiliateId: owner.affiliate.id,
       referralId: referral.id,
       livemode: input.livemode,
-      stripeInvoiceId: payment.invoiceId,
-      stripePaymentIntentId: payment.invoiceId ? null : payment.paymentIntentId,
-      stripeCustomerId: payment.customerId,
+      ...paymentColumns(payment),
       paidAmount: payment.paid,
       baseAmount: base.amount,
       saleCurrency: payment.currency,

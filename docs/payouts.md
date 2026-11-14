@@ -1,8 +1,9 @@
 # Payouts
 
 How a company pays its promoters what they're owed. Day One Partner never
-moves money: it works out who is owed what, gives the company a file to pay
-with, and records the payment once the company says it's sent.
+holds money: it works out who is owed what, then either sends PayPal payouts
+from the company's own PayPal account (see "Automatic payouts" below) or
+gives the company a file to pay with, and records each payment.
 
 ## The flow
 
@@ -48,6 +49,83 @@ spreadsheet formulas.
 Wise publishes its batch template only to signed-in business accounts. Check
 the headers above against a freshly downloaded template before relying on
 them in production.
+
+## Automatic payouts
+
+A company can send PayPal payouts from its own PayPal Business account,
+in one click or every month. The money goes straight from its PayPal
+balance to promoters' PayPal accounts.
+
+- **Connecting:** the company creates a REST app in PayPal's developer
+  dashboard with Payouts turned on (live Payouts need PayPal's approval;
+  the sandbox works before that) and pastes its client ID and secret on
+  the Payouts page. We check PayPal accepts them and, when PayPal lists
+  the app's scopes, that it may send Payouts, then store them encrypted
+  (`payout_accounts`).
+- **Sending** (`POST …/payout-batches/:id/send`, or "Send with PayPal"):
+  the batch's pending PayPal payouts are marked as being sent (`sentVia`,
+  `sendRequestedAt`) and the `payout-send` job is queued in the same
+  transaction. From then on they're in no PayPal or Wise file and can't be
+  marked paid or cancelled by hand: only PayPal's answer settles them.
+- **Never twice:** each send request goes to PayPal as one batch whose
+  `sender_batch_id` (and `PayPal-Request-Id`) is our batch id plus when
+  sending was asked for, and each item's `sender_item_id` is our payout
+  id. PayPal does a `sender_batch_id` once for 30 days, so a retried job
+  gets the original batch back (from the response, or the link in
+  PayPal's "already used" error) instead of paying again.
+- **One send at a time:** the `payout-send` job is keyed by batch and
+  provider, so only one waits and runs for a batch never overlap.
+- **Refusals:** if PayPal refuses the whole batch (not enough balance,
+  Payouts not enabled, unverified account, an invalid request), it made
+  nothing, so the payouts go back to being paid by hand, with the reason
+  shown. After any other error the send is retried, since PayPal may have
+  made the batch.
+- **Maybe sent:** each payout is marked `SUBMITTED` just before it's
+  handed to PayPal, until PayPal's answer is stored. Those are never
+  handed back to pay by hand: if PayPal then refuses the app's credentials
+  (the account is ended) or it's disconnected, they stay sending, with the
+  reason, and finish under the same key once PayPal is connected again.
+- **Never stuck:** a send still not accepted an hour after it was asked
+  for (its job ran out of tries, say) is queued again by the status check.
+  Large batches go to PayPal in chunks of at most 15,000, each under its
+  own fixed key.
+- **Connected again:** payouts submitted before the PayPal app was
+  connected again may have gone from the previous app (which the new one
+  can't see), so they're never sent again by themselves: they wait, with
+  the reason, for the company to check.
+- **Settle by hand** (`POST …/payouts/:id/settle-by-hand`, shown on a
+  payout PayPal has a problem with): the only way to settle a payout being
+  sent without PayPal's answer. After checking PayPal, the owner records
+  it paid, or not sent (cancelled, so it's owed again).
+- **Outcomes** (`payout-sync`, every 15 minutes) go through the same code
+  as the company's buttons:
+
+  | PayPal item status | Result |
+  |---|---|
+  | `SUCCESS`, `UNCLAIMED` | Paid: the money left the company's balance; the promoter is emailed |
+  | `PENDING`, `ONHOLD` | Still waiting |
+  | `FAILED`, `BLOCKED`, `DENIED` | Cancelled with PayPal's reason: payable again |
+  | `RETURNED`, `REFUNDED`, `REVERSED` | Returned (owed again), or cancelled if it was never paid |
+
+  Paid payments are watched for 40 days, since PayPal returns unclaimed
+  ones after 30 (and can refund or reverse others). A payout sent through
+  PayPal can't be marked returned by hand: an unclaimed one can still be
+  claimed, so only PayPal's own answer returns it.
+- **Every month** (`payout_schedules`, checked hourly): on the chosen day
+  (1 to 28, UTC), everyone ready goes into a batch and its PayPal payouts
+  are sent. Others stay for the company to pay. A day already past when
+  it's turned on starts next month, and a month runs once (a run that
+  fails is tried again the next hour).
+- The send dialog warns not to send what was already paid from a
+  downloaded PayPal file: a download alone records nothing.
+
+Wise and bank payouts stay as files. Wise's API only funds transfers for
+business accounts in six countries (US, Canada, Australia, New Zealand,
+Singapore, Malaysia), and paying by email address isn't confirmed to work
+through it. Each payout provider implements the same small interface
+(`PayoutSender` in `packages/providers`: send under our keys, report each
+payment's outcome), so Wise or Stripe can be added without changing the
+rest. AI agents can't send payouts; it's a dashboard action.
 
 ## Money rules
 

@@ -7,12 +7,17 @@
 // as the program says, in a first-party cookie on the site's registrable
 // domain (so app.example.com sees what example.com stored), with localStorage
 // as a fallback. Until we answer, or if we can't be reached, it holds the code
-// itself, which credits the affiliate too. The referral then reaches Stripe:
+// itself, which credits the affiliate too. The referral then reaches the
+// company's payment provider:
 // - automatically, on Stripe Payment Links, Pricing Tables and Buy Buttons
-//   (as client_reference_id), the way Rewardful, Tolt and Dub do it;
+//   (as client_reference_id), the way Rewardful, Tolt and Dub do it, on
+//   Polar checkout links (as reference_id) and on Paddle's no-code
+//   buttons (as data-custom-data);
 // - by the company passing window.DayOnePartner.referral() as
-//   client_reference_id (or metadata.dop_referral) when creating a Checkout
-//   Session, customer or subscription.
+//   client_reference_id (or metadata.dop_referral) when creating a Stripe
+//   Checkout Session, customer or subscription, as customData.dop_referral
+//   to Paddle.Checkout.open, or as metadata.dop_referral on a Polar
+//   checkout.
 // At sign-up, window.DayOnePartner.signup(email) lets a later payment under
 // that email be credited even from another device (see docs/tracking.md).
 // It also tells us, twice a day at most, that it's live on the site, which
@@ -30,6 +35,8 @@
   // Also satisfies Stripe's client_reference_id rules (≤200 chars, [\w-]).
   const VALID_CODE = /^[A-Za-z0-9_-]{1,64}$/;
   const PAYMENT_LINK = /^https:\/\/buy\.stripe\.com\//;
+  // Polar checkout links (buy.polar.sh/polar_cl_…, and the sandbox's).
+  const POLAR_LINK = /^https:\/\/([a-z0-9-]+\.)*polar\.sh\/.*polar_cl_/;
   // Marks the client_reference_id this script set, so it can update its own
   // later without ever touching one the site set.
   const SET_BY_US = "data-dop-referral";
@@ -185,20 +192,46 @@
     else element.removeAttribute(SET_BY_US);
   };
 
+  /** The query parameter a checkout link takes the referral in, if any. */
+  const linkParam = (href) => {
+    if (PAYMENT_LINK.test(href)) return "client_reference_id";
+    if (POLAR_LINK.test(href)) return "reference_id";
+    return null;
+  };
+
   const decorateLinks = (value) => {
     for (const link of document.querySelectorAll("a[href]")) {
-      if (!PAYMENT_LINK.test(link.href)) continue;
+      const param = linkParam(link.href);
+      if (!param) continue;
       const url = new URL(link.href);
       const next = nextValue(
-        url.searchParams.get("client_reference_id"),
+        url.searchParams.get(param),
         link.getAttribute(SET_BY_US),
         value,
       );
       if (next === undefined) continue;
-      if (next) url.searchParams.set("client_reference_id", next);
-      else url.searchParams.delete("client_reference_id");
+      if (next) url.searchParams.set(param, next);
+      else url.searchParams.delete(param);
       mark(link, next);
       link.href = url.toString();
+    }
+  };
+
+  const customData = (value) => JSON.stringify({ dop_referral: value });
+
+  /**
+   * Paddle's no-code buttons (class paddle_button) pass data-custom-data to
+   * the checkout, which Paddle copies to the subscription and renewals.
+   */
+  const decoratePaddle = (value) => {
+    for (const button of document.querySelectorAll(".paddle_button")) {
+      const ours = button.getAttribute(SET_BY_US);
+      const current = button.getAttribute("data-custom-data");
+      const theirs = current !== null && current !== (ours && customData(ours));
+      if (theirs || (ours ?? null) === value) continue;
+      if (value) button.setAttribute("data-custom-data", customData(value));
+      else button.removeAttribute("data-custom-data");
+      mark(button, value);
     }
   };
 
@@ -219,21 +252,23 @@
   };
 
   /**
-   * Adds the referral to Stripe's no-code checkouts on the page, or updates
-   * the one it added earlier. Never overwrites a client_reference_id the
-   * site set itself. Call again after rendering new Stripe elements in a
-   * single-page app (a click on a Payment Link also runs it).
+   * Adds the referral to the no-code checkouts on the page (Stripe's,
+   * Polar's links and Paddle's buttons), or updates the one it added
+   * earlier. Never overwrites a value the site set itself. Call again after
+   * rendering new checkout elements in a single-page app (a click on a
+   * checkout link also runs it).
    */
   const decorate = () => {
     const value = referral();
     decorateLinks(value);
     decorateElements(value);
+    decoratePaddle(value);
   };
 
-  /** A click on a Payment Link carries the referral, even mid-load. */
+  /** A click on a checkout link carries the referral, even mid-load. */
   const onClick = (event) => {
     const link = event.target?.closest?.("a[href]");
-    if (link && PAYMENT_LINK.test(link.href)) decorate();
+    if (link && linkParam(link.href)) decorate();
   };
 
   /**

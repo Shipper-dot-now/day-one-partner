@@ -10,7 +10,8 @@ test("the Stripe App isn't offered until it's published, and its hand-off is sig
   });
 
   await page.goto(`/workspaces/${workspaceId}/settings/stripe`);
-  await expect(page.getByText("Not connected")).toBeVisible();
+  // Stripe, Paddle and Polar, none connected yet.
+  await expect(page.getByText("Not connected")).toHaveCount(3);
   await expect(page.getByText("Paste a restricted key")).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Install the app" }),
@@ -45,7 +46,7 @@ test("a forged Stripe callback is rejected", async ({ page }) => {
     page.getByRole("heading", { name: "That connection link has expired" }),
   ).toBeVisible();
   await page.goto(`/workspaces/${workspaceId}/settings/stripe`);
-  await expect(page.getByText("Not connected")).toBeVisible();
+  await expect(page.getByText("Not connected")).toHaveCount(3);
 });
 
 test("a pasted key that isn't a restricted key is explained, not sent", async ({

@@ -10,6 +10,7 @@ import {
 } from "@dop/db";
 import { type RenderedEmail, renderEmail } from "@dop/email";
 import { createLogger } from "@dop/logger";
+import { type Fetch, providerClients } from "@dop/providers";
 import { createJobQueue } from "@dop/queue";
 import {
   createConnectionStore,
@@ -55,6 +56,8 @@ export async function createTestApp(
     billing?: AppDeps["billing"];
     staffEmails?: string[];
     proxySecret?: string;
+    /** Answers calls to Paddle's and Polar's APIs. */
+    providerFetch?: Fetch;
     /** Turns on Cloudflare Turnstile with these keys. */
     turnstile?: { siteKey: string; secretKey: string };
   } = {},
@@ -116,6 +119,13 @@ export async function createTestApp(
       clientFor: options.stripeClient ?? createStripeClient,
       oauth,
       connections: createConnectionStore({ db, cipher, oauth }),
+    },
+    providers: {
+      clients: providerClients(
+        options.providerFetch ??
+          (() => Promise.reject(new Error("no provider API in this test"))),
+      ),
+      webhookBaseUrl: WEB_URL,
     },
     billing: options.billing ?? null,
     staffEmails: new Set(options.staffEmails ?? []),

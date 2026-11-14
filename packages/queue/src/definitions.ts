@@ -153,6 +153,40 @@ export const jobs = {
     // A big account's check takes a while.
     expireSeconds: HOUR,
   }),
+  /** Hourly: queue a catch-up for each Paddle and Polar connection. */
+  providerSyncDue: job("provider-sync-due", z.object({}), once),
+  /**
+   * Store whatever one Paddle or Polar connection's webhook missed: their
+   * payments, refunds and (for Polar, which sends no events for them)
+   * disputes since the last catch-up.
+   */
+  providerSync: job("provider-sync", z.object({ connectionId: z.uuid() }), {
+    ...once,
+    expireSeconds: 30 * MINUTE,
+  }),
+  /**
+   * Send one batch's payouts through the company's connected PayPal (or,
+   * later, other) account. Safe to retry: the provider does each batch
+   * once. Keyed by batch and provider (payoutSendKey): one waits, and runs
+   * for a batch never overlap.
+   */
+  payoutSend: job(
+    "payout-send",
+    z.object({ batchId: z.uuid(), provider: z.enum(["paypal", "wise"]) }),
+    {
+      policy: "stately",
+      retryLimit: 30,
+      retryDelay: 30,
+      retryBackoff: true,
+      retryDelayMax: 30 * MINUTE,
+      expireSeconds: 15 * MINUTE,
+      deleteAfterSeconds: 7 * DAY,
+    },
+  ),
+  /** Every 15 minutes: read what happened to payouts sent through a provider. */
+  payoutSync: job("payout-sync", z.object({}), once),
+  /** Hourly: run the workspaces' automatic payouts due today. */
+  payoutScheduleDue: job("payout-schedule-due", z.object({}), once),
   /** Every 15 minutes: tell promoters about commissions they just earned. */
   commissionEmails: job("commission-emails", z.object({}), once),
   /** Daily: remind companies that promoters are waiting to be paid. */

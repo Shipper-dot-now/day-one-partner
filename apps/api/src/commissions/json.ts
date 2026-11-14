@@ -7,9 +7,15 @@ export const CommissionJson = z
   .object({
     id: z.uuid(),
     affiliate: z.object({ id: z.uuid(), name: z.string(), email: z.string() }),
+    /** Where the payment was made; the ids are that provider's. */
+    provider: z.enum(["stripe", "paddle", "polar"]),
     stripeCustomerId: z.string().nullable(),
     stripeInvoiceId: z.string().nullable(),
     stripePaymentIntentId: z.string().nullable(),
+    /** The Paddle or Polar customer, for those providers. */
+    providerCustomerId: z.string().nullable(),
+    /** The Paddle transaction or Polar order, for those providers. */
+    providerPaymentId: z.string().nullable(),
     /** What the customer paid, tax included. */
     sale: MoneyJson,
     /** The commission as first earned. */

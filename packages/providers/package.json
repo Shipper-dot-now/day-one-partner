@@ -1,0 +1,23 @@
+{
+  "name": "@dop/providers",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^5.0.4"
+  },
+  "dependencies": {
+    "@dop/core": "workspace:*",
+    "@dop/db": "workspace:*",
+    "@dop/queue": "workspace:*",
+    "@dop/stripe": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "zod": "^4.6.7"
+  }
+}

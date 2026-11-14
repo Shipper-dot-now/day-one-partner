@@ -86,6 +86,7 @@ export {
   type PayoutLine,
   payableAmount,
   payoutFile,
+  paypalApiAmount,
 } from "./payout-files.ts";
 export {
   fillPost,
@@ -104,6 +105,7 @@ export {
 export {
   CHECK_STATUSES,
   type CheckStatus,
+  type ProviderFacts,
   runSetupChecks,
   SETUP_CHECK_IDS,
   SETUP_FIXES,

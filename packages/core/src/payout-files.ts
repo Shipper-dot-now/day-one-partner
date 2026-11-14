@@ -41,6 +41,17 @@ export function payableAmount(method: string, due: Money): Money {
   return { amount: due.amount - (due.amount % 100n), currency: due.currency };
 }
 
+/**
+ * An amount as PayPal's Payouts API takes it: a decimal string in major
+ * units ("25.00", "500" for yen), with forints and Taiwan dollars in whole
+ * units (payableAmount has already dropped their fraction).
+ */
+export function paypalApiAmount(amount: Money): string {
+  if (PAYPAL_WHOLE_CURRENCIES.has(amount.currency))
+    return (amount.amount / 100n).toString();
+  return toDecimalString(amount);
+}
+
 const text = csvText;
 const plain = csvPlain;
 const csv = csvRows;

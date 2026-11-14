@@ -6,7 +6,7 @@ import {
   payouts,
 } from "@dop/db";
 import { emitPayoutEvent, type JobQueue } from "@dop/queue";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { type PayoutEmailDeps, queuePayoutSentEmails } from "./payout-email.ts";
 
 export type MarkPaidResult =
@@ -14,7 +14,8 @@ export type MarkPaidResult =
   | { ok: false; reason: "not_found" | "migration_payout_hold" };
 
 /**
- * Records that the company sent the money: each pending payout becomes
+ * Records that the money was sent (by the company, or confirmed by the
+ * payout provider it was sent through): each pending payout becomes
  * paid, and a ledger entry takes its amount off the promoter's balance.
  * Payouts already paid or cancelled are left alone, so marking twice is
  * harmless. Each promoter paid is emailed.
@@ -28,8 +29,14 @@ export function markPayoutsPaid(
     batchId: string;
     /** Only these payouts of the batch; all of its pending ones if absent. */
     payoutIds?: string[] | undefined;
-    userId: string;
+    /** Null when the payout provider confirmed the payment itself. */
+    userId: string | null;
     now: Date;
+    /**
+     * Settles payouts being sent through a provider too: only for the
+     * owner's "settle by hand", after checking the provider.
+     */
+    includeSending?: boolean;
   },
 ): Promise<MarkPaidResult> {
   return db.transaction(async (tx) => {
@@ -56,6 +63,10 @@ export function markPayoutsPaid(
           inBatch,
           eq(payouts.status, "pending"),
           input.payoutIds ? inArray(payouts.id, input.payoutIds) : undefined,
+          // Only the provider settles what's being sent through it.
+          input.userId === null || input.includeSending
+            ? undefined
+            : isNull(payouts.sendRequestedAt),
         ),
       )
       .returning();
@@ -90,10 +101,11 @@ export function markPayoutsPaid(
 
 export type CancelResult =
   | { ok: true }
-  | { ok: false; reason: "not_found" | "not_pending" };
+  | { ok: false; reason: "not_found" | "not_pending" | "being_sent" };
 
 /**
- * Drops a payout the company won't send, e.g. one PayPal rejected. Nothing
+ * Drops a payout the company won't send, e.g. one PayPal rejected, or one
+ * the payout provider failed (with `providerError`). Nothing
  * was taken off the balance, so the money is simply payable again.
  */
 export function cancelPayout(
@@ -104,6 +116,8 @@ export function cancelPayout(
     livemode: boolean;
     payoutId: string;
     now: Date;
+    /** Set when the payout provider failed it: why, for the company. */
+    providerError?: string;
   },
 ): Promise<CancelResult> {
   return db.transaction(async (tx) => {
@@ -117,9 +131,18 @@ export function cancelPayout(
     if (!payout) return { ok: false, reason: "not_found" };
     if (payout.status !== "pending")
       return { ok: false, reason: "not_pending" };
+    // Money on its way through PayPal or Wise is settled by their answer.
+    if (payout.sendRequestedAt && input.providerError === undefined)
+      return { ok: false, reason: "being_sent" };
     await tx
       .update(payouts)
-      .set({ status: "cancelled", cancelledAt: input.now })
+      .set({
+        status: "cancelled",
+        cancelledAt: input.now,
+        ...(input.providerError === undefined
+          ? {}
+          : { providerError: input.providerError }),
+      })
       .where(where);
     await emitPayoutEvent(tx, { type: "payout.cancelled", payout }, deps.boss);
     return { ok: true };

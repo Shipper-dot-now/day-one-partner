@@ -4,6 +4,7 @@ import {
   clicks,
   type Executor,
   lockWorkspaceMoney,
+  type PaymentProvider,
   programs,
   referralCodes,
   referrals,
@@ -93,6 +94,8 @@ export type SaleInput = {
   referral: string | null;
   stripeCustomerId: string | null;
   stripePaymentIntentId: string | null;
+  /** A Paddle or Polar customer, in place of Stripe's ids. */
+  providerCustomer?: ProviderCustomer | undefined;
   source: "checkout" | "customer_metadata" | "subscription_metadata";
   providerEventId: string;
   /** When Stripe recorded the event carrying the referral. */
@@ -108,6 +111,11 @@ export type SaleInput = {
    * customers it creates, matched against imported sign-ups.
    */
   billingReference?: string | null;
+};
+
+export type ProviderCustomer = {
+  provider: PaymentProvider;
+  customerId: string;
 };
 
 export type AttributionOutcome =
@@ -140,6 +148,8 @@ async function findCredit(db: Executor, input: SaleInput) {
     ? await signupCredit(db, { workspaceId, email: input.email, at })
     : null;
   if (signup) return { ...signup, source: "signup" as const };
+  // Imports match Stripe customers only.
+  if (input.providerCustomer) return null;
   const imported = await importedSignupCredit(db, {
     workspaceId,
     livemode: input.livemode,
@@ -170,7 +180,11 @@ export async function attributeSale(
   ) {
     return "no_referral";
   }
-  if (!input.stripeCustomerId && !input.stripePaymentIntentId) {
+  if (
+    !input.providerCustomer &&
+    !input.stripeCustomerId &&
+    !input.stripePaymentIntentId
+  ) {
     return "no_referral";
   }
   await lockWorkspaceMoney(db, input.workspaceId);
@@ -187,8 +201,15 @@ export async function attributeSale(
     .values({
       workspaceId: input.workspaceId,
       livemode: input.livemode,
-      stripeCustomerId: input.stripeCustomerId,
-      stripePaymentIntentId: input.stripePaymentIntentId,
+      ...(input.providerCustomer
+        ? {
+            provider: input.providerCustomer.provider,
+            providerCustomerId: input.providerCustomer.customerId,
+          }
+        : {
+            stripeCustomerId: input.stripeCustomerId,
+            stripePaymentIntentId: input.stripePaymentIntentId,
+          }),
       source,
       providerEventId: input.providerEventId,
       // A click comes before the sale; the earlier time guards clock skew.

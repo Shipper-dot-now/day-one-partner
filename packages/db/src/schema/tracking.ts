@@ -14,6 +14,7 @@ import { affiliates, programs, referralCodes } from "./affiliates.ts";
 import { organization, user } from "./auth.ts";
 import { providerEvents } from "./events.ts";
 import { promotionCodeAssignments } from "./promotion-codes.ts";
+import { SALE_PROVIDERS } from "./provider-connections.ts";
 
 /**
  * A visit through an affiliate's link, recorded by the tracking script. Its
@@ -87,8 +88,8 @@ export const signups = pgTable(
 
 /**
  * Who referred a paying customer: the link between a Stripe customer (or,
- * for a guest checkout, a single payment) and the affiliate credited for
- * it. Written once, at the first conversion, and never changed, so later
+ * for a guest checkout, a single payment), or a Paddle or Polar customer,
+ * and the affiliate credited for it. Written once, at the first conversion, and never changed, so later
  * clicks can't steal a customer and commissions stay with one affiliate.
  */
 export const referrals = pgTable(
@@ -107,8 +108,12 @@ export const referrals = pgTable(
     /** Null when the sale came through a bare code, not a recorded click. */
     clickId: uuid().references(() => clicks.id, { onDelete: "set null" }),
     livemode: boolean().notNull(),
+    /** Where the customer pays; Stripe's ids or the other's customer id. */
+    provider: text({ enum: SALE_PROVIDERS }).notNull().default("stripe"),
     stripeCustomerId: text(),
     stripePaymentIntentId: text(),
+    /** The Paddle (ctm_…) or Polar customer, for those providers. */
+    providerCustomerId: text(),
     source: text({
       enum: [
         "checkout",
@@ -153,10 +158,26 @@ export const referrals = pgTable(
     uniqueIndex("referrals_payment_intent_key")
       .on(table.workspaceId, table.livemode, table.stripePaymentIntentId)
       .where(sql`${table.stripePaymentIntentId} is not null`),
+    uniqueIndex("referrals_provider_customer_key")
+      .on(
+        table.workspaceId,
+        table.livemode,
+        table.provider,
+        table.providerCustomerId,
+      )
+      .where(sql`${table.providerCustomerId} is not null`),
     index("referrals_affiliate_idx").on(table.affiliateId),
+    // A Stripe referral names a Stripe customer or payment; any other
+    // names that provider's customer, and never a Stripe id.
     check(
       "referrals_subject_check",
-      sql`${table.stripeCustomerId} is not null or ${table.stripePaymentIntentId} is not null`,
+      sql`(${table.provider} = 'stripe'
+            and ${table.providerCustomerId} is null
+            and (${table.stripeCustomerId} is not null or ${table.stripePaymentIntentId} is not null))
+        or (${table.provider} <> 'stripe'
+            and ${table.providerCustomerId} is not null
+            and ${table.stripeCustomerId} is null
+            and ${table.stripePaymentIntentId} is null)`,
     ),
   ],
 );

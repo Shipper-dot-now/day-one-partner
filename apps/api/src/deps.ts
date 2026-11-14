@@ -1,5 +1,6 @@
 import { createIpHasher } from "@dop/core";
 import { databaseRateLimiter } from "@dop/db";
+import { providerClients } from "@dop/providers";
 import {
   billingConfig,
   createConnectionStore,
@@ -58,6 +59,10 @@ export function appDeps(env: Env, host: HostDeps): AppDeps {
       clientFor: createStripeClient,
       oauth,
       connections: createConnectionStore({ db: host.db, cipher, oauth }),
+    },
+    providers: {
+      clients: providerClients(),
+      webhookBaseUrl: env.WEBHOOK_BASE_URL ?? env.WEB_URL,
     },
     billing: billingOf(env),
     staffEmails: env.STAFF_EMAILS,

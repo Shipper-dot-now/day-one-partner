@@ -4,6 +4,7 @@ import {
   boolean,
   check,
   index,
+  integer,
   pgTable,
   text,
   timestamp,
@@ -97,7 +98,24 @@ export const payouts = pgTable(
       .notNull()
       .default("pending"),
     paidAt: timestamp({ withTimezone: true }),
+    /** Null when the payout provider confirmed it, or the company didn't say. */
     paidByUserId: text().references(() => user.id, { onDelete: "set null" }),
+    /**
+     * Sent through the company's connected PayPal or Wise account, rather
+     * than by hand: set when sending is asked for, after which only the
+     * provider's answer settles it (no file includes it, and it can't be
+     * marked paid or cancelled by hand).
+     */
+    sentVia: text({ enum: PAYOUT_METHODS }),
+    sendRequestedAt: timestamp({ withTimezone: true }),
+    /** When the provider accepted it, with its ids for it. */
+    sentAt: timestamp({ withTimezone: true }),
+    providerBatchId: text(),
+    providerItemId: text(),
+    /** The provider's latest status for it, as the provider says it. */
+    providerStatus: text(),
+    /** Why the provider refused or failed it, in words for the company. */
+    providerError: text(),
     cancelledAt: timestamp({ withTimezone: true }),
     returnedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
@@ -114,7 +132,15 @@ export const payouts = pgTable(
       .on(table.affiliateId, table.currency)
       .where(sql`${table.status} = 'pending'`),
     index("payouts_workspace_idx").on(table.workspaceId, table.status),
+    // Payouts whose provider hasn't settled them yet, for the status check.
+    index("payouts_sending_idx")
+      .on(table.sentAt)
+      .where(sql`${table.sentVia} is not null`),
     check("payouts_amount_check", sql`${table.amount} > 0`),
+    check(
+      "payouts_sending_check",
+      sql`(${table.sentVia} is null) = (${table.sendRequestedAt} is null) and (${table.sentAt} is null or ${table.sentVia} is not null)`,
+    ),
     check(
       "payouts_status_check",
       sql`(${table.status} in ('paid', 'returned')) = (${table.paidAt} is not null) and (${table.status} = 'cancelled') = (${table.cancelledAt} is not null) and (${table.status} = 'returned') = (${table.returnedAt} is not null)`,
@@ -143,3 +169,86 @@ export const payoutReminders = pgTable(
 export type PayoutProfile = typeof payoutProfiles.$inferSelect;
 export type PayoutBatch = typeof payoutBatches.$inferSelect;
 export type Payout = typeof payouts.$inferSelect;
+
+/**
+ * A workspace's own PayPal or Wise account, connected to send payouts
+ * from. The money moves from the company's account straight to promoters;
+ * Day One Partner never holds it. Credentials are encrypted by the
+ * application before they reach this table.
+ */
+export const payoutAccounts = pgTable(
+  "payout_accounts",
+  {
+    id: uuid().primaryKey().default(sql`uuidv7()`),
+    workspaceId: text()
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    provider: text({ enum: PAYOUT_METHODS }).notNull(),
+    livemode: boolean().notNull(),
+    /** PayPal's merchant id, or the Wise business profile's id. */
+    accountId: text().notNull(),
+    accountName: text(),
+    status: text({ enum: ["active", "revoked"] })
+      .notNull()
+      .default("active"),
+    revocationReason: text({ enum: ["disconnected", "credentials_rejected"] }),
+    /** JSON of the provider's credentials, encrypted. */
+    credentialsCiphertext: text(),
+    connectedByUserId: text().references(() => user.id, {
+      onDelete: "set null",
+    }),
+    connectedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    revokedAt: timestamp({ withTimezone: true }),
+    updatedAt: timestamp({ withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    uniqueIndex("payout_accounts_workspace_key").on(
+      table.workspaceId,
+      table.provider,
+      table.livemode,
+    ),
+    check(
+      "payout_accounts_credentials_check",
+      sql`(${table.status} = 'active') = (${table.credentialsCiphertext} is not null and ${table.revocationReason} is null)`,
+    ),
+  ],
+);
+
+/**
+ * Paying promoters automatically: on this day each month, everyone ready
+ * is put in a batch and sent through the connected account for their
+ * payout method. No row means it's off.
+ */
+export const payoutSchedules = pgTable(
+  "payout_schedules",
+  {
+    workspaceId: text()
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    livemode: boolean().notNull(),
+    /** 1 to 28, so every month has it. */
+    dayOfMonth: integer().notNull(),
+    /** The month (YYYY-MM) of the last run, so a month runs once. */
+    lastRunMonth: text(),
+    updatedByUserId: text().references(() => user.id, {
+      onDelete: "set null",
+    }),
+    updatedAt: timestamp({ withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    uniqueIndex("payout_schedules_key").on(table.workspaceId, table.livemode),
+    check(
+      "payout_schedules_day_check",
+      sql`${table.dayOfMonth} between 1 and 28`,
+    ),
+  ],
+);
+
+export type PayoutAccount = typeof payoutAccounts.$inferSelect;
+export type PayoutSchedule = typeof payoutSchedules.$inferSelect;

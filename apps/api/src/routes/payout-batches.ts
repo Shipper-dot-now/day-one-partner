@@ -1,11 +1,10 @@
 import { PAYOUT_FILE_FORMATS } from "@dop/core";
+import { cancelPayout, markPayoutsPaid, returnPayout } from "@dop/payouts";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { requireWorkspace } from "../auth/middleware.ts";
 import type { AppDeps, AppEnv } from "../context.ts";
 import { errorResponse, workspaceErrors } from "../lib/openapi.ts";
 import { exportPayoutBatch } from "../payouts/export.ts";
-import { returnPayout } from "../payouts/returned.ts";
-import { cancelPayout, markPayoutsPaid } from "../payouts/settle.ts";
 
 const WorkspaceParams = z.object({ workspaceId: z.string().min(1) });
 const BatchParams = WorkspaceParams.extend({ batchId: z.uuid() });
@@ -70,7 +69,9 @@ function contracts(managers: ReturnType<typeof requireWorkspace>) {
     responses: {
       204: { description: "Cancelled; the money is payable again" },
       ...workspaceErrors,
-      409: errorResponse("The payout was already paid or cancelled"),
+      409: errorResponse(
+        "The payout was already paid or cancelled, or is being sent through PayPal or Wise",
+      ),
     },
   });
   const returned = createRoute({
@@ -82,7 +83,9 @@ function contracts(managers: ReturnType<typeof requireWorkspace>) {
     responses: {
       204: { description: "Recorded; the money is payable again" },
       ...workspaceErrors,
-      409: errorResponse("The payout isn't marked paid"),
+      409: errorResponse(
+        "The payout isn't marked paid, or was sent through PayPal, which reports returns itself",
+      ),
     },
   });
   return { file, paid, cancel, returned };
@@ -143,6 +146,8 @@ export function payoutBatchRoutes(deps: AppDeps) {
       if (result.ok) return c.body(null, 204);
       if (result.reason === "not_pending")
         return c.json({ error: "payout_not_pending" }, 409);
+      if (result.reason === "being_sent")
+        return c.json({ error: "payout_being_sent" }, 409);
       return c.json({ error: "payout_not_found" }, 404);
     })
     .openapi(returned, async (c) => {
@@ -154,6 +159,8 @@ export function payoutBatchRoutes(deps: AppDeps) {
       if (result.ok) return c.body(null, 204);
       if (result.reason === "not_paid")
         return c.json({ error: "payout_not_paid" }, 409);
+      if (result.reason === "provider_settles")
+        return c.json({ error: "payout_sent_with_provider" }, 409);
       return c.json({ error: "payout_not_found" }, 404);
     });
 }

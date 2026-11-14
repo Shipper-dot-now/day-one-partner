@@ -16,6 +16,9 @@ export const CUSTOMER_COLUMNS = [
   "program_id",
   "program_name",
   "livemode",
+  // Added after the first release, so they go last.
+  "provider",
+  "provider_customer_id",
 ];
 
 /**
@@ -72,6 +75,8 @@ export function customerPages(
       csvPlain(r.programId),
       csvText(row.programName),
       csvPlain(String(r.livemode)),
+      csvPlain(r.provider),
+      csvText(r.providerCustomerId ?? ""),
     ]);
   };
 }

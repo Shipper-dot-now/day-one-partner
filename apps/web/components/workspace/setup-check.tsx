@@ -36,8 +36,13 @@ const fixes: Record<
 > = {
   create_program: { label: "Create a program", path: "/program" },
   add_script: { label: "Get the script", path: "/tracking" },
-  connect_stripe: { label: "Connect Stripe", path: "/settings/stripe" },
+  connect_stripe: { label: "Connect payments", path: "/settings/stripe" },
   replace_key: { label: "Replace the key", path: "/settings/stripe" },
+  connect_payments: { label: "Connect payments", path: "/settings/stripe" },
+  replace_provider_key: {
+    label: "Replace the key",
+    path: "/settings/stripe",
+  },
   test_purchase: { label: "Checkout setup", path: "/tracking" },
   test_link: { label: "Find a promoter link", path: "/affiliates" },
 };
@@ -88,7 +93,7 @@ export function SetupCheckCard({ workspaceId }: { workspaceId: string }) {
           {data ? (
             <Summary checks={data.checks} />
           ) : (
-            "Tests your tracking script and Stripe connection."
+            "Tests your tracking script and payments connection."
           )}
         </CardDescription>
         <CardAction>

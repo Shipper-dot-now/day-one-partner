@@ -44,6 +44,10 @@ export const COMMISSION_COLUMNS = [
   "adjustments_total_minor",
   "commission_currency",
   "livemode",
+  // Added after the first release, so they go last.
+  "provider",
+  "provider_customer_id",
+  "provider_payment_id",
 ];
 
 const ledgerSum = (kind?: "adjustment") =>
@@ -146,5 +150,8 @@ function commissionRow(
     ...amounts(inCurrency(BigInt(row.adjusted))),
     csvPlain(c.currency),
     csvPlain(String(c.livemode)),
+    csvPlain(c.provider),
+    csvText(c.providerCustomerId ?? ""),
+    csvText(c.providerPaymentId ?? ""),
   ];
 }

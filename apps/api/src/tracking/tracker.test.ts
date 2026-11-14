@@ -149,6 +149,41 @@ describe("Stripe no-code checkouts", () => {
   });
 });
 
+describe("Polar and Paddle no-code checkouts", () => {
+  it("adds the referral to Polar checkout links as reference_id", async () => {
+    const page = browser("https://example.com/?ref=jane", {
+      links: [
+        "https://buy.polar.sh/polar_cl_abc",
+        "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_def/redirect",
+        "https://polar.sh/acme",
+        "https://buy.polar.sh/polar_cl_ghi?reference_id=order_7",
+      ],
+    });
+    await page.settle();
+    expect(page.anchors.map((a) => a.href)).toEqual([
+      "https://buy.polar.sh/polar_cl_abc?reference_id=jane",
+      "https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_def/redirect?reference_id=jane",
+      "https://polar.sh/acme",
+      "https://buy.polar.sh/polar_cl_ghi?reference_id=order_7",
+    ]);
+  });
+
+  it("sets Paddle buttons' custom data, never replacing the site's own", async () => {
+    const page = browser("https://example.com/?ref=jane", {
+      paddleButtons: [null, '{"plan":"pro"}'],
+    });
+    await page.settle();
+    expect(
+      page.paddleButtons.map((b) => b.getAttribute("data-custom-data")),
+    ).toEqual(['{"dop_referral":"jane"}', '{"plan":"pro"}']);
+  });
+
+  it("leaves Paddle buttons alone without a referral", () => {
+    const page = browser("https://example.com/", { paddleButtons: [null] });
+    expect(page.paddleButtons[0]?.getAttribute("data-custom-data")).toBeNull();
+  });
+});
+
 describe("ready signal", () => {
   it("waits for the page to load, then decorates, calls back and emits an event", async () => {
     const page = browser("https://example.com/?ref=jane", {

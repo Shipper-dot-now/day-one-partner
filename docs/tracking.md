@@ -57,6 +57,27 @@ await stripe.checkout.sessions.create({
 For customers or subscriptions created without Checkout, set
 `metadata: { dop_referral: referral }` on the customer or the subscription.
 
+### Paddle or Polar
+
+If your customers pay through Paddle or Polar (connected on the Payments
+page; see `docs/payment-providers.md`):
+
+- **Paddle buttons (`paddle_button`) and Polar checkout links:** nothing to
+  do. The script sets the button's `data-custom-data` and adds
+  `reference_id` to the link, and never replaces values you set.
+- **Paddle.js:** pass the referral as custom data when opening the checkout;
+  Paddle copies it to the subscription and every renewal:
+
+  ```js
+  Paddle.Checkout.open({
+    // ...
+    ...(referral && { customData: { dop_referral: referral } }),
+  });
+  ```
+
+- **Polar checkouts created on your server:** set
+  `metadata: { dop_referral: referral }` on the checkout.
+
 The first sale credits the customer to that affiliate for good: later links
 or checkouts through another affiliate don't move them.
 
@@ -99,7 +120,7 @@ The dashboard's overview has a **Check my setup** card. It confirms that:
 
 - the script is running on your program's website (the script reports in at
   most twice a day per visitor, so open your site once after adding it);
-- Stripe is connected and its events are reaching us;
+- Stripe (or Paddle or Polar) is connected and its sales are reaching us;
 - referral clicks are being recorded.
 
 Each failed check links to the page where you fix it.

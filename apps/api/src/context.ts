@@ -1,5 +1,6 @@
 import type { Database, RateLimiter } from "@dop/db";
 import type { Logger } from "@dop/logger";
+import type { ProviderClients } from "@dop/providers";
 import type { JobQueue } from "@dop/queue";
 import type {
   BillingConfig,
@@ -35,6 +36,13 @@ export type AppDeps = {
     clientFor: (apiKey: string) => Stripe;
     oauth: StripeAppOAuth;
     connections: StripeConnectionStore;
+  };
+  /** Paddle and Polar, connected with companies' own keys. */
+  providers: {
+    /** API clients for a key; tests swap in a fake fetch. */
+    clients: ProviderClients;
+    /** Where their webhooks reach us: our API's public origin. */
+    webhookBaseUrl: string;
   };
   /**
    * Our billing of workspaces through stripe.client, on once its webhook

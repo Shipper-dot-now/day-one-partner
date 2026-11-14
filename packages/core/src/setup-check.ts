@@ -4,6 +4,14 @@
  * next. Pure, so the API gathers the facts and the rules stay testable.
  */
 
+import {
+  type ProviderFacts,
+  paysElsewhere,
+  providerChecks,
+} from "./setup-check-providers.ts";
+
+export type { ProviderFacts } from "./setup-check-providers.ts";
+
 export const CHECK_STATUSES = ["pass", "warn", "fail"] as const;
 export type CheckStatus = (typeof CHECK_STATUSES)[number];
 
@@ -12,6 +20,9 @@ export const SETUP_CHECK_IDS = [
   "tracking_script",
   "stripe_connection",
   "stripe_events",
+  "paddle_connection",
+  "polar_connection",
+  "provider_events",
   "referral_clicks",
 ] as const;
 export type SetupCheckId = (typeof SETUP_CHECK_IDS)[number];
@@ -22,6 +33,8 @@ export const SETUP_FIXES = [
   "add_script",
   "connect_stripe",
   "replace_key",
+  "connect_payments",
+  "replace_provider_key",
   "test_purchase",
   "test_link",
 ] as const;
@@ -53,6 +66,8 @@ export type SetupFacts = {
     connectedAt: Date;
     eventsSyncedAt: Date | null;
   } | null;
+  /** Paddle and Polar connections, active or ended. */
+  providers: ProviderFacts[];
   events: { received: number; failed: number; lastReceivedAt: Date | null };
   clicks: { total: number; lastAt: Date | null };
 };
@@ -183,11 +198,22 @@ const REVOKED: Record<
   },
 };
 
-function stripeConnectionCheck({ stripe }: SetupFacts): SetupCheck {
+function stripeConnectionCheck(facts: SetupFacts): SetupCheck | null {
+  const { stripe } = facts;
+  // Selling through Paddle or Polar instead is fine, including after
+  // disconnecting Stripe on purpose.
+  if (
+    paysElsewhere(facts) &&
+    (!stripe ||
+      (stripe.status === "revoked" &&
+        stripe.revocationReason === "disconnected"))
+  )
+    return null;
   if (!stripe) {
     return check("stripe_connection", "fail", {
-      title: "Stripe isn't connected",
-      detail: "Connect Stripe so sales and refunds are credited to promoters.",
+      title: "No payments connected",
+      detail:
+        "Connect Stripe, Paddle or Polar so sales and refunds are credited to promoters.",
       fix: "connect_stripe",
     });
   }
@@ -264,6 +290,7 @@ export function runSetupChecks(facts: SetupFacts): SetupCheck[] {
     trackingCheck(facts),
     stripeConnectionCheck(facts),
     stripeEventsCheck(facts),
+    ...providerChecks(facts),
     clicksCheck(facts),
   ].filter((result): result is SetupCheck => result !== null);
 }

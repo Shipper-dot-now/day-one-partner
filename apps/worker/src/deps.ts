@@ -1,4 +1,5 @@
 import { createIpHasher } from "@dop/core";
+import { providerClients } from "@dop/providers";
 import {
   billingConfig,
   createConnectionStore,
@@ -33,6 +34,7 @@ export function jobDeps(env: Env, host: HostDeps): JobDeps {
     livemode: isLiveKey(env.STRIPE_SECRET_KEY),
     billing: billingConfig(env),
     billingStripe: createStripeClient(env.STRIPE_SECRET_KEY),
+    providerClients: providerClients(),
     stripeFor: async (connectionId) =>
       createStripeClient(await connections.credential(connectionId)),
   };

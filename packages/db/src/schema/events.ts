@@ -21,10 +21,18 @@ export const providerEvents = pgTable(
   "provider_events",
   {
     id: uuid().primaryKey().default(sql`uuidv7()`),
-    /** stripe: our App's connected accounts; stripe_billing: our own account. */
-    provider: text({ enum: ["stripe", "stripe_billing"] }).notNull(),
+    /**
+     * stripe: our App's connected accounts; stripe_billing: our own account;
+     * paddle and polar: accounts connected with an API key.
+     */
+    provider: text({
+      enum: ["stripe", "stripe_billing", "paddle", "polar"],
+    }).notNull(),
     providerEventId: text().notNull(),
-    /** The connected account the event belongs to; null for our own account. */
+    /**
+     * The connected account the event belongs to (Stripe account, Paddle
+     * seller or Polar organization); null for our own account.
+     */
     providerAccountId: text(),
     livemode: boolean().notNull(),
     type: text().notNull(),
@@ -70,6 +78,27 @@ export const providerEvents = pgTable(
         sql`(${table.payload} -> 'data' -> 'object' ->> 'payment_intent')`,
       )
       .where(sql`${table.workspaceId} is not null`),
+    // The same lookups for Paddle and Polar, whose events name the
+    // customer, and the payment (a Paddle transaction or Polar order) a
+    // refund or adjustment concerns, as data.customer_id and
+    // data.transaction_id or data.order_id.
+    index("provider_events_provider_customer_idx")
+      .on(
+        table.workspaceId,
+        table.type,
+        sql`(${table.payload} -> 'data' ->> 'customer_id')`,
+      )
+      .where(
+        sql`${table.workspaceId} is not null and ${table.provider} in ('paddle', 'polar')`,
+      ),
+    index("provider_events_provider_payment_idx")
+      .on(
+        table.workspaceId,
+        sql`(coalesce(${table.payload} -> 'data' ->> 'transaction_id', ${table.payload} -> 'data' ->> 'order_id'))`,
+      )
+      .where(
+        sql`${table.workspaceId} is not null and ${table.provider} in ('paddle', 'polar')`,
+      ),
   ],
 );
 

@@ -29,11 +29,11 @@ test("a website creates the program, and any step can be skipped", async ({
   await expect(page.getByText("1/5 done")).toBeVisible();
 
   // Skipping is remembered, and undoing it brings the step back.
-  await page.getByRole("button", { name: "Skip Connect Stripe" }).click();
+  await page.getByRole("button", { name: "Skip Connect payments" }).click();
   await expect(page.getByText("Skipped", { exact: true })).toBeVisible();
   await page.reload();
   const undo = page.getByRole("button", {
-    name: "Undo skipping Connect Stripe",
+    name: "Undo skipping Connect payments",
   });
   await expect(undo).toBeVisible();
   await undo.click();

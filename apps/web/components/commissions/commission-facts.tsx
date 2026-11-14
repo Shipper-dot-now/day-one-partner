@@ -3,6 +3,12 @@ import { describeCommission } from "@/lib/commission";
 import { formatMoney } from "@/lib/money";
 import { statusLabels } from "./labels";
 
+const PROVIDER_LABELS = {
+  stripe: "Stripe",
+  paddle: "Paddle",
+  polar: "Polar",
+} as const;
+
 const date = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
   timeStyle: "short",
@@ -45,13 +51,24 @@ export function CommissionFacts({
         </div>
       )}
       <div className="space-y-2">
-        <h3 className="font-medium">Stripe references</h3>
+        <h3 className="font-medium">
+          {PROVIDER_LABELS[c.provider]} references
+        </h3>
         <dl className="space-y-3 text-sm">
-          {[
-            ["Customer", c.stripeCustomerId],
-            ["Invoice", c.stripeInvoiceId],
-            ["Payment", c.stripePaymentIntentId],
-          ].map(
+          {(c.provider === "stripe"
+            ? [
+                ["Customer", c.stripeCustomerId],
+                ["Invoice", c.stripeInvoiceId],
+                ["Payment", c.stripePaymentIntentId],
+              ]
+            : [
+                ["Customer", c.providerCustomerId],
+                [
+                  c.provider === "paddle" ? "Transaction" : "Order",
+                  c.providerPaymentId,
+                ],
+              ]
+          ).map(
             ([label, value]) =>
               value && (
                 <div key={label}>

@@ -22,8 +22,24 @@ function healthy(overrides: Partial<SetupFacts> = {}): SetupFacts {
       connectedAt: minutesAgo(60 * 24),
       eventsSyncedAt: null,
     },
+    providers: [],
     events: { received: 3, failed: 0, lastReceivedAt: minutesAgo(10) },
     clicks: { total: 2, lastAt: minutesAgo(30) },
+    ...overrides,
+  };
+}
+
+/** A Paddle or Polar connection, working unless overridden. */
+function provider(
+  overrides: Partial<SetupFacts["providers"][number]> = {},
+): SetupFacts["providers"][number] {
+  return {
+    provider: "paddle",
+    accountName: "Acme Ltd",
+    status: "active",
+    revocationReason: null,
+    connectedAt: minutesAgo(60 * 24),
+    syncedAt: minutesAgo(20),
     ...overrides,
   };
 }
@@ -192,5 +208,67 @@ describe("timeAgo", () => {
     [3 * 1440, "3 days ago"],
   ])("%d minutes → %s", (minutes, expected) => {
     expect(timeAgo(NOW, minutesAgo(minutes))).toBe(expected);
+  });
+
+  describe("Paddle and Polar", () => {
+    it("doesn't ask for Stripe when payments go through Paddle", () => {
+      const facts = healthy({ stripe: null, providers: [provider()] });
+      expect(runSetupChecks(facts).map((c) => [c.id, c.status])).toEqual([
+        ["program", "pass"],
+        ["tracking_script", "pass"],
+        ["paddle_connection", "pass"],
+        ["provider_events", "pass"],
+        ["referral_clicks", "pass"],
+      ]);
+      expect(result(facts, "paddle_connection")?.detail).toBe(
+        "Connected to Acme Ltd.",
+      );
+    });
+
+    it("says when Polar stopped accepting the key", () => {
+      const facts = healthy({
+        stripe: null,
+        providers: [
+          provider({
+            provider: "polar",
+            status: "revoked",
+            revocationReason: "key_rejected",
+          }),
+        ],
+      });
+      expect(result(facts, "polar_connection")).toMatchObject({
+        status: "fail",
+        fix: "replace_provider_key",
+      });
+      expect(result(facts, "stripe_connection")).toMatchObject({
+        status: "fail",
+      });
+    });
+
+    it("warns when catch-up hasn't run for hours", () => {
+      const facts = healthy({
+        stripe: null,
+        providers: [provider({ syncedAt: minutesAgo(60 * 5) })],
+      });
+      expect(result(facts, "provider_events")).toMatchObject({
+        status: "warn",
+        title: "Paddle checks are delayed",
+      });
+    });
+
+    it("stays quiet about a Stripe account disconnected after moving to Polar", () => {
+      const facts = healthy({
+        stripe: {
+          status: "revoked",
+          method: "app",
+          revocationReason: "disconnected",
+          connectedAt: minutesAgo(60 * 48),
+          eventsSyncedAt: null,
+        },
+        providers: [provider({ provider: "polar" })],
+      });
+      expect(result(facts, "stripe_connection")).toBeUndefined();
+      expect(result(facts, "polar_connection")?.status).toBe("pass");
+    });
   });
 });

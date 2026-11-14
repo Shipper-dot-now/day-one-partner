@@ -107,6 +107,87 @@
         },
         "required": ["error"]
       },
+      "PaymentProviderStatus": {
+        "type": "object",
+        "properties": {
+          "connection": {
+            "$ref": "#/components/schemas/PaymentProviderConnection"
+          },
+          "setup": {
+            "$ref": "#/components/schemas/PaymentProviderSetup"
+          }
+        },
+        "required": ["connection", "setup"]
+      },
+      "PaymentProviderConnection": {
+        "type": ["object", "null"],
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/PaymentProviderName"
+          },
+          "accountId": {
+            "type": "string"
+          },
+          "accountName": {
+            "type": ["string", "null"]
+          },
+          "livemode": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["active", "revoked"]
+          },
+          "revocationReason": {
+            "type": ["string", "null"],
+            "enum": ["disconnected", "key_rejected", null]
+          },
+          "connectedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "syncedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "provider",
+          "accountId",
+          "accountName",
+          "livemode",
+          "status",
+          "revocationReason",
+          "connectedAt",
+          "syncedAt"
+        ]
+      },
+      "PaymentProviderName": {
+        "type": "string",
+        "enum": ["paddle", "polar"]
+      },
+      "PaymentProviderSetup": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/PaymentProviderName"
+          },
+          "livemode": {
+            "type": "boolean"
+          },
+          "createKeyUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["provider", "livemode", "createKeyUrl", "permissions"]
+      },
       "ProgramSummary": {
         "allOf": [
           {
@@ -1196,6 +1277,9 @@
               "tracking_script",
               "stripe_connection",
               "stripe_events",
+              "paddle_connection",
+              "polar_connection",
+              "provider_events",
               "referral_clicks"
             ]
           },
@@ -1216,6 +1300,8 @@
               "add_script",
               "connect_stripe",
               "replace_key",
+              "connect_payments",
+              "replace_provider_key",
               "test_purchase",
               "test_link",
               null
@@ -1343,6 +1429,10 @@
             },
             "required": ["id", "name", "email"]
           },
+          "provider": {
+            "type": "string",
+            "enum": ["stripe", "paddle", "polar"]
+          },
           "stripeCustomerId": {
             "type": ["string", "null"]
           },
@@ -1350,6 +1440,12 @@
             "type": ["string", "null"]
           },
           "stripePaymentIntentId": {
+            "type": ["string", "null"]
+          },
+          "providerCustomerId": {
+            "type": ["string", "null"]
+          },
+          "providerPaymentId": {
             "type": ["string", "null"]
           },
           "sale": {
@@ -1380,9 +1476,12 @@
         "required": [
           "id",
           "affiliate",
+          "provider",
           "stripeCustomerId",
           "stripeInvoiceId",
           "stripePaymentIntentId",
+          "providerCustomerId",
+          "providerPaymentId",
           "sale",
           "earned",
           "net",
@@ -1713,6 +1812,20 @@
           "returnedAt": {
             "type": ["string", "null"],
             "format": "date-time"
+          },
+          "sentVia": {
+            "type": ["string", "null"],
+            "enum": ["paypal", "wise", null]
+          },
+          "sentAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "providerStatus": {
+            "type": ["string", "null"]
+          },
+          "providerError": {
+            "type": ["string", "null"]
           }
         },
         "required": [
@@ -1725,7 +1838,11 @@
           "status",
           "paidAt",
           "cancelledAt",
-          "returnedAt"
+          "returnedAt",
+          "sentVia",
+          "sentAt",
+          "providerStatus",
+          "providerError"
         ]
       },
       "ReceivedPayout": {
@@ -1751,6 +1868,83 @@
           }
         },
         "required": ["id", "companyName", "amount", "method", "paidAt"]
+      },
+      "AutomaticPayouts": {
+        "type": "object",
+        "properties": {
+          "paypal": {
+            "type": "object",
+            "properties": {
+              "account": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PayoutAccount"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "livemode": {
+                "type": "boolean"
+              },
+              "createAppUrl": {
+                "type": "string",
+                "format": "uri"
+              }
+            },
+            "required": ["account", "livemode", "createAppUrl"]
+          },
+          "schedule": {
+            "type": ["object", "null"],
+            "properties": {
+              "dayOfMonth": {
+                "type": "integer"
+              },
+              "nextRunOn": {
+                "type": "string",
+                "format": "date"
+              }
+            },
+            "required": ["dayOfMonth", "nextRunOn"]
+          }
+        },
+        "required": ["paypal", "schedule"]
+      },
+      "PayoutAccount": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": ["paypal"]
+          },
+          "accountId": {
+            "type": "string"
+          },
+          "livemode": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["active", "revoked"]
+          },
+          "revocationReason": {
+            "type": ["string", "null"],
+            "enum": ["disconnected", "credentials_rejected", null]
+          },
+          "connectedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "provider",
+          "accountId",
+          "livemode",
+          "status",
+          "revocationReason",
+          "connectedAt"
+        ]
       },
       "Billing": {
         "type": "object",
@@ -4458,6 +4652,303 @@
           },
           "422": {
             "description": "The key can't be used: not a restricted key, wrong mode, unknown to Stripe, or missing permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/payment-providers/{provider}": {
+      "get": {
+        "summary": "The workspace's Paddle or Polar connection",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/PaymentProviderName"
+            },
+            "required": true,
+            "name": "provider",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The connection, if any, and how to create a key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentProviderStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Connect Paddle or Polar with an API key",
+        "description": "Checks the key, creates our webhook in the account, and stores both encrypted. Replaces an earlier connection to the same provider.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/PaymentProviderName"
+            },
+            "required": true,
+            "name": "provider",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "apiKey": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": ["apiKey"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Connected; payments are tracked from now on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentProviderConnection"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The account is connected to another workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The key can't be used: not a key, wrong mode, refused, missing permissions, or our webhook couldn't be created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Disconnect Paddle or Polar",
+        "description": "Deletes our webhook from the account and our stored key. Commissions already recorded are kept.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/PaymentProviderName"
+            },
+            "required": true,
+            "name": "provider",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Disconnected"
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It isn't connected",
             "content": {
               "application/json": {
                 "schema": {
@@ -7699,7 +8190,7 @@
     },
     "/v1/workspaces/{workspaceId}/setup-check": {
       "get": {
-        "summary": "Whether the workspace's tracking and Stripe connection work",
+        "summary": "Whether the workspace's tracking and payments connection work",
         "parameters": [
           {
             "schema": {
@@ -8617,7 +9108,7 @@
     "/v1/workspaces/{workspaceId}/exports/commissions.csv": {
       "get": {
         "summary": "Export commissions as CSV",
-        "description": "Commissions in the current Stripe mode, oldest payment first; from/to filter on when the customer paid (customer_paid_at). Each amount comes twice: as a decimal in major units (sale_amount) and as the exact integer of minor units (sale_amount_minor), with its currency. net is what the commission is worth now, after refunds, disputes, rejection and adjustments; adjustments_total is the sum of hand adjustments. Columns: commission_id, created_at, customer_paid_at, due_at, status, review, review_reason, affiliate_id, affiliate_name, affiliate_email, program_id, program_name, stripe_customer_id, stripe_invoice_id, stripe_payment_intent_id, sale_amount, sale_amount_minor, sale_currency, earned_amount, earned_amount_minor, net_amount, net_amount_minor, adjustments_total, adjustments_total_minor, commission_currency, livemode.",
+        "description": "Commissions in the current Stripe mode, oldest payment first; from/to filter on when the customer paid (customer_paid_at). Each amount comes twice: as a decimal in major units (sale_amount) and as the exact integer of minor units (sale_amount_minor), with its currency. net is what the commission is worth now, after refunds, disputes, rejection and adjustments; adjustments_total is the sum of hand adjustments. Columns: commission_id, created_at, customer_paid_at, due_at, status, review, review_reason, affiliate_id, affiliate_name, affiliate_email, program_id, program_name, stripe_customer_id, stripe_invoice_id, stripe_payment_intent_id, sale_amount, sale_amount_minor, sale_currency, earned_amount, earned_amount_minor, net_amount, net_amount_minor, adjustments_total, adjustments_total_minor, commission_currency, livemode, provider, provider_customer_id, provider_payment_id.",
         "parameters": [
           {
             "schema": {
@@ -8759,7 +9250,7 @@
     "/v1/workspaces/{workspaceId}/exports/customers.csv": {
       "get": {
         "summary": "Export referred customers as CSV",
-        "description": "Customers credited to affiliates in the current Stripe mode, in the order they were recorded; from/to filter on referred_at. source says how: checkout (a tracked link), customer_metadata, subscription_metadata, promotion_code, signup, import or manual (credited by hand). A guest checkout has a payment intent instead of a customer. Columns: referral_id, referred_at, source, stripe_customer_id, stripe_payment_intent_id, affiliate_id, affiliate_name, affiliate_email, program_id, program_name, livemode.",
+        "description": "Customers credited to affiliates in the current Stripe mode, in the order they were recorded; from/to filter on referred_at. source says how: checkout (a tracked link), customer_metadata, subscription_metadata, promotion_code, signup, import or manual (credited by hand). A guest checkout has a payment intent instead of a customer. Columns: referral_id, referred_at, source, stripe_customer_id, stripe_payment_intent_id, affiliate_id, affiliate_name, affiliate_email, program_id, program_name, livemode, provider, provider_customer_id.",
         "parameters": [
           {
             "schema": {
@@ -9481,7 +9972,7 @@
             }
           },
           "409": {
-            "description": "The payout was already paid or cancelled",
+            "description": "The payout was already paid or cancelled, or is being sent through PayPal or Wise",
             "content": {
               "application/json": {
                 "schema": {
@@ -9571,7 +10062,7 @@
             }
           },
           "409": {
-            "description": "The payout isn't marked paid",
+            "description": "The payout isn't marked paid, or was sent through PayPal, which reports returns itself",
             "content": {
               "application/json": {
                 "schema": {
@@ -9706,6 +10197,601 @@
           },
           "401": {
             "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/automatic-payouts": {
+      "get": {
+        "summary": "The connected payout account and the payout schedule",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What's connected and scheduled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomaticPayouts"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/automatic-payouts/paypal": {
+      "put": {
+        "summary": "Connect the company's PayPal app to send payouts from",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "clientId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "clientSecret": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": ["clientId", "clientSecret"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Connected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayoutAccount"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "PayPal refused the credentials, or hasn't enabled Payouts on the app",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Disconnect PayPal",
+        "description": "Payouts already sent settle once the same PayPal app is connected again, or by hand (settle-by-hand).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Disconnected"
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PayPal isn't connected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/automatic-payouts/schedule": {
+      "put": {
+        "summary": "Pay promoters automatically each month, or stop",
+        "description": "On `dayOfMonth`, everyone ready is put in a batch and sent through the connected PayPal account. `null` turns it off.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "dayOfMonth": {
+                    "type": ["integer", "null"],
+                    "minimum": 1,
+                    "maximum": 28
+                  }
+                },
+                "required": ["dayOfMonth"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomaticPayouts"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/payouts/{payoutId}/settle-by-hand": {
+      "post": {
+        "summary": "Settle a payout stuck being sent, after checking PayPal",
+        "description": "For a payout PayPal hasn't settled (its credentials stopped working, it was reconnected to another app, or it keeps refusing): `paid` records it paid, `not_sent` cancels it so it's owed again. Check PayPal first: this is the only way to settle a payout being sent by hand.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "payoutId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "outcome": {
+                    "type": "string",
+                    "enum": ["paid", "not_sent"]
+                  }
+                },
+                "required": ["outcome"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Settled"
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The payout isn't being sent through PayPal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/payout-batches/{batchId}/send": {
+      "post": {
+        "summary": "Send a batch's PayPal payouts through the connected account",
+        "description": "Sends every pending PayPal payout in the batch from the company's own PayPal balance. Each is then paid, cancelled or returned as PayPal reports, within about 15 minutes of PayPal deciding. Payouts by other methods stay to pay by hand.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "batchId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "enum": ["paypal"]
+                  }
+                },
+                "required": ["provider"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Queued to send",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "queued": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": ["queued"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PayPal isn't connected, nothing in the batch is left to send that way, or payouts are on hold while an import finishes",
             "content": {
               "application/json": {
                 "schema": {

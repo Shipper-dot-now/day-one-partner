@@ -149,11 +149,15 @@ export { migrationRecords, migrationRuns } from "./schema/migrations.ts";
 export {
   PAYOUT_METHODS,
   type Payout,
+  type PayoutAccount,
   type PayoutBatch,
   type PayoutProfile,
+  type PayoutSchedule,
+  payoutAccounts,
   payoutBatches,
   payoutProfiles,
   payoutReminders,
+  payoutSchedules,
   payouts,
 } from "./schema/payouts.ts";
 export { type ProgramPost, programPosts } from "./schema/promo.ts";
@@ -161,6 +165,14 @@ export {
   type PromotionCodeAssignment,
   promotionCodeAssignments,
 } from "./schema/promotion-codes.ts";
+export {
+  PAYMENT_PROVIDERS,
+  type PaymentProvider,
+  type ProviderConnection,
+  providerConnections,
+  SALE_PROVIDERS,
+  type SaleProvider,
+} from "./schema/provider-connections.ts";
 export { rateLimits } from "./schema/rate-limits.ts";
 export { type StripeConnection, stripeConnections } from "./schema/stripe.ts";
 export {

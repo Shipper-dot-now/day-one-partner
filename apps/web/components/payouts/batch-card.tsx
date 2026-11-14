@@ -12,6 +12,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { formatMoney } from "@/lib/money";
+import { useSendBatch, useSettleByHand } from "./automatic-queries";
 import { BatchDownloads } from "./batch-downloads";
 import { methodLabels, payoutStatusLabels } from "./labels";
 import { MarkPaidDialog } from "./mark-paid-dialog";
@@ -35,7 +36,8 @@ function PayoutRow({
 }) {
   const cancel = useCancelPayout(workspaceId);
   const returned = useReturnPayout(workspaceId);
-  const pending = payout.status === "pending";
+  // Money on its way through PayPal is settled by PayPal's answer.
+  const pending = payout.status === "pending" && !payout.sentVia;
   const amount = formatMoney(payout.amount);
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 text-sm">
@@ -45,6 +47,7 @@ function PayoutRow({
           {methodLabels[payout.method]} · {payout.recipientEmail}
           {payout.paidAt && ` · paid ${date.format(new Date(payout.paidAt))}`}
         </p>
+        <Sending payout={payout} />
       </div>
       <span
         className={
@@ -56,7 +59,9 @@ function PayoutRow({
         {formatMoney(payout.amount)}
       </span>
       <Badge variant={payout.status === "paid" ? "default" : "secondary"}>
-        {payoutStatusLabels[payout.status]}
+        {payout.status === "pending" && payout.sentVia
+          ? "Sending"
+          : payoutStatusLabels[payout.status]}
       </Badge>
       {canManage && pending && (
         <div className="flex gap-2">
@@ -79,7 +84,13 @@ function PayoutRow({
           />
         </div>
       )}
-      {canManage && payout.status === "paid" && (
+      {canManage &&
+        payout.status === "pending" &&
+        payout.sentVia &&
+        payout.providerError && (
+          <SettleByHand workspaceId={workspaceId} payout={payout} />
+        )}
+      {canManage && payout.status === "paid" && !payout.sentVia && (
         <ConfirmAction
           label="Mark returned"
           variant="ghost"
@@ -96,17 +107,131 @@ function PayoutRow({
   );
 }
 
+/**
+ * The way out for a payout stuck being sent (PayPal says why): after
+ * checking PayPal, record that it was paid, or that it never went.
+ */
+function SettleByHand({
+  workspaceId,
+  payout,
+}: {
+  workspaceId: string;
+  payout: Payout;
+}) {
+  const settle = useSettleByHand(workspaceId);
+  const amount = formatMoney(payout.amount);
+  const to = payout.affiliate.name;
+  return (
+    <div className="flex gap-2">
+      <ConfirmAction
+        label="PayPal paid it"
+        variant="ghost"
+        title={`Did PayPal pay ${to} the ${amount}?`}
+        description="Only if you can see the payment in PayPal. It's recorded as paid and comes off their balance."
+        confirmLabel="Record as paid"
+        pending={settle.isPending}
+        onConfirm={(close) =>
+          settle.mutate(
+            { payoutId: payout.id, outcome: "paid" },
+            { onSuccess: close },
+          )
+        }
+      />
+      <ConfirmAction
+        label="It wasn't sent"
+        variant="ghost"
+        title={`Check PayPal: was the ${amount} to ${to} never sent?`}
+        description="Only if PayPal shows no payment to them for it. It's cancelled and owed again, so your next payout pays it: if PayPal did send it, they'd be paid twice."
+        confirmLabel="Record as not sent"
+        pending={settle.isPending}
+        onConfirm={(close) =>
+          settle.mutate(
+            { payoutId: payout.id, outcome: "not_sent" },
+            { onSuccess: close },
+          )
+        }
+      />
+    </div>
+  );
+}
+
+/** Where a payout sent through PayPal stands, and why one didn't go. */
+function Sending({ payout }: { payout: Payout }) {
+  const via = payout.sentVia ? methodLabels[payout.sentVia] : null;
+  if (via && payout.status === "pending")
+    return (
+      <>
+        <p className="text-muted-foreground">
+          {payout.sentAt
+            ? `Sent with ${via}, waiting for ${via} to confirm`
+            : `Sending with ${via}…`}
+        </p>
+        {payout.providerError && (
+          <p className="text-destructive">{payout.providerError}</p>
+        )}
+      </>
+    );
+  if (!payout.providerError) return null;
+  return <p className="text-destructive">{payout.providerError}</p>;
+}
+
+/** "$12.00 + €5.00": the payouts' amounts, added up per currency. */
+function totalOf(payouts: Payout[]) {
+  const sums = new Map<string, bigint>();
+  for (const { amount } of payouts)
+    sums.set(
+      amount.currency,
+      (sums.get(amount.currency) ?? 0n) + BigInt(amount.amount),
+    );
+  return [...sums]
+    .map(([currency, amount]) =>
+      formatMoney({ amount: amount.toString(), currency }),
+    )
+    .join(" + ");
+}
+
+/** Sends the batch's PayPal payouts through the connected account. */
+function SendWithPayPal({
+  workspaceId,
+  batch,
+}: {
+  workspaceId: string;
+  batch: Batch;
+}) {
+  const send = useSendBatch(workspaceId);
+  const unsent = batch.payouts.filter(
+    (p) => p.status === "pending" && p.method === "paypal" && !p.sentVia,
+  );
+  if (!unsent.length) return null;
+  const total = totalOf(unsent);
+  return (
+    <ConfirmAction
+      label={`Send ${unsent.length} with PayPal`}
+      variant="default"
+      title={`Send ${total} with PayPal?`}
+      description="It goes out now from your PayPal balance, which must cover it and PayPal's fee. Each payout is marked paid, or comes back here, as PayPal reports. Don't send if you've already paid these from a downloaded PayPal file: they'd be paid twice."
+      confirmLabel="Send now"
+      pending={send.isPending}
+      onConfirm={(close) => send.mutate(batch.id, { onSuccess: close })}
+    />
+  );
+}
+
 /** One payout run: its files to pay with, and each promoter's payment. */
 export function BatchCard({
   workspaceId,
   batch,
   canManage,
+  paypalConnected,
 }: {
   workspaceId: string;
   batch: Batch;
   canManage: boolean;
+  paypalConnected: boolean;
 }) {
-  const pending = batch.payouts.filter((p) => p.status === "pending");
+  const pending = batch.payouts.filter(
+    (p) => p.status === "pending" && !p.sentVia,
+  );
   const open = batch.status === "open";
   return (
     <Card>
@@ -117,7 +242,7 @@ export function BatchCard({
         <CardDescription>
           {batch.createdBy ? `Created by ${batch.createdBy}. ` : ""}
           {open
-            ? "Download a file, send the money, then mark it paid."
+            ? "Send it with PayPal, or download a file, send the money and mark it paid."
             : "Every payout here is settled."}
         </CardDescription>
         <CardAction>
@@ -127,6 +252,9 @@ export function BatchCard({
         </CardAction>
       </CardHeader>
       <CardContent className="space-y-4">
+        {canManage && paypalConnected && (
+          <SendWithPayPal workspaceId={workspaceId} batch={batch} />
+        )}
         {canManage && batch.currencies.length > 0 && (
           <BatchDownloads workspaceId={workspaceId} batch={batch} />
         )}

@@ -3,6 +3,7 @@
 import { QueryReadError } from "@/components/query-read-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCanManage } from "@/components/workspace/queries";
+import { useAutomaticPayouts } from "./automatic-queries";
 import { BatchCard } from "./batch-card";
 import { usePayoutBatches } from "./queries";
 
@@ -10,6 +11,8 @@ import { usePayoutBatches } from "./queries";
 export function PayoutBatches({ workspaceId }: { workspaceId: string }) {
   const batches = usePayoutBatches(workspaceId);
   const canManage = useCanManage(workspaceId);
+  const automatic = useAutomaticPayouts(workspaceId);
+  const paypalConnected = automatic.data?.paypal.account?.status === "active";
   if (batches.isError && !batches.data) {
     return (
       <QueryReadError
@@ -36,6 +39,7 @@ export function PayoutBatches({ workspaceId }: { workspaceId: string }) {
           workspaceId={workspaceId}
           batch={batch}
           canManage={canManage}
+          paypalConnected={paypalConnected}
         />
       ))}
     </div>

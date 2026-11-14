@@ -27,6 +27,17 @@ const envSchema = z
       // Just the origin: a stray trailing slash would break trusted origins
       // and double up in links.
       .transform((url) => new URL(url).origin),
+    /**
+     * Where Paddle and Polar send webhooks: the API's public origin.
+     * Defaults to WEB_URL, which serves the API's paths; set it to a
+     * tunnel's address to receive their sandbox events locally.
+     */
+    WEBHOOK_BASE_URL: optionalValue.pipe(
+      z
+        .url()
+        .transform((url) => new URL(url).origin)
+        .optional(),
+    ),
     /** Signs sessions and OAuth state. 32+ random characters. */
     BETTER_AUTH_SECRET: z.string().min(32),
     /** 32 random bytes, base64: encrypts Stripe tokens at rest. */

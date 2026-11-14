@@ -9,6 +9,8 @@ export const queryKeys = {
   workspaces: ["workspaces"] as const,
   workspace: (id: string) => ["workspace", id] as const,
   stripe: (id: string) => ["stripe", id] as const,
+  provider: (id: string, provider: PaymentProvider) =>
+    ["payment-provider", id, provider] as const,
   setupCheck: (id: string) => ["setup-check", id] as const,
 };
 
@@ -42,6 +44,25 @@ export function useStripeConnection(workspaceId: string) {
       dataOrThrow(
         api.GET("/v1/workspaces/{workspaceId}/stripe", {
           params: { path: { workspaceId } },
+          signal,
+        }),
+      ),
+  });
+}
+
+export type PaymentProvider = "paddle" | "polar";
+
+/** The workspace's Paddle or Polar connection, and how to create a key. */
+export function useProviderConnection(
+  workspaceId: string,
+  provider: PaymentProvider,
+) {
+  return useQuery({
+    queryKey: queryKeys.provider(workspaceId, provider),
+    queryFn: ({ signal }) =>
+      dataOrThrow(
+        api.GET("/v1/workspaces/{workspaceId}/payment-providers/{provider}", {
+          params: { path: { workspaceId, provider } },
           signal,
         }),
       ),

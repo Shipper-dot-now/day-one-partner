@@ -1,5 +1,6 @@
-import { type Database, providerEvents, stripeConnections } from "@dop/db";
+import { type Database, providerEvents } from "@dop/db";
 import { and, eq, isNull, sql } from "drizzle-orm";
+import { eventOwner } from "./owner.ts";
 
 /** Events about the connection itself, never a sale: they're never held. */
 const NEVER_HELD = new Set([
@@ -22,8 +23,10 @@ export async function holdIfPaused(
   const [event] = await db
     .select({
       type: providerEvents.type,
+      provider: providerEvents.provider,
       accountId: providerEvents.providerAccountId,
       livemode: providerEvents.livemode,
+      workspaceId: providerEvents.workspaceId,
       processedAt: providerEvents.processedAt,
     })
     .from(providerEvents)
@@ -31,17 +34,14 @@ export async function holdIfPaused(
   if (!event?.accountId || event.processedAt || NEVER_HELD.has(event.type)) {
     return false;
   }
-  const [connection] = await db
-    .select({ workspaceId: stripeConnections.workspaceId })
-    .from(stripeConnections)
-    .where(
-      and(
-        eq(stripeConnections.stripeAccountId, event.accountId),
-        eq(stripeConnections.livemode, event.livemode),
-        eq(stripeConnections.status, "active"),
-      ),
-    );
-  if (!connection) return false;
+  const connection = await eventOwner(db, {
+    eventId: input.eventId,
+    provider: event.provider,
+    accountId: event.accountId,
+    livemode: event.livemode,
+    workspaceId: event.workspaceId,
+  });
+  if (connection?.status !== "active") return false;
   if (!(await input.paused(connection.workspaceId, input.now))) return false;
   await db
     .update(providerEvents)
