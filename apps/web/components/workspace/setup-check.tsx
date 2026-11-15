@@ -80,7 +80,7 @@ function Summary({ checks }: { checks: SetupCheck[] }) {
   return "Everything works. Promoters' sales will be tracked.";
 }
 
-/** One click to see whether tracking and Stripe work, and what to fix. */
+/** One click to see whether tracking and payments work, and what to fix. */
 export function SetupCheckCard({ workspaceId }: { workspaceId: string }) {
   const { data, isPending, isFetching, isError, refetch } =
     useSetupCheck(workspaceId);

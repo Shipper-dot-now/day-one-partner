@@ -14,7 +14,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { useLivemode } from "@/components/workspace/queries";
+import {
+  useConnectedProviders,
+  useLivemode,
+} from "@/components/workspace/queries";
+import { providerName } from "@/lib/payment-providers";
 import { cn } from "@/lib/utils";
 
 function CommissionStatus({ workspaceId }: { workspaceId: string }) {
@@ -56,10 +60,10 @@ function CommissionStatus({ workspaceId }: { workspaceId: string }) {
 }
 
 /** The purchase step: a test card in test mode, a refunded real one live. */
-function Purchase({ live }: { live: boolean }) {
+function Purchase({ live, provider }: { live: boolean; provider: string }) {
   return live ? (
     <li>
-      Buy your cheapest plan with a real card, then refund it in Stripe. The
+      Buy your cheapest plan with a real card, then refund it in {provider}. The
       refund takes the commission back.
     </li>
   ) : (
@@ -78,13 +82,14 @@ function Purchase({ live }: { live: boolean }) {
 export function TestSale({ workspaceId }: { workspaceId: string }) {
   const program = usePrograms(workspaceId).data?.[0];
   const live = useLivemode(workspaceId) === true;
+  const provider = providerName(useConnectedProviders(workspaceId));
   return (
     <Card id="test-sale" className="scroll-mt-20">
       <CardHeader>
         <CardTitle>Make a test sale</CardTitle>
         <CardDescription>
-          See a commission appear before any real promoter joins. Connect Stripe
-          first.
+          See a commission appear before any real promoter joins. Connect
+          payments first.
         </CardDescription>
         <CardAction>
           <Button
@@ -95,7 +100,7 @@ export function TestSale({ workspaceId }: { workspaceId: string }) {
               <Link href={`/workspaces/${workspaceId}/settings/stripe`} />
             }
           >
-            Stripe settings
+            Payments
           </Button>
         </CardAction>
       </CardHeader>
@@ -125,7 +130,7 @@ export function TestSale({ workspaceId }: { workspaceId: string }) {
             <li>Approve yourself on Affiliates.</li>
           )}
           <li>Copy your promoter link and open it.</li>
-          <Purchase live={live} />
+          <Purchase live={live} provider={provider} />
         </ol>
         <p className="text-muted-foreground text-xs">
           Buying through your own link looks like a self-referral, so the

@@ -10,7 +10,7 @@ export default function TrackingPage() {
     <>
       <PageHeader
         title="Tracking"
-        description="Remember which affiliate sent each visitor, and pass it to Stripe at checkout."
+        description="Remember which affiliate sent each visitor, and pass it to your checkout."
       />
       <TrackingInstructions workspaceId={workspaceId} />
     </>

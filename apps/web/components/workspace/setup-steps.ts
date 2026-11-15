@@ -7,11 +7,7 @@ import { useCommissionTotals } from "@/components/commissions/queries";
 import { programKeys, usePrograms } from "@/components/program/queries";
 import { api } from "@/lib/api";
 import { formatMoney } from "@/lib/money";
-import {
-  useProviderConnection,
-  useSetupCheck,
-  useStripeConnection,
-} from "./queries";
+import { useConnectedProviders, useLivemode, useSetupCheck } from "./queries";
 import { useSkippedSteps } from "./skipped-steps";
 
 export type SetupStep = {
@@ -74,12 +70,8 @@ export function useSetupSteps(workspaceId: string) {
   const base = `/workspaces/${workspaceId}`;
   const programs = usePrograms(workspaceId);
   const program = programs.data?.[0];
-  const stripe = useStripeConnection(workspaceId);
-  const paddle = useProviderConnection(workspaceId, "paddle");
-  const polar = useProviderConnection(workspaceId, "polar");
-  const connected = [stripe, paddle, polar].some(
-    (query) => query.data?.connection?.status === "active",
-  );
+  const connected = useConnectedProviders(workspaceId);
+  const live = useLivemode(workspaceId);
   const tracking = useSetupCheck(workspaceId).data?.checks.find(
     (check) => check.id === "tracking_script",
   );
@@ -102,11 +94,11 @@ export function useSetupSteps(workspaceId: string) {
     {
       id: "stripe",
       title: "Connect payments",
-      description: stripe.data?.keySetup.livemode
+      description: live
         ? "Stripe, Paddle or Polar, live. We only ever read."
         : "Stripe, Paddle or Polar; test mode is fine to start. We only ever read.",
       href: `${base}/settings/stripe`,
-      done: connected,
+      done: Boolean(connected?.length),
     },
     {
       id: "tracking",

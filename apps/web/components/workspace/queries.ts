@@ -4,6 +4,7 @@ import { dataOrThrow } from "@dop/api-client";
 import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { authClient, unwrap } from "@/lib/auth-client";
+import { SALE_PROVIDERS, type SaleProvider } from "@/lib/payment-providers";
 
 export const queryKeys = {
   workspaces: ["workspaces"] as const,
@@ -70,6 +71,26 @@ export function useProviderConnection(
 }
 
 /**
+ * The providers this workspace has connected and working, Stripe first.
+ * Undefined until all three are known.
+ */
+export function useConnectedProviders(
+  workspaceId: string,
+): SaleProvider[] | undefined {
+  const connections = {
+    stripe: useStripeConnection(workspaceId).data,
+    paddle: useProviderConnection(workspaceId, "paddle").data,
+    polar: useProviderConnection(workspaceId, "polar").data,
+  };
+  if (SALE_PROVIDERS.some((provider) => !connections[provider])) {
+    return undefined;
+  }
+  return SALE_PROVIDERS.filter(
+    (provider) => connections[provider]?.connection?.status === "active",
+  );
+}
+
+/**
  * Whether this install bills live money: it accepts only live Stripe
  * accounts and keys then, so setup copy mustn't suggest test mode.
  * Undefined until known.
@@ -78,7 +99,7 @@ export function useLivemode(workspaceId: string): boolean | undefined {
   return useStripeConnection(workspaceId).data?.keySetup.livemode;
 }
 
-/** "Check my setup": whether tracking and Stripe actually work. */
+/** "Check my setup": whether tracking and the payment connection actually work. */
 export function useSetupCheck(workspaceId: string) {
   return useQuery({
     queryKey: queryKeys.setupCheck(workspaceId),

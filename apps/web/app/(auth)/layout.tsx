@@ -76,9 +76,9 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         <div className="max-w-md space-y-5">
           <SampleStatement />
           <p className="text-auth-panel-foreground/70 text-sm">
-            Sales and refunds come straight from Stripe, so commissions are
-            right without spreadsheets. Free until your partners bring in $10k a
-            month.
+            Sales and refunds come straight from Stripe, Paddle or Polar, so
+            commissions are right without spreadsheets. Free until your partners
+            bring in $10k a month.
           </p>
         </div>
       </div>

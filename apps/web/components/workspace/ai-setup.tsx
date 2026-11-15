@@ -16,14 +16,22 @@ import {
 } from "@/lib/agent-prompt";
 import { copyText } from "@/lib/copy-text";
 import { AgentIcon } from "./agent-icon";
+import { useConnectedProviders } from "./queries";
 
 /**
  * Hands the install to someone else: an AI tool that opens with the
  * instructions typed in, any agent through "Copy prompt", or a developer.
  * The instructions hold only the public script tag.
  */
-export function AiSetup({ snippet }: { snippet: string }) {
-  const prompt = trackingPrompt({ snippet });
+export function AiSetup({
+  workspaceId,
+  snippet,
+}: {
+  workspaceId: string;
+  snippet: string;
+}) {
+  const provider = useConnectedProviders(workspaceId)?.[0];
+  const prompt = trackingPrompt({ snippet, provider });
   return (
     <Card>
       <CardHeader>
@@ -34,7 +42,7 @@ export function AiSetup({ snippet }: { snippet: string }) {
         <CardDescription>
           Open your AI tool with the instructions ready, or copy them into
           Claude Code, Codex, Gemini CLI, Copilot or Windsurf. It adds the
-          script and passes referrals to Stripe for you.
+          script and passes referrals to your checkout for you.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-wrap gap-2">
@@ -61,7 +69,7 @@ export function AiSetup({ snippet }: { snippet: string }) {
           variant="ghost"
           onClick={() =>
             void copyText(
-              developerMessage({ snippet }),
+              developerMessage({ snippet, provider }),
               "Copied. Paste it to your developer.",
             )
           }

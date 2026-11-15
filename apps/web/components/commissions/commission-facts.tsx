@@ -1,13 +1,8 @@
 import type { Schemas } from "@dop/api-client";
 import { describeCommission } from "@/lib/commission";
 import { formatMoney } from "@/lib/money";
+import { PROVIDER_LABELS } from "@/lib/payment-providers";
 import { statusLabels } from "./labels";
-
-const PROVIDER_LABELS = {
-  stripe: "Stripe",
-  paddle: "Paddle",
-  polar: "Polar",
-} as const;
 
 const date = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
