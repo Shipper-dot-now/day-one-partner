@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { SettingsCard } from "@/components/account/settings-card";
+import { AgentConnectionList } from "@/components/agents/agent-connection-list";
 import { ApiKeyList } from "@/components/agents/api-key-list";
 import { ConnectAgent } from "@/components/agents/connect-agent";
 import { CreateKeyForm } from "@/components/agents/create-key-form";
@@ -53,6 +54,16 @@ export default function AgentsPage() {
         </SettingsCard>
       )}
       <ConnectAgent apiKey={created} />
+      <SettingsCard
+        title="Connected agents"
+        description={
+          canManage
+            ? "Agents people connected by signing in, such as Claude.ai or ChatGPT. Each acts as the person who approved it."
+            : "Agents you connected by signing in, such as Claude.ai or ChatGPT."
+        }
+      >
+        <AgentConnectionList workspaceId={workspaceId} />
+      </SettingsCard>
     </>
   );
 }

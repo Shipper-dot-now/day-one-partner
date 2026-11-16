@@ -15,6 +15,7 @@ import { clientIp, withTrustedIp } from "./middleware/client-ip.ts";
 import { rateLimit } from "./middleware/rate-limit.ts";
 import { requestLogger } from "./middleware/request-logger.ts";
 import { affiliateRoutes } from "./routes/affiliates.ts";
+import { agentConnectionRoutes } from "./routes/agent-connections.ts";
 import { apiKeyRoutes } from "./routes/api-keys.ts";
 import { authProviderRoutes } from "./routes/auth-providers.ts";
 import { billingRoutes } from "./routes/billing.ts";
@@ -108,6 +109,7 @@ export function createApp(deps: AppDeps) {
   app.route("/", programRoutes(deps));
   app.route("/", affiliateRoutes(deps));
   app.route("/", apiKeyRoutes(deps));
+  app.route("/", agentConnectionRoutes(deps));
   app.route("/", webhookRoutes(deps));
   app.route("/", embedSettingsRoutes(deps));
   app.route("/", embedRoutes(deps));
