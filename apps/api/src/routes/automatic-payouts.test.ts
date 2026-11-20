@@ -100,6 +100,29 @@ describe("connecting PayPal", () => {
   });
 });
 
+describe("where automatic payouts aren't offered", () => {
+  it("says so, and connects and schedules nothing", async () => {
+    const off = await createTestApp({ automaticPayouts: false });
+    try {
+      const c = await payoutCompany(off);
+      const status = await c.request("/automatic-payouts", "GET");
+      expect(await status.json()).toMatchObject({
+        available: false,
+        paypal: { account: null },
+        schedule: null,
+      });
+      expect((await connect(c)).status).toBe(503);
+      const scheduled = await c.request("/automatic-payouts/schedule", "PUT", {
+        dayOfMonth: 5,
+      });
+      expect(scheduled.status).toBe(503);
+      expect(await off.deps.db.select().from(payoutAccounts)).toEqual([]);
+    } finally {
+      await off.close();
+    }
+  });
+});
+
 describe("sending a batch", () => {
   it("queues the batch's PayPal payouts, which then can't be paid or cancelled by hand", async () => {
     const c = await payoutCompany(t);

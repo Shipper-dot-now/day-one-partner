@@ -124,7 +124,7 @@ function programCheck({ websites }: SetupFacts): SetupCheck {
   if (websites.length === 0) {
     return check("program", "fail", {
       title: "No affiliate program yet",
-      detail: "Create a program so promoters can sign up and get links.",
+      detail: "Create a program so affiliates can sign up and get links.",
       fix: "create_program",
     });
   }
@@ -213,7 +213,7 @@ function stripeConnectionCheck(facts: SetupFacts): SetupCheck | null {
     return check("stripe_connection", "fail", {
       title: "No payments connected",
       detail:
-        "Connect Stripe, Paddle or Polar so sales and refunds are credited to promoters.",
+        "Connect Stripe, Paddle or Polar so sales and refunds are credited to affiliates.",
       fix: "connect_stripe",
     });
   }
@@ -273,7 +273,7 @@ function clicksCheck({ now, clicks }: SetupFacts): SetupCheck {
     return check("referral_clicks", "warn", {
       title: "No referral clicks yet",
       detail:
-        "Open a promoter's link (your site with ?via=their-code) to confirm clicks are recorded.",
+        "Open an affiliate's link (your site with ?via=their-code) to confirm clicks are recorded.",
       fix: "test_link",
     });
   }

@@ -27,7 +27,7 @@ const postSchema = z.object({
   body: z
     .string()
     .trim()
-    .min(1, "Write what promoters will share.")
+    .min(1, "Write what affiliates will share.")
     .max(POST_BODY_MAX, `Keep the post under ${POST_BODY_MAX} characters.`),
 });
 
@@ -63,12 +63,12 @@ function focusAt(ref: RefObject<HTMLTextAreaElement | null>, cursor: number) {
   });
 }
 
-/** How the post reads once a promoter shares it. */
+/** How the post reads once an affiliate shares it. */
 function Preview({ body, websiteUrl }: { body: string; websiteUrl: string }) {
   if (!body.trim()) return null;
   return (
     <div className="space-y-1 rounded-lg border border-dashed p-3">
-      <p className="text-muted-foreground text-xs">Promoters will share:</p>
+      <p className="text-muted-foreground text-xs">Affiliates will share:</p>
       <p className="whitespace-pre-wrap wrap-break-word text-sm">
         {fillPost(body, referralLink(websiteUrl, "their-code"))}
       </p>
@@ -141,7 +141,7 @@ export function PostForm({
               }}
               label="Post"
               placeholder="Acme saves me hours every week. Try it:"
-              description="Don't paste a link here. Click “Insert promoter link” and we'll put each promoter's own link in that spot. Without it, their link is added at the end."
+              description="Don't paste a link here. Click “Insert affiliate link” and we'll put each affiliate's own link in that spot. Without it, their link is added at the end."
             />
           )}
         </form.AppField>
@@ -153,7 +153,7 @@ export function PostForm({
             onClick={insertLink}
           >
             <LinkIcon />
-            Insert promoter link
+            Insert affiliate link
           </Button>
         </div>
         <form.Subscribe selector={(state) => state.values.body}>

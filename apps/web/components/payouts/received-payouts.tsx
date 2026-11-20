@@ -13,7 +13,7 @@ import { useReceivedPayouts } from "./portal-queries";
 
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
-/** Payments the promoter has received, once there are any. */
+/** Payments the affiliate has received, once there are any. */
 export function ReceivedPayouts() {
   const { data: payouts } = useReceivedPayouts();
   if (!payouts || payouts.length === 0) return null;

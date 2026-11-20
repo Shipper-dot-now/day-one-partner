@@ -1,13 +1,35 @@
 "use client";
 
-import { CheckIcon, ChevronRightIcon } from "lucide-react";
+import {
+  CheckIcon,
+  ChevronRightIcon,
+  CircleAlertIcon,
+  RefreshCwIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { type SetupStep, useSetupSteps } from "./setup-steps";
+import { type SetupStep, type StepProblem, useSetupSteps } from "./setup-steps";
+
+/** What the live check found wrong with a step, under its description. */
+function Problem({ problem }: { problem: StepProblem }) {
+  return (
+    <span
+      className={cn(
+        "flex items-start gap-1.5 pt-1 text-sm",
+        problem.status === "fail" ? "text-destructive" : "text-amber-600",
+      )}
+    >
+      <CircleAlertIcon className="mt-0.5 size-4 shrink-0" />
+      <span>
+        {problem.title}. {problem.detail}
+      </span>
+    </span>
+  );
+}
 
 function StepRow({
   step,
@@ -30,7 +52,7 @@ function StepRow({
         <span
           className={cn(
             "flex size-9 shrink-0 items-center justify-center rounded-full font-semibold text-sm tabular-nums",
-            step.done
+            step.done && step.problems.length === 0
               ? "bg-primary text-primary-foreground"
               : "bg-muted text-foreground",
           )}
@@ -50,6 +72,9 @@ function StepRow({
           <span className="block text-muted-foreground text-sm">
             {step.description}
           </span>
+          {step.problems.map((problem) => (
+            <Problem key={problem.id} problem={problem} />
+          ))}
         </span>
         {step.skipped && <Badge variant="secondary">Skipped</Badge>}
         <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
@@ -78,7 +103,10 @@ function StepRow({
   );
 }
 
-/** Sign-up to first tracked sale, and a card for later, in steps people can skip. */
+/**
+ * Sign-up to first tracked sale, and a card for later, in steps people can
+ * skip. Each step also shows what the live setup check found wrong with it.
+ */
 export function SetupChecklist({ workspaceId }: { workspaceId: string }) {
   const setup = useSetupSteps(workspaceId);
   if (setup.loading) return <Skeleton className="h-96 w-full" />;
@@ -88,13 +116,24 @@ export function SetupChecklist({ workspaceId }: { workspaceId: string }) {
     <Card>
       <CardContent className="space-y-4">
         <div className="space-y-2 px-4 pt-2">
-          <p className="text-muted-foreground text-sm">
-            <span className="font-semibold text-2xl text-foreground tabular-nums tracking-tight">
-              {done}/{steps.length}
-            </span>{" "}
-            done
-            {setup.complete && done < steps.length && " · the rest skipped"}
-          </p>
+          <div className="flex items-center justify-between gap-4">
+            <p className="text-muted-foreground text-sm">
+              <span className="font-semibold text-2xl text-foreground tabular-nums tracking-tight">
+                {done}/{steps.length}
+              </span>{" "}
+              done
+              {setup.complete && done < steps.length && " · the rest skipped"}
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={setup.recheck}
+              disabled={setup.checking}
+            >
+              <RefreshCwIcon className={cn(setup.checking && "animate-spin")} />
+              {setup.checking ? "Checking…" : "Check again"}
+            </Button>
+          </div>
           <div
             className="h-1.5 overflow-hidden rounded-full bg-muted"
             role="progressbar"

@@ -30,7 +30,7 @@ function SampleStatement() {
       className="rounded-lg bg-auth-panel-foreground/[0.06] p-5 ring-1 ring-auth-panel-foreground/15"
     >
       <div className="flex items-baseline justify-between text-auth-panel-foreground/70 text-xs uppercase tracking-wider">
-        <span>Partner statement · October</span>
+        <span>Affiliate statement · October</span>
         <span>20% recurring</span>
       </div>
       <ul className="mt-4 divide-y divide-auth-panel-foreground/10 text-sm tabular-nums">
@@ -50,7 +50,7 @@ function SampleStatement() {
       </ul>
       <div className="mt-2 flex items-baseline justify-between border-auth-panel-foreground/25 border-t pt-3">
         <span className="text-auth-panel-foreground/70 text-sm">
-          Owed to partners
+          Owed to affiliates
         </span>
         <span className="font-semibold text-3xl tabular-nums tracking-tight">
           $326.20
@@ -77,8 +77,8 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           <SampleStatement />
           <p className="text-auth-panel-foreground/70 text-sm">
             Sales and refunds come straight from Stripe, Paddle or Polar, so
-            commissions are right without spreadsheets. Free until your partners
-            bring in $10k a month.
+            commissions are right without spreadsheets. Free until your
+            affiliates bring in $10k a month.
           </p>
         </div>
       </div>

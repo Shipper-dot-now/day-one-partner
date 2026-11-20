@@ -217,7 +217,7 @@ function SendWithPayPal({
   );
 }
 
-/** One payout run: its files to pay with, and each promoter's payment. */
+/** One payout run: its files to pay with, and each affiliate's payment. */
 export function BatchCard({
   workspaceId,
   batch,

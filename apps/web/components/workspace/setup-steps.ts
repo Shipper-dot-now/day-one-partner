@@ -1,6 +1,6 @@
 "use client";
 
-import { dataOrThrow } from "@dop/api-client";
+import { dataOrThrow, type Schemas } from "@dop/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { useBilling } from "@/components/billing/queries";
 import { useCommissionTotals } from "@/components/commissions/queries";
@@ -10,6 +10,45 @@ import { formatMoney } from "@/lib/money";
 import { useConnectedProviders, useLivemode, useSetupCheck } from "./queries";
 import { useSkippedSteps } from "./skipped-steps";
 
+type Check = Schemas["SetupCheck"];
+
+/** Something the live setup check found wrong with a step. */
+export type StepProblem = Pick<Check, "id" | "title" | "detail"> & {
+  status: "warn" | "fail";
+};
+
+/** The step each of the setup check's findings belongs to. */
+const CHECK_STEP: Record<Check["id"], SetupStep["id"]> = {
+  program: "program",
+  tracking_script: "tracking",
+  stripe_connection: "stripe",
+  stripe_events: "stripe",
+  paddle_connection: "stripe",
+  polar_connection: "stripe",
+  provider_events: "stripe",
+  referral_clicks: "test_sale",
+};
+
+/** Steps whose findings say more than "not set up yet" before they're done. */
+const EXPLAINED_EARLY = new Set<SetupStep["id"]>(["tracking", "test_sale"]);
+
+/**
+ * What the setup check found wrong with a step: always once the step is
+ * done (it worked and then broke), and before that only where the finding
+ * says what to do.
+ */
+function problemsOf(
+  step: Pick<SetupStep, "id" | "done">,
+  checks: Check[],
+): StepProblem[] {
+  if (!step.done && !EXPLAINED_EARLY.has(step.id)) return [];
+  return checks.flatMap((check) =>
+    check.status !== "pass" && CHECK_STEP[check.id] === step.id
+      ? [{ ...check, status: check.status }]
+      : [],
+  );
+}
+
 export type SetupStep = {
   id: "program" | "stripe" | "tracking" | "test_sale" | "promoters" | "card";
   title: string;
@@ -17,9 +56,10 @@ export type SetupStep = {
   href: string;
   done: boolean;
   skipped: boolean;
+  problems: StepProblem[];
 };
 
-/** Whether the program has any promoter yet: one row is enough. */
+/** Whether the program has any affiliate yet: one row is enough. */
 function useHasPromoters(workspaceId: string, programId: string | undefined) {
   return useQuery({
     queryKey: [...programKeys.affiliates(programId ?? ""), "any"],
@@ -47,15 +87,17 @@ const PAYING = new Set(["active", "trialing"]);
 
 /**
  * Adding a card, while billing is on: optional, since a workspace only
- * pays in months its promoters bring in more than the free limit.
+ * pays in months its affiliates bring in more than the free limit.
  */
-function useCardStep(workspaceId: string): Omit<SetupStep, "skipped"> | null {
+function useCardStep(
+  workspaceId: string,
+): Omit<SetupStep, "skipped" | "problems"> | null {
   const billing = useBilling(workspaceId).data;
   if (!billing?.enabled || !billing.plan) return null;
   return {
     id: "card",
     title: "Add a card",
-    description: `Only charged in months your promoters bring in over ${formatMoney(billing.plan.freeUpTo)}.`,
+    description: `Only charged in months your affiliates bring in over ${formatMoney(billing.plan.freeUpTo)}.`,
     href: `/workspaces/${workspaceId}/settings/billing`,
     done: PAYING.has(billing.subscription?.status ?? ""),
   };
@@ -72,9 +114,9 @@ export function useSetupSteps(workspaceId: string) {
   const program = programs.data?.[0];
   const connected = useConnectedProviders(workspaceId);
   const live = useLivemode(workspaceId);
-  const tracking = useSetupCheck(workspaceId).data?.checks.find(
-    (check) => check.id === "tracking_script",
-  );
+  const setupCheck = useSetupCheck(workspaceId);
+  const checks = setupCheck.data?.checks ?? [];
+  const tracking = checks.find((check) => check.id === "tracking_script");
   const totals = useCommissionTotals(workspaceId).data;
   const promoters = useHasPromoters(workspaceId, program?.id);
   const card = useCardStep(workspaceId);
@@ -83,11 +125,11 @@ export function useSetupSteps(workspaceId: string) {
   const anyCommission = (totals ?? []).some((total) =>
     [total.pending, total.due, total.held, total.paid].some((a) => a !== "0"),
   );
-  const facts: Omit<SetupStep, "skipped">[] = [
+  const facts: Omit<SetupStep, "skipped" | "problems">[] = [
     {
       id: "program",
       title: "Create your program",
-      description: "What promoters earn, and the page where they sign up.",
+      description: "What affiliates earn, and the page where they sign up.",
       href: `${base}/program`,
       done: Boolean(program),
     },
@@ -116,8 +158,8 @@ export function useSetupSteps(workspaceId: string) {
     },
     {
       id: "promoters",
-      title: "Share your promoter link",
-      description: "Send your sign-up page to your first promoters.",
+      title: "Share your affiliate link",
+      description: "Send your sign-up page to your first affiliates.",
       href: `${base}/affiliates`,
       done: promoters.data === true,
     },
@@ -126,6 +168,7 @@ export function useSetupSteps(workspaceId: string) {
   const steps: SetupStep[] = facts.map((step) => ({
     ...step,
     skipped: !step.done && skipped.has(step.id),
+    problems: problemsOf(step, checks),
   }));
 
   const finished = steps.filter((step) => step.done || step.skipped).length;
@@ -135,6 +178,9 @@ export function useSetupSteps(workspaceId: string) {
     finished,
     complete: finished === steps.length,
     loading: programs.isPending,
+    /** Runs the live check again: is the script seen, do payments arrive. */
+    recheck: () => void setupCheck.refetch(),
+    checking: setupCheck.isFetching,
     skip,
     unskip,
   };

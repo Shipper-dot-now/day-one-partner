@@ -32,7 +32,7 @@ const PAYPAL_WHOLE_CURRENCIES = new Set(["HUF", "TWD"]);
 /**
  * What a payout can send by this method: all of it, except that PayPal
  * pays forints and Taiwan dollars in whole units only, so the fraction
- * waits on the promoter's balance for a later payout.
+ * waits on the affiliate's balance for a later payout.
  */
 export function payableAmount(method: string, due: Money): Money {
   if (method !== "paypal" || !PAYPAL_WHOLE_CURRENCIES.has(due.currency)) {
@@ -98,7 +98,7 @@ function paypalCsv(lines: PayoutLine[], note: string): string {
 
 /**
  * Wise batch payments to email recipients. Wise reads columns by header
- * name; `target` means each promoter receives the exact amount.
+ * name; `target` means each affiliate receives the exact amount.
  */
 function wiseCsv(lines: PayoutLine[]): string {
   return csv([
@@ -123,7 +123,7 @@ function wiseCsv(lines: PayoutLine[]): string {
 
 /**
  * A file to pay one currency's payouts with. PayPal and Wise files hold
- * only the promoters who chose that method; the plain CSV holds everyone.
+ * only the affiliates who chose that method; the plain CSV holds everyone.
  * Throws if a line is in another currency or the provider's row limit is
  * exceeded, since either would make the upload fail or pay the wrong amount.
  */

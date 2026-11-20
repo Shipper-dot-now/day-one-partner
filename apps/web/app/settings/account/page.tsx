@@ -7,7 +7,7 @@ import { Brand } from "@/components/brand";
 import { PageSkeleton, RequireSession } from "@/components/require-session";
 import { Button } from "@/components/ui/button";
 
-/** Account settings outside any workspace: promoters, and email-change links. */
+/** Account settings outside any workspace: affiliates, and email-change links. */
 export default function AccountSettingsPage() {
   return (
     <RequireSession>

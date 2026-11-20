@@ -6,6 +6,7 @@ import { FormError } from "@/components/form/form-parts";
 import { PageHeader } from "@/components/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CompanyForm } from "@/components/workspace/company-form";
+import { CustomDomainCard } from "@/components/workspace/custom-domain-card";
 import { LeaveWorkspace } from "@/components/workspace/leave-workspace";
 import { useCanManage, useWorkspace } from "@/components/workspace/queries";
 import { authClient } from "@/lib/auth-client";
@@ -43,6 +44,10 @@ export default function WorkspaceSettingsPage() {
               <p className="text-sm">{workspace.name}</p>
             </SettingsCard>
           )}
+          <CustomDomainCard
+            key={`domain:${workspaceId}`}
+            workspaceId={workspaceId}
+          />
           <LeaveWorkspace
             key={`leave:${workspaceId}`}
             workspaceId={workspaceId}

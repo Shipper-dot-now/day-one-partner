@@ -76,7 +76,7 @@ test("imports competitor exports through preview and preserves balances on retry
   await page.getByRole("button", { name: "Preview import" }).click();
   await expect(
     page.getByText(
-      "0 promoters, 0 customers, 0 opening balances. 3 records already imported.",
+      "0 affiliates, 0 customers, 0 opening balances. 3 records already imported.",
     ),
   ).toBeVisible();
   await correctOpeningBalance(page);

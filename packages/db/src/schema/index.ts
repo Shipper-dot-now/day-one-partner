@@ -6,6 +6,7 @@ import * as auth from "./auth.ts";
 import * as billing from "./billing.ts";
 import { commissionAdjustments } from "./commission-adjustments.ts";
 import * as commissions from "./commissions.ts";
+import { customDomains } from "./custom-domains.ts";
 import * as embed from "./embed.ts";
 import * as events from "./events.ts";
 import {
@@ -45,6 +46,7 @@ export const schema = {
   ...billing,
   ...commissions,
   commissionAdjustments,
+  customDomains,
   ...embed,
   ...events,
   queueJobs: jobs.queueJobs,

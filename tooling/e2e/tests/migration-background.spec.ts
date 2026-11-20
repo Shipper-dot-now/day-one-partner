@@ -10,7 +10,7 @@ test("dismisses invalid imports across reloads and restores them for review", as
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.getByLabel("Cutover date and time").fill("2026-01-01T12:00");
-  await page.getByLabel("Promoters export", { exact: true }).setInputFiles({
+  await page.getByLabel("Affiliates export", { exact: true }).setInputFiles({
     name: "promoters.csv",
     mimeType: "text/csv",
     buffer: Buffer.from(

@@ -11,7 +11,7 @@ export default function StatsPage() {
     <>
       <PageHeader
         title="Stats"
-        description="Clicks, referred customers and conversion rate across your promoters."
+        description="Clicks, referred customers and conversion rate across your affiliates."
         actions={
           <ExportButton
             workspaceId={workspaceId}

@@ -88,7 +88,7 @@ export function TestSale({ workspaceId }: { workspaceId: string }) {
       <CardHeader>
         <CardTitle>Make a test sale</CardTitle>
         <CardDescription>
-          See a commission appear before any real promoter joins. Connect
+          See a commission appear before any real affiliate joins. Connect
           payments first.
         </CardDescription>
         <CardAction>
@@ -109,7 +109,7 @@ export function TestSale({ workspaceId }: { workspaceId: string }) {
           <>
             <p className="text-sm">
               1. Open your sign-up page in a private window and join as a
-              promoter, using another email address.
+              affiliate, using another email address.
             </p>
             <CodeBlock code={program.signupUrl} />
           </>
@@ -122,14 +122,14 @@ export function TestSale({ workspaceId }: { workspaceId: string }) {
             >
               Create your program
             </Link>{" "}
-            to get a sign-up page, then join it as a promoter.
+            to get a sign-up page, then join it as an affiliate.
           </p>
         )}
         <ol className="list-decimal space-y-1 pl-5 text-sm" start={2}>
           {program?.approval === "manual" && (
             <li>Approve yourself on Affiliates.</li>
           )}
-          <li>Copy your promoter link and open it.</li>
+          <li>Copy your affiliate link and open it.</li>
           <Purchase live={live} provider={provider} />
         </ol>
         <p className="text-muted-foreground text-xs">

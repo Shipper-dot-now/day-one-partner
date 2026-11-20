@@ -107,6 +107,7 @@ export {
   type ReconciliationRun,
   reconciliationRuns,
 } from "./schema/commissions.ts";
+export { type CustomDomain, customDomains } from "./schema/custom-domains.ts";
 export {
   type EmbedIdentity,
   embedIdentities,

@@ -152,8 +152,8 @@ describe("notifications", () => {
         amount: "$120.00",
         actionUrl: "https://app.example.test/workspaces/w1/payouts",
       },
-      "A promoter is waiting to be paid",
-      "One promoter in Acme Analytics is owed $120.00",
+      "An affiliate is waiting to be paid",
+      "One affiliate in Acme Analytics is owed $120.00",
     ],
     [
       {
@@ -163,8 +163,8 @@ describe("notifications", () => {
         amount: "$120.00 and €40.00",
         actionUrl: "https://app.example.test/workspaces/w1/payouts",
       },
-      "4 promoters are waiting to be paid",
-      "4 promoters in Acme Analytics are owed $120.00 and €40.00",
+      "4 affiliates are waiting to be paid",
+      "4 affiliates in Acme Analytics are owed $120.00 and €40.00",
     ],
   ];
 

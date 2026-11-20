@@ -54,6 +54,10 @@ export async function createTestApp(
     /** Our own Stripe account (billing); a real client is never reached. */
     ourStripe?: Stripe;
     billing?: AppDeps["billing"];
+    /** Automatic payouts are on in tests unless this is false. */
+    automaticPayouts?: boolean;
+    /** Turns on companies' own domains, with a fake Cloudflare. */
+    customDomains?: AppDeps["customDomains"];
     staffEmails?: string[];
     proxySecret?: string;
     /** Answers calls to Paddle's and Polar's APIs. */
@@ -127,6 +131,8 @@ export async function createTestApp(
       ),
       webhookBaseUrl: WEB_URL,
     },
+    automaticPayouts: options.automaticPayouts ?? true,
+    customDomains: options.customDomains ?? null,
     billing: options.billing ?? null,
     staffEmails: new Set(options.staffEmails ?? []),
     proxySecret: options.proxySecret ?? null,

@@ -15,6 +15,9 @@ import {
 import { connectPayPal } from "../payouts/connect-paypal.ts";
 
 const WorkspaceParams = z.object({ workspaceId: z.string().min(1) });
+const unavailable = errorResponse(
+  "Automatic payouts aren't offered on this install",
+);
 
 function contracts(db: AppDeps["db"]) {
   const managers = requireWorkspace(db, ["owner", "admin"]);
@@ -60,6 +63,7 @@ function contracts(db: AppDeps["db"]) {
       422: errorResponse(
         "PayPal refused the credentials, or hasn't enabled Payouts on the app",
       ),
+      503: unavailable,
     },
   });
   const disconnect = createRoute({
@@ -102,6 +106,7 @@ function contracts(db: AppDeps["db"]) {
         content: { "application/json": { schema: AutomaticPayoutsJson } },
       },
       ...workspaceErrors,
+      503: unavailable,
     },
   });
   return { status, connect, disconnect, schedule };
@@ -111,15 +116,23 @@ function contracts(db: AppDeps["db"]) {
 export function payoutAccountRoutes(deps: AppDeps) {
   const { db, stripe } = deps;
   const { status, connect, disconnect, schedule } = contracts(db);
+  const available = deps.automaticPayouts;
   const scope = (workspaceId: string) => ({
     workspaceId,
     livemode: stripe.livemode,
   });
   return new OpenAPIHono<AppEnv>()
     .openapi(status, async (c) =>
-      c.json(await automaticPayouts(db, scope(c.get("workspace").id)), 200),
+      c.json(
+        await automaticPayouts(db, {
+          ...scope(c.get("workspace").id),
+          available,
+        }),
+        200,
+      ),
     )
     .openapi(connect, async (c) => {
+      if (!available) return c.json({ error: "unavailable" }, 503);
       const body = c.req.valid("json");
       const result = await connectPayPal(deps, {
         workspaceId: c.get("workspace").id,
@@ -147,6 +160,8 @@ export function payoutAccountRoutes(deps: AppDeps) {
     .openapi(schedule, async (c) => {
       const { workspaceId, livemode } = scope(c.get("workspace").id);
       const { dayOfMonth } = c.req.valid("json");
+      if (dayOfMonth !== null && !available)
+        return c.json({ error: "unavailable" }, 503);
       if (dayOfMonth === null) {
         await db
           .delete(payoutSchedules)
@@ -175,6 +190,9 @@ export function payoutAccountRoutes(deps: AppDeps) {
             set: values,
           });
       }
-      return c.json(await automaticPayouts(db, { workspaceId, livemode }), 200);
+      return c.json(
+        await automaticPayouts(db, { workspaceId, livemode, available }),
+        200,
+      );
     });
 }

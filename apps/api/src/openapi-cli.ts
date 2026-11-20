@@ -69,6 +69,8 @@ const app = createApp({
     clients: providerClients(),
     webhookBaseUrl: "http://localhost:3000",
   },
+  automaticPayouts: false,
+  customDomains: null,
   billing: null,
   staffEmails: new Set(),
   proxySecret: null,

@@ -19,7 +19,9 @@ import { syncSentPayouts } from "./sync.ts";
 
 const url = inject("databaseUrl");
 const { db, close } = createDb(url, { maxConnections: 3 });
-const NOW = new Date("2026-11-12T10:00:00Z");
+// The real time: emails queued "now" expire a few days later, so a fixed
+// date would start failing once it was that far in the past.
+const NOW = new Date();
 
 beforeEach(() => resetDatabase(url));
 afterAll(() => close());

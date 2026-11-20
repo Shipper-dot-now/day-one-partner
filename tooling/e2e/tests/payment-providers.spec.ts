@@ -18,6 +18,7 @@ test("Paddle and Polar sit beside Stripe, and check a key's shape before sending
   await expect(page.getByRole("heading", { name: "Payments" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Payments" })).toBeVisible();
 
+  await page.getByRole("tab", { name: "Paddle" }).click();
   const paddleKey = page.getByLabel("API key", { exact: true });
   await paddleKey.fill("sk_live_not_paddle");
   await page.getByRole("button", { name: "Connect Paddle" }).click();
@@ -31,6 +32,7 @@ test("Paddle and Polar sit beside Stripe, and check a key's shape before sending
     "https://sandbox-vendors.paddle.com/settings/authentication",
   );
 
+  await page.getByRole("tab", { name: "Polar" }).click();
   const polarToken = page.getByLabel("Organization access token");
   await polarToken.fill("not-a-token");
   await page.getByRole("button", { name: "Connect Polar" }).click();

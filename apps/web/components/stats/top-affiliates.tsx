@@ -1,7 +1,7 @@
 import type { Schemas } from "@dop/api-client";
 import { formatCount, formatRate } from "./format";
 
-/** The promoters who sent the most customers in the range. */
+/** The affiliates who sent the most customers in the range. */
 export function TopAffiliates({
   affiliates,
 }: {
@@ -10,7 +10,7 @@ export function TopAffiliates({
   if (affiliates.length === 0) {
     return (
       <p className="text-muted-foreground text-sm">
-        No promoter activity in this range yet.
+        No affiliate activity in this range yet.
       </p>
     );
   }
@@ -20,7 +20,7 @@ export function TopAffiliates({
         <thead className="text-left text-muted-foreground">
           <tr className="border-b">
             <th scope="col" className="py-2 pr-4 font-medium">
-              Promoter
+              Affiliate
             </th>
             <th scope="col" className="py-2 pr-4 text-right font-medium">
               Clicks

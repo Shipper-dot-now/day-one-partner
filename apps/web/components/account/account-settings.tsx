@@ -8,7 +8,7 @@ import { ProfileForm } from "./profile-form";
 
 /**
  * Your name, sign-in email and password. Shown inside a workspace's sidebar
- * when opened from one, and on its own at /settings/account for promoters
+ * when opened from one, and on its own at /settings/account for affiliates
  * without a workspace.
  */
 export function AccountSettings() {

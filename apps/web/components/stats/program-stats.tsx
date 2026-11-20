@@ -17,7 +17,7 @@ import { RangeTabs } from "./range-tabs";
 import { StatTiles } from "./stat-tiles";
 import { TopAffiliates } from "./top-affiliates";
 
-/** The company's view: totals, a daily chart and its top promoters. */
+/** The company's view: totals, a daily chart and its top affiliates. */
 export function ProgramStats({ workspaceId }: { workspaceId: string }) {
   const [days, setDays] = useState<StatsDays>("30");
   const { data, isPending, isError } = useProgramStats(workspaceId, days);
@@ -52,7 +52,7 @@ export function ProgramStats({ workspaceId }: { workspaceId: string }) {
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle>Top promoters</CardTitle>
+              <CardTitle>Top affiliates</CardTitle>
               <CardDescription>
                 By referred customers, then clicks.
               </CardDescription>

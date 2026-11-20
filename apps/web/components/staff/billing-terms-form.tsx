@@ -17,7 +17,7 @@ const models = [
 const bases = [
   {
     value: "affiliate_revenue",
-    label: "Referred revenue (what promoters brought in)",
+    label: "Referred revenue (what affiliates brought in)",
   },
   { value: "total_revenue", label: "All of the company's Stripe revenue" },
 ] as const;

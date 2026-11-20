@@ -1,10 +1,10 @@
 import { CheckIcon } from "lucide-react";
 
 const reasons = [
-  "Free until your promoters bring in $10,000 a month. No card needed.",
+  "Free until your affiliates bring in $10,000 a month. No card needed.",
   "Works with Stripe, Paddle and Polar: connect in a few clicks and see one sale work end to end.",
   "Set it up yourself, with your developer, or with your AI tool.",
-  "Switching? Your promoters, their links and unpaid balances come with you.",
+  "Switching? Your affiliates, their links and unpaid balances come with you.",
 ];
 
 /** Why a company is here, said once, before anything is asked of them. */
@@ -16,8 +16,8 @@ export function WelcomePanel() {
           Launch your affiliate program today
         </h1>
         <p className="text-muted-foreground">
-          Promoters share your product, your payment provider tells us who paid,
-          and we work out what everyone earned.
+          Affiliates share your product, your payment provider tells us who
+          paid, and we work out what everyone earned.
         </p>
       </div>
       <ul className="space-y-3">

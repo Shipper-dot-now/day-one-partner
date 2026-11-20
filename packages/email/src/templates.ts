@@ -91,9 +91,9 @@ export function emailCopy(template: Email["template"]): EmailCopy {
       return billingCopy(template);
     case "payouts-due":
       return {
-        subject: `${plural(template.promoters, "A promoter is", "promoters are")} waiting to be paid`,
+        subject: `${plural(template.promoters, "An affiliate is", "affiliates are")} waiting to be paid`,
         title: `${template.amount} is ready to pay`,
-        introduction: `${plural(template.promoters, "One promoter", "promoters")} in ${template.workspaceName} ${template.promoters === 1 ? "is" : "are"} owed ${template.amount} and ready to be paid.`,
+        introduction: `${plural(template.promoters, "One affiliate", "affiliates")} in ${template.workspaceName} ${template.promoters === 1 ? "is" : "are"} owed ${template.amount} and ready to be paid.`,
         action: "Open payouts",
         note: "We remind you at most once a week while payouts are waiting.",
       };

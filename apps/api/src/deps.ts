@@ -11,6 +11,7 @@ import {
 } from "@dop/stripe";
 import { createAuth } from "./auth/auth.ts";
 import type { AppDeps } from "./context.ts";
+import { createCustomHostnames } from "./custom-domains/cloudflare.ts";
 import type { Env } from "./env.ts";
 import { createStateSigner } from "./lib/signed-state.ts";
 import { createMailer } from "./mailer.ts";
@@ -64,6 +65,8 @@ export function appDeps(env: Env, host: HostDeps): AppDeps {
       clients: providerClients(),
       webhookBaseUrl: env.WEBHOOK_BASE_URL ?? env.WEB_URL,
     },
+    automaticPayouts: env.AUTOMATIC_PAYOUTS === "on",
+    customDomains: customDomainsOf(env),
     billing: billingOf(env),
     staffEmails: env.STAFF_EMAILS,
     proxySecret: env.PROXY_SECRET ?? null,
@@ -82,5 +85,20 @@ function billingOf(settings: Env) {
   return {
     defaults: billingConfig(settings),
     webhookSecret: settings.BILLING_WEBHOOK_SECRET,
+  };
+}
+
+/** Companies' own domains are on once their Cloudflare zone is set up. */
+function customDomainsOf(settings: Env): AppDeps["customDomains"] {
+  const {
+    CUSTOM_DOMAINS_ZONE_ID: zoneId,
+    CUSTOM_DOMAINS_API_TOKEN: apiToken,
+    CUSTOM_DOMAINS_CNAME_TARGET: cnameTarget,
+    CUSTOM_DOMAINS_WORKER: worker,
+  } = settings;
+  if (!zoneId || !apiToken || !cnameTarget || !worker) return null;
+  return {
+    hostnames: createCustomHostnames({ zoneId, apiToken, worker }),
+    cnameTarget: cnameTarget.toLowerCase(),
   };
 }

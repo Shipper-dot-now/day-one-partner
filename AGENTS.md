@@ -20,6 +20,8 @@ handles other people's money, so correctness beats speed everywhere.
   `docs/payouts.md`.
 - `packages/queue` — our Postgres job queue (`queue_jobs`): job definitions,
   transactional enqueueing, the runner and schedules; see `docs/jobs.md`.
+- Companies' own domains for their sign-up pages: `apps/api/src/custom-domains`
+  and `apps/web/site-hosts.ts`; see `docs/custom-domains.md`.
 - `packages/api-client` — typed API client generated from the API's OpenAPI document.
 - `tooling/deploy` — the Alchemy stack and deploy command for production,
   staging and PR previews on Cloudflare; see `docs/deploying.md`.

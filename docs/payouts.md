@@ -56,6 +56,10 @@ A company can send PayPal payouts from its own PayPal Business account,
 in one click or every month. The money goes straight from its PayPal
 balance to promoters' PayPal accounts.
 
+It is off unless the API has `AUTOMATIC_PAYOUTS=on`: until it has been
+proven against PayPal, the dashboard offers only payout files, the PayPal
+card is hidden, and connecting or scheduling answers 503.
+
 - **Connecting:** the company creates a REST app in PayPal's developer
   dashboard with Payouts turned on (live Payouts need PayPal's approval;
   the sandbox works before that) and pastes its client ID and secret on

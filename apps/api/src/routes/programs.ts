@@ -1,6 +1,8 @@
+import type { Program } from "@dop/db";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { requireWorkspace } from "../auth/middleware.ts";
 import type { AppDeps, AppEnv } from "../context.ts";
+import { signupPages } from "../custom-domains/store.ts";
 import { errorResponse, workspaceErrors } from "../lib/openapi.ts";
 import { programToJson, ruleFromJson } from "../programs/convert.ts";
 import {
@@ -29,8 +31,27 @@ const writeErrors = {
   422: errorResponse("The commission rule can't be used"),
 };
 
+/** A program with its sign-up link, on the company's own domain if it has one. */
+async function programJson({ db, urls }: AppDeps, program: Program) {
+  const pages = await signupPages(db, program.workspaceId, urls.web);
+  return programToJson(program, pages);
+}
+
+/** The workspace's programs, each with how many affiliates it has. */
+async function summaries({ db, urls }: AppDeps, workspaceId: string) {
+  const [programs, counts, pages] = await Promise.all([
+    listPrograms(db, workspaceId),
+    affiliateCounts(db, workspaceId),
+    signupPages(db, workspaceId, urls.web),
+  ]);
+  return programs.map((program) => ({
+    ...programToJson(program, pages),
+    affiliates: counts.get(program.id) ?? 0,
+  }));
+}
+
 export function programRoutes(deps: AppDeps) {
-  const { db, urls } = deps;
+  const { db } = deps;
   const managers = requireWorkspace(db, ["owner", "admin"]);
 
   const list = createRoute({
@@ -80,22 +101,9 @@ export function programRoutes(deps: AppDeps) {
 
   return new OpenAPIHono<AppEnv>()
     .route("/", programReadRoutes(deps))
-    .openapi(list, async (c) => {
-      const workspaceId = c.get("workspace").id;
-      const [programs, counts] = await Promise.all([
-        listPrograms(db, workspaceId),
-        affiliateCounts(db, workspaceId),
-      ]);
-      return c.json(
-        {
-          programs: programs.map((p) => ({
-            ...programToJson(p, urls.web),
-            affiliates: counts.get(p.id) ?? 0,
-          })),
-        },
-        200,
-      );
-    })
+    .openapi(list, async (c) =>
+      c.json({ programs: await summaries(deps, c.get("workspace").id) }, 200),
+    )
     .openapi(create, async (c) => {
       const { commission, ...settings } = c.req.valid("json");
       const result = await createProgram(db, {
@@ -114,7 +122,7 @@ export function programRoutes(deps: AppDeps) {
         }
         return c.json({ error: "program_not_found" }, 404);
       }
-      return c.json(programToJson(result.program, urls.web), 201);
+      return c.json(await programJson(deps, result.program), 201);
     })
     .openapi(update, async (c) => {
       const { commission, ...changes } = c.req.valid("json");
@@ -137,12 +145,13 @@ export function programRoutes(deps: AppDeps) {
         }
         return c.json({ error: "program_not_found" }, 404);
       }
-      return c.json(programToJson(result.program, urls.web), 200);
+      return c.json(await programJson(deps, result.program), 200);
     });
 }
 
 /** One program, as the list shows it. */
-function programReadRoutes({ db, urls }: AppDeps) {
+function programReadRoutes(deps: AppDeps) {
+  const { db } = deps;
   const get = createRoute({
     method: "get",
     path: "/v1/workspaces/{workspaceId}/programs/{programId}",
@@ -163,7 +172,7 @@ function programReadRoutes({ db, urls }: AppDeps) {
     if (!found) return c.json({ error: "program_not_found" }, 404);
     return c.json(
       {
-        ...programToJson(found.program, urls.web),
+        ...(await programJson(deps, found.program)),
         affiliates: found.affiliates,
       },
       200,

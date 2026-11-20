@@ -6,6 +6,7 @@ import {
   ChartColumnIcon,
   CodeIcon,
   CreditCardIcon,
+  DownloadIcon,
   GiftIcon,
   HandCoinsIcon,
   HouseIcon,
@@ -37,25 +38,35 @@ import { WorkspaceSwitcher } from "./workspace-switcher";
 
 type NavItem = { title: string; path: string; icon: LucideIcon };
 
-const setup: NavItem[] = [
-  { title: "Overview", path: "", icon: HouseIcon },
-  { title: "Payments", path: "/settings/stripe", icon: CreditCardIcon },
-  { title: "Import", path: "/migrations", icon: UsersRoundIcon },
-  { title: "Tracking", path: "/tracking", icon: CodeIcon },
-  { title: "AI agents", path: "/agents", icon: BotIcon },
-  { title: "Webhooks", path: "/settings/webhooks", icon: WebhookIcon },
-  { title: "Team", path: "/team", icon: UsersIcon },
-  { title: "Billing", path: "/settings/billing", icon: WalletIcon },
-  { title: "Settings", path: "/settings", icon: SettingsIcon },
-];
-
+// Daily work first; what's set up once, and the account, below it.
 const program: NavItem[] = [
+  { title: "Overview", path: "", icon: HouseIcon },
   { title: "Stats", path: "/stats", icon: ChartColumnIcon },
   { title: "Affiliates", path: "/affiliates", icon: UsersRoundIcon },
   { title: "Commissions", path: "/commissions", icon: HandCoinsIcon },
-  { title: "Refer-a-friend", path: "/refer-a-friend", icon: GiftIcon },
   { title: "Payouts", path: "/payouts", icon: BanknoteIcon },
-  { title: "Settings", path: "/program", icon: SlidersHorizontalIcon },
+  { title: "Refer-a-friend", path: "/refer-a-friend", icon: GiftIcon },
+  { title: "Program settings", path: "/program", icon: SlidersHorizontalIcon },
+];
+
+const connect: NavItem[] = [
+  { title: "Payments", path: "/settings/stripe", icon: CreditCardIcon },
+  { title: "Tracking", path: "/tracking", icon: CodeIcon },
+  { title: "Import", path: "/migrations", icon: DownloadIcon },
+  { title: "AI agents", path: "/agents", icon: BotIcon },
+  { title: "Webhooks", path: "/settings/webhooks", icon: WebhookIcon },
+];
+
+const workspace: NavItem[] = [
+  { title: "Team", path: "/team", icon: UsersIcon },
+  { title: "Billing", path: "/settings/billing", icon: WalletIcon },
+  { title: "Workspace settings", path: "/settings", icon: SettingsIcon },
+];
+
+const groups = [
+  { label: "Program", items: program },
+  { label: "Connect", items: connect },
+  { label: "Workspace", items: workspace },
 ];
 
 function NavLinks({ items, base }: { items: NavItem[]; base: string }) {
@@ -84,18 +95,14 @@ export function AppSidebar({ workspaceId }: { workspaceId: string }) {
         <WorkspaceSwitcher workspaceId={workspaceId} />
       </SidebarHeader>
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>Set up</SidebarGroupLabel>
-          <SidebarMenu>
-            <NavLinks items={setup} base={base} />
-          </SidebarMenu>
-        </SidebarGroup>
-        <SidebarGroup>
-          <SidebarGroupLabel>Program</SidebarGroupLabel>
-          <SidebarMenu>
-            <NavLinks items={program} base={base} />
-          </SidebarMenu>
-        </SidebarGroup>
+        {groups.map((group) => (
+          <SidebarGroup key={group.label}>
+            <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+            <SidebarMenu>
+              <NavLinks items={group.items} base={base} />
+            </SidebarMenu>
+          </SidebarGroup>
+        ))}
       </SidebarContent>
       <SidebarFooter>
         <FinishSetup workspaceId={workspaceId} />

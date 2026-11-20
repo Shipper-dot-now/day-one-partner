@@ -14,7 +14,7 @@ type OwnStats = {
   isError: boolean;
 };
 
-/** A promoter's results: tiles and a daily chart, whoever's asking. */
+/** An affiliate's results: tiles and a daily chart, whoever's asking. */
 function OwnStatsPanel({
   days,
   onDaysChange,
@@ -53,7 +53,7 @@ function OwnStatsPanel({
   );
 }
 
-/** A signed-in promoter's own clicks, customers and conversion. */
+/** A signed-in affiliate's own clicks, customers and conversion. */
 export function MembershipStats({ affiliateId }: { affiliateId: string }) {
   const [days, setDays] = useState<StatsDays>("30");
   const stats = useMembershipStats(affiliateId, days);

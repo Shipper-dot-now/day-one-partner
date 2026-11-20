@@ -19,7 +19,7 @@ test("native customer import keeps paying customers visible for review and sets 
     page.getByRole("heading", { name: "Review import" }),
   ).toBeVisible();
   await expect(
-    page.getByText("1 promoters, 3 customers, 0 opening balances.", {
+    page.getByText("1 affiliates, 3 customers, 0 opening balances.", {
       exact: false,
     }),
   ).toBeVisible();
@@ -114,7 +114,7 @@ async function customerWorkspace(page: Page) {
   return workspaceId;
 }
 async function nativeFiles(page: Page) {
-  await page.getByLabel("Promoters export", { exact: true }).setInputFiles({
+  await page.getByLabel("Affiliates export", { exact: true }).setInputFiles({
     name: "promoters.csv",
     mimeType: "text/csv",
     buffer: Buffer.from(

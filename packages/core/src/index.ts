@@ -75,6 +75,11 @@ export {
   parseMoney,
   toDecimalString,
 } from "./currency.ts";
+export {
+  type HostnameProblem,
+  type ParsedHostname,
+  parseCustomHostname,
+} from "./custom-domain.ts";
 export { createIpHasher, normalizeIp } from "./ip-hash.ts";
 export type { Money } from "./money.ts";
 export { add, applyRate, money, negate, share, subtract } from "./money.ts";

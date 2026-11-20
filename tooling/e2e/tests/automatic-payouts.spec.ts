@@ -31,17 +31,17 @@ test("a company connects PayPal, sends a batch with it, and the payout waits for
     },
   });
   const context = await browser.newContext();
-  const promoter = await context.newPage();
-  await signUp(promoter, {
+  const affiliate = await context.newPage();
+  await signUp(affiliate, {
     name: "Ada Lovelace",
     email: uniqueEmail("auto-ada"),
     next: "/portal",
   });
-  await promoter.waitForURL((url) => url.pathname === "/portal");
-  await promoter.request.post(`/v1/programs/${slug}/applications`, {
+  await affiliate.waitForURL((url) => url.pathname === "/portal");
+  await affiliate.request.post(`/v1/programs/${slug}/applications`, {
     data: {},
   });
-  await promoter.request.put("/v1/me/payout-profile", {
+  await affiliate.request.put("/v1/me/payout-profile", {
     data: {
       method: "paypal",
       email: "ada@pay.example",

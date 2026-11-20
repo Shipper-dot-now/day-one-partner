@@ -33,7 +33,7 @@ export function MigrationPreview({
     <section className="space-y-4" aria-label="Import preview">
       <h2 className="font-semibold">Review import</h2>
       <p>
-        {summary.promoters} promoters, {summary.customers} customers,{" "}
+        {summary.promoters} affiliates, {summary.customers} customers,{" "}
         {summary.balances} opening balances. {summary.skipped} records already
         imported.
       </p>

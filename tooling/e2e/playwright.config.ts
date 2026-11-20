@@ -24,6 +24,7 @@ const apiEnv = {
   GOOGLE_CLIENT_ID: "e2e-google-client.apps.googleusercontent.com",
   GOOGLE_CLIENT_SECRET: "e2e-google-secret",
   PROXY_SECRET,
+  AUTOMATIC_PAYOUTS: "on",
 };
 
 export default defineConfig({

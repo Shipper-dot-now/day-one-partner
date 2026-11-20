@@ -25,6 +25,8 @@ export const PayoutAccountJson = z
 
 export const AutomaticPayoutsJson = z
   .object({
+    /** Off where this install doesn't offer automatic payouts yet. */
+    available: z.boolean(),
     paypal: z.object({
       account: z.union([PayoutAccountJson, z.null()]),
       /** Live credentials in production; sandbox ones everywhere else. */
@@ -71,7 +73,7 @@ function nextRunOn(schedule: PayoutSchedule, now: Date): string {
 /** What the Payouts page shows about automatic payouts. */
 export async function automaticPayouts(
   db: Executor,
-  input: { workspaceId: string; livemode: boolean },
+  input: { workspaceId: string; livemode: boolean; available: boolean },
 ): Promise<z.infer<typeof AutomaticPayoutsJson>> {
   const account = await findPayoutAccount(db, {
     ...input,
@@ -87,6 +89,7 @@ export async function automaticPayouts(
       ),
     );
   return {
+    available: input.available,
     paypal: {
       account: account ? payoutAccountToJson(account) : null,
       livemode: input.livemode,

@@ -28,7 +28,7 @@ export function SwitchStart({ workspaceId }: { workspaceId: string }) {
           className="text-2xl font-semibold tracking-tight"
         >
           Moving from <SourcePicker value={source} onChange={setSource} /> to
-          Day 1 Partner
+          Day One Partner
         </h2>
         <p className="mt-1 text-muted-foreground">
           Connect your current platform. Review the records and supported terms

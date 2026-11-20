@@ -22,6 +22,7 @@ import { billingCheckoutRoutes } from "./routes/billing-checkout.ts";
 import { billingWebhookRoutes } from "./routes/billing-webhook.ts";
 import { commissionDetailRoutes } from "./routes/commission-detail.ts";
 import { commissionRoutes } from "./routes/commissions.ts";
+import { customDomainRoutes } from "./routes/custom-domain.ts";
 import { embedRoutes } from "./routes/embed.ts";
 import { embedInvitationRoutes } from "./routes/embed-invitations.ts";
 import { embedSettingsRoutes } from "./routes/embed-settings.ts";
@@ -166,6 +167,7 @@ function registerRoutes(app: OpenAPIHono<AppEnv>, deps: AppDeps) {
   app.route("/", billingCheckoutRoutes(deps));
   app.route("/", staffRoutes(deps));
   app.route("/", joinRoutes(deps));
+  app.route("/", customDomainRoutes(deps));
   app.route("/", migrationRoutes(deps));
   app.route("/", migrationNormalizeRoutes(deps));
   app.route("/", migrationHistoryRoutes(deps));

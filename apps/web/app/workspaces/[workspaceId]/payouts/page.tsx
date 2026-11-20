@@ -12,11 +12,11 @@ export default function PayoutsPage() {
     <>
       <PageHeader
         title="Payouts"
-        description="Pay promoters what they're owed: send PayPal payouts from your own PayPal account in one click (or every month), or download a file for PayPal, Wise or your bank and mark it paid here."
+        description="See who is owed, pay them, and mark it paid."
       />
-      <AutomaticPayoutsCard workspaceId={workspaceId} />
       <PayableCard workspaceId={workspaceId} />
       <PayoutBatches workspaceId={workspaceId} />
+      <AutomaticPayoutsCard workspaceId={workspaceId} />
     </>
   );
 }

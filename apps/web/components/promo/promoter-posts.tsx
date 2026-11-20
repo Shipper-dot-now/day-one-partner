@@ -37,7 +37,7 @@ function PostCard({ title, text }: { title: string; text: string }) {
   );
 }
 
-/** The company's ready-made posts, with the promoter's link filled in. */
+/** The company's ready-made posts, with the affiliate's link filled in. */
 export function PromoterPosts({
   posts,
   link,

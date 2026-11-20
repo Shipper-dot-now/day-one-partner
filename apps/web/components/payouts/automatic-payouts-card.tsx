@@ -175,7 +175,9 @@ export function AutomaticPayoutsCard({ workspaceId }: { workspaceId: string }) {
       />
     );
   if (!automatic.data) return <Skeleton className="h-40 w-full" />;
-  const { paypal, schedule } = automatic.data;
+  const { available, paypal, schedule } = automatic.data;
+  // Not offered on this install, and nothing connected from when it was.
+  if (!available && !paypal.account) return null;
   const connected = paypal.account?.status === "active";
   return (
     <Card>
@@ -183,7 +185,7 @@ export function AutomaticPayoutsCard({ workspaceId }: { workspaceId: string }) {
         <CardTitle>Automatic payouts</CardTitle>
         <CardDescription>
           Send PayPal payouts from your own PayPal balance in one click, or
-          every month. Money goes straight from your account to promoters; we
+          every month. Money goes straight from your account to affiliates; we
           never hold it. Wise and bank payouts stay as files for now.
         </CardDescription>
         <CardAction>
