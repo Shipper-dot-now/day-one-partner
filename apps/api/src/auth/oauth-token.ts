@@ -1,6 +1,7 @@
 import { type Database, user } from "@dop/db";
 import { eq } from "drizzle-orm";
 import { createLocalJWKSet, type JSONWebKeySet, jwtVerify } from "jose";
+import { hasAgentConsent } from "../agents/connections.ts";
 import { mcpResource, WORKSPACE_CLAIM } from "./agent-oauth.ts";
 import type { Auth } from "./auth.ts";
 
@@ -14,7 +15,8 @@ export type AgentTokenCaller = {
 /**
  * The person and workspace behind an agent's OAuth access token (see
  * agent-oauth.ts), or null for a token that isn't one of ours, has expired,
- * or wasn't issued for the MCP server.
+ * wasn't issued for the MCP server, or belongs to an agent since
+ * disconnected (agents/connections.ts).
  *
  * The signing keys are read from the database on each call rather than
  * fetched from /jwks and cached: a Worker can't reuse a fetch begun by
@@ -42,10 +44,23 @@ export async function verifyAgentToken(
   if (
     typeof payload.sub !== "string" ||
     typeof workspaceId !== "string" ||
-    typeof clientId !== "string"
+    typeof clientId !== "string" ||
+    typeof payload.iat !== "number"
   ) {
     return null;
   }
-  const [row] = await db.select().from(user).where(eq(user.id, payload.sub));
-  return row?.emailVerified ? { user: row, workspaceId, clientId } : null;
+  const caller = {
+    userId: payload.sub,
+    workspaceId,
+    clientId,
+    issuedAt: payload.iat,
+  };
+  // A disconnected agent's token is refused at once, not when it expires.
+  const [[row], consented] = await Promise.all([
+    db.select().from(user).where(eq(user.id, payload.sub)),
+    hasAgentConsent(db, caller),
+  ]);
+  return row?.emailVerified && consented
+    ? { user: row, workspaceId, clientId }
+    : null;
 }
