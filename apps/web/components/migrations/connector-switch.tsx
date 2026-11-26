@@ -47,7 +47,7 @@ export function ConnectorSwitch({
           void submitWith(switchSource, { fingerprint, commissionEmails });
         }}
       >
-        {switchSource.isPending ? "Switching…" : "Switch to Day 1 Partner"}
+        {switchSource.isPending ? "Switching…" : "Switch to Day One Partner"}
       </Button>
     </div>
   );

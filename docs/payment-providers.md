@@ -1,0 +1,96 @@
+# Paddle and Polar
+
+Besides Stripe (see `docs/stripe-app.md`), a workspace can take its sales
+from **Paddle** (Billing, not Classic) or **Polar**. Both work the same way
+in Day One Partner; a workspace can connect any of the three.
+
+## Connecting
+
+An owner or admin pastes a key on the dashboard's Payments page
+(`/settings/stripe`; the sidebar calls it Payments). Live keys connect in
+production, sandbox keys everywhere else.
+
+| | Paddle | Polar |
+|---|---|---|
+| Key | API key, `pdl_live_apikey_…` / `pdl_sdbx_apikey_…` (made since May 2025) | Organization Access Token, `polar_oat_…` |
+| Needs | `notification_setting.write`, `notification.read`, `customer.read` | `organizations:read`, `webhooks:write`, `orders:read`, `refunds:read`, `disputes:read` |
+| API version | `Paddle-Version: 1` | `Polar-Version: 2026-10` |
+| Sandbox | `sandbox-api.paddle.com` (the key says which) | `sandbox-api.polar.sh` (a separate site) |
+
+`POST /v1/workspaces/:id/payment-providers/:provider` checks the key, then
+creates our webhook in their account at
+`{WEBHOOK_BASE_URL}/v1/webhooks/{provider}/{workspaceId}`, subscribed only to
+what we act on, and stores the key and the webhook's signing secret
+encrypted (`provider_connections`). Reconnecting replaces the connection
+and deletes the old webhook. An account is connected to one workspace at a
+time in each mode. Disconnecting deletes our webhook and the key; events
+from then on credit nothing.
+
+Reconnecting the same account (after its key was refused, or while it
+still works) resumes catch-up where it stopped, so sales made while the
+key was refused are still read, and removes the old webhook with the new
+key.
+
+`WEBHOOK_BASE_URL` defaults to `WEB_URL` (the API's paths are served on the
+dashboard's domain). Locally, set it to a tunnel's address to receive
+sandbox events.
+
+Paddle keys expire (90 days by default). When Paddle or Polar refuses the
+key, the hourly catch-up ends the connection with `key_rejected`, and Setup
+check tells the company to paste a new one.
+
+## Events
+
+Webhooks are verified with the connection's own secret (Paddle's
+`Paddle-Signature`; Polar's Standard Webhooks headers), stored raw in
+`provider_events` with provider `paddle` or `polar`, and processed by the
+same job as Stripe's events, idempotently and in any order. Each is stored
+with the workspace that received it (from the webhook URL or the
+connection catching up), and only ever credits that workspace, while it
+has that account: an account moved to another workspace never takes
+earlier events with it.
+
+| | Paddle | Polar |
+|---|---|---|
+| A payment | `transaction.completed` | `order.paid` |
+| Its referral | `custom_data.dop_referral` (copied to renewals) | `metadata.dop_referral`, else `metadata.reference_id` (from a checkout link), else the customer's `dop_referral` |
+| Sale amount | `details.totals`: paid is `grand_total`, base is `total − tax` | paid is `total_amount`, base is `net_amount` |
+| Refund | `adjustment.*` with action `refund`, once **approved** | `refund.*`, once `succeeded` |
+| Chargeback | adjustment action `chargeback`; `chargeback_reverse` (or status `reversed`) restores it | no events: catch-up stores lost and won disputes as `dispute.synced` |
+| Stored as | Paddle's `event_id` | what it's about: `order.paid:{id}`, `refund:{id}:{status}`, `dispute:{id}:{status}` |
+
+Notes:
+
+- A customer is credited the first time a payment names a referral, or
+  matches a sign-up by email (Paddle's events leave the email out, so it's
+  looked up with the key before processing). After that, every payment by
+  that customer earns under the program's rules, exactly as with Stripe.
+- Paddle credit adjustments are ignored: they lower what the customer pays
+  later, so later payments earn less already.
+- Paddle's `chargeback_reverse` doesn't name the chargeback it reverses, so
+  a transaction's reversals are paired with its chargebacks in the order
+  they happened.
+- A Polar refund made for a dispute is skipped; the dispute itself counts.
+- Refunds take back the share of the commission the customer got back, tax
+  included on both sides, as with Stripe.
+
+## Catch-up
+
+Hourly (`provider-sync`), each active connection stores whatever its webhook
+missed since the last run (with a 15-minute overlap): Paddle's event stream
+(kept 90 days), Polar's paid orders, recent refunds and decided disputes.
+Each is stored under the same id its webhook copy gets, so nothing counts
+twice.
+
+## Billing
+
+Affiliate revenue (the default basis) comes from commissions, so Paddle and
+Polar sales count automatically. Total revenue adds their payments less
+refunds and lost disputes (`billing/provider-revenue.ts`).
+
+## Stripe-only for now
+
+- Imports from other affiliate platforms (they match Stripe customers).
+- Affiliates' Stripe promotion codes, and crediting a customer by hand.
+- The daily reconciliation against Stripe; Paddle and Polar have the hourly
+  catch-up instead.

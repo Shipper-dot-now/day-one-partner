@@ -4,27 +4,30 @@ import { useParams } from "next/navigation";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
 import { ConnectResult } from "@/components/workspace/connect-result";
-import {
-  offersStripeApp,
-  StripeConnectionCard,
-} from "@/components/workspace/stripe-connection-card";
+import { PaymentProviderTabs } from "@/components/workspace/payment-provider-tabs";
+import { offersStripeApp } from "@/components/workspace/stripe-connection-card";
 
-export default function StripeSettingsPage() {
+/**
+ * Where the workspace connects the provider its customers pay through:
+ * Stripe, Paddle or Polar. (At /settings/stripe, where Stripe's install
+ * flow and older links return.)
+ */
+export default function PaymentsSettingsPage() {
   const { workspaceId } = useParams<{ workspaceId: string }>();
   return (
     <>
       <PageHeader
-        title="Stripe"
+        title="Payments"
         description={
           offersStripeApp(workspaceId)
-            ? "Connect the Stripe account your customers pay through, with our Stripe App or a read-only key."
-            : "Connect the Stripe account your customers pay through, with a read-only key."
+            ? "Connect the account your customers pay through: Stripe (with our Stripe App or a read-only key), Paddle or Polar. We only ever read."
+            : "Connect the account your customers pay through: Stripe, Paddle or Polar. We only ever read."
         }
       />
       <Suspense>
         <ConnectResult />
       </Suspense>
-      <StripeConnectionCard workspaceId={workspaceId} />
+      <PaymentProviderTabs workspaceId={workspaceId} />
     </>
   );
 }

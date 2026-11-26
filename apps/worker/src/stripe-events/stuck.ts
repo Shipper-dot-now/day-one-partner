@@ -26,7 +26,12 @@ export async function requeueStuckEvents(
     .from(providerEvents)
     .where(
       and(
-        inArray(providerEvents.provider, ["stripe", "stripe_billing"]),
+        inArray(providerEvents.provider, [
+          "stripe",
+          "stripe_billing",
+          "paddle",
+          "polar",
+        ]),
         isNull(providerEvents.processedAt),
         // Held for a workspace that hasn't paid: waiting, not stuck.
         isNull(providerEvents.heldAt),
@@ -47,7 +52,7 @@ export async function requeueStuckEvents(
   if (stuck.length > 0) {
     deps.logger.error(
       { requeued: stuck.length, eventIds: stuck.slice(0, 20).map((e) => e.id) },
-      "stripe events still unprocessed after a day of retries; requeued",
+      "provider events still unprocessed after a day of retries; requeued",
     );
   }
   return { requeued: stuck.length };

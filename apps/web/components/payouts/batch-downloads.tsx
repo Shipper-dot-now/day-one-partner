@@ -21,7 +21,13 @@ const formats: { format: PayoutFileFormat; label: string }[] = [
 function formatsFor(batch: Schemas["PayoutBatch"], currency: string) {
   const methods = new Set(
     batch.payouts
-      .filter((p) => p.amount.currency === currency && p.status === "pending")
+      // Payouts being sent through PayPal are in no file.
+      .filter(
+        (p) =>
+          p.amount.currency === currency &&
+          p.status === "pending" &&
+          !p.sentVia,
+      )
       .map((p) => p.method),
   );
   return formats.filter(

@@ -19,7 +19,7 @@ import { useMarkPaid } from "./queries";
 
 /**
  * Records that money was sent, after asking: it takes the amounts off
- * promoters' balances for good, and nothing here sends money itself.
+ * affiliates' balances for good, and nothing here sends money itself.
  */
 export function MarkPaidDialog({
   workspaceId,
@@ -52,7 +52,7 @@ export function MarkPaidDialog({
           </AlertDialogTitle>
           <AlertDialogDescription>
             Only do this once the money has been sent through PayPal, Wise or
-            your bank. Each promoter&apos;s balance goes down by what they were
+            your bank. Each affiliate&apos;s balance goes down by what they were
             paid, and this can&apos;t be undone.
           </AlertDialogDescription>
         </AlertDialogHeader>

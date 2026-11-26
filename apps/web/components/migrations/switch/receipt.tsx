@@ -16,7 +16,7 @@ export function SwitchReceipt({
   year: number;
 }) {
   const info = sources[connector.source];
-  const share = `Imported our affiliate data from ${info.name} into Day 1 Partner. Estimated savings: ${usdFrom(year)} a year.`;
+  const share = `Imported our affiliate data from ${info.name} into Day One Partner. Estimated savings: ${usdFrom(year)} a year.`;
   const today = new Date().toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
@@ -45,7 +45,7 @@ export function SwitchReceipt({
               </dd>
             </div>
             <div>
-              <dt>Day 1 Partner</dt>
+              <dt>Day One Partner</dt>
               <dd>
                 {overLimit ? usd(ourMonthlyPrice * 12) : "$0 until $10k/mo"}
               </dd>

@@ -82,7 +82,7 @@ function PostRow({
   );
 }
 
-/** The company's ready-made posts, which promoters copy from their portal. */
+/** The company's ready-made posts, which affiliates copy from their portal. */
 export function PostsPanel({
   canManage,
   websiteUrl,
@@ -94,7 +94,7 @@ export function PostsPanel({
       <CardHeader>
         <CardTitle>Promo posts</CardTitle>
         <CardDescription>
-          Ready-made posts your promoters can copy and share, each with their
+          Ready-made posts your affiliates can copy and share, each with their
           own link filled in.
         </CardDescription>
       </CardHeader>

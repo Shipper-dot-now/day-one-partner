@@ -1,5 +1,6 @@
 import type { Database, RateLimiter } from "@dop/db";
 import type { Logger } from "@dop/logger";
+import type { ProviderClients } from "@dop/providers";
 import type { JobQueue } from "@dop/queue";
 import type {
   BillingConfig,
@@ -10,6 +11,7 @@ import type {
 } from "@dop/stripe";
 import type { RequestIdVariables } from "hono/request-id";
 import type { Auth, AuthSession } from "./auth/auth.ts";
+import type { CustomHostnames } from "./custom-domains/cloudflare.ts";
 import type { StateSigner } from "./lib/signed-state.ts";
 
 /** Everything the HTTP app needs, built once at boot (or by tests). */
@@ -36,6 +38,24 @@ export type AppDeps = {
     oauth: StripeAppOAuth;
     connections: StripeConnectionStore;
   };
+  /** Paddle and Polar, connected with companies' own keys. */
+  providers: {
+    /** API clients for a key; tests swap in a fake fetch. */
+    clients: ProviderClients;
+    /** Where their webhooks reach us: our API's public origin. */
+    webhookBaseUrl: string;
+  };
+  /** Whether companies may connect PayPal to send payouts automatically. */
+  automaticPayouts: boolean;
+  /**
+   * Companies' own domains for their sign-up pages, as custom hostnames in
+   * our Cloudflare zone; null where no zone is set up for them.
+   */
+  customDomains: {
+    hostnames: CustomHostnames;
+    /** What a company's CNAME record points at. */
+    cnameTarget: string;
+  } | null;
   /**
    * Our billing of workspaces through stripe.client, on once its webhook
    * secret is set; null when off. A month is billed on the terms our staff

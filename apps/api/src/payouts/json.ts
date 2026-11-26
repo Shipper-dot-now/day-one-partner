@@ -48,6 +48,14 @@ export const PayoutJson = z
     paidAt: z.iso.datetime().nullable(),
     cancelledAt: z.iso.datetime().nullable(),
     returnedAt: z.iso.datetime().nullable(),
+    /** Sent through the company's connected account (null: paid by hand). */
+    sentVia: z.enum(PAYOUT_METHODS).nullable(),
+    /** When the provider accepted it; null while it's still being sent. */
+    sentAt: z.iso.datetime().nullable(),
+    /** The provider's own latest status for it, e.g. PayPal's UNCLAIMED. */
+    providerStatus: z.string().nullable(),
+    /** Why the provider didn't send it, or sent it back. */
+    providerError: z.string().nullable(),
   })
   .openapi("Payout");
 

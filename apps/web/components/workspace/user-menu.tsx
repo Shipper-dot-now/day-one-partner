@@ -81,7 +81,7 @@ export function UserMenu({ workspaceId }: { workspaceId: string }) {
               {promotes && (
                 <DropdownMenuItem render={<Link href="/portal" />}>
                   <MegaphoneIcon />
-                  Your promoter portal
+                  Your affiliate portal
                 </DropdownMenuItem>
               )}
               {staff && (

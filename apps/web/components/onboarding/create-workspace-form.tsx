@@ -72,7 +72,7 @@ export function CreateWorkspaceForm() {
               label="Company name"
               placeholder="Acme Inc."
               autoFocus
-              description="Your promoters will see this name."
+              description="Your affiliates will see this name."
             />
           )}
         </form.AppField>
@@ -83,7 +83,7 @@ export function CreateWorkspaceForm() {
               placeholder="acme.com"
               inputMode="url"
               autoComplete="url"
-              description="Where promoters send visitors. We'll create your program with it."
+              description="Where affiliates send visitors. We'll create your program with it."
             />
           )}
         </form.AppField>
@@ -92,7 +92,7 @@ export function CreateWorkspaceForm() {
             <field.SelectField
               label="Using another affiliate tool?"
               options={switchOptions}
-              description="We'll bring your promoters, their links and unpaid balances across."
+              description="We'll bring your affiliates, their links and unpaid balances across."
             />
           )}
         </form.AppField>

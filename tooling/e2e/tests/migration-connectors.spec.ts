@@ -48,7 +48,7 @@ test("switches with one click and confirms source payouts after import", async (
       page.getByRole("checkbox", { name: /Email affiliates when they earn/ }),
     ).toBeChecked();
     await page
-      .getByRole("button", { name: "Switch to Day 1 Partner", exact: true })
+      .getByRole("button", { name: "Switch to Day One Partner", exact: true })
       .click();
     await expect(
       page.getByRole("heading", {
@@ -134,7 +134,7 @@ test("shows the Stripe prerequisite before requesting source credentials", async
 async function inspectConnectorForm(page: Page, info: TestInfo) {
   await expect(
     page.getByRole("heading", {
-      name: /Moving from .* to Day 1 Partner/,
+      name: /Moving from .* to Day One Partner/,
     }),
   ).toBeVisible();
   await expect(page.getByLabel("Import account label")).not.toBeVisible();
@@ -192,7 +192,10 @@ async function pasteSourceKey(page: Page) {
   ).toBeVisible({ timeout: 60_000 });
   await expect(sourceKey).not.toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Switch to Day 1 Partner", exact: true }),
+    page.getByRole("button", {
+      name: "Switch to Day One Partner",
+      exact: true,
+    }),
   ).toBeEnabled();
 }
 

@@ -9,6 +9,7 @@ import { writeFileSync } from "node:fs";
 import { createIpHasher } from "@dop/core";
 import { createDb } from "@dop/db";
 import { createLogger } from "@dop/logger";
+import { providerClients } from "@dop/providers";
 import { createJobQueue } from "@dop/queue";
 import {
   createConnectionStore,
@@ -64,6 +65,12 @@ const app = createApp({
       oauth,
     }),
   },
+  providers: {
+    clients: providerClients(),
+    webhookBaseUrl: "http://localhost:3000",
+  },
+  automaticPayouts: false,
+  customDomains: null,
   billing: null,
   staffEmails: new Set(),
   proxySecret: null,

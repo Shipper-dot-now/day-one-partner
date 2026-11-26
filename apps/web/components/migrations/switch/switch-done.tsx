@@ -31,7 +31,7 @@ export function SwitchDone({
         >
           {connector.status === "attention"
             ? "Import needs attention"
-            : "You're on Day 1 Partner"}
+            : "You're on Day One Partner"}
         </h2>
         <p className="mt-1 text-muted-foreground">
           {connector.status === "attention"

@@ -2,7 +2,6 @@
 
 import { useParams } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
-import { SetupCheckCard } from "@/components/workspace/setup-check";
 import { SetupChecklist } from "@/components/workspace/setup-checklist";
 
 export default function OverviewPage() {
@@ -11,12 +10,9 @@ export default function OverviewPage() {
     <>
       <PageHeader
         title="Get your program ready"
-        description="Five steps to your first tracked sale. Skip any of them and come back whenever you like."
+        description="The steps to your first tracked sale, checked against what is really set up. Skip any and come back whenever you like."
       />
-      <div className="flex flex-col gap-6">
-        <SetupChecklist workspaceId={workspaceId} />
-        <SetupCheckCard workspaceId={workspaceId} />
-      </div>
+      <SetupChecklist workspaceId={workspaceId} />
     </>
   );
 }

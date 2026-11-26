@@ -101,7 +101,7 @@ function ProfileBody({
   return <DetailsForm profile={profile.data ?? null} />;
 }
 
-/** Where the promoter wants every company to pay them. */
+/** Where the affiliate wants every company to pay them. */
 export function PayoutDetailsCard() {
   const profile = usePayoutProfile();
   return (

@@ -123,7 +123,7 @@ function ImportCard({
         {item.status === "completed" && (
           <p role="status">
             Import complete. Compare source counts and balances before
-            completing your switch. Existing users can sign in; new promoters
+            completing your switch. Existing users can sign in; new affiliates
             can use Forgot password to set their password.
           </p>
         )}
@@ -152,9 +152,9 @@ function ImportProgress({ item }: { item: Import }) {
       />
       {summary && item.phase === "commit" && (
         <p className="text-muted-foreground text-sm">
-          Saved {summary.promoters} promoters, {summary.customers} customers and{" "}
-          {summary.balances} opening balances. Skipped {summary.skipped} records
-          already imported.
+          Saved {summary.promoters} affiliates, {summary.customers} customers
+          and {summary.balances} opening balances. Skipped {summary.skipped}{" "}
+          records already imported.
         </p>
       )}
     </div>

@@ -10,6 +10,7 @@ import {
 } from "@dop/db";
 import { type RenderedEmail, renderEmail } from "@dop/email";
 import { createLogger } from "@dop/logger";
+import { type Fetch, providerClients } from "@dop/providers";
 import { createJobQueue } from "@dop/queue";
 import {
   createConnectionStore,
@@ -53,8 +54,14 @@ export async function createTestApp(
     /** Our own Stripe account (billing); a real client is never reached. */
     ourStripe?: Stripe;
     billing?: AppDeps["billing"];
+    /** Automatic payouts are on in tests unless this is false. */
+    automaticPayouts?: boolean;
+    /** Turns on companies' own domains, with a fake Cloudflare. */
+    customDomains?: AppDeps["customDomains"];
     staffEmails?: string[];
     proxySecret?: string;
+    /** Answers calls to Paddle's and Polar's APIs. */
+    providerFetch?: Fetch;
     /** Turns on Cloudflare Turnstile with these keys. */
     turnstile?: { siteKey: string; secretKey: string };
   } = {},
@@ -117,6 +124,15 @@ export async function createTestApp(
       oauth,
       connections: createConnectionStore({ db, cipher, oauth }),
     },
+    providers: {
+      clients: providerClients(
+        options.providerFetch ??
+          (() => Promise.reject(new Error("no provider API in this test"))),
+      ),
+      webhookBaseUrl: WEB_URL,
+    },
+    automaticPayouts: options.automaticPayouts ?? true,
+    customDomains: options.customDomains ?? null,
     billing: options.billing ?? null,
     staffEmails: new Set(options.staffEmails ?? []),
     proxySecret: options.proxySecret ?? null,

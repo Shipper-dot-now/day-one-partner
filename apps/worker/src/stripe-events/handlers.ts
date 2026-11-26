@@ -12,6 +12,8 @@ import {
   onInvoicePaymentPaid,
   onTakeBack,
 } from "../commissions/handlers.ts";
+import { paddleEventHandlers } from "../provider-events/paddle.ts";
+import { polarEventHandlers } from "../provider-events/polar.ts";
 import type { EventContext, EventHandler } from "./context.ts";
 
 /** Runs several handlers for one event type, in order. */
@@ -70,6 +72,15 @@ async function revokeInstall({ db, event, now }: EventContext): Promise<void> {
     at: now,
     method: "app",
   });
+}
+
+/** The handlers for a stored event's provider. */
+export function handlersFor(
+  provider: string,
+): Readonly<Record<string, EventHandler>> {
+  if (provider === "paddle") return paddleEventHandlers;
+  if (provider === "polar") return polarEventHandlers;
+  return stripeEventHandlers;
 }
 
 export type { EventContext, EventHandler } from "./context.ts";

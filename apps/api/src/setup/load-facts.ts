@@ -3,6 +3,7 @@ import {
   clicks,
   type Database,
   programs,
+  providerConnections,
   providerEvents,
   type StripeConnection,
   scriptSightings,
@@ -52,24 +53,41 @@ export async function loadSetupFacts(
   },
 ): Promise<SetupFacts> {
   const { workspaceId, connection } = input;
-  const [websites, sightings, [clickTotals], events] = await Promise.all([
-    db
-      .select({ url: programs.websiteUrl })
-      .from(programs)
-      .where(eq(programs.workspaceId, workspaceId)),
-    db
-      .select({
-        host: scriptSightings.host,
-        lastSeenAt: scriptSightings.lastSeenAt,
-      })
-      .from(scriptSightings)
-      .where(eq(scriptSightings.workspaceId, workspaceId)),
-    db
-      .select({ total: count(), lastAt: max(clicks.createdAt) })
-      .from(clicks)
-      .where(eq(clicks.workspaceId, workspaceId)),
-    eventCounts(db, input),
-  ]);
+  const [websites, sightings, [clickTotals], events, providers] =
+    await Promise.all([
+      db
+        .select({ url: programs.websiteUrl })
+        .from(programs)
+        .where(eq(programs.workspaceId, workspaceId)),
+      db
+        .select({
+          host: scriptSightings.host,
+          lastSeenAt: scriptSightings.lastSeenAt,
+        })
+        .from(scriptSightings)
+        .where(eq(scriptSightings.workspaceId, workspaceId)),
+      db
+        .select({ total: count(), lastAt: max(clicks.createdAt) })
+        .from(clicks)
+        .where(eq(clicks.workspaceId, workspaceId)),
+      eventCounts(db, input),
+      db
+        .select({
+          provider: providerConnections.provider,
+          accountName: providerConnections.accountName,
+          status: providerConnections.status,
+          revocationReason: providerConnections.revocationReason,
+          connectedAt: providerConnections.connectedAt,
+          syncedAt: providerConnections.syncedAt,
+        })
+        .from(providerConnections)
+        .where(
+          and(
+            eq(providerConnections.workspaceId, workspaceId),
+            eq(providerConnections.livemode, input.livemode),
+          ),
+        ),
+    ]);
   return {
     now: input.now,
     websites: websites.map((w) => w.url),
@@ -81,6 +99,7 @@ export async function loadSetupFacts(
       connectedAt: connection.connectedAt,
       eventsSyncedAt: connection.eventsSyncedAt,
     },
+    providers,
     events,
     clicks: {
       total: clickTotals?.total ?? 0,

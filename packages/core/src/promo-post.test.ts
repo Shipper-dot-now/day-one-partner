@@ -4,7 +4,7 @@ import { fillPost } from "./promo-post.ts";
 const LINK = "https://acme.com/?via=ada";
 
 describe("fillPost", () => {
-  it("puts the promoter's link wherever {link} appears", () => {
+  it("puts the affiliate's link wherever {link} appears", () => {
     expect(fillPost("Try Acme: {link} (or {link})", LINK)).toBe(
       `Try Acme: ${LINK} (or ${LINK})`,
     );

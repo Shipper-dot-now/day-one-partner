@@ -122,7 +122,7 @@ test("company rename validates input and refreshes workspace navigation", async 
   ).json();
   expect(listed.map((workspace) => workspace.id)).toEqual([workspaceId]);
   await page
-    .getByRole("link", { name: "Settings", exact: true })
+    .getByRole("link", { name: "Workspace settings", exact: true })
     .and(page.locator(`[href="/workspaces/${workspaceId}/settings"]`))
     .click();
   await expect(page).toHaveURL(`/workspaces/${workspaceId}/settings`);

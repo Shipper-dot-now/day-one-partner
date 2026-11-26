@@ -1,6 +1,6 @@
 ---
 name: day-one-partner-setup
-description: Integrate Day One Partner referral tracking and Stripe attribution into a company's existing website or application, including existing referred customers during a platform migration. Use when adding the tracking script, passing referrals to Stripe, or verifying a Day One Partner setup.
+description: Integrate Day One Partner referral tracking and Stripe (or Paddle or Polar) attribution into a company's existing website or application, including existing referred customers during a platform migration. Use when adding the tracking script, passing referrals to Stripe, or verifying a Day One Partner setup.
 ---
 
 # Set up Day One Partner
@@ -221,6 +221,39 @@ if (referral && !customer.metadata.dop_referral) {
 Use the application's existing concurrency/idempotency approach when multiple
 requests can attach a first referral. Once Day One Partner has attributed a
 customer, later referrals do not move that customer to another affiliate.
+
+## Paddle or Polar
+
+If the application takes payments through Paddle or Polar rather than Stripe,
+an owner or admin connects that account on Day One Partner's Payments page
+with a key they create there (a Paddle API key or a Polar Organization Access
+Token). Never request it in chat. The rest of this skill's Stripe steps don't
+apply; the referral goes to the provider instead:
+
+- **Paddle buttons (`paddle_button`) and Polar checkout links:** nothing to
+  do. The script sets `data-custom-data` on Paddle buttons and adds
+  `reference_id` to Polar checkout links, never replacing values the site
+  set.
+- **Paddle.js:** when the application opens the checkout itself, merge the
+  referral into its existing custom data, only when there is one:
+
+  ```js
+  Paddle.Checkout.open({
+    ...existingOptions,
+    customData: {
+      ...existingOptions.customData,
+      ...(referral ? { dop_referral: referral } : {}),
+    },
+  });
+  ```
+
+  Paddle copies custom data from the first transaction to the subscription
+  and every renewal, so renewals are credited too.
+- **Polar checkouts created on the server:** merge
+  `dop_referral: referral` into the checkout's existing `metadata`.
+
+Verify with a sandbox purchase: the commission appears in Day One Partner
+within a minute of Paddle or Polar completing the payment.
 
 ## Sign-ups
 

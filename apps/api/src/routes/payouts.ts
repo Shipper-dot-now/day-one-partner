@@ -1,9 +1,10 @@
 import { payables } from "@dop/db";
+import { createPayoutBatch } from "@dop/payouts";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { requireWorkspace } from "../auth/middleware.ts";
 import type { AppDeps, AppEnv } from "../context.ts";
 import { errorResponse, workspaceErrors } from "../lib/openapi.ts";
-import { createPayoutBatch, listPayoutBatches } from "../payouts/batches.ts";
+import { listPayoutBatches } from "../payouts/batches.ts";
 import { PayableJson, PayoutBatchJson } from "../payouts/json.ts";
 import { payableToJson } from "../payouts/payable.ts";
 

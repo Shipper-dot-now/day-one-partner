@@ -12,7 +12,7 @@ endpoints, in the dashboard, through the API
 | --- | --- | --- |
 | `affiliate.created` | Someone applies on the sign-up page, or joins through the refer-a-friend embed. Not for imported affiliates. | Affiliate |
 | `affiliate.updated` | The company approves, rejects or suspends them (or the embed approves a pending applicant), or sets or removes their custom rate | Affiliate |
-| `commission.created` | A referred payment earns a commission (from Stripe, the daily check, or an imported customer's catch-up) | Commission |
+| `commission.created` | A referred payment earns a commission (from Stripe, Paddle or Polar, the daily or hourly catch-up, or an imported customer's catch-up) | Commission |
 | `commission.updated` | A held commission is approved or rejected, adjusted by hand, refunded or disputed (and when a refund or dispute is undone), or an imported customer's catch-up hold clears | Commission, with `change` |
 | `payout.paid` | A payout is marked paid (one event per payout in a batch) | Payout |
 | `payout.returned` | A paid payout is marked as come back | Payout |

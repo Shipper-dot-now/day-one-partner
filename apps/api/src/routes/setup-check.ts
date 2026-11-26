@@ -32,7 +32,7 @@ export function setupCheckRoutes({ db, stripe }: AppDeps) {
   const run = createRoute({
     method: "get",
     path: "/v1/workspaces/{workspaceId}/setup-check",
-    summary: "Whether the workspace's tracking and Stripe connection work",
+    summary: "Whether the workspace's tracking and payments connection work",
     middleware: [requireWorkspace(db, ["owner", "admin", "member"])] as const,
     request: { params: z.object({ workspaceId: z.string().min(1) }) },
     responses: {

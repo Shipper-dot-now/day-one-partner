@@ -4,6 +4,7 @@ import { createDb, providerEvents } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import type { EmailTransport } from "@dop/email";
 import { createLogger } from "@dop/logger";
+import { providerClients } from "@dop/providers";
 import { createJobQueue, createJobRunner, jobs, schedule } from "@dop/queue";
 import { createStripeClient, createTokenCipher } from "@dop/stripe";
 import { eq } from "drizzle-orm";
@@ -43,6 +44,9 @@ beforeAll(async () => {
     livemode: false,
     billing: null,
     billingStripe: createStripeClient("sk_test_unused"),
+    providerClients: providerClients(() =>
+      Promise.reject(new Error("not used in this test")),
+    ),
   });
 });
 beforeEach(async () => {

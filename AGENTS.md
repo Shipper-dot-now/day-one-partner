@@ -13,8 +13,15 @@ handles other people's money, so correctness beats speed everywhere.
 - `packages/db` — Drizzle schema, client and migrations.
 - `packages/logger` — shared pino logger with secret redaction.
 - `packages/stripe` — Stripe App OAuth, encrypted token storage, API client.
+- `packages/providers` — Paddle and Polar: API clients, webhook signatures,
+  payload readers and connections; see `docs/payment-providers.md`.
+- `packages/payouts` — paying promoters: payout batches, marking them paid,
+  cancelled or returned, payout accounts and automatic sending; see
+  `docs/payouts.md`.
 - `packages/queue` — our Postgres job queue (`queue_jobs`): job definitions,
   transactional enqueueing, the runner and schedules; see `docs/jobs.md`.
+- Companies' own domains for their sign-up pages: `apps/api/src/custom-domains`
+  and `apps/web/site-hosts.ts`; see `docs/custom-domains.md`.
 - `packages/api-client` — typed API client generated from the API's OpenAPI document.
 - `tooling/deploy` — the Alchemy stack and deploy command for production,
   staging and PR previews on Cloudflare; see `docs/deploying.md`.

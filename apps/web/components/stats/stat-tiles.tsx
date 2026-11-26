@@ -25,20 +25,20 @@ export function Tile({
   );
 }
 
-/** The tiles' words, for the company or for a promoter looking at their own. */
+/** The tiles' words, for the company or for an affiliate looking at their own. */
 const wording = {
   company: {
     clicks: "Visits through referral links",
     customers: "Referred customers",
     customersHint:
-      "Paying customers (and guest checkouts) credited to promoters",
+      "Paying customers (and guest checkouts) credited to affiliates",
     rate: "Referred customers per click",
   },
   promoter: {
     clicks: "People who opened your link",
-    customers: "Friends who paid",
+    customers: "Customers who paid",
     customersHint: "Customers credited to you",
-    rate: "Friends who paid, per click",
+    rate: "Customers who paid, per click",
   },
 };
 

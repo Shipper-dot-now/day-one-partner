@@ -31,7 +31,10 @@ test("keeps the simple switch available while preserving unsupported records for
     page.getByRole("checkbox", { name: /Email affiliates when they earn/ }),
   ).toBeChecked();
   await expect(
-    page.getByRole("button", { name: "Switch to Day 1 Partner", exact: true }),
+    page.getByRole("button", {
+      name: "Switch to Day One Partner",
+      exact: true,
+    }),
   ).toBeEnabled();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(

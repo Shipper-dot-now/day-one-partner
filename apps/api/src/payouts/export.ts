@@ -5,7 +5,7 @@ import {
   payoutFile,
 } from "@dop/core";
 import { type Database, organization, payoutBatches, payouts } from "@dop/db";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, isNull, ne } from "drizzle-orm";
 
 export type ExportResult =
   | { ok: true; file: PayoutFile }
@@ -48,7 +48,12 @@ export async function exportPayoutBatch(
         eq(payouts.currency, input.currency),
         input.format === "csv"
           ? ne(payouts.status, "cancelled")
-          : eq(payouts.status, "pending"),
+          : and(
+              eq(payouts.status, "pending"),
+              // Being sent through PayPal or Wise already: never in a file
+              // the company could pay again.
+              isNull(payouts.sendRequestedAt),
+            ),
       ),
     )
     .orderBy(payouts.recipientName, payouts.id);

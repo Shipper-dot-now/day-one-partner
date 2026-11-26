@@ -13,12 +13,21 @@ import {
   sendCommissionEmails,
 } from "./notifications/commission-emails.ts";
 import { sendPayoutReminders } from "./notifications/payout-reminders.ts";
+import { runPayoutSchedules } from "./payout-sending/schedule.ts";
+import { sendPayoutBatch } from "./payout-sending/send.ts";
+import { syncSentPayouts } from "./payout-sending/sync.ts";
+import {
+  type ProviderSyncDeps,
+  providerConnectionsToSync,
+  syncProviderConnection,
+} from "./provider-sync/sync.ts";
 import {
   connectionsToReconcile,
   type ReconcileDeps,
   reconcileConnection,
 } from "./reconcile/reconcile.ts";
 import type { IsPaused } from "./stripe-events/hold.ts";
+import { createPaddleEmail } from "./stripe-events/paddle-email.ts";
 import { processStripeEvent } from "./stripe-events/process.ts";
 import { requeueStuckEvents } from "./stripe-events/stuck.ts";
 import {
@@ -30,6 +39,7 @@ import type { WebhookDeps } from "./webhooks/deliver.ts";
 import { registerWebhookJobs } from "./webhooks/jobs.ts";
 
 export type JobDeps = SyncDeps &
+  ProviderSyncDeps &
   ReconcileDeps &
   NotificationDeps &
   BillingDeps &
@@ -55,6 +65,12 @@ export const RECONCILE_CRON = "15 3 * * *";
 export const COMMISSION_EMAILS_CRON = "*/15 * * * *";
 /** When companies are reminded about waiting payouts (UTC). */
 export const PAYOUT_REMINDERS_CRON = "0 9 * * *";
+/** How often payouts sent through PayPal are checked. */
+export const PAYOUT_SYNC_CRON = "*/15 * * * *";
+/** Hourly: automatic payouts due today. */
+export const PAYOUT_SCHEDULE_CRON = "5 * * * *";
+/** Hourly, at a quiet minute: Paddle and Polar catch-up. */
+export const PROVIDER_SYNC_CRON = "20 * * * *";
 /** When events that ran out of retries get another day of tries (UTC). */
 export const STUCK_EVENTS_CRON = "45 2 * * *";
 /** Hourly, at a quiet minute: ended rate-limit windows. */
@@ -77,6 +93,11 @@ const eventDeps = (deps: JobDeps) => ({
   logger: deps.logger,
   hashIp: deps.hashIp,
   stripeFor: deps.stripeFor,
+  paddleEmail: createPaddleEmail({
+    db: deps.db,
+    cipher: deps.cipher,
+    clients: deps.providerClients,
+  }),
   boss: deps.boss,
   paused: pausedFor(deps),
 });
@@ -147,6 +168,9 @@ export function registerJobs(runner: JobRegistry, deps: JobDeps): void {
     }
   });
 
+  registerProviderSyncJobs(runner, deps);
+  registerPayoutSendingJobs(runner, deps);
+
   runner.work(jobs.stuckEvents.name, {}, async () => {
     const outcome = await requeueStuckEvents(deps, new Date());
     deps.logger.info(outcome, "stuck events");
@@ -169,6 +193,45 @@ export function registerJobs(runner: JobRegistry, deps: JobDeps): void {
     );
   });
   runner.schedule(schedule(jobs.pruneRateLimits.name, PRUNE_RATE_LIMITS_CRON));
+}
+
+function registerProviderSyncJobs(runner: JobRegistry, deps: JobDeps) {
+  runner.work(jobs.providerSyncDue.name, {}, async () => {
+    for (const connectionId of await providerConnectionsToSync(deps.db)) {
+      // One waiting or running catch-up per connection.
+      await deps.boss.send(
+        jobs.providerSync.name,
+        { connectionId },
+        { singletonKey: connectionId },
+      );
+    }
+  });
+  runner.work(jobs.providerSync.name, {}, async (batch) => {
+    for (const job of batch) {
+      const { connectionId } = jobs.providerSync.payload.parse(job.data);
+      const result = await syncProviderConnection(deps, connectionId);
+      deps.logger.info({ connectionId, result }, "provider sync");
+    }
+  });
+  runner.schedule(schedule(jobs.providerSyncDue.name, PROVIDER_SYNC_CRON));
+}
+
+function registerPayoutSendingJobs(runner: JobRegistry, deps: JobDeps) {
+  runner.work(jobs.payoutSend.name, {}, async (batch) => {
+    for (const job of batch) {
+      const input = jobs.payoutSend.payload.parse(job.data);
+      const outcome = await sendPayoutBatch(deps, input);
+      deps.logger.info({ ...input, outcome }, "payout send");
+    }
+  });
+  runner.work(jobs.payoutSync.name, {}, async () => {
+    deps.logger.info(await syncSentPayouts(deps), "payout status check");
+  });
+  runner.work(jobs.payoutScheduleDue.name, {}, async () => {
+    deps.logger.info(await runPayoutSchedules(deps), "payout schedules");
+  });
+  runner.schedule(schedule(jobs.payoutSync.name, PAYOUT_SYNC_CRON));
+  runner.schedule(schedule(jobs.payoutScheduleDue.name, PAYOUT_SCHEDULE_CRON));
 }
 
 function registerNotificationJobs(runner: JobRegistry, deps: JobDeps) {

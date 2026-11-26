@@ -5,7 +5,7 @@ import { type PayoutLine, payableAmount, payoutFile } from "./payout-files.ts";
 const line = (overrides: Partial<PayoutLine> = {}): PayoutLine => ({
   id: "po_1",
   method: "paypal",
-  recipientName: "Sam Promoter",
+  recipientName: "Sam Affiliate",
   recipientEmail: "sam@example.test",
   amount: money(12_345n, "USD"),
   ...overrides,
@@ -54,8 +54,8 @@ describe("payoutFile", () => {
     expect(result.rows).toBe(2);
     expect(result.body).toBe(
       "Name,Email,Method,Amount,Currency,Payout ID\r\n" +
-        "Sam Promoter,sam@example.test,PayPal,123.45,USD,po_1\r\n" +
-        "Sam Promoter,kim@example.test,Wise,123.45,USD,po_2\r\n",
+        "Sam Affiliate,sam@example.test,PayPal,123.45,USD,po_1\r\n" +
+        "Sam Affiliate,kim@example.test,Wise,123.45,USD,po_2\r\n",
     );
   });
 
@@ -85,7 +85,7 @@ describe("payoutFile", () => {
     expect(result.fileName).toBe("wise-batch-2026-10-21-USD.csv");
     expect(result.body).toBe(
       "Name,recipientEmail,sourceCurrency,targetCurrency,amountCurrency,Amount\r\n" +
-        "Sam Promoter,sam@example.test,USD,USD,target,123.45\r\n",
+        "Sam Affiliate,sam@example.test,USD,USD,target,123.45\r\n",
     );
   });
 

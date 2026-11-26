@@ -24,7 +24,7 @@ export const aiProviders = [
   },
 ] as const;
 export const exportKinds = [
-  { value: "promoters", label: "Promoters" },
+  { value: "promoters", label: "Affiliates" },
   { value: "customers", label: "Referred customers" },
   { value: "balances", label: "Unpaid balances" },
 ] as const;

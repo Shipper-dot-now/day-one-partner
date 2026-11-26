@@ -15,11 +15,12 @@ import { affiliates, programs } from "./affiliates.ts";
 import { organization, user } from "./auth.ts";
 import { providerEvents } from "./events.ts";
 import { payouts } from "./payouts.ts";
+import { SALE_PROVIDERS } from "./provider-connections.ts";
 import { referrals } from "./tracking.ts";
 
 /**
- * What one referred payment earned: a paid invoice, or a one-off Checkout
- * payment with no invoice. The amounts here describe the sale and the
+ * What one referred payment earned: a paid Stripe invoice, a one-off
+ * Checkout payment with no invoice, or a Paddle transaction or Polar order. The amounts here describe the sale and the
  * commission as first earned; everything that changes the affiliate's money
  * afterwards (refunds, disputes, rejections) is a ledger entry. Only the
  * review fields change, when a company approves or rejects a held one, and
@@ -42,10 +43,15 @@ export const commissions = pgTable(
       .notNull()
       .references(() => referrals.id, { onDelete: "restrict" }),
     livemode: boolean().notNull(),
+    /** Where the payment was made; the ids below are that provider's. */
+    provider: text({ enum: SALE_PROVIDERS }).notNull().default("stripe"),
     stripeInvoiceId: text(),
     /** Set for one-off payments, which have no invoice. */
     stripePaymentIntentId: text(),
     stripeCustomerId: text(),
+    /** The Paddle transaction (txn_…) or Polar order, for those providers. */
+    providerPaymentId: text(),
+    providerCustomerId: text(),
     /** What the customer paid, tax included, in the sale's currency. */
     paidAmount: bigint({ mode: "bigint" }).notNull(),
     /** The part of it that earns commission: paid minus tax. */
@@ -82,15 +88,32 @@ export const commissions = pgTable(
     uniqueIndex("commissions_payment_intent_key")
       .on(table.workspaceId, table.livemode, table.stripePaymentIntentId)
       .where(sql`${table.stripeInvoiceId} is null`),
+    uniqueIndex("commissions_provider_payment_key")
+      .on(
+        table.workspaceId,
+        table.livemode,
+        table.provider,
+        table.providerPaymentId,
+      )
+      .where(sql`${table.providerPaymentId} is not null`),
     index("commissions_workspace_paid_idx").on(table.workspaceId, table.paidAt),
     index("commissions_affiliate_idx").on(table.affiliateId),
     index("commissions_referral_idx").on(table.referralId),
     index("commissions_unnotified_idx")
       .on(table.createdAt)
       .where(sql`${table.earnedNotifiedAt} is null`),
+    // A Stripe commission names its invoice or payment; any other names
+    // that provider's payment, and never a Stripe id.
     check(
       "commissions_payment_check",
-      sql`${table.stripeInvoiceId} is not null or ${table.stripePaymentIntentId} is not null`,
+      sql`(${table.provider} = 'stripe'
+            and ${table.providerPaymentId} is null
+            and (${table.stripeInvoiceId} is not null or ${table.stripePaymentIntentId} is not null))
+        or (${table.provider} <> 'stripe'
+            and ${table.providerPaymentId} is not null
+            and ${table.stripeInvoiceId} is null
+            and ${table.stripePaymentIntentId} is null
+            and ${table.stripeCustomerId} is null)`,
     ),
     check(
       "commissions_amounts_check",
@@ -150,11 +173,12 @@ export const ledgerEntries = pgTable(
      */
     openingBalanceDueAt: timestamp({ withTimezone: true }),
     /**
-     * For refunds and disputes: the Stripe amount behind the entry, signed
-     * like the entry's effect on the refunded total. Keeps partial refunds
-     * exact.
+     * For refunds and disputes: the amount the payment provider gave back
+     * (Stripe's, Paddle's or Polar's, despite the name), signed like the
+     * entry's effect on the refunded total. Keeps partial refunds exact.
      */
     stripeAmount: bigint({ mode: "bigint" }),
+    /** The provider's refund, dispute or adjustment behind the entry. */
     stripeObjectId: text(),
     idempotencyKey: text().notNull(),
     providerEventId: uuid().references(() => providerEvents.id, {

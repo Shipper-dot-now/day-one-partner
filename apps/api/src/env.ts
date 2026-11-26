@@ -7,6 +7,13 @@ const optionalValue = z.preprocess(
   z.string().min(1).optional(),
 );
 
+const CUSTOM_DOMAIN_SETTINGS = [
+  "CUSTOM_DOMAINS_ZONE_ID",
+  "CUSTOM_DOMAINS_API_TOKEN",
+  "CUSTOM_DOMAINS_CNAME_TARGET",
+  "CUSTOM_DOMAINS_WORKER",
+] as const;
+
 const envSchema = z
   .object({
     NODE_ENV: z
@@ -27,6 +34,17 @@ const envSchema = z
       // Just the origin: a stray trailing slash would break trusted origins
       // and double up in links.
       .transform((url) => new URL(url).origin),
+    /**
+     * Where Paddle and Polar send webhooks: the API's public origin.
+     * Defaults to WEB_URL, which serves the API's paths; set it to a
+     * tunnel's address to receive their sandbox events locally.
+     */
+    WEBHOOK_BASE_URL: optionalValue.pipe(
+      z
+        .url()
+        .transform((url) => new URL(url).origin)
+        .optional(),
+    ),
     /** Signs sessions and OAuth state. 32+ random characters. */
     BETTER_AUTH_SECRET: z.string().min(32),
     /** 32 random bytes, base64: encrypts Stripe tokens at rest. */
@@ -46,6 +64,25 @@ const envSchema = z
      */
     GOOGLE_CLIENT_ID: optionalValue,
     GOOGLE_CLIENT_SECRET: optionalValue,
+
+    /**
+     * Companies' own domains for their sign-up pages (docs/custom-domains.md):
+     * the Cloudflare zone they're added to as custom hostnames, a token
+     * that may add them and Worker routes, the hostname their CNAME points
+     * at, and the dashboard Worker's name. Set all four or none; without
+     * them the dashboard doesn't offer own domains.
+     */
+    CUSTOM_DOMAINS_ZONE_ID: optionalValue,
+    CUSTOM_DOMAINS_API_TOKEN: optionalValue,
+    CUSTOM_DOMAINS_CNAME_TARGET: optionalValue,
+    CUSTOM_DOMAINS_WORKER: optionalValue,
+
+    /**
+     * Sending payouts through a company's own PayPal account
+     * (docs/payouts.md). Off until it has been proven against PayPal: the
+     * dashboard then offers only payout files, and nothing can be connected.
+     */
+    AUTOMATIC_PAYOUTS: z.enum(["on", "off"]).default("off"),
 
     /**
      * Cloudflare Turnstile, against bots on sign-up, sign-in and password
@@ -117,6 +154,15 @@ const envSchema = z
       message:
         "Set both TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY, or neither",
       path: ["TURNSTILE_SECRET_KEY"],
+    },
+  )
+  .refine(
+    (env) =>
+      new Set(CUSTOM_DOMAIN_SETTINGS.map((name) => Boolean(env[name]))).size ===
+      1,
+    {
+      message: `Set all of ${CUSTOM_DOMAIN_SETTINGS.join(", ")}, or none`,
+      path: ["CUSTOM_DOMAINS_ZONE_ID"],
     },
   )
   .refine(

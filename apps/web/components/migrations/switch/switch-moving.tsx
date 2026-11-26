@@ -10,7 +10,7 @@ const phases = [
   ["reconcile", "Reconciling source evidence"],
   ["prepare", "Checking the approved summary"],
   ["programs", "Importing programs"],
-  ["promoters", "Importing affiliates and links"],
+  ["affiliates", "Importing affiliates and links"],
   ["codes", "Assigning discount codes"],
   ["customers", "Preserving customer records"],
   ["balances", "Importing verified balances"],

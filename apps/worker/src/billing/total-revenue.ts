@@ -8,6 +8,7 @@ import {
 } from "@dop/stripe";
 import { and, eq, gte, inArray, lt } from "drizzle-orm";
 import { z } from "zod";
+import { providerRevenue } from "./provider-revenue.ts";
 
 const DAY = 86_400_000;
 /** Every payment, whatever billed it; see totalRevenue. */
@@ -40,7 +41,8 @@ type StoredEvent = {
 
 /**
  * The workspace's gross revenue for the month: everything its customers
- * paid, tax included, from the Stripe events we stored (referred or not),
+ * paid, tax included, from the Stripe events we stored (referred or not)
+ * and its Paddle and Polar ones (see providerRevenue),
  * minus refunds and money lost to disputes. Each payment counts once
  * however many events name it.
  *
@@ -95,6 +97,9 @@ export async function totalRevenue(
 
   for (const [, { currency, amount }] of takenBack(events, inMonth)) {
     add(currency, -amount);
+  }
+  for (const [currency, amount] of await providerRevenue(db, input)) {
+    add(currency, amount);
   }
   // Refunds can't take a month below nothing.
   for (const [currency, amount] of totals) {

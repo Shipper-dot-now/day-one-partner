@@ -99,9 +99,12 @@ export async function commissionWebhookData(
     id: c.id,
     programId: c.programId,
     affiliate: { id: c.affiliateId, name: row.name, email: row.email },
+    provider: c.provider,
     stripeCustomerId: c.stripeCustomerId,
     stripeInvoiceId: c.stripeInvoiceId,
     stripePaymentIntentId: c.stripePaymentIntentId,
+    providerCustomerId: c.providerCustomerId,
+    providerPaymentId: c.providerPaymentId,
     sale: moneyJson(c.paidAmount, c.saleCurrency),
     earned: moneyJson(c.amount, c.currency),
     net: moneyJson(net, c.currency),
@@ -138,5 +141,9 @@ export async function payoutWebhookData(tx: Executor, payoutId: string) {
     paidAt: p.paidAt?.toISOString() ?? null,
     cancelledAt: p.cancelledAt?.toISOString() ?? null,
     returnedAt: p.returnedAt?.toISOString() ?? null,
+    sentVia: p.sentVia,
+    sentAt: p.sentAt?.toISOString() ?? null,
+    providerStatus: p.providerStatus,
+    providerError: p.providerError,
   };
 }

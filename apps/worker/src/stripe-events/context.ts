@@ -18,6 +18,11 @@ export type EventContext = {
    * for a referred customer, outside Stripe's invoices and Checkout.
    */
   billingToolPayment?: boolean;
+  /**
+   * For Paddle payments: the customer's email, looked up before the
+   * transaction (Paddle's events leave it out). Undefined when not looked up.
+   */
+  customerEmail?: string | null | undefined;
   /** Hashes IPs the way click recording does, for the self-referral check. */
   hashIp: (ip: string) => string;
 };

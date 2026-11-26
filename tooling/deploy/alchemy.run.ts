@@ -78,6 +78,7 @@ export default Alchemy.Stack(
       title: nameFor("dop-state", stage),
     }).pipe(keep);
 
+    const apiSettings = yield* settings(API_SETTINGS);
     const api = yield* Cloudflare.Worker("Api", {
       name: nameFor("dop-api", stage),
       ...bundle("api"),
@@ -87,7 +88,12 @@ export default Alchemy.Stack(
         HYPERDRIVE: database,
         JOBS: jobs,
         ...shared,
-        ...(yield* settings(API_SETTINGS)),
+        ...apiSettings,
+        // Companies' own domains are routed to this stage's dashboard
+        // Worker (docs/custom-domains.md).
+        ...("CUSTOM_DOMAINS_ZONE_ID" in apiSettings
+          ? { CUSTOM_DOMAINS_WORKER: nameFor("dop-web", stage) }
+          : {}),
       },
     }).pipe(keep);
 
@@ -133,6 +139,8 @@ export default Alchemy.Stack(
         API: api,
         WORKER_SELF_REFERENCE: Cloudflare.Workers.Self,
         NODE_ENV: "production",
+        // Any other host is a company's own domain (apps/web/site-hosts.ts).
+        WEB_URL: webUrl,
         ...(production ? {} : { NOINDEX: "1" }),
       },
     }).pipe(keep);

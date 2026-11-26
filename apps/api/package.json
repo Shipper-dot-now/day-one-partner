@@ -23,6 +23,8 @@
     "@dop/email": "workspace:*",
     "@dop/logger": "workspace:*",
     "@dop/migrations": "workspace:*",
+    "@dop/payouts": "workspace:*",
+    "@dop/providers": "workspace:*",
     "@dop/queue": "workspace:*",
     "@dop/stripe": "workspace:*",
     "@hono/node-server": "^2.1.0",

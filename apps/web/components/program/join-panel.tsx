@@ -116,7 +116,8 @@ function SignedIn({ slug }: { slug: string }) {
   );
 }
 
-function Pitch({ program }: { program: Schemas["PublicProgram"] }) {
+/** The offer: who the program is for and what it pays. */
+export function Pitch({ program }: { program: Schemas["PublicProgram"] }) {
   return (
     <CardHeader>
       <CardTitle>

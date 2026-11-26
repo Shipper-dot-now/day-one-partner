@@ -28,7 +28,7 @@ function NoProgram({ workspaceId }: { workspaceId: string }) {
   return (
     <div className="space-y-3">
       <p className="text-sm">
-        Uploaded promoters join a program, so create yours first. It takes a
+        Uploaded affiliates join a program, so create yours first. It takes a
         minute, and you can change everything later.
       </p>
       <Button

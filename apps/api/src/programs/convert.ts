@@ -2,6 +2,7 @@ import { type CommissionRule, money } from "@dop/core";
 import type { Program } from "@dop/db";
 import { commissionRuleOf, commissionTiersOf } from "@dop/db";
 import type { z } from "@hono/zod-openapi";
+import type { SignupPages } from "../custom-domains/store.ts";
 import type { CommissionRuleJson, ProgramJson } from "./json.ts";
 
 type RuleJson = z.infer<typeof CommissionRuleJson>;
@@ -47,7 +48,7 @@ export function ruleToJson({
 
 export function programToJson(
   program: Program,
-  webUrl: string,
+  pages: SignupPages,
 ): z.infer<typeof ProgramJson> {
   return {
     id: program.id,
@@ -62,7 +63,10 @@ export function programToJson(
     commission: ruleToJson(commissionRuleOf(program)),
     commissionTiers: commissionTiersOf(program),
     commissionEmails: program.commissionEmails,
-    signupUrl: new URL(`/join/${program.slug}`, webUrl).toString(),
+    signupUrl: new URL(
+      `${pages.path}/${program.slug}`,
+      pages.origin,
+    ).toString(),
     createdAt: program.createdAt.toISOString(),
   };
 }

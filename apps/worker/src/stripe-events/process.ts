@@ -3,17 +3,18 @@ import {
   type Executor,
   lockWorkspaceMoney,
   providerEvents,
-  stripeConnections,
 } from "@dop/db";
 import type { Logger } from "@dop/logger";
 import { type JobQueue, queueUsageRecount, transactionDb } from "@dop/queue";
 import type { Stripe } from "@dop/stripe";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { resolveEventDiscounts } from "../attribution/resolve-discounts.ts";
 import { resolveInitialPaymentHistory } from "../commissions/resolve-initial-history.ts";
 import { resolveBillingToolPayment } from "./billing-tool-payment.ts";
-import { type EventHandler, stripeEventHandlers } from "./handlers.ts";
+import { type EventHandler, handlersFor } from "./handlers.ts";
 import { holdIfPaused, type IsPaused } from "./hold.ts";
+import { eventOwner } from "./owner.ts";
+import { type PaddleEmail, resolvePaddleEmail } from "./paddle-email.ts";
 
 export type ProcessOutcome =
   | "processed"
@@ -22,7 +23,8 @@ export type ProcessOutcome =
   | "held";
 
 /**
- * Processes one stored Stripe event exactly once. The event row stays locked
+ * Processes one stored provider event (Stripe, Paddle or Polar) exactly
+ * once. The event row stays locked
  * for the whole run and is marked processed in the same transaction as the
  * handler's writes, so a crash midway leaves no partial effects, and a
  * retried or duplicated job finds the event done and does nothing.
@@ -32,9 +34,12 @@ export async function processStripeEvent(
     db: Database;
     logger: Logger;
     now?: () => Date;
+    /** Overrides every provider's handlers (tests). */
     handlers?: Readonly<Record<string, EventHandler>>;
     hashIp: (ip: string) => string;
     stripeFor?: ((connectionId: string) => Promise<Stripe>) | undefined;
+    /** Looks up a Paddle customer's email, which its events leave out. */
+    paddleEmail?: PaddleEmail | undefined;
     /** Queues a usage recount for billing; without it, none is queued. */
     boss?: JobQueue;
     /**
@@ -45,12 +50,7 @@ export async function processStripeEvent(
   },
   eventId: string,
 ): Promise<ProcessOutcome> {
-  const {
-    db,
-    logger,
-    now = () => new Date(),
-    handlers = stripeEventHandlers,
-  } = deps;
+  const { db, logger, now = () => new Date() } = deps;
 
   if (
     deps.paused &&
@@ -63,7 +63,8 @@ export async function processStripeEvent(
       resolvedPromotionCodeIds,
       billingToolPayment,
       initialPaymentHistory,
-    } = await resolveEventFacts(db, eventId, deps.stripeFor);
+      customerEmail,
+    } = await resolveEventFacts(db, eventId, deps);
     return await db.transaction(async (tx) => {
       const [event] = await tx
         .select()
@@ -75,12 +76,15 @@ export async function processStripeEvent(
 
       const at = now();
       const owner = event.providerAccountId
-        ? await connectionFor(tx, {
+        ? await eventOwner(tx, {
             eventId: event.id,
+            provider: event.provider,
             accountId: event.providerAccountId,
             livemode: event.livemode,
+            workspaceId: event.workspaceId,
           })
         : null;
+      const handlers = deps.handlers ?? handlersFor(event.provider);
       // One workspace's money changes apply one at a time (see the lock).
       if (owner?.status === "active") {
         await lockWorkspaceMoney(tx, owner.workspaceId);
@@ -92,6 +96,7 @@ export async function processStripeEvent(
         resolvedPromotionCodeIds,
         initialPaymentHistory,
         billingToolPayment,
+        customerEmail,
         // A disconnected account's events are kept, but credit nothing.
         workspaceId: owner?.status === "active" ? owner.workspaceId : null,
         now: at,
@@ -124,30 +129,43 @@ export async function processStripeEvent(
         ...(workspaceId && { workspaceId }),
       })
       .where(eq(providerEvents.id, eventId));
-    logger.error({ err: error, eventId }, "stripe event processing failed");
+    logger.error({ err: error, eventId }, "provider event processing failed");
     throw error;
   }
 }
 
+const NO_FACTS = {
+  resolvedPromotionCodeIds: [],
+  billingToolPayment: false,
+  initialPaymentHistory: undefined,
+  customerEmail: undefined,
+};
+
 /**
- * What an unprocessed event's handlers need from Stripe, asked before the
- * event's transaction so no Stripe call holds it open.
+ * What an unprocessed event's handlers need from its provider's API, asked
+ * before the event's transaction so no API call holds it open.
  */
 async function resolveEventFacts(
   db: Database,
   eventId: string,
-  stripeFor: ((connectionId: string) => Promise<Stripe>) | undefined,
+  deps: {
+    stripeFor?: ((connectionId: string) => Promise<Stripe>) | undefined;
+    paddleEmail?: PaddleEmail | undefined;
+  },
 ) {
   const [event] = await db
     .select()
     .from(providerEvents)
     .where(eq(providerEvents.id, eventId));
-  if (!event || event.processedAt)
+  if (!event || event.processedAt) return NO_FACTS;
+  if (event.provider === "paddle") {
     return {
-      resolvedPromotionCodeIds: [],
-      billingToolPayment: false,
-      initialPaymentHistory: undefined,
+      ...NO_FACTS,
+      customerEmail: await resolvePaddleEmail(db, event, deps.paddleEmail),
     };
+  }
+  if (event.provider !== "stripe") return NO_FACTS;
+  const { stripeFor } = deps;
   const resolvedPromotionCodeIds = await resolveEventDiscounts({
     db,
     event,
@@ -169,59 +187,31 @@ async function resolveEventFacts(
     resolvedPromotionCodeIds,
     billingToolPayment,
     initialPaymentHistory,
+    customerEmail: undefined,
   };
 }
 
-/** The workspace whose Stripe account sent an event, if we know it. */
+/** The workspace whose account sent an event, if we know it. */
 async function workspaceOfEvent(
   db: Executor,
   eventId: string,
 ): Promise<string | null> {
   const [event] = await db
     .select({
+      provider: providerEvents.provider,
       accountId: providerEvents.providerAccountId,
       livemode: providerEvents.livemode,
+      workspaceId: providerEvents.workspaceId,
     })
     .from(providerEvents)
     .where(eq(providerEvents.id, eventId));
   if (!event?.accountId) return null;
-  const owner = await connectionFor(db, {
+  const owner = await eventOwner(db, {
     eventId,
+    provider: event.provider,
     accountId: event.accountId,
     livemode: event.livemode,
+    workspaceId: event.workspaceId,
   });
   return owner?.workspaceId ?? null;
-}
-
-/**
- * The connection an event belongs to: the one that was connected when it
- * arrived. An account disconnected in one workspace and connected in
- * another leaves events the first received still unprocessed with the first
- * (now revoked, so they credit nothing), not with the second.
- */
-async function connectionFor(
-  db: Executor,
-  event: { eventId: string; accountId: string; livemode: boolean },
-) {
-  const [connection] = await db
-    .select({
-      workspaceId: stripeConnections.workspaceId,
-      status: stripeConnections.status,
-    })
-    .from(stripeConnections)
-    .where(
-      and(
-        eq(stripeConnections.stripeAccountId, event.accountId),
-        eq(stripeConnections.livemode, event.livemode),
-      ),
-    )
-    .orderBy(
-      desc(
-        // The stored time, to the microsecond: a JS Date would round it.
-        sql`${stripeConnections.connectedAt} <= (select ${providerEvents.receivedAt} from ${providerEvents} where ${providerEvents.id} = ${event.eventId})`,
-      ),
-      desc(stripeConnections.connectedAt),
-    )
-    .limit(1);
-  return connection ?? null;
 }

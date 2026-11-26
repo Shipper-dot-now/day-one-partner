@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { signUp, signUpWithWorkspace, uniqueEmail } from "./helpers.ts";
 import { seedCommissions } from "./seed.ts";
 
-test("the promoter says where to be paid and the company pays them", async ({
+test("the affiliate says where to be paid and the company pays them", async ({
   page,
   browser,
 }) => {
@@ -26,14 +26,14 @@ test("the promoter says where to be paid and the company pays them", async ({
     },
   });
   const context = await browser.newContext();
-  const promoter = await context.newPage();
-  await signUp(promoter, {
+  const affiliate = await context.newPage();
+  await signUp(affiliate, {
     name: "Ada Lovelace",
     email: uniqueEmail("ada"),
     next: "/portal",
   });
-  await promoter.waitForURL((url) => url.pathname === "/portal");
-  await promoter.request.post(`/v1/programs/${slug}/applications`, {
+  await affiliate.waitForURL((url) => url.pathname === "/portal");
+  await affiliate.request.post(`/v1/programs/${slug}/applications`, {
     data: {},
   });
   await seedCommissions(workspaceId, [{ amount: 980n, paidDaysAgo: 40 }]);
@@ -44,12 +44,12 @@ test("the promoter says where to be paid and the company pays them", async ({
     page.getByRole("button", { name: "Create payout" }),
   ).toBeDisabled();
 
-  await promoter.goto("/portal");
-  await promoter.getByLabel("Pay me with").selectOption("paypal");
-  await promoter.getByLabel("Account email").fill("ada@pay.example");
-  await promoter.getByLabel("Name on the account").fill("Ada Lovelace");
-  await promoter.getByRole("button", { name: "Save details" }).click();
-  await expect(promoter.getByText("Payout details saved")).toBeVisible();
+  await affiliate.goto("/portal");
+  await affiliate.getByLabel("Pay me with").selectOption("paypal");
+  await affiliate.getByLabel("Account email").fill("ada@pay.example");
+  await affiliate.getByLabel("Name on the account").fill("Ada Lovelace");
+  await affiliate.getByRole("button", { name: "Save details" }).click();
+  await expect(affiliate.getByText("Payout details saved")).toBeVisible();
 
   await page.reload();
   await expect(page.getByText("PayPal · ada@pay.example")).toBeVisible();
@@ -76,8 +76,8 @@ test("the promoter says where to be paid and the company pays them", async ({
   await page.goto(`/workspaces/${workspaceId}/commissions`);
   await expect(page.getByText("Paid out")).toBeVisible();
 
-  await promoter.reload();
-  await expect(promoter.getByText("$9.80 paid")).toBeVisible();
-  await expect(promoter.getByText("Payments received")).toBeVisible();
+  await affiliate.reload();
+  await expect(affiliate.getByText("$9.80 paid")).toBeVisible();
+  await expect(affiliate.getByText("Payments received")).toBeVisible();
   await context.close();
 });

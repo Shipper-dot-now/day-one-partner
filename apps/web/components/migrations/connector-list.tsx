@@ -179,7 +179,7 @@ function ConnectorSummary({ item }: { item: Connector }) {
   return (
     <div className="space-y-2" role="status" aria-live="polite">
       <p>
-        {recordCount(item.counts.promoters, "promoter")},{" "}
+        {recordCount(item.counts.promoters, "affiliate")},{" "}
         {recordCount(item.counts.customers, "customer")}
       </p>
       {item.totals.map((total) => (

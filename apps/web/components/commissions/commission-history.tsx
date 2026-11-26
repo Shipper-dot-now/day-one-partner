@@ -1,5 +1,6 @@
 import type { Schemas } from "@dop/api-client";
 import { formatMoney } from "@/lib/money";
+import { PROVIDER_LABELS } from "@/lib/payment-providers";
 
 type Detail = Schemas["CommissionDetail"];
 const entryLabels: Record<Schemas["CommissionEntry"]["kind"], string> = {
@@ -61,6 +62,7 @@ function historyOf(detail: Detail) {
 
 export function CommissionHistory({ detail }: { detail: Detail }) {
   const events = historyOf(detail);
+  const provider = PROVIDER_LABELS[detail.commission.provider];
   return (
     <div className="space-y-4">
       <p className="text-muted-foreground text-sm">
@@ -98,12 +100,12 @@ export function CommissionHistory({ detail }: { detail: Detail }) {
             )}
             {event.stripeObjectId && (
               <p className="break-all font-mono text-xs">
-                Stripe object: {event.stripeObjectId}
+                {provider} object: {event.stripeObjectId}
               </p>
             )}
             {event.stripeEventId && (
               <p className="break-all font-mono text-xs">
-                Stripe event: {event.stripeEventId}
+                {provider} event: {event.stripeEventId}
               </p>
             )}
           </li>

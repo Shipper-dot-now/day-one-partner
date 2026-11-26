@@ -54,7 +54,7 @@ export function EmbedInvitations() {
           <CardHeader>
             <CardTitle>{invitation.companyName} added you</CardTitle>
             <CardDescription>
-              You're a promoter in {invitation.programName}, through{" "}
+              You're an affiliate in {invitation.programName}, through{" "}
               {invitation.companyName}'s app. Add it here to see your links and
               earnings in one place.
             </CardDescription>

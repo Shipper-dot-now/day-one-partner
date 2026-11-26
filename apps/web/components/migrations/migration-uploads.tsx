@@ -7,7 +7,7 @@ import { initialValues } from "./values";
 const uploads = [
   {
     kind: "promoters",
-    label: "Promoters export",
+    label: "Affiliates export",
     description: "Affiliate profiles, existing codes and links.",
   },
   {

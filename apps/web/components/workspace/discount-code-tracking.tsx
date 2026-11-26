@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/card";
 
 /**
- * Tracking with no code changes: each promoter gets a Stripe promotion code
+ * Tracking with no code changes: each affiliate gets a Stripe promotion code
  * of their own, and a sale that uses it earns them the commission. It works
  * for podcasts, videos and anywhere a link can't be clicked.
  */
@@ -23,7 +23,7 @@ export function DiscountCodeTracking({ workspaceId }: { workspaceId: string }) {
           Track with discount codes
         </CardTitle>
         <CardDescription>
-          No script and no code changes. Give each promoter their own Stripe
+          No script and no code changes. Give each affiliate their own Stripe
           promotion code, and every sale that uses it is credited to them.
         </CardDescription>
       </CardHeader>
@@ -31,11 +31,11 @@ export function DiscountCodeTracking({ workspaceId }: { workspaceId: string }) {
         <ol className="list-decimal space-y-1 pl-5 text-sm">
           <li>Connect Stripe.</li>
           <li>
-            In Stripe, create a promotion code for each promoter, such as
+            In Stripe, create a promotion code for each affiliate, such as
             SARAH20.
           </li>
           <li>
-            On Affiliates, open the promoter and add the code&apos;s ID (it
+            On Affiliates, open the affiliate and add the code&apos;s ID (it
             starts with <code>promo_</code>).
           </li>
         </ol>

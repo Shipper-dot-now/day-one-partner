@@ -2,6 +2,7 @@
 
 import { useParams } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
+import { AutomaticPayoutsCard } from "@/components/payouts/automatic-payouts-card";
 import { PayoutBatches } from "@/components/payouts/batch-list";
 import { PayableCard } from "@/components/payouts/payable-card";
 
@@ -11,10 +12,11 @@ export default function PayoutsPage() {
     <>
       <PageHeader
         title="Payouts"
-        description="Pay promoters what they're owed: download a file for PayPal, Wise or your bank, send the money there, then mark it paid here."
+        description="See who is owed, pay them, and mark it paid."
       />
       <PayableCard workspaceId={workspaceId} />
       <PayoutBatches workspaceId={workspaceId} />
+      <AutomaticPayoutsCard workspaceId={workspaceId} />
     </>
   );
 }

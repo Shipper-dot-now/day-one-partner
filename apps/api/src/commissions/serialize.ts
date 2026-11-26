@@ -18,9 +18,12 @@ export function commissionToJson(input: {
   return {
     id: c.id,
     affiliate,
+    provider: c.provider,
     stripeCustomerId: c.stripeCustomerId,
     stripeInvoiceId: c.stripeInvoiceId,
     stripePaymentIntentId: c.stripePaymentIntentId,
+    providerCustomerId: c.providerCustomerId,
+    providerPaymentId: c.providerPaymentId,
     sale: moneyJson(c.paidAmount, c.saleCurrency),
     earned: moneyJson(c.amount, c.currency),
     net: moneyJson(net, c.currency),
