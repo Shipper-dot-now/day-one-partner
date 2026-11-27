@@ -21,6 +21,7 @@ export {
   ConnectorCreate,
   ConnectorList,
   ConnectorProgramMapping,
+  ConnectorRefresh,
   ConnectorSourceStopped,
   ConnectorStatus,
   ConnectorSwitch,
@@ -29,6 +30,7 @@ export {
 } from "./contracts.ts";
 export { deleteConnector } from "./delete.ts";
 export { processConnector } from "./process.ts";
+export { refreshConnector } from "./refresh.ts";
 export { restartConnector } from "./restart.ts";
 export { confirmConnectorSourceStopped } from "./source-stopped.ts";
 export { connectorStatus, listConnectors } from "./status.ts";

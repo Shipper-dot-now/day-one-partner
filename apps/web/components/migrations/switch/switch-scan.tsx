@@ -221,6 +221,7 @@ function ReadyToSwitch({
           workspaceId={workspaceId}
           connectorId={connector.id}
           fingerprint={connector.fingerprint}
+          update={Boolean(connector.cutoverAt)}
         />
       )}
       <p className="text-sm text-muted-foreground">

@@ -114,12 +114,16 @@ export async function switchConnector(
     await enqueueConnector({ tx, boss: deps.boss }, item, {
       status: "switching",
       phase: "discover",
-      cutoverAt: new Date(),
+      // Applying a refresh (refresh.ts) keeps the cutover the switch set.
+      cutoverAt: item.cutoverAt ?? new Date(),
       sourceStoppedAt: null,
       sourceStoppedByUserId: null,
       approvedByUserId: scope.userId,
       approvedFingerprint: expected,
-      commissionEmails: input.commissionEmails,
+      // Applying a refresh keeps the choice made at the switch.
+      commissionEmails: item.cutoverAt
+        ? item.commissionEmails
+        : input.commissionEmails,
       tasks: sourceAdapter(item.source).initialTasks,
       cursor: null,
       error: null,

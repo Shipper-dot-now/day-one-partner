@@ -76,7 +76,10 @@ export async function prepareConnector(
         fingerprint: approval,
         status: "ready",
         phase: "discover",
-        cutoverAt: null,
+        // An import that already switched keeps its cutover while its
+        // refreshed totals wait to be applied (refresh.ts): balances stay
+        // as of that moment.
+        cutoverAt: item.notifiedAt ? item.cutoverAt : null,
         approvedByUserId: null,
         cursor: null,
         error: item.approvedFingerprint

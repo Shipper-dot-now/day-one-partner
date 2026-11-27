@@ -7,6 +7,7 @@ import {
   dismissConnector,
   listConnectors,
   mapConnectorProgram,
+  refreshConnector,
   restartConnector,
   retryConnector,
   switchConnector,
@@ -21,6 +22,7 @@ import {
   getConnectorRoute,
   listConnectorRoute,
   mapConnectorRoute,
+  refreshConnectorRoute,
   restartConnectorRoute,
   retryConnectorRoute,
   sourceStoppedConnectorRoute,
@@ -165,6 +167,20 @@ function recoveryRoutes(deps: AppDeps) {
           userId: c.get("session").user.id,
           id: c.req.valid("param").connectorId,
         }),
+        202,
+      ),
+    )
+    .openapi(refreshConnectorRoute, async (c) =>
+      c.json(
+        await refreshConnector(
+          { ...deps, encrypt: deps.credentialCipher.encrypt },
+          {
+            workspaceId: c.get("workspace").id,
+            userId: c.get("session").user.id,
+            id: c.req.valid("param").connectorId,
+          },
+          c.req.valid("json"),
+        ),
         202,
       ),
     )

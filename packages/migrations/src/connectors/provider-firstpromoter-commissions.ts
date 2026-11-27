@@ -16,35 +16,37 @@ const commission = z.object({
   sale_amount: z.number().nullish(),
   original_sale_amount: z.number().nullish(),
   original_sale_currency: z.string().nullish(),
-  fraud_check: z.string().nullish(),
-  is_self_referral: z.boolean().nullish(),
 });
 type Commission = z.infer<typeof commission>;
 
-/** FirstPromoter flagged it and held it back from approval. */
-const suspected = (r: Commission) =>
-  r.is_self_referral === true ||
-  (r.fraud_check != null && r.fraud_check !== "no_suspicion");
-
 /**
- * Approved and unpaid is owed now; pending waits for approval. A pending
- * commission FirstPromoter flagged as fraud or a self-referral isn't owed:
- * its own balances leave it out. Credits, points and free months aren't
- * money, so they never become a balance.
+ * Approved and unpaid is owed now. Pending waits for the company's
+ * approval, and comes across held for its review here: that covers the
+ * ones FirstPromoter flagged as possible fraud or a self-referral, which
+ * sit in its review queue until someone decides. Dropping them would lose
+ * that queue when the company leaves FirstPromoter; held, nothing is paid
+ * until the company releases it, and it can reverse what it would have
+ * denied. Credits, points and free months aren't money, so they never
+ * become a balance.
  */
 function commissionStatus(r: Commission): SourceCommission["status"] {
   if (r.unit !== "cash" || r.status === "denied") return "excluded";
   if (r.is_paid) return "paid";
   if (r.status === "approved") return "payable";
-  if (r.status === "pending") return suspected(r) ? "excluded" : "held";
+  if (r.status === "pending") return "held";
   return "unknown";
 }
+
+/** Why an owed commission's currency isn't known from the commission alone. */
+export const CONVERTED_SALE =
+  "FirstPromoter converted this sale from another currency, so the commission's currency isn't known. Confirm the unpaid balance from its payout report.";
 
 /**
  * Commissions are in the account's currency, which the API doesn't name.
  * A sale FirstPromoter didn't convert (its amount equals the original) was
  * in that currency, so the sale's original currency is the commission's.
- * Anything else is left unknown rather than guessed.
+ * On a converted sale it's left unknown here; once all the commissions are
+ * read, firstpromoter-currency.ts gives it the account's currency.
  */
 function commissionCurrency(r: Commission): string | null {
   const currency = r.original_sale_currency?.toUpperCase();
@@ -76,12 +78,7 @@ export function firstpromoterCommissions(body: unknown): SourceRecord[] {
           amount: String(r.amount),
           currency,
           status,
-          issues:
-            owed && !currency
-              ? [
-                  "FirstPromoter converted this sale from another currency, so the commission's currency isn't known. Confirm the unpaid balance from its payout report.",
-                ]
-              : [],
+          issues: owed && !currency ? [CONVERTED_SALE] : [],
         },
       ];
     }),

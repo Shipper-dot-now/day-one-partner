@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { BalanceUpdate, canUpdateBalances } from "../balance-update";
 import { SwitchReceipt } from "./receipt";
+import { RefreshSource } from "./refresh-source";
 import { SourcePayoutStep } from "./source-payout-step";
 import { monthlySaving, sources } from "./sources";
 import { SwitchEvidence } from "./switch-evidence";
@@ -52,6 +53,9 @@ export function SwitchDone({
               workspaceId={workspaceId}
               connectorId={connector.id}
             />
+          )}
+          {connector.cutoverAt && !connector.sourceStoppedAt && (
+            <RefreshSource workspaceId={workspaceId} connector={connector} />
           )}
         </div>
         <LastSteps workspaceId={workspaceId} connector={connector} />

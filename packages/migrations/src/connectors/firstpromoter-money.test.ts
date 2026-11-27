@@ -62,8 +62,9 @@ describe("FirstPromoter commissions", () => {
   it.each([
     [{ status: "pending" }, "held"],
     [{ status: "pending", fraud_check: "no_suspicion" }, "held"],
-    [{ status: "pending", fraud_check: "same_ip_suspicion" }, "excluded"],
-    [{ status: "pending", is_self_referral: true }, "excluded"],
+    // Flagged ones wait in FirstPromoter's review queue: held here too.
+    [{ status: "pending", fraud_check: "same_ip_suspicion" }, "held"],
+    [{ status: "pending", is_self_referral: true }, "held"],
     [{ fraud_check: "ad_source" }, "payable"],
     [{ is_paid: true }, "paid"],
     [{ status: "denied" }, "excluded"],

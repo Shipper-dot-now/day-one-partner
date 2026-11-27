@@ -38,7 +38,7 @@ const advice: Record<string, string> = {
   name: "name of 1 to 200 characters",
   status: "supported promoter status",
   codes:
-    "1 to 20 referral codes, each using 1 to 32 letters, numbers, underscores or hyphens",
+    "1 to 20 referral codes, each using 1 to 64 letters, numbers, underscores or hyphens",
   links: "valid http or https referral URLs",
   promoterId: "source promoter ID",
   stripeCustomerId: "Stripe customer ID starting with cus_",

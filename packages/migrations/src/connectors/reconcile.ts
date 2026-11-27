@@ -6,6 +6,7 @@ import {
 import type { JobQueue } from "@dop/queue";
 import { and, eq, sql } from "drizzle-orm";
 import { checkFirstpromoterBalances } from "./firstpromoter-balances.ts";
+import { settleFirstpromoterCurrency } from "./firstpromoter-currency.ts";
 import { dateFirstpromoterCommissions } from "./firstpromoter-due.ts";
 import { dateRewardfulCommissions } from "./rewardful-due.ts";
 import { checkAuthority, enqueueConnector, findConnector } from "./store.ts";
@@ -17,8 +18,10 @@ export async function reconcileSourceSnapshot(
     const current = await findConnector(tx, item);
     if (current.step !== item.step) return;
     await checkAuthority(tx, current);
-    if (item.source === "firstpromoter")
+    if (item.source === "firstpromoter") {
+      await settleFirstpromoterCurrency(tx, item);
       await checkFirstpromoterBalances(tx, item);
+    }
     await tx.execute(sql`update migration_connector_records c set
       data = jsonb_set(c.data, '{status}', case when exists (
         select 1 from migration_connector_records p where p.connector_id = c.connector_id and p.kind = 'payout'
