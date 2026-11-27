@@ -35,6 +35,19 @@ export function SwitchFlow({ workspaceId }: { workspaceId: string }) {
   const overLimit = billing.data?.overLimit ?? true;
   const current = newest(query.data?.connectors ?? []);
   if (!current) return <SwitchStart workspaceId={workspaceId} />;
+  // A switched import whose later read stopped: its data is in, so it keeps
+  // the finish screen, where the source can be read again with the right key.
+  if (current.status === "failed" && current.cutoverAt)
+    return (
+      <div className="space-y-4">
+        <FormError error={current.error} />
+        <SwitchDone
+          workspaceId={workspaceId}
+          connector={current}
+          overLimit={overLimit}
+        />
+      </div>
+    );
   if (["failed", "cancelled"].includes(current.status))
     return (
       <div className="space-y-4">

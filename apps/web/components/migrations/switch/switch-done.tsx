@@ -30,12 +30,12 @@ export function SwitchDone({
           id="switch-done-title"
           className="text-2xl font-semibold tracking-tight"
         >
-          {connector.status === "attention"
+          {connector.status !== "completed"
             ? "Import needs attention"
             : "You're on Day One Partner"}
         </h2>
         <p className="mt-1 text-muted-foreground">
-          {connector.status === "attention"
+          {connector.status !== "completed"
             ? "Your data is saved. Records that need more evidence stay paused."
             : "Your import is ready. Two things left to finish the switch."}
         </p>

@@ -215,6 +215,35 @@ it("is only for an import that has finished its switch", async () => {
   expect(await early.text()).toContain("finished its switch");
 });
 
+it("can be read again with the right key after the source rejected one", async () => {
+  const ctx = await switched();
+  const cutover = await cutoverOf(ctx);
+  await refresh(ctx);
+  const rejected: typeof fetch = () =>
+    Promise.resolve(new Response("{}", { status: 401 }));
+  await expect(driveConnector(t, ctx.id, rejected)).rejects.toThrow(
+    "rejected these credentials",
+  );
+  // The worker records a step that can't go on as a failed import.
+  await t.deps.db
+    .update(migrationConnectors)
+    .set({ status: "failed", error: "The source rejected these credentials." })
+    .where(eq(migrationConnectors.id, ctx.id));
+  // Nothing moved, and the import is still the switched one.
+  expect(await openingBalances()).toEqual(["partner-1: 3580"]);
+  expect(await cutoverOf(ctx)).toBe(cutover);
+
+  expect((await refresh(ctx)).status).toBe(202);
+  expect((await driveConnector(t, ctx.id, later)).status).toBe("ready");
+  await switchNow(ctx, later);
+  expect(await openingBalances()).toEqual([
+    "partner-1: 3580",
+    "partner-2: 3000",
+    "partner-3: 1000",
+  ]);
+  expect(await cutoverOf(ctx)).toBe(cutover);
+});
+
 it("refuses another FirstPromoter account's key", async () => {
   const ctx = await switched();
   const other = await refresh(ctx, "acct-other");
