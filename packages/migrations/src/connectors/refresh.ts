@@ -26,6 +26,9 @@ import {
  * reconciliation are tried again. A balance already imported isn't touched
  * here: "Update balances" changes those.
  *
+ * A read that stops (the key was rejected, say) leaves the import as it
+ * was, to be read again with the right key.
+ *
  * Only while the old tool is still running: once its payouts are confirmed
  * off, what it says is owed no longer decides anything here.
  */
@@ -37,7 +40,14 @@ export async function refreshConnector(
   await deps.db.transaction(async (tx) => {
     await lockWorkspaceMoney(tx, scope.workspaceId);
     const item = await findConnector(tx, scope);
-    if (!item.cutoverAt || !["completed", "attention"].includes(item.status))
+    // Finished once, and not reading or moving right now. "failed" and
+    // "ready" are an earlier read that stopped (a rejected key, say) or
+    // whose summary is waiting: both can be read again with a fresh key.
+    if (
+      !item.cutoverAt ||
+      !item.notifiedAt ||
+      !["completed", "attention", "failed", "ready"].includes(item.status)
+    )
       throw new MigrationConflict(
         "Only an import that has finished its switch can be read again.",
       );
