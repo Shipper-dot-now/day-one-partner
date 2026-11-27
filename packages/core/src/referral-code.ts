@@ -13,10 +13,14 @@ export function normalizeReferralCode(input: string): string | null {
   return CODE.test(code) ? code : null;
 }
 
-/** Legacy source codes may be one character or start with a hyphen/underscore. */
+/**
+ * Codes brought from another platform may be one character, start with a
+ * hyphen or underscore, or run longer than ours: up to 64 characters, the
+ * most the tracking script passes on.
+ */
 export function normalizeTrackingCode(input: string): string | null {
   const code = input.trim().toLowerCase();
-  return /^[a-z0-9_-]{1,32}$/.test(code) ? code : null;
+  return /^[a-z0-9_-]{1,64}$/.test(code) ? code : null;
 }
 
 /** A readable first suggestion from the affiliate's name, e.g. "ada-lovelace". */

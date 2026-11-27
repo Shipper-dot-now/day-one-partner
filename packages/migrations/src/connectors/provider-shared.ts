@@ -19,7 +19,7 @@ export function sourceStatus(
   return "suspended";
 }
 export function sourceCode(value: string) {
-  if (!/^[a-z0-9_-]{1,32}$/.test(value))
+  if (!/^[a-z0-9_-]{1,64}$/.test(value))
     throw new MigrationConflict(
       "A source referral code cannot be preserved. Resolve the code before replacing tracking.",
     );

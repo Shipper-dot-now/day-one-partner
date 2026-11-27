@@ -114,13 +114,13 @@ describe("pageReferralLink", () => {
 });
 
 describe("normalizeTrackingCode", () => {
-  it.each(["a", "-ada", "_ada", "x".repeat(32)])(
+  it.each(["a", "-ada", "_ada", "x".repeat(32), "x".repeat(64)])(
     "accepts existing legacy code %j",
     (code) => {
       expect(normalizeTrackingCode(code.toUpperCase())).toBe(code);
     },
   );
-  it.each(["", "ada lovelace", "ada.l", "x".repeat(33), "über"])(
+  it.each(["", "ada lovelace", "ada.l", "x".repeat(65), "über"])(
     "rejects unsafe code %j",
     (code) => {
       expect(normalizeTrackingCode(code)).toBeNull();
