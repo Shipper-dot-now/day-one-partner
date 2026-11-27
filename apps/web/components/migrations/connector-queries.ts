@@ -61,6 +61,24 @@ export function useConnectorCreate(workspaceId: string) {
   });
   return { ...mutation, error };
 }
+/** Reads an already-switched import's source again, with its key. */
+export function useConnectorRefresh(workspaceId: string, connectorId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    gcTime: 0,
+    mutationFn: (body: Schemas["MigrationConnectorRefresh"]) =>
+      explain(
+        dataOrThrow(
+          api.POST(
+            "/v1/workspaces/{workspaceId}/migrations/connectors/{connectorId}/refresh",
+            { params: { path: { workspaceId, connectorId } }, body },
+          ),
+        ),
+      ),
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: connectorKey(workspaceId) }),
+  });
+}
 export function useConnectorActions(workspaceId: string, connectorId: string) {
   const client = useQueryClient();
   const path = { workspaceId, connectorId };

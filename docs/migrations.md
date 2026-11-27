@@ -57,9 +57,15 @@ invented.
 
 FirstPromoter commissions are integer cents in the account's currency, which
 the API doesn't name: a sale FirstPromoter didn't convert (its amount equals
-the original) gives it; a converted one leaves the currency unknown. Approved
-and unpaid is owed; pending is held, unless FirstPromoter flagged it as
-suspected fraud or a self-referral (its own balances leave those out); paid
+the original) gives it. A commission on a converted sale is in that same
+currency (FirstPromoter pays its rate of the converted amount), so once all
+the commissions are read, it takes the one currency the unconverted sales
+share; with none, or more than one, it stays unknown and its promoter's
+balance doesn't import. Approved
+and unpaid is owed; pending is held for the company's review here, including
+what FirstPromoter flagged as suspected fraud or a self-referral and left in
+its review queue (nothing held is paid until the company releases it, and
+it can reverse what it would have denied); paid
 and denied, and credits, points or free months, never become a balance. Each promoter's owed commissions must
 add up to FirstPromoter's own `balances.current_balance`, or none of that
 promoter's balance imports. A payout being processed (or in a state we don't
@@ -236,7 +242,7 @@ partner_1,ada@example.test,Ada Lovelace,approved,ada,https://company.example/?vi
 ```
 
 `codes` and `links` accept `|` separated values in CSV and string arrays in JSON.
-Imported codes may contain 1 to 32 letters, numbers, underscores or hyphens,
+Imported codes may contain 1 to 64 letters, numbers, underscores or hyphens,
 including an initial underscore or hyphen. Source codes, from exports or a connected platform, are stored
 lowercase to match tracking; original link URLs stay unchanged. New code creation
 keeps its existing 2 to 32 character rules. Unsupported codes stop the import. JSON exports from Rewardful can also use
@@ -429,6 +435,30 @@ redirects on a domain the company controls before cancelling it. Existing
 visitor cookies from the old tracker are not imported. Test a fresh referral,
 existing referred customers and any cross-domain path before switching off the
 old service.
+
+## Read the source again after the switch
+
+A connected import can be read again once it has switched, while the old
+tool still runs: the finish screen's **Read {source} again**, or
+`POST …/connectors/{id}/refresh` with the source's key (and, for
+FirstPromoter, the same Account ID). The key is asked for again because it
+is deleted when an import finishes.
+
+It reads the whole account with today's rules into a fresh summary and
+stops at ready. Nothing moves until the company reviews the totals and
+selects **Apply this update** (the switch action). Then:
+
+- affiliates and customers new at the source come in; those already in are
+  left as they are;
+- an affiliate whose balance was held back for reconciliation is tried
+  again, so one that now adds up is imported;
+- a balance already imported is not changed here. **Update balances**
+  compares those with what the source says now and applies the difference.
+
+The cutover stays the moment of the original switch, so balances remain "as
+of" then and nothing earned here since is counted twice. The choice about
+emailing affiliates is kept too. It is refused before the switch (start the
+import over instead) and once the old tool's payouts are confirmed off.
 
 ## Correct an opening balance
 

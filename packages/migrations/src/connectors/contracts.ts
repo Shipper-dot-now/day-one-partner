@@ -17,6 +17,13 @@ export const ConnectorCreate = z
     "Account ID is only needed for FirstPromoter. Other source accounts are identified automatically.",
   )
   .openapi("MigrationConnectorCreate");
+/** The source's key again, to read an already-switched import once more. */
+export const ConnectorRefresh = z
+  .object({
+    apiKey: z.string().trim().min(1).max(4096),
+    accountId: z.string().trim().min(1).max(200).optional(),
+  })
+  .openapi("MigrationConnectorRefresh");
 const Rule = z.object({
   commissionType: z.enum(["percentage", "flat"]),
   basisPoints: z.number().int().nullable(),

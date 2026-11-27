@@ -2,6 +2,7 @@ import {
   ConnectorCreate,
   ConnectorList,
   ConnectorProgramMapping,
+  ConnectorRefresh,
   ConnectorSourceStopped,
   ConnectorStatus,
   ConnectorSwitch,
@@ -87,6 +88,21 @@ export const restartConnectorRoute = createRoute({
   path: `${base}/{connectorId}/restart`,
   summary: "Start a source migration over before the switch",
   request: { params },
+  responses: { 202: response, ...errors },
+});
+export const refreshConnectorRoute = createRoute({
+  method: "post",
+  path: `${base}/{connectorId}/refresh`,
+  summary: "Read the source again after the switch",
+  description:
+    "For an import that has finished its switch, while the old tool still runs. Reads the account again with today's rules and stops at ready: review the totals, then apply them with the switch action. The cutover stays as it was. Affiliates and customers new at the source come in, and balances held back for reconciliation are tried again; balances already imported change only through the balance update.",
+  request: {
+    params,
+    body: {
+      required: true,
+      content: { "application/json": { schema: ConnectorRefresh } },
+    },
+  },
   responses: { 202: response, ...errors },
 });
 export const deleteConnectorRoute = createRoute({
