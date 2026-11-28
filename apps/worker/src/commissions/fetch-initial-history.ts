@@ -47,13 +47,12 @@ export async function fetchInitialPaymentHistory(input: {
         "Initial rates require expanded successful payment details",
       );
     }
-    if (
-      charge.payment_intent.capture_method === "manual" ||
-      charge.payment_method_details?.type !== "card"
-    ) {
-      throw new Error(
-        "Initial rates require automatically captured card payment history",
-      );
+    // A card payment authorised first and captured after (as billing tools
+    // such as Chargebee take some) counts like any other: the uncaptured
+    // ones were skipped above, and a sale's place is by when it was made.
+    // Other methods settle days later, so their order can't be trusted.
+    if (charge.payment_method_details?.type !== "card") {
+      throw new Error("Initial rates require card payment history");
     }
     sales.push({
       id: charge.id,

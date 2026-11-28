@@ -36,7 +36,7 @@ export const InitialRateSection = withFieldGroup({
                     <field.TextField
                       label="Initial payments per customer"
                       inputMode="numeric"
-                      description="Count successful payments, including refunded sales. This is a payment count, not a number of months. Initial rates require verified automatically captured card payment history."
+                      description="Count successful payments, including refunded sales. This is a payment count, not a number of months. Initial rates require verified card payment history."
                     />
                   )}
                 </group.AppField>
