@@ -111,6 +111,7 @@ export {
   reconciliationRuns,
 } from "./schema/commissions.ts";
 export { type CustomDomain, customDomains } from "./schema/custom-domains.ts";
+export { type CustomerCard, customerCards } from "./schema/customer-cards.ts";
 export {
   type EmbedIdentity,
   embedIdentities,
@@ -150,6 +151,7 @@ export {
   migrationUploads,
 } from "./schema/migration-uploads.ts";
 export { migrationRecords, migrationRuns } from "./schema/migrations.ts";
+export { payoutProfileChanges } from "./schema/payout-profile-changes.ts";
 export {
   PAYOUT_METHODS,
   type Payout,
@@ -193,4 +195,5 @@ export {
   webhookDeliveries,
   webhookEndpoints,
 } from "./schema/webhooks.ts";
+export { sharedPayoutAccounts } from "./shared-payout-accounts.ts";
 export { workspaceAdmins } from "./workspace-admins.ts";

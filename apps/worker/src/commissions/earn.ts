@@ -20,7 +20,7 @@ import {
 import { emitCommissionEvent } from "@dop/queue";
 import type { CapturedCharge } from "@dop/stripe";
 import { and, count, eq, min } from "drizzle-orm";
-import { reviewSale } from "./fraud.ts";
+import { overLimit, reviewSale } from "./fraud.ts";
 import {
   type InitialPaymentHistory,
   initialPaymentProgression,
@@ -86,6 +86,40 @@ export type EarnOutcome =
   | "affiliate_inactive"
   | "not_commissionable"
   | "before_referral";
+
+/** The fraud check for a commission about to be earned: clear or held. */
+async function reviewEarning(
+  db: Executor,
+  {
+    input,
+    owner,
+    referral,
+    earned,
+  }: {
+    input: EarnInput;
+    owner: {
+      affiliate: typeof affiliates.$inferSelect;
+      program: typeof programs.$inferSelect;
+    };
+    referral: Referral;
+    earned: { amount: bigint; currency: string };
+  },
+) {
+  return (
+    overLimit(owner.program, earned) ??
+    (await reviewSale(db, {
+      workspaceId: input.workspaceId,
+      livemode: input.livemode,
+      affiliateId: owner.affiliate.id,
+      stripeCustomerId: referral.stripeCustomerId,
+      affiliateUserId: owner.affiliate.userId,
+      customerEmail: input.payment.customerEmail,
+      clickId: referral.clickId,
+      hashIp: input.hashIp,
+      paidAds: owner.program.paidAdReferrals,
+    }))
+  );
+}
 
 /**
  * Stripe can record a subscription's first invoice a little before the
@@ -268,12 +302,7 @@ export async function earnCommission(
   });
   if (!earned) return "not_commissionable";
 
-  const review = await reviewSale(db, {
-    affiliateUserId: owner.affiliate.userId,
-    customerEmail: payment.customerEmail,
-    clickId: referral.clickId,
-    hashIp: input.hashIp,
-  });
+  const review = await reviewEarning(db, { input, owner, referral, earned });
   const pendingCatchup =
     !referral.importedActivationReady && review.review === "clear";
   const [commission] = await db

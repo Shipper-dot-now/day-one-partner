@@ -23,9 +23,26 @@ export function useSavePayoutProfile() {
   return useMutation({
     mutationFn: (profile: Schemas["PayoutProfile"]) =>
       dataOrThrow(api.PUT("/v1/me/payout-profile", { body: profile })),
+    onSuccess: ({ profile, pending }) => {
+      queryClient.setQueryData(portalPayoutKeys.profile, profile);
+      if (pending) toast.message("We emailed you a code to confirm the change");
+      else toast.success("Payout details saved");
+    },
+  });
+}
+
+/** Applies a change to the payout details with the code we emailed. */
+export function useConfirmPayoutProfile(onConfirmed: () => void) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (code: string) =>
+      dataOrThrow(
+        api.POST("/v1/me/payout-profile/confirm", { body: { code } }),
+      ),
     onSuccess: ({ profile }) => {
       queryClient.setQueryData(portalPayoutKeys.profile, profile);
-      toast.success("Payout details saved");
+      toast.success("Payout details changed");
+      onConfirmed();
     },
   });
 }

@@ -1,6 +1,7 @@
 import type { CommissionTier } from "@dop/core";
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
   index,
@@ -62,6 +63,27 @@ export const programs = pgTable(
      * tries an import out; commissions earned meanwhile are never announced.
      */
     commissionEmails: boolean().notNull().default(true),
+    /**
+     * The least an affiliate must be owed, in this currency, before they're
+     * put in a payout; null for no minimum. A balance in another currency
+     * has no minimum.
+     */
+    minimumPayoutAmount: bigint({ mode: "bigint" }),
+    minimumPayoutCurrency: text(),
+    /**
+     * Sales through an affiliate's paid ad (often bidding on the company's
+     * brand): held for the company's review, or paid like any other.
+     */
+    /**
+     * A commission larger than this, in this currency, is held for the
+     * company's review instead of following the hold period on its own;
+     * null for no limit.
+     */
+    reviewAboveAmount: bigint({ mode: "bigint" }),
+    reviewAboveCurrency: text(),
+    paidAdReferrals: text({ enum: ["review", "allow"] })
+      .notNull()
+      .default("review"),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true })
       .notNull()
@@ -78,6 +100,16 @@ export const programs = pgTable(
         or (${table.commissionType} = 'percentage'
           and jsonb_typeof(${table.commissionTiers}) = 'array'
           and jsonb_array_length(${table.commissionTiers}) between 1 and 10)`,
+    ),
+    check(
+      "programs_minimum_payout_check",
+      sql`(${table.minimumPayoutAmount} is null and ${table.minimumPayoutCurrency} is null)
+        or (${table.minimumPayoutAmount} > 0 and ${table.minimumPayoutCurrency} ~ '^[A-Z]{3}$')`,
+    ),
+    check(
+      "programs_review_above_check",
+      sql`(${table.reviewAboveAmount} is null and ${table.reviewAboveCurrency} is null)
+        or (${table.reviewAboveAmount} > 0 and ${table.reviewAboveCurrency} ~ '^[A-Z]{3}$')`,
     ),
     check(
       "programs_days_check",

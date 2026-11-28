@@ -380,6 +380,41 @@
             },
             "description": "Performance tiers for percentage commissions, fewest customers first: the recurring rate rises to the highest tier the affiliate has reached. Null for none. An initial rate still applies to each customer's first payments; a custom rate replaces the tiers."
           },
+          "reviewAbove": {
+            "type": ["object", "null"],
+            "properties": {
+              "amount": {
+                "type": "string",
+                "pattern": "^[1-9]\\d{0,17}$"
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            },
+            "required": ["amount", "currency"],
+            "description": "A commission larger than this, in minor units of this currency, is held for review instead of being approved on its own. Null for no limit."
+          },
+          "paidAdReferrals": {
+            "type": "string",
+            "enum": ["review", "allow"],
+            "description": "Sales through an affiliate's paid ad (Google Ads and the like, often bidding on the company's brand): held for review, or paid like any other."
+          },
+          "minimumPayout": {
+            "type": ["object", "null"],
+            "properties": {
+              "amount": {
+                "type": "string",
+                "pattern": "^[1-9]\\d{0,17}$"
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            },
+            "required": ["amount", "currency"],
+            "description": "The least an affiliate must be owed, in minor units of this currency, before they're put in a payout. Null for no minimum. Balances in another currency have none."
+          },
           "commissionEmails": {
             "type": "boolean",
             "description": "Whether affiliates are emailed when they earn. Commissions earned while it's off are never announced."
@@ -405,6 +440,9 @@
           "customerCouponId",
           "commission",
           "commissionTiers",
+          "reviewAbove",
+          "paidAdReferrals",
+          "minimumPayout",
           "commissionEmails",
           "signupUrl",
           "createdAt"
@@ -467,6 +505,44 @@
             "default": null,
             "description": "Performance tiers for percentage commissions, fewest customers first: the recurring rate rises to the highest tier the affiliate has reached. Null for none. An initial rate still applies to each customer's first payments; a custom rate replaces the tiers."
           },
+          "reviewAbove": {
+            "type": ["object", "null"],
+            "properties": {
+              "amount": {
+                "type": "string",
+                "pattern": "^[1-9]\\d{0,17}$"
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            },
+            "default": null,
+            "required": ["amount", "currency"],
+            "description": "A commission larger than this, in minor units of this currency, is held for review instead of being approved on its own. Null for no limit."
+          },
+          "paidAdReferrals": {
+            "type": "string",
+            "enum": ["review", "allow"],
+            "default": "review",
+            "description": "Sales through an affiliate's paid ad (Google Ads and the like, often bidding on the company's brand): held for review, or paid like any other."
+          },
+          "minimumPayout": {
+            "type": ["object", "null"],
+            "properties": {
+              "amount": {
+                "type": "string",
+                "pattern": "^[1-9]\\d{0,17}$"
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            },
+            "default": null,
+            "required": ["amount", "currency"],
+            "description": "The least an affiliate must be owed, in minor units of this currency, before they're put in a payout. Null for no minimum. Balances in another currency have none."
+          },
           "commissionEmails": {
             "type": "boolean",
             "default": true,
@@ -525,6 +601,41 @@
               "$ref": "#/components/schemas/CommissionTier"
             },
             "description": "Performance tiers for percentage commissions, fewest customers first: the recurring rate rises to the highest tier the affiliate has reached. Null for none. An initial rate still applies to each customer's first payments; a custom rate replaces the tiers."
+          },
+          "reviewAbove": {
+            "type": ["object", "null"],
+            "properties": {
+              "amount": {
+                "type": "string",
+                "pattern": "^[1-9]\\d{0,17}$"
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            },
+            "required": ["amount", "currency"],
+            "description": "A commission larger than this, in minor units of this currency, is held for review instead of being approved on its own. Null for no limit."
+          },
+          "paidAdReferrals": {
+            "type": "string",
+            "enum": ["review", "allow"],
+            "description": "Sales through an affiliate's paid ad (Google Ads and the like, often bidding on the company's brand): held for review, or paid like any other."
+          },
+          "minimumPayout": {
+            "type": ["object", "null"],
+            "properties": {
+              "amount": {
+                "type": "string",
+                "pattern": "^[1-9]\\d{0,17}$"
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            },
+            "required": ["amount", "currency"],
+            "description": "The least an affiliate must be owed, in minor units of this currency, before they're put in a payout. Null for no minimum. Balances in another currency have none."
           },
           "commissionEmails": {
             "type": "boolean",
@@ -1742,9 +1853,30 @@
                 "type": "null"
               }
             ]
+          },
+          "belowMinimum": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sharesAccountWith": {
+            "type": ["string", "null"]
           }
         },
-        "required": ["affiliate", "program", "due", "inPayout", "profile"]
+        "required": [
+          "affiliate",
+          "program",
+          "due",
+          "inPayout",
+          "profile",
+          "belowMinimum",
+          "sharesAccountWith"
+        ]
       },
       "PayoutProfile": {
         "type": "object",
@@ -10410,6 +10542,7 @@
       },
       "put": {
         "summary": "Set where the signed-in promoter wants to be paid",
+        "description": "The first details are saved at once. Changing them emails the promoter a code; the change applies once it's confirmed.",
         "requestBody": {
           "required": true,
           "content": {
@@ -10422,7 +10555,77 @@
         },
         "responses": {
           "200": {
-            "description": "Saved",
+            "description": "Saved, or waiting for the emailed code (`pending`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "profile": {
+                      "$ref": "#/components/schemas/PayoutProfile"
+                    },
+                    "pending": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/PayoutProfile"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["profile", "pending"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/payout-profile/confirm": {
+      "post": {
+        "summary": "Confirm a change to where the promoter is paid",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^\\d{6}$"
+                  }
+                },
+                "required": ["code"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Changed",
             "content": {
               "application/json": {
                 "schema": {
@@ -10445,7 +10648,7 @@
             }
           },
           "400": {
-            "description": "Invalid details",
+            "description": "Not a 6-digit code",
             "content": {
               "application/json": {
                 "schema": {
@@ -10456,6 +10659,26 @@
           },
           "401": {
             "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing to confirm (no_change), the code expired (expired), or too many wrong codes (too_many_attempts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Wrong code (wrong_code)",
             "content": {
               "application/json": {
                 "schema": {

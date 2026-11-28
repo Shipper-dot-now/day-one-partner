@@ -21,6 +21,8 @@ export async function seedProgram(
     status?: "approved" | "pending" | "suspended";
     program?: Partial<typeof programs.$inferInsert>;
     clickIpHash?: string | null;
+    /** Where the click landed, with its query, e.g. an ad's gclid. */
+    clickLandingUrl?: string | null;
   } = {},
 ) {
   const { status = "approved", clickIpHash = null } = options;
@@ -63,6 +65,7 @@ export async function seedProgram(
       affiliateId: affiliate.id,
       referralCodeId: code.id,
       ipHash: clickIpHash,
+      landingUrl: options.clickLandingUrl ?? null,
     })
     .returning();
   if (!click) throw new Error("no click");

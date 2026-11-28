@@ -9,6 +9,21 @@ const oneLine = (value: string) => value.replace(/[\r\n]/g, " ");
 const plural = (count: number, one: string, many: string) =>
   count === 1 ? one : `${count} ${many}`;
 
+type Template<Kind> = Extract<Email["template"], { kind: Kind }>;
+
+/** The code that confirms a change to where an affiliate is paid. */
+function payoutDetailsCodeCopy(
+  template: Template<"payout-details-code">,
+): EmailCopy {
+  return {
+    subject: "Confirm your new payout details",
+    title: "Confirm where you're paid",
+    introduction: `Hi ${template.name}, you asked for your affiliate commissions to be paid to ${template.destination}. Enter this code in your Day One Partner portal to confirm the change.`,
+    action: "Open your portal",
+    note: "If you didn't ask for this, don't share the code with anyone: your payout details stay as they are. Change your password if you think someone else has signed in to your account.",
+  };
+}
+
 export function emailCopy(template: Email["template"]): EmailCopy {
   switch (template.kind) {
     case "migration-finished":
@@ -47,6 +62,8 @@ export function emailCopy(template: Email["template"]): EmailCopy {
         action: "Confirm email",
         note: "If you didn't sign up for Day One Partner, you can ignore this email. Never share this code with anyone.",
       };
+    case "payout-details-code":
+      return payoutDetailsCodeCopy(template);
     case "password-reset":
       return {
         subject: "Reset your Day One Partner password",

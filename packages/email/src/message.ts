@@ -31,6 +31,14 @@ export const emailSchema = z.object({
       actionUrl,
     }),
     z.object({
+      kind: z.literal("payout-details-code"),
+      name: z.string(),
+      code: z.string().regex(/^\d{6}$/),
+      /** Where the money would go, as the affiliate typed it. */
+      destination: z.string(),
+      actionUrl,
+    }),
+    z.object({
       kind: z.literal("affiliate-approved"),
       name: z.string(),
       programName: z.string(),
@@ -109,6 +117,7 @@ export const emailSchema = z.object({
 export const EXPIRING_KINDS: ReadonlySet<Email["template"]["kind"]> = new Set([
   "verification",
   "verification-code",
+  "payout-details-code",
   "password-reset",
   "invitation",
 ]);

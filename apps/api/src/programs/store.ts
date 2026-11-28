@@ -3,6 +3,7 @@ import {
   type CommissionTier,
   commissionRuleProblems,
   commissionTierProblems,
+  type Money,
 } from "@dop/core";
 import {
   affiliates,
@@ -31,7 +32,31 @@ export type ProgramSettings = {
   /** Performance tiers for a percentage commission; null for none. */
   commissionTiers: CommissionTier[] | null;
   commissionEmails: boolean;
+  /** Commissions above this are held for review; null for no limit. */
+  reviewAbove: Money | null;
+  /** Sales through an affiliate's paid ad: held for review, or paid. */
+  paidAdReferrals: Program["paidAdReferrals"];
+  /** Held back from payouts until an affiliate is owed this much; null for none. */
+  minimumPayout: Money | null;
 };
+
+/** The program's columns for its money limits; absent ones stay as they are. */
+function limitColumns(limits: {
+  minimumPayout?: Money | null | undefined;
+  reviewAbove?: Money | null | undefined;
+}) {
+  const { minimumPayout, reviewAbove } = limits;
+  return {
+    ...(minimumPayout !== undefined && {
+      minimumPayoutAmount: minimumPayout?.amount ?? null,
+      minimumPayoutCurrency: minimumPayout?.currency ?? null,
+    }),
+    ...(reviewAbove !== undefined && {
+      reviewAboveAmount: reviewAbove?.amount ?? null,
+      reviewAboveCurrency: reviewAbove?.currency ?? null,
+    }),
+  };
+}
 
 /** Settings to change; absent (or undefined) ones stay as they are. */
 export type ProgramChanges = {
@@ -102,10 +127,15 @@ export async function createProgram(
   if (problems.length > 0) {
     return { ok: false, reason: "invalid_commission", problems };
   }
-  const { commission, ...rest } = settings;
+  const { commission, minimumPayout, reviewAbove, ...rest } = settings;
   const [program] = await db
     .insert(programs)
-    .values({ workspaceId, ...rest, ...commissionColumns(commission) })
+    .values({
+      workspaceId,
+      ...rest,
+      ...commissionColumns(commission),
+      ...limitColumns({ minimumPayout, reviewAbove }),
+    })
     .onConflictDoNothing({ target: programs.slug })
     .returning();
   return program ? { ok: true, program } : { ok: false, reason: "slug_taken" };
@@ -152,7 +182,7 @@ export async function updateProgram(
     changes: ProgramChanges;
   },
 ): Promise<ProgramWrite> {
-  const { commission, ...rest } = input.changes;
+  const { commission, minimumPayout, reviewAbove, ...rest } = input.changes;
   try {
     return await db.transaction(async (tx): Promise<ProgramWrite> => {
       const problems = await changedCommissionProblems(tx, input);
@@ -161,7 +191,11 @@ export async function updateProgram(
       }
       const [program] = await tx
         .update(programs)
-        .set({ ...rest, ...(commission ? commissionColumns(commission) : {}) })
+        .set({
+          ...rest,
+          ...(commission ? commissionColumns(commission) : {}),
+          ...limitColumns({ minimumPayout, reviewAbove }),
+        })
         .where(
           and(
             eq(programs.id, input.programId),

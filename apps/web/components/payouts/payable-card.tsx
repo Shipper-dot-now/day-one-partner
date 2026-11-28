@@ -20,7 +20,8 @@ import { useCreateBatch, usePayable } from "./queries";
 
 type Payable = Schemas["Payable"];
 
-const isReady = (row: Payable) => row.profile !== null && row.inPayout === null;
+const isReady = (row: Payable) =>
+  row.profile !== null && row.inPayout === null && row.belowMinimum === null;
 
 function Destination({ row }: { row: Payable }) {
   if (!row.profile) {
@@ -58,6 +59,16 @@ function PayableRow({
       </div>
       <span className="tabular-nums">{formatMoney(row.due)}</span>
       {row.inPayout && <Badge variant="secondary">In a payout</Badge>}
+      {row.sharesAccountWith && (
+        <Badge variant="destructive">
+          Same payout account as {row.sharesAccountWith}
+        </Badge>
+      )}
+      {row.belowMinimum && (
+        <Badge variant="outline">
+          Below the {formatMoney(row.belowMinimum)} minimum
+        </Badge>
+      )}
     </li>
   );
 }
@@ -119,7 +130,7 @@ export function PayableCard({ workspaceId }: { workspaceId: string }) {
           </Button>
           <span className="text-muted-foreground text-sm">
             {ready === 0
-              ? "Nobody is ready: they need payout details and no open payout."
+              ? "Nobody is ready: they need payout details, no open payout, and at least the program's minimum."
               : `${ready} ready to pay. Nothing is sent until you pay it yourself.`}
           </span>
         </CardFooter>

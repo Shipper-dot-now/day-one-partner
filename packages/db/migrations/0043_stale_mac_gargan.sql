@@ -1,0 +1,1 @@
+ALTER TABLE "programs" ADD COLUMN "paid_ad_referrals" text DEFAULT 'review' NOT NULL;

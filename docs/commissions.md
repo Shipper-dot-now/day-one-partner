@@ -201,9 +201,37 @@ commission is applied once the commission exists.
 
 ## Fraud check
 
-A commission is **held** for review when the customer's email is the
-affiliate's own, or the referral click came from an internet connection the
-affiliate signs in from (compared as keyed hashes, never raw IPs).
+A commission is **held** for review when:
+
+- it's larger than the program's **review limit** (`reviewAbove`, in its
+  currency; none by default);
+- the customer's email is the affiliate's own, or a disposable address (a
+  throwaway provider, from the maintained `disposable-email-domains-js`
+  list);
+- the affiliate is paid to the same PayPal or Wise account as another
+  affiliate of the workspace, which usually means one person with two
+  accounts (the Payouts page also flags them);
+- the customer paid with the same card as another customer the same
+  affiliate referred. Each Stripe charge's card fingerprint is kept as a
+  keyed hash (`customer_cards`); when a card turns up on a second customer
+  of one affiliate, their commissions still in the hold period are held
+  too, whichever payment arrived first. A commission already due is left
+  alone, since it may be in a payout. Stripe only: Paddle and Polar don't
+  say which card paid;
+- the referral click came from an internet connection the affiliate signs
+  in from (compared as keyed hashes, never raw IPs); or
+- the referral click came from a paid ad, which is how an affiliate bidding
+  on the company's brand name shows up. The click's landing address carries
+  an ad network's click ID (`gclid`, `gbraid`, `wbraid`, `dclid`, `msclkid`,
+  `ttclid`, `li_fat_id`, `twclid`, `sccid`), a paid `utm_medium` (`cpc`,
+  `ppc`, `paid_social`…), or the click came straight from Google's ad
+  servers. Meta's `fbclid` doesn't count: Facebook adds it to unpaid links
+  too. A program can choose to pay these like any other sale
+  (`paidAdReferrals: "allow"`); a paid ad isn't proof of brand bidding,
+  which is why it's held for a person to decide, not blocked.
+
+The reason is shown with the commission, and the company releases or
+rejects it.
 
 ## Daily check against Stripe
 

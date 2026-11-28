@@ -33,6 +33,16 @@ export const PayableJson = z
     inPayout: z.union([MoneyJson, z.null()]),
     /** Null until the promoter says where to be paid. */
     profile: z.union([PayoutProfileJson, z.null()]),
+    /**
+     * The program's minimum payout while this balance is below it: it isn't
+     * put in a payout until it reaches it. Null otherwise.
+     */
+    belowMinimum: z.union([MoneyJson, z.null()]),
+    /**
+     * Another affiliate paid to the same PayPal or Wise account, by name:
+     * usually one person with two accounts. Null when there's none.
+     */
+    sharesAccountWith: z.string().nullable(),
   })
   .openapi("Payable");
 

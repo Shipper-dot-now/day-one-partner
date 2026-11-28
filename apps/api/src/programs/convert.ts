@@ -1,4 +1,4 @@
-import { type CommissionRule, money } from "@dop/core";
+import { type CommissionRule, type Money, money } from "@dop/core";
 import type { Program } from "@dop/db";
 import { commissionRuleOf, commissionTiersOf } from "@dop/db";
 import type { z } from "@hono/zod-openapi";
@@ -46,6 +46,20 @@ export function ruleToJson({
   };
 }
 
+/** A money limit as the API takes it, as money; null for none. */
+export function limitFromJson(
+  limit: { amount: string; currency: string } | null,
+): Money | null {
+  return limit ? money(BigInt(limit.amount), limit.currency) : null;
+}
+
+/** A money limit's two columns as the API gives it; null for none. */
+function limitToJson(amount: bigint | null, currency: string | null) {
+  return amount === null || currency === null
+    ? null
+    : { amount: amount.toString(), currency };
+}
+
 export function programToJson(
   program: Program,
   pages: SignupPages,
@@ -63,6 +77,15 @@ export function programToJson(
     commission: ruleToJson(commissionRuleOf(program)),
     commissionTiers: commissionTiersOf(program),
     commissionEmails: program.commissionEmails,
+    paidAdReferrals: program.paidAdReferrals,
+    minimumPayout: limitToJson(
+      program.minimumPayoutAmount,
+      program.minimumPayoutCurrency,
+    ),
+    reviewAbove: limitToJson(
+      program.reviewAboveAmount,
+      program.reviewAboveCurrency,
+    ),
     signupUrl: new URL(
       `${pages.path}/${program.slug}`,
       pages.origin,
