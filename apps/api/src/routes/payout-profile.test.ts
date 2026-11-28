@@ -1,7 +1,9 @@
+import { payoutProfiles } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import type { Email } from "@dop/email";
 import { jobs } from "@dop/queue";
 import { z } from "@hono/zod-openapi";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PayoutProfileJson, ReceivedPayoutJson } from "../payouts/json.ts";
 import { MembershipJson } from "../programs/json.ts";
@@ -51,8 +53,68 @@ describe("payout details", () => {
       accountName: "Ada Lovelace",
     };
     expect(await get()).toEqual({ profile: expected });
-    await setProfile(t, c.ada, paypal);
-    expect((await get()).profile?.method).toBe("paypal");
+  });
+
+  it("change only once the emailed code is entered", async () => {
+    const c = await payoutCompany(t);
+    const get = async () =>
+      (
+        await parsed(
+          t.app.request("/v1/me/payout-profile", asUser(c.ada, "GET")),
+          Profile,
+        )
+      ).profile;
+    await setProfile(t, c.ada);
+    const changed = { ...paypal, email: "thief@pay.test" };
+    const asked = await setProfile(t, c.ada, changed);
+    expect(asked.status).toBe(200);
+    expect(await asked.json()).toEqual({ profile: paypal, pending: changed });
+    // Nothing changes until the code is entered.
+    expect(await get()).toEqual(paypal);
+
+    const queued = await t.deps.boss.findJobs<Email>(jobs.email.name);
+    const email = queued.find(
+      (job) => job.data.template.kind === "payout-details-code",
+    )?.data;
+    expect(email?.template).toMatchObject({
+      destination: "PayPal (thief@pay.test)",
+    });
+    const code =
+      email?.template.kind === "payout-details-code" ? email.template.code : "";
+    const confirm = (value: string) =>
+      t.app.request(
+        "/v1/me/payout-profile/confirm",
+        asUser(c.ada, "POST", { code: value }),
+      );
+    const wrong = code === "000000" ? "111111" : "000000";
+    expect((await confirm(wrong)).status).toBe(422);
+    expect(await get()).toEqual(paypal);
+
+    expect((await confirm(code)).status).toBe(200);
+    expect(await get()).toEqual(changed);
+    // A code works once.
+    expect((await confirm(code)).status).toBe(409);
+  });
+
+  it("stop accepting codes after five wrong ones", async () => {
+    const c = await payoutCompany(t);
+    await setProfile(t, c.ada);
+    await setProfile(t, c.ada, { ...paypal, email: "new@pay.test" });
+    const confirm = (value: string) =>
+      t.app.request(
+        "/v1/me/payout-profile/confirm",
+        asUser(c.ada, "POST", { code: value }),
+      );
+    const queued = await t.deps.boss.findJobs<Email>(jobs.email.name);
+    const template = queued.find(
+      (job) => job.data.template.kind === "payout-details-code",
+    )?.data.template;
+    const code = template?.kind === "payout-details-code" ? template.code : "";
+    const wrong = code === "123456" ? "654321" : "123456";
+    for (let n = 0; n < 5; n++) expect((await confirm(wrong)).status).toBe(422);
+    const locked = await confirm(code);
+    expect(locked.status).toBe(409);
+    expect(await locked.json()).toEqual({ error: "too_many_attempts" });
   });
 
   it("refuses details a payout couldn't be sent to", async () => {
@@ -80,7 +142,10 @@ describe("payout details", () => {
     });
     await setProfile(t, c.ada);
     await newBatch(c);
-    await setProfile(t, c.ada, { ...paypal, email: "new@pay.test" });
+    await t.deps.db
+      .update(payoutProfiles)
+      .set({ email: "new@pay.test" })
+      .where(eq(payoutProfiles.email, "ada@pay.test"));
     const { batches } = await parsed(c.request("/payout-batches"), Batches);
     expect(batches[0]?.payouts[0]?.recipientEmail).toBe("ada@pay.test");
   });

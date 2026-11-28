@@ -20,6 +20,7 @@
     "@dop/providers": "workspace:*",
     "@dop/queue": "workspace:*",
     "@dop/stripe": "workspace:*",
+    "disposable-email-domains-js": "1.26.0",
     "drizzle-orm": "^0.45.4",
     "zod": "^4.6.0"
   },

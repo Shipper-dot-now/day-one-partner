@@ -46,6 +46,12 @@ const slug = z
   .min(3)
   .max(48);
 
+/** An amount above zero, in minor units, with its currency. */
+const PositiveMoney = z.object({
+  amount: z.string().regex(/^[1-9]\d{0,17}$/),
+  currency: z.string().regex(/^[A-Z]{3}$/),
+});
+
 const settings = {
   name: z.string().trim().min(1).max(100),
   slug,
@@ -67,6 +73,18 @@ const settings = {
   commissionTiers: z.array(CommissionTierJson).nullable().openapi({
     description:
       "Performance tiers for percentage commissions, fewest customers first: the recurring rate rises to the highest tier the affiliate has reached. Null for none. An initial rate still applies to each customer's first payments; a custom rate replaces the tiers.",
+  }),
+  reviewAbove: PositiveMoney.nullable().openapi({
+    description:
+      "A commission larger than this, in minor units of this currency, is held for review instead of being approved on its own. Null for no limit.",
+  }),
+  paidAdReferrals: z.enum(["review", "allow"]).openapi({
+    description:
+      "Sales through an affiliate's paid ad (Google Ads and the like, often bidding on the company's brand): held for review, or paid like any other.",
+  }),
+  minimumPayout: PositiveMoney.nullable().openapi({
+    description:
+      "The least an affiliate must be owed, in minor units of this currency, before they're put in a payout. Null for no minimum. Balances in another currency have none.",
   }),
   commissionEmails: z.boolean().openapi({
     description:
@@ -100,6 +118,9 @@ export const NewProgramJson = z
     customerCouponId: settings.customerCouponId.default(null),
     commissionTiers: settings.commissionTiers.default(null),
     commissionEmails: settings.commissionEmails.default(true),
+    minimumPayout: settings.minimumPayout.default(null),
+    paidAdReferrals: settings.paidAdReferrals.default("review"),
+    reviewAbove: settings.reviewAbove.default(null),
   })
   .openapi("NewProgram");
 

@@ -12,6 +12,7 @@ import {
   onInvoicePaymentPaid,
   onTakeBack,
 } from "../commissions/handlers.ts";
+import { recordCard } from "../commissions/shared-cards.ts";
 import { paddleEventHandlers } from "../provider-events/paddle.ts";
 import { polarEventHandlers } from "../provider-events/polar.ts";
 import type { EventContext, EventHandler } from "./context.ts";
@@ -54,8 +55,9 @@ export const stripeEventHandlers: Readonly<Record<string, EventHandler>> = {
   // recovered and the workspace's usage counted again. A payment a billing
   // tool such as Chargebee made through Stripe, with no Stripe invoice or
   // Checkout, also earns itself.
-  "charge.succeeded": onBillingToolPayment,
-  "charge.captured": onBillingToolPayment,
+  // The card each charge was paid with, for the shared-card fraud check.
+  "charge.succeeded": all(onBillingToolPayment, recordCard),
+  "charge.captured": all(onBillingToolPayment, recordCard),
   // An account uninstalled our app. Stripe sends both: the app-install event
   // (named apps.install.deleted from API version 2026-09-30) and the
   // long-standing account.application.deauthorized.

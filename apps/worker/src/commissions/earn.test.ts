@@ -233,6 +233,27 @@ describe("the self-referral check", () => {
     expect((await allCommissions(db))[0]?.review).toBe("held");
   });
 
+  it("holds a commission whose click came from a paid ad", async () => {
+    await referredCustomer({
+      clickLandingUrl: "https://acme.example/?via=ada&gclid=Cj0KCQ",
+    });
+    await deliver(db, "invoice.paid", invoice());
+    expect((await allCommissions(db))[0]).toMatchObject({
+      review: "held",
+      reviewReason:
+        "The referral click came from Google Ads. Check the affiliate isn't bidding on your brand name.",
+    });
+  });
+
+  it("pays a paid-ad sale when the program allows paid ads", async () => {
+    await referredCustomer({
+      clickLandingUrl: "https://acme.example/?via=ada&gclid=Cj0KCQ",
+      program: { paidAdReferrals: "allow" },
+    });
+    await deliver(db, "invoice.paid", invoice());
+    expect((await allCommissions(db))[0]?.review).toBe("clear");
+  });
+
   it("clears ordinary customers", async () => {
     await referredCustomer({ clickIpHash: hashIp("203.0.113.1") });
     await deliver(db, "invoice.paid", invoice());

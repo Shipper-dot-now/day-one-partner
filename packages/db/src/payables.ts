@@ -8,6 +8,7 @@ import {
   payoutProfiles,
   payouts,
 } from "./schema/payouts.ts";
+import { sharedPayoutAccounts } from "./shared-payout-accounts.ts";
 
 export type Payable = {
   balance: Balance;
@@ -16,6 +17,16 @@ export type Payable = {
   program: { id: string; name: string };
   /** The open payout's amount, if one already reserves this balance. */
   inPayout: bigint | null;
+  /**
+   * The program's minimum payout, when it applies to this balance (same
+   * currency) and the balance hasn't reached it yet; otherwise null.
+   */
+  belowMinimum: bigint | null;
+  /**
+   * Another affiliate of the workspace paid to the same PayPal or Wise
+   * account, by name: worth a look before paying. Null when there's none.
+   */
+  sharesAccountWith: string | null;
   profile: PayoutProfile | null;
 };
 
@@ -34,7 +45,7 @@ export async function payables(
   const owed = (await ledgerBalances(db, input)).filter((b) => b.due > 0n);
   if (owed.length === 0) return [];
   const ids = [...new Set(owed.map((b) => b.affiliateId))];
-  const [people, open] = await Promise.all([
+  const [people, open, shared] = await Promise.all([
     db
       .select({
         id: affiliates.id,
@@ -43,6 +54,8 @@ export async function payables(
         email: user.email,
         programId: programs.id,
         programName: programs.name,
+        minimumAmount: programs.minimumPayoutAmount,
+        minimumCurrency: programs.minimumPayoutCurrency,
         profile: payoutProfiles,
       })
       .from(affiliates)
@@ -65,6 +78,9 @@ export async function payables(
           inArray(payouts.affiliateId, ids),
         ),
       ),
+    owedUsers(db, ids).then((userIds) =>
+      sharedPayoutAccounts(db, { workspaceId: input.workspaceId, userIds }),
+    ),
   ]);
   const byId = new Map(people.map((person) => [person.id, person]));
   const reserved = new Map(
@@ -73,7 +89,18 @@ export async function payables(
   return owed.flatMap((balance) => {
     const person = byId.get(balance.affiliateId);
     if (!person) return [];
-    const { profile, programId, programName, ...affiliate } = person;
+    const {
+      profile,
+      programId,
+      programName,
+      minimumAmount,
+      minimumCurrency,
+      ...affiliate
+    } = person;
+    const below =
+      minimumAmount !== null &&
+      minimumCurrency === balance.currency &&
+      balance.due < minimumAmount;
     return [
       {
         balance,
@@ -81,12 +108,28 @@ export async function payables(
         program: { id: programId, name: programName },
         inPayout:
           reserved.get(key(balance.affiliateId, balance.currency)) ?? null,
+        belowMinimum: below ? minimumAmount : null,
+        sharesAccountWith: shared.get(affiliate.userId) ?? null,
         profile,
       },
     ];
   });
 }
 
-/** Ready to go into a new payout: has details and nothing already open. */
+/** The people behind these memberships. */
+async function owedUsers(db: Executor, affiliateIds: string[]) {
+  const rows = await db
+    .selectDistinct({ userId: affiliates.userId })
+    .from(affiliates)
+    .where(inArray(affiliates.id, affiliateIds));
+  return rows.map((row) => row.userId);
+}
+
+/**
+ * Ready to go into a new payout: has details, nothing already open, and is
+ * owed at least the program's minimum payout.
+ */
 export const isReady = (payable: Payable): boolean =>
-  payable.profile !== null && payable.inPayout === null;
+  payable.profile !== null &&
+  payable.inPayout === null &&
+  payable.belowMinimum === null;

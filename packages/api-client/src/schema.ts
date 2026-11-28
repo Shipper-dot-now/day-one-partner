@@ -5482,7 +5482,10 @@ export interface paths {
         };
       };
     };
-    /** Set where the signed-in promoter wants to be paid */
+    /**
+     * Set where the signed-in promoter wants to be paid
+     * @description The first details are saved at once. Changing them emails the promoter a code; the change applies once it's confirmed.
+     */
     put: {
       parameters: {
         query?: never;
@@ -5496,14 +5499,15 @@ export interface paths {
         };
       };
       responses: {
-        /** @description Saved */
+        /** @description Saved, or waiting for the emailed code (`pending`) */
         200: {
           headers: {
             [name: string]: unknown;
           };
           content: {
             "application/json": {
-              profile: components["schemas"]["PayoutProfile"] | null;
+              profile: components["schemas"]["PayoutProfile"];
+              pending: components["schemas"]["PayoutProfile"] | null;
             };
           };
         };
@@ -5528,6 +5532,86 @@ export interface paths {
       };
     };
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/me/payout-profile/confirm": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Confirm a change to where the promoter is paid */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            code: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Changed */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              profile: components["schemas"]["PayoutProfile"] | null;
+            };
+          };
+        };
+        /** @description Not a 6-digit code */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Nothing to confirm (no_change), the code expired (expired), or too many wrong codes (too_many_attempts) */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Wrong code (wrong_code) */
+        422: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
     delete?: never;
     options?: never;
     head?: never;
@@ -11680,6 +11764,21 @@ export interface components {
       commission: components["schemas"]["CommissionRule"];
       /** @description Performance tiers for percentage commissions, fewest customers first: the recurring rate rises to the highest tier the affiliate has reached. Null for none. An initial rate still applies to each customer's first payments; a custom rate replaces the tiers. */
       commissionTiers: components["schemas"]["CommissionTier"][] | null;
+      /** @description A commission larger than this, in minor units of this currency, is held for review instead of being approved on its own. Null for no limit. */
+      reviewAbove: {
+        amount: string;
+        currency: string;
+      } | null;
+      /**
+       * @description Sales through an affiliate's paid ad (Google Ads and the like, often bidding on the company's brand): held for review, or paid like any other.
+       * @enum {string}
+       */
+      paidAdReferrals: "review" | "allow";
+      /** @description The least an affiliate must be owed, in minor units of this currency, before they're put in a payout. Null for no minimum. Balances in another currency have none. */
+      minimumPayout: {
+        amount: string;
+        currency: string;
+      } | null;
       /** @description Whether affiliates are emailed when they earn. Commissions earned while it's off are never announced. */
       commissionEmails: boolean;
       /** Format: uri */
@@ -11718,6 +11817,28 @@ export interface components {
        */
       commissionTiers: components["schemas"]["CommissionTier"][] | null;
       /**
+       * @description A commission larger than this, in minor units of this currency, is held for review instead of being approved on its own. Null for no limit.
+       * @default null
+       */
+      reviewAbove: {
+        amount: string;
+        currency: string;
+      } | null;
+      /**
+       * @description Sales through an affiliate's paid ad (Google Ads and the like, often bidding on the company's brand): held for review, or paid like any other.
+       * @default review
+       * @enum {string}
+       */
+      paidAdReferrals: "review" | "allow";
+      /**
+       * @description The least an affiliate must be owed, in minor units of this currency, before they're put in a payout. Null for no minimum. Balances in another currency have none.
+       * @default null
+       */
+      minimumPayout: {
+        amount: string;
+        currency: string;
+      } | null;
+      /**
        * @description Whether affiliates are emailed when they earn. Commissions earned while it's off are never announced.
        * @default true
        */
@@ -11739,6 +11860,21 @@ export interface components {
       commission?: components["schemas"]["CommissionRule"];
       /** @description Performance tiers for percentage commissions, fewest customers first: the recurring rate rises to the highest tier the affiliate has reached. Null for none. An initial rate still applies to each customer's first payments; a custom rate replaces the tiers. */
       commissionTiers?: components["schemas"]["CommissionTier"][] | null;
+      /** @description A commission larger than this, in minor units of this currency, is held for review instead of being approved on its own. Null for no limit. */
+      reviewAbove?: {
+        amount: string;
+        currency: string;
+      } | null;
+      /**
+       * @description Sales through an affiliate's paid ad (Google Ads and the like, often bidding on the company's brand): held for review, or paid like any other.
+       * @enum {string}
+       */
+      paidAdReferrals?: "review" | "allow";
+      /** @description The least an affiliate must be owed, in minor units of this currency, before they're put in a payout. Null for no minimum. Balances in another currency have none. */
+      minimumPayout?: {
+        amount: string;
+        currency: string;
+      } | null;
       /** @description Whether affiliates are emailed when they earn. Commissions earned while it's off are never announced. */
       commissionEmails?: boolean;
     };
@@ -12152,6 +12288,8 @@ export interface components {
       due: components["schemas"]["Money"];
       inPayout: components["schemas"]["Money"] | null;
       profile: components["schemas"]["PayoutProfile"] | null;
+      belowMinimum: components["schemas"]["Money"] | null;
+      sharesAccountWith: string | null;
     };
     PayoutProfile: {
       /** @enum {string} */

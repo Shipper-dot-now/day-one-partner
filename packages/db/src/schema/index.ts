@@ -7,6 +7,7 @@ import * as billing from "./billing.ts";
 import { commissionAdjustments } from "./commission-adjustments.ts";
 import * as commissions from "./commissions.ts";
 import { customDomains } from "./custom-domains.ts";
+import { customerCards } from "./customer-cards.ts";
 import * as embed from "./embed.ts";
 import * as events from "./events.ts";
 import {
@@ -27,6 +28,7 @@ import {
 } from "./migration-uploads.ts";
 import * as migrations from "./migrations.ts";
 import { moneyLocks } from "./money-locks.ts";
+import { payoutProfileChanges } from "./payout-profile-changes.ts";
 import * as payouts from "./payouts.ts";
 import * as promo from "./promo.ts";
 import * as promotionCodes from "./promotion-codes.ts";
@@ -46,6 +48,7 @@ export const schema = {
   ...billing,
   ...commissions,
   commissionAdjustments,
+  customerCards,
   customDomains,
   ...embed,
   ...events,
@@ -64,6 +67,7 @@ export const schema = {
   migrationImportRows,
   migrationImportKeys,
   ...payouts,
+  payoutProfileChanges,
   ...promo,
   ...promotionCodes,
   providerConnections,

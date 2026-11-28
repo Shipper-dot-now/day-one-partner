@@ -83,6 +83,7 @@ export {
 export { createIpHasher, normalizeIp } from "./ip-hash.ts";
 export type { Money } from "./money.ts";
 export { add, applyRate, money, negate, share, subtract } from "./money.ts";
+export { paidAdSource } from "./paid-ad.ts";
 export {
   PAYOUT_FILE_FORMATS,
   PAYOUT_FILE_MAX_ROWS,

@@ -9,10 +9,17 @@ gives the company a file to pay with, and records each payment.
 
 1. **Promoters say where to be paid** in their portal: PayPal or Wise, the
    account's email and the name on it. One set of details per person, used
-   by every company they promote.
+   by every company they promote. The first details are saved at once;
+   **changing them** emails the promoter a 6-digit code (valid 15 minutes,
+   5 tries), and the change applies only once it's entered, so someone who
+   gets into their account can't quietly send their money elsewhere.
 2. **The Payouts page lists who is owed money now**, per currency: what's
    past the hold period, minus refunds and earlier payouts. Promoters
    without details are shown but can't be paid yet.
+   A program can set a **minimum payout** (Program settings → Tracking):
+   an affiliate owed less than it, in its currency, is listed as below the
+   minimum and left out of payouts until their balance reaches it. A
+   balance in another currency has no minimum.
 3. **Create payout** puts everyone ready into a batch: one payout per
    promoter and currency, with their details copied in, so a later change
    doesn't redirect a payment already on its way.

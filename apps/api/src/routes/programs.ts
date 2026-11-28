@@ -4,7 +4,11 @@ import { requireWorkspace } from "../auth/middleware.ts";
 import type { AppDeps, AppEnv } from "../context.ts";
 import { signupPages } from "../custom-domains/store.ts";
 import { errorResponse, workspaceErrors } from "../lib/openapi.ts";
-import { programToJson, ruleFromJson } from "../programs/convert.ts";
+import {
+  limitFromJson,
+  programToJson,
+  ruleFromJson,
+} from "../programs/convert.ts";
 import {
   NewProgramJson,
   ProgramChangesJson,
@@ -108,7 +112,12 @@ export function programRoutes(deps: AppDeps) {
       const { commission, ...settings } = c.req.valid("json");
       const result = await createProgram(db, {
         workspaceId: c.get("workspace").id,
-        settings: { ...settings, commission: ruleFromJson(commission) },
+        settings: {
+          ...settings,
+          commission: ruleFromJson(commission),
+          minimumPayout: limitFromJson(settings.minimumPayout),
+          reviewAbove: limitFromJson(settings.reviewAbove),
+        },
       });
       if (!result.ok) {
         if (result.reason === "invalid_commission") {
@@ -125,13 +134,21 @@ export function programRoutes(deps: AppDeps) {
       return c.json(await programJson(deps, result.program), 201);
     })
     .openapi(update, async (c) => {
-      const { commission, ...changes } = c.req.valid("json");
+      const { commission, minimumPayout, reviewAbove, ...changes } =
+        c.req.valid("json");
       const result = await updateProgram(db, {
         workspaceId: c.get("workspace").id,
         programId: c.req.valid("param").programId,
-        changes: commission
-          ? { ...changes, commission: ruleFromJson(commission) }
-          : changes,
+        changes: {
+          ...changes,
+          ...(commission && { commission: ruleFromJson(commission) }),
+          ...(minimumPayout !== undefined && {
+            minimumPayout: limitFromJson(minimumPayout),
+          }),
+          ...(reviewAbove !== undefined && {
+            reviewAbove: limitFromJson(reviewAbove),
+          }),
+        },
       });
       if (!result.ok) {
         if (result.reason === "invalid_commission") {

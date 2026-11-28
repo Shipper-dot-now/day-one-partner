@@ -15,6 +15,11 @@ const commissionEmails = [
   { value: "off", label: "Don't email them" },
 ] as const;
 
+const paidAds = [
+  { value: "review", label: "Hold them for my review" },
+  { value: "allow", label: "Pay them like any other sale" },
+] as const;
+
 const attributions = [
   { value: "last_click", label: "The last affiliate they clicked" },
   { value: "first_click", label: "The first affiliate they clicked" },
@@ -79,7 +84,7 @@ export const ProgramBasics = withForm({
   },
 });
 
-/** Cookie length, hold period and attribution. */
+/** Cookie length, hold period, attribution, paid ads and minimum payout. */
 export const TrackingSection = withForm({
   defaultValues: emptyProgram,
   render: function Tracking({ form }) {
@@ -110,6 +115,45 @@ export const TrackingSection = withForm({
                 description="Refunds in this window cancel the commission before it's due."
               />
             )}
+          </form.AppField>
+        </div>
+        <form.AppField name="paidAdReferrals">
+          {(field) => (
+            <field.SelectField
+              label="Sales through an affiliate's paid ad"
+              options={paidAds}
+              description="Google Ads and the like. Holding them lets you check an affiliate isn't bidding on your brand name."
+            />
+          )}
+        </form.AppField>
+        <div className="grid grid-cols-[1fr_7rem] gap-3">
+          <form.AppField name="minimumPayout">
+            {(field) => (
+              <field.TextField
+                label="Minimum payout (optional)"
+                inputMode="decimal"
+                placeholder="No minimum"
+                description="Affiliates owed less than this wait for a later payout."
+              />
+            )}
+          </form.AppField>
+          <form.AppField name="minimumPayoutCurrency">
+            {(field) => <field.TextField label="Currency" maxLength={3} />}
+          </form.AppField>
+        </div>
+        <div className="grid grid-cols-[1fr_7rem] gap-3">
+          <form.AppField name="reviewAbove">
+            {(field) => (
+              <field.TextField
+                label="Review commissions above (optional)"
+                inputMode="decimal"
+                placeholder="No limit"
+                description="Larger commissions wait for you to approve them."
+              />
+            )}
+          </form.AppField>
+          <form.AppField name="reviewAboveCurrency">
+            {(field) => <field.TextField label="Currency" maxLength={3} />}
           </form.AppField>
         </div>
         <form.AppField name="customerCouponId">

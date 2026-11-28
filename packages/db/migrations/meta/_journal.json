@@ -295,6 +295,27 @@
       "when": 1795045868512,
       "tag": "0041_living_nicolaos",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1795810049570,
+      "tag": "0042_chunky_killer_shrike",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1795846320155,
+      "tag": "0043_stale_mac_gargan",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1795847699490,
+      "tag": "0044_shocking_randall_flagg",
+      "breakpoints": true
     }
   ]
 }

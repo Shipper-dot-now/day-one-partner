@@ -1,5 +1,14 @@
-import { clicks, type Executor, session, user } from "@dop/db";
+import { formatMoney, money, paidAdSource } from "@dop/core";
+import {
+  clicks,
+  type Executor,
+  session,
+  sharedPayoutAccounts,
+  user,
+} from "@dop/db";
+import { isDisposableEmail } from "disposable-email-domains-js";
 import { eq } from "drizzle-orm";
+import { SHARED_CARD, sharesCard } from "./shared-cards.ts";
 
 export type Review =
   | { review: "clear"; reason: null }
@@ -11,18 +20,27 @@ const sameEmail = (a: string | null, b: string | null) =>
   Boolean(a && b && a.trim().toLowerCase() === b.trim().toLowerCase());
 
 /**
- * The basic self-referral check: a commission is held for the company to
- * review when the paying customer's email is the affiliate's own, or the
- * click came from an internet address the affiliate signs in from. Held,
- * not blocked: the company decides, and a false alarm costs nobody money.
+ * The fraud check: a commission is held for the company to review when the
+ * paying customer's email is the affiliate's own or a disposable address,
+ * the click came from an internet address the affiliate signs in from, or
+ * (unless the program allows them) the click came from a paid ad, which is
+ * how an affiliate bidding on the company's brand shows up. Held, not blocked: the company
+ * decides, and a false alarm costs nobody money.
  */
 export async function reviewSale(
   db: Executor,
   input: {
+    workspaceId: string;
+    livemode: boolean;
+    affiliateId: string;
     affiliateUserId: string;
+    /** The referred customer in Stripe, for the shared-card check. */
+    stripeCustomerId: string | null;
     customerEmail: string | null;
     clickId: string | null;
     hashIp: (ip: string) => string;
+    /** The program's choice for sales through an affiliate's paid ad. */
+    paidAds: "review" | "allow";
   },
 ): Promise<Review> {
   const [affiliate] = await db
@@ -35,25 +53,78 @@ export async function reviewSale(
       reason: "The customer's email is the affiliate's own.",
     };
   }
+  const shared = await sharedPayoutAccounts(db, {
+    workspaceId: input.workspaceId,
+    userIds: [input.affiliateUserId],
+  });
+  const twin = shared.get(input.affiliateUserId);
+  if (twin) {
+    return {
+      review: "held",
+      reason: `The affiliate is paid to the same PayPal or Wise account as ${twin}, another affiliate, which usually means one person with two accounts.`,
+    };
+  }
+  if (await sharesCard(db, input))
+    return { review: "held", reason: SHARED_CARD };
+  if (input.customerEmail && isDisposableEmail(input.customerEmail)) {
+    return {
+      review: "held",
+      reason:
+        "The customer signed up with a disposable email address, as fake accounts often do.",
+    };
+  }
   if (!input.clickId) return clear;
 
   const [click] = await db
-    .select({ ipHash: clicks.ipHash })
+    .select({
+      ipHash: clicks.ipHash,
+      landingUrl: clicks.landingUrl,
+      referrer: clicks.referrer,
+    })
     .from(clicks)
     .where(eq(clicks.id, input.clickId));
-  if (!click?.ipHash) return clear;
+  if (!click) return clear;
+  if (click.ipHash && (await fromAffiliate(db, input, click.ipHash)))
+    return {
+      review: "held",
+      reason:
+        "The referral click came from an internet connection the affiliate signs in from.",
+    };
+  const ad = input.paidAds === "review" ? paidAdSource(click) : null;
+  return ad
+    ? {
+        review: "held",
+        reason: `The referral click came from ${ad}. Check the affiliate isn't bidding on your brand name.`,
+      }
+    : clear;
+}
+
+/** Whether the click's address is one the affiliate signs in from. */
+async function fromAffiliate(
+  db: Executor,
+  input: { affiliateUserId: string; hashIp: (ip: string) => string },
+  ipHash: string,
+) {
   const signIns = await db
     .select({ ip: session.ipAddress })
     .from(session)
     .where(eq(session.userId, input.affiliateUserId));
-  const fromAffiliate = signIns.some(
-    ({ ip }) => ip !== null && input.hashIp(ip) === click.ipHash,
-  );
-  return fromAffiliate
-    ? {
-        review: "held",
-        reason:
-          "The referral click came from an internet connection the affiliate signs in from.",
-      }
-    : clear;
+  return signIns.some(({ ip }) => ip !== null && input.hashIp(ip) === ipHash);
+}
+
+/** Held for review when it's above the program's limit for approving on its own. */
+export function overLimit(
+  program: {
+    reviewAboveAmount: bigint | null;
+    reviewAboveCurrency: string | null;
+  },
+  earned: { amount: bigint; currency: string },
+): Review | null {
+  const { reviewAboveAmount: limit, reviewAboveCurrency: currency } = program;
+  if (limit === null || currency !== earned.currency || earned.amount <= limit)
+    return null;
+  return {
+    review: "held",
+    reason: `It's above the program's ${formatMoney(money(limit, currency))} limit for approving commissions on their own.`,
+  };
 }
