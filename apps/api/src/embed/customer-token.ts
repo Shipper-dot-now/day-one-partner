@@ -19,6 +19,20 @@ const Claims = z.object({
 
 export type Customer = { externalId: string; email: string; name: string };
 
+/** A customer as we keep them: email lowercased, a name even if none came. */
+export function customerOf(input: {
+  externalId: string;
+  email: string;
+  name?: string | undefined;
+}): Customer {
+  const email = input.email.toLowerCase();
+  return {
+    externalId: input.externalId,
+    email,
+    name: input.name || email.split("@")[0] || "Promoter",
+  };
+}
+
 export type CustomerTokenResult =
   | { ok: true; customer: Customer }
   | { ok: false; reason: "invalid" | "expired" | "too_long_lived" };
@@ -53,13 +67,12 @@ export async function verifyCustomerToken(
   ) {
     return { ok: false, reason: "too_long_lived" };
   }
-  const email = claims.data.email.toLowerCase();
   return {
     ok: true,
-    customer: {
+    customer: customerOf({
       externalId: claims.data.sub,
-      email,
-      name: claims.data.name || email.split("@")[0] || "Promoter",
-    },
+      email: claims.data.email,
+      name: claims.data.name,
+    }),
   };
 }

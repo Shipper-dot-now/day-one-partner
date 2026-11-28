@@ -6,6 +6,7 @@ import { listAffiliates } from "../programs/affiliate-list.ts";
 import { decideOnAffiliate } from "../programs/enrollment.ts";
 import { AffiliatePageJson } from "../programs/json.ts";
 import { affiliateCustomerRoutes } from "./affiliate-customers.ts";
+import { affiliateEnrollRoutes } from "./affiliate-enroll.ts";
 import { affiliateRateRoutes } from "./affiliate-rate.ts";
 
 const WorkspaceParams = z.object({ workspaceId: z.string().min(1) });
@@ -98,6 +99,7 @@ export function affiliateRoutes(deps: AppDeps) {
       }
       return c.json({ error: "affiliate_not_found" }, 404);
     })
+    .route("/", affiliateEnrollRoutes(deps))
     .route("/", affiliateRateRoutes(deps))
     .route("/", affiliateCustomerRoutes(deps));
 }
