@@ -1209,7 +1209,87 @@ export interface paths {
       };
     };
     put?: never;
-    post?: never;
+    /**
+     * Make one of your customers an affiliate
+     * @description Enrolls a customer of yours in the program, approved because you vouch for them, and returns their referral link. They never sign up with us and get no email. Sending the same `externalId` again returns the same affiliate, so it is safe to retry. If you rejected or suspended them before, that stands.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          workspaceId: string;
+          programId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            externalId: string;
+            /** Format: email */
+            email: string;
+            name?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description The customer's affiliate */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["EnrolledAffiliate"];
+          };
+        };
+        /** @description The request doesn't match the schema; `problems` says where (invalid_request) */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such program */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
     delete?: never;
     options?: never;
     head?: never;
@@ -11899,6 +11979,15 @@ export interface components {
       /** Format: date-time */
       decidedAt: string | null;
       commission: components["schemas"]["CommissionRule"] | null;
+    };
+    EnrolledAffiliate: {
+      /** Format: uuid */
+      id: string;
+      /** @enum {string} */
+      status: "pending" | "approved" | "rejected" | "suspended";
+      code: string | null;
+      /** Format: uri */
+      link: string | null;
     };
     CreditedCustomer: {
       /** Format: uuid */

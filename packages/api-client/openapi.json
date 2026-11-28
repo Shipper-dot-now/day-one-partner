@@ -724,6 +724,27 @@
           "commission"
         ]
       },
+      "EnrolledAffiliate": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "approved", "rejected", "suspended"]
+          },
+          "code": {
+            "type": ["string", "null"]
+          },
+          "link": {
+            "type": ["string", "null"],
+            "format": "uri"
+          }
+        },
+        "required": ["id", "status", "code", "link"]
+      },
       "CreditedCustomer": {
         "type": "object",
         "properties": {
@@ -5730,6 +5751,119 @@
           },
           "404": {
             "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Make one of your customers an affiliate",
+        "description": "Enrolls a customer of yours in the program, approved because you vouch for them, and returns their referral link. They never sign up with us and get no email. Sending the same `externalId` again returns the same affiliate, so it is safe to retry. If you rejected or suspended them before, that stands.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "programId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "externalId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email"
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100
+                  }
+                },
+                "required": ["externalId", "email"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The customer's affiliate",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrolledAffiliate"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such program",
             "content": {
               "application/json": {
                 "schema": {

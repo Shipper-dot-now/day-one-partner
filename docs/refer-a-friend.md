@@ -71,6 +71,31 @@ filled in.
 - They never sign up or sign in. If they want our full promoter portal later,
   they can use "Forgot password" with the email you sent.
 
+## From your server, without the page
+
+To give every customer a referral link the moment they sign up, and show it
+anywhere in your own app, enroll them from your server with an
+[API key](api.md):
+
+```bash
+curl -X POST \
+  https://app.dayonepartner.com/v1/workspaces/$WORKSPACE_ID/programs/$PROGRAM_ID/affiliates \
+  -H "Authorization: Bearer dop_api_…" \
+  -H "Content-Type: application/json" \
+  -d '{ "externalId": "user_123", "email": "jane@example.com", "name": "Jane" }'
+```
+
+```json
+{ "id": "…", "status": "approved", "code": "jane", "link": "https://acme.com/?via=jane" }
+```
+
+`externalId`, `email` and `name` mean what `sub`, `email` and `name` mean in
+the token above, and the customer becomes the same approved promoter the
+page would make: opening the page later with the same id shows this
+membership. Sending the same `externalId` again returns the same affiliate,
+so a retry is safe. They get no email. `code` and `link` are `null` for a
+customer you rejected or suspended.
+
 ## Security
 
 - **Only your site can frame the page.** We allow your program's website and
