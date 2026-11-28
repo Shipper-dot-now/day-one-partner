@@ -110,6 +110,89 @@ it("copies a documented Tolt flow, sending links to the program's website", asyn
   expect(stored?.data).toMatchObject({ websiteUrl: "https://acme.example" });
 });
 
+it("gives a Tolt group's links and commissions its program's website and currency", async () => {
+  const ctx = await connect("tolt");
+  const tolt = account(
+    {
+      programs: [
+        {
+          id: "prg_1",
+          name: "Acme",
+          website_url: "https://acme.example",
+          currency_code: "USD",
+          cookie_duration: 30,
+        },
+      ],
+      groups: [
+        { id: "grp_1", name: "Users", program_id: "prg_1", website_url: null },
+      ],
+      partners: [
+        {
+          id: "part_1",
+          email: "sam@partner.example",
+          first_name: "Sam",
+          last_name: null,
+          status: "active",
+          group_id: "grp_1",
+          program_id: "prg_1",
+        },
+      ],
+      links: [
+        {
+          id: "lnk_1",
+          value: "sam",
+          param: "ref",
+          status: "active",
+          partner_id: "part_1",
+          program_id: "prg_1",
+          campaign_id: null,
+        },
+      ],
+      // Tolt sends commissions without a currency.
+      commissions: [
+        {
+          id: "comm_1",
+          amount: "1450",
+          currency: null,
+          status: "approved",
+          partner_id: "part_1",
+          customer_id: null,
+          program_id: "prg_1",
+          transaction_id: "txn_1",
+          payout_id: null,
+          created_at: "2026-10-01T00:00:00Z",
+          scheduled_approval_date: null,
+        },
+      ],
+    },
+    (data) => ({ data, has_more: false, next_cursor: null }),
+  );
+  await driveConnector(t, ctx.id, tolt);
+  const stored = async (externalId: string) => {
+    const [row] = await t.deps.db
+      .select({
+        data: migrationConnectorRecords.data,
+        issues: migrationConnectorRecords.issues,
+      })
+      .from(migrationConnectorRecords)
+      .where(
+        and(
+          eq(migrationConnectorRecords.connectorId, ctx.id),
+          eq(migrationConnectorRecords.externalId, externalId),
+        ),
+      );
+    return row;
+  };
+  expect(await stored("lnk_1")).toMatchObject({
+    data: { url: "https://acme.example/?ref=sam", programId: "grp_1" },
+    issues: [],
+  });
+  expect(await stored("comm_1")).toMatchObject({
+    data: { currency: "USD", status: "payable", amount: "1450" },
+    issues: [],
+  });
+});
+
 it("holds back Dub partners outside the program's largest reward group", async () => {
   const ctx = await connect("dub");
   const partner = (n: number, groupId: string) => ({

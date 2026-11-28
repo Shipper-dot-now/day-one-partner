@@ -8,6 +8,7 @@ import {
 } from "@dop/db";
 import { and, eq, sql } from "drizzle-orm";
 import { canonicalFingerprint, stableRecord } from "./stable-terms.ts";
+import { toltWebsite, withToltCurrency } from "./tolt-programs.ts";
 
 type Row = typeof migrationConnectorRecords.$inferInsert & {
   sourceFingerprint: string;
@@ -38,7 +39,13 @@ export async function stageSourceRecords(
   if (!inputs.length) return;
   const bound: SourceRecord[] = [];
   for (const input of inputs)
-    bound.push(await bindSourceProgram(tx, item, input));
+    bound.push(
+      await bindSourceProgram(
+        tx,
+        item,
+        await withToltCurrency(tx, item, input),
+      ),
+    );
   const state = await storedRecords(tx, item, bound);
   const rows = new Map<string, Row>();
   for (const data of bound) {
@@ -222,7 +229,9 @@ async function bindSourceProgram(
       ),
     );
   const site =
-    program?.data.kind === "program" ? program.data.websiteUrl : null;
+    program?.data.kind === "program"
+      ? await toltWebsite(tx, item, program.data)
+      : null;
   if (!site || !data.code)
     return {
       ...data,
