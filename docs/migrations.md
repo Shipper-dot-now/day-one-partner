@@ -31,6 +31,10 @@ and payout details) are made only for an affiliate or link new since the
 summary; the rest keep the summary's results. New or edited affiliates and
 referrals are imported, but changed reward terms or unpaid balances require
 renewed approval before financial writes.
+Once an import has switched, each source program stays with the program it
+was imported into: reading the source again never unlinks them, even when
+the source's terms read differently, and a link lost earlier is restored
+from the import's permanent record.
 Destination terms are checked again during import. Reconnecting reuses the
 account identity when source programs overlap. A native referrer already
 imported under another account label requires reconciliation before a new

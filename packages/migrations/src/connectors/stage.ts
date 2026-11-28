@@ -7,6 +7,7 @@ import {
   type SourceRecord,
 } from "@dop/db";
 import { and, eq, sql } from "drizzle-orm";
+import { hasSwitched } from "./program-link.ts";
 import { canonicalFingerprint, stableRecord } from "./stable-terms.ts";
 import { toltWebsite, withToltCurrency } from "./tolt-programs.ts";
 
@@ -154,8 +155,12 @@ function stagedRow(
         (issue) => !issue.startsWith("Rewardful does not expose"),
       ),
     };
+  // Before the switch, a source program that reads differently needs its
+  // destination confirmed again. After it, the program it was imported
+  // into stays.
+  const unmapped = changed && data.kind === "program" && !hasSwitched(item);
   const preserveMapping =
-    prior?.destinationId && !changed && data.kind === "program";
+    prior?.destinationId && !unmapped && data.kind === "program";
   return {
     workspaceId: item.workspaceId,
     connectorId: item.id,
@@ -169,10 +174,7 @@ function stagedRow(
     confirmedAttribution: changed
       ? null
       : (prior?.confirmedAttribution ?? null),
-    destinationId:
-      changed && data.kind === "program"
-        ? null
-        : (prior?.destinationId ?? null),
+    destinationId: unmapped ? null : (prior?.destinationId ?? null),
   };
 }
 

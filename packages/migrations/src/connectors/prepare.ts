@@ -10,9 +10,11 @@ import type { JobQueue } from "@dop/queue";
 import { and, asc, eq, gt } from "drizzle-orm";
 import { balanceFingerprint } from "./approval-balances.ts";
 import { withConfirmedAttribution } from "./confirmed-attribution.ts";
+import { destinationFingerprint } from "./destination.ts";
 import { flagDubRewardGroups } from "./dub-groups.ts";
 import { applyFirstpromoterRewardOverrides } from "./firstpromoter-overrides.ts";
 import { deriveFirstpromoterProgram } from "./firstpromoter-programs.ts";
+import { hasSwitched, importedProgram } from "./program-link.ts";
 import { canonicalFingerprint, stableRecord } from "./stable-terms.ts";
 import {
   checkAuthority,
@@ -143,7 +145,9 @@ async function deriveProgram(
   );
   row.data = await flagDubRewardGroups(tx, item, row.data);
   row.data = withConfirmedAttribution(row.data, row.confirmedAttribution);
-  if (row.data.termsFingerprint !== previousTerms) {
+  if (hasSwitched(item)) {
+    await keepImportedProgram(tx, item, row);
+  } else if (row.data.termsFingerprint !== previousTerms) {
     row.destinationId = null;
     row.destinationFingerprint = null;
   }
@@ -157,4 +161,21 @@ async function deriveProgram(
     })
     .where(eq(migrationConnectorRecords.id, row.id));
   return customRates;
+}
+
+/**
+ * After the switch a source program stays with the program it was imported
+ * into, even when its source terms read differently now. One that lost it
+ * gets it back from the import's permanent record.
+ */
+async function keepImportedProgram(
+  tx: Executor,
+  item: MigrationConnector,
+  row: MigrationConnectorRecord,
+) {
+  if (row.destinationId) return;
+  const program = await importedProgram(tx, item, row.externalId);
+  if (!program) return;
+  row.destinationId = program.id;
+  row.destinationFingerprint = destinationFingerprint(program);
 }
