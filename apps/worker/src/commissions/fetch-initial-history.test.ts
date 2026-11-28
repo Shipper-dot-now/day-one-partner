@@ -40,9 +40,6 @@ describe("successful sale history", () => {
   it.each([
     sale("ch_1", 100, { customer: "cus_other" }),
     sale("ch_1", 100, { livemode: true }),
-    sale("ch_1", 100, {
-      payment_intent: { id: "pi_1", capture_method: "manual" },
-    }),
     sale("ch_1", 100, { payment_intent: "pi_1" }),
     sale("ch_1", 100, { payment_method_details: { type: "us_bank_account" } }),
   ])("rejects unverifiable source history %#", async (charge) => {
@@ -54,6 +51,26 @@ describe("successful sale history", () => {
         livemode: false,
       }),
     ).rejects.toThrow();
+  });
+
+  it("counts a card payment captured after it was authorised, not one never captured", async () => {
+    const manual = { payment_intent: { id: "pi_m", capture_method: "manual" } };
+    const result = await fetchInitialPaymentHistory({
+      stripe: historyStripe({
+        charges: [
+          sale("ch_auto", 300),
+          sale("ch_captured", 200, manual),
+          sale("ch_authorised_only", 100, { ...manual, captured: false }),
+        ],
+      }),
+      customerId: "cus_1",
+      invoiceIds: [],
+      livemode: false,
+    });
+    expect(result.sales.map((row) => row.id)).toEqual([
+      "ch_auto",
+      "ch_captured",
+    ]);
   });
 
   it("requires a customer identity and propagates permission failures", async () => {
