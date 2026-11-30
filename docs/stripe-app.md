@@ -4,8 +4,9 @@ Companies connect Stripe in one of two ways, and can switch between them:
 
 - **Our Stripe App** (one click, recommended). Events arrive by webhook.
 - **A read-only restricted key** they create and paste in. The worker
-  fetches their events every minute. This works without our app being
-  published, and the key can only read.
+  fetches their events, every minute while events are arriving and less
+  often when quiet (below). This works without our app being published,
+  and the key can only read.
 
 Both store their credentials encrypted and feed the same event pipeline.
 
@@ -18,13 +19,42 @@ pasted, the API refuses full secret keys (`sk_`) and keys from the other
 mode, then tries one read per permission and names any that are missing.
 The permission list lives in `packages/stripe/src/key-permissions.ts`.
 
-The worker's `stripe-key-sync-due` schedule queues a fetch per connection
-each minute; each fetch records new events oldest first and saves its place
-after every one. If the company deletes or rolls the key, Stripe rejects it
+The worker's `stripe-key-sync-due` schedule queues a fetch for each
+connection that is due; each fetch records new events oldest first and
+saves its place after every one. If the company deletes or rolls the key, Stripe rejects it
 and the connection is marked disconnected. The worker needs
 `TOKEN_ENCRYPTION_KEY` and `STRIPE_SECRET_KEY` (the API's values): the
 first reads stored keys, the second refreshes Stripe App tokens for the
 daily check against Stripe (see `docs/commissions.md`).
+
+### How often a key is fetched
+
+Every fetch is a visit to the database, and a database that is visited
+every minute never suspends (Neon suspends after 5 idle minutes), so each
+connection has its own next time (`events_next_sync_at`, set after every
+fetch by `apps/worker/src/stripe-sync/poll.ts`):
+
+- **1 minute** while events arrived in the last 30 minutes, and for 30
+  minutes after the key is connected, so a test purchase follows quickly.
+- **The next quarter hour** (at least a minute away) once quiet. Those are
+  the minutes the other schedules already wake the database at
+  (`docs/jobs.md`), so a quiet account adds no wake-ups. The first event
+  after a quiet spell is picked up within 16 minutes.
+
+The worker also keeps the earliest next time of all connections in the
+`dop-state` KV (`key-sync-wake`, `key-sync-gate.ts`). The per-minute cron
+reads it and, while it is in the future, doesn't touch the database at
+all. With no connections the note says "a quarter hour". It never skips
+the check at the quarter-hour minutes, when the queue is tidied anyway.
+A missing, garbled or expired note, or any KV failure, means "look in the
+database", so a KV problem costs sleep, never a missed sync.
+
+Connecting or replacing a key sets its next time to now and queues its
+first fetch straight away (`connectWithKey`), whose end rewrites the KV
+note with the earliest time, so a new account never waits for a rest that
+began before it. Restricted keys have no "sync now" button; the setup
+check, billing usage and the daily check against Stripe read their own
+data and don't depend on these times.
 
 A Stripe account is connected to one workspace at a time in each mode.
 Once it's disconnected there, another workspace can connect it (to try an

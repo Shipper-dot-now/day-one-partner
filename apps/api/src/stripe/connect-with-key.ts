@@ -1,4 +1,5 @@
 import type { StripeConnection } from "@dop/db";
+import { jobs } from "@dop/queue";
 import { checkRestrictedKey, StripeAccountInUseError } from "@dop/stripe";
 import type { AppDeps } from "../context.ts";
 
@@ -13,10 +14,11 @@ export type KeyConnectResult =
 /**
  * Connects a workspace with a restricted key the company created: checks it,
  * notes the account's newest event so fetching starts from now, and stores
- * the key encrypted. Replaces any earlier connection in this mode.
+ * the key encrypted and queues the first fetch. Replaces any earlier
+ * connection in this mode.
  */
 export async function connectWithKey(
-  { stripe }: Pick<AppDeps, "stripe">,
+  { stripe, boss }: Pick<AppDeps, "stripe" | "boss">,
   input: { workspaceId: string; userId: string; apiKey: string },
 ): Promise<KeyConnectResult> {
   const apiKey = input.apiKey.trim();
@@ -37,6 +39,12 @@ export async function connectWithKey(
       apiKey,
       eventsCursor: newest.data[0]?.id ?? null,
     });
+    // Fetch its events now, not at the worker's next check for due keys.
+    await boss.send(
+      jobs.stripeKeySync.name,
+      { connectionId: connection.id },
+      { singletonKey: connection.id },
+    );
     return { ok: true, connection };
   } catch (error) {
     if (error instanceof StripeAccountInUseError) {

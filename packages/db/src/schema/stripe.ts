@@ -47,6 +47,10 @@ export const stripeConnections = pgTable(
     /** The newest Stripe event fetched so far; the next fetch starts after it. */
     eventsCursor: text(),
     eventsSyncedAt: timestamp({ withTimezone: true }),
+    /** When this key connection is next fetched (see worker stripe-sync). */
+    eventsNextSyncAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    /** When a fetch last found new events; null until one has. */
+    eventsActiveAt: timestamp({ withTimezone: true }),
     /** Oldest event inspected during bounded backward recovery discovery. */
     eventsRecoveryCursor: text(),
     /** Discovery reached the oldest eligible event; ingestion starts there. */
