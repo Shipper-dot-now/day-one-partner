@@ -167,6 +167,9 @@ export const referrals = pgTable(
       )
       .where(sql`${table.providerCustomerId} is not null`),
     index("referrals_affiliate_idx").on(table.affiliateId),
+    index("referrals_provider_event_idx")
+      .on(table.providerEventId)
+      .where(sql`${table.providerEventId} is not null`),
     // A Stripe referral names a Stripe customer or payment; any other
     // names that provider's customer, and never a Stripe id.
     check(

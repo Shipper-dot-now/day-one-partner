@@ -16,6 +16,15 @@ const ClickRequest = z.object({
   current: z.uuid().nullish(),
 });
 
+/**
+ * What a seen report tells the script: don't report again for this long.
+ * Our answer is cheap but not free, and a visitor's browser has no use for
+ * asking more often once the host is on file. Under the 7 days after which
+ * "Check my setup" calls the script stale, so a site with only returning
+ * visitors stays confirmed.
+ */
+const SEEN_BACKOFF_MS = 3 * 24 * 60 * 60 * 1000;
+
 const SeenRequest = z.object({ key: z.string().min(1).max(100) });
 
 const SignupRequest = z.object({
@@ -55,7 +64,7 @@ function parseBody<T extends z.ZodType>(
  * cookies or sessions.
  */
 export function trackingRoutes(deps: AppDeps) {
-  const { db, hashIp, trackerSource } = deps;
+  const { db, hashIp, trackerSource, sightingGate } = deps;
   return (
     new Hono<AppEnv>()
       .get("/t.js", (c) =>
@@ -115,14 +124,22 @@ export function trackingRoutes(deps: AppDeps) {
 
         // The browser sets Origin to the page the script runs on.
         const host = originHost(c.req.header("origin"));
-        if (host) {
-          await recordSighting(db, {
-            workspaceKey: parsed.data.key,
-            host,
-            now: new Date(),
-          });
+        if (!host) return c.body(null, 204);
+
+        // A host recorded within the last day isn't looked up again: the
+        // gate answers without the database (see sighting-gate.ts).
+        const gateKey = `${parsed.data.key}:${host}`;
+        if (await sightingGate?.isFresh(gateKey)) {
+          return c.json({ backoffMs: SEEN_BACKOFF_MS });
         }
-        return c.body(null, 204);
+        const recorded = await recordSighting(db, {
+          workspaceKey: parsed.data.key,
+          host,
+          now: new Date(),
+        });
+        if (!recorded) return c.body(null, 204);
+        await sightingGate?.markFresh(gateKey);
+        return c.json({ backoffMs: SEEN_BACKOFF_MS });
       })
       // The company's sign-up page reports the new account's email (see
       // DayOnePartner.signup). The answer is the same either way, so it can't

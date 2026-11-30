@@ -28,6 +28,7 @@ import type { AppDeps } from "../context.ts";
 import { createStateSigner } from "../lib/signed-state.ts";
 import { createMailer } from "../mailer.ts";
 import { readTrackerSource } from "../tracking/read-tracker.ts";
+import type { SightingGate } from "../tracking/sighting-gate.ts";
 
 export const WEB_URL = "http://localhost:3000";
 export const WEBHOOK_SECRET = "whsec_test_secret";
@@ -60,6 +61,8 @@ export async function createTestApp(
     customDomains?: AppDeps["customDomains"];
     staffEmails?: string[];
     proxySecret?: string;
+    /** Answers repeat tracker reports without the database. */
+    sightingGate?: SightingGate;
     /** Answers calls to Paddle's and Polar's APIs. */
     providerFetch?: Fetch;
     /** Turns on Cloudflare Turnstile with these keys. */
@@ -139,6 +142,7 @@ export async function createTestApp(
     turnstileSiteKey: options.turnstile?.siteKey ?? null,
     rateLimiter: databaseRateLimiter(db),
     trackerSource: readTrackerSource(),
+    sightingGate: options.sightingGate ?? null,
   };
 
   const app = createApp(deps);

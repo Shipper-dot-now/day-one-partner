@@ -20,8 +20,9 @@
 //   checkout.
 // At sign-up, window.DayOnePartner.signup(email) lets a later payment under
 // that email be credited even from another device (see docs/tracking.md).
-// It also tells us, twice a day at most, that it's live on the site, which
-// powers the dashboard's "Check my setup".
+// It also tells us it's live on the site, which powers the dashboard's
+// "Check my setup": at most twice a day per browser, and not again for days
+// once we've said it's already on file (the answer's backoffMs).
 //
 // Kept dependency-free and small; tracker.test.ts runs this exact file. It's
 // a block, not a wrapper function: its consts (functions included) stay
@@ -42,6 +43,8 @@
   const SET_BY_US = "data-dop-referral";
   const SEEN_KEY = "dop_seen";
   const SEEN_EVERY_MS = 12 * 60 * 60 * 1000;
+  // The longest wait we accept when our answer says to back off.
+  const SEEN_MAX_BACKOFF_MS = 30 * 24 * 60 * 60 * 1000;
 
   /** The affiliate code in the page's ?ref= or ?via=, if any. */
   const readParam = () => {
@@ -273,7 +276,9 @@
 
   /**
    * Tells us the script is live on this site, so "Check my setup" can
-   * confirm it. At most once every SEEN_EVERY_MS per browser; best effort.
+   * confirm it. At most once every SEEN_EVERY_MS per browser, and not for
+   * longer once we answer { backoffMs } (the host is already on file);
+   * best effort.
    */
   const reportSeen = () => {
     if (!workspaceKey || !apiOrigin || typeof fetch !== "function") return;
@@ -290,7 +295,19 @@
       headers: { "Content-Type": "text/plain" },
       body: JSON.stringify({ key: workspaceKey }),
       keepalive: true,
-    }).catch(() => {});
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((answer) => {
+        const wait = Math.min(Number(answer?.backoffMs), SEEN_MAX_BACKOFF_MS);
+        // SEEN_KEY holds the time of the last report, so a later one is
+        // due `wait` from now when it's set that far ahead of the last.
+        if (wait > SEEN_EVERY_MS)
+          window.localStorage.setItem(
+            SEEN_KEY,
+            String(Date.now() + wait - SEEN_EVERY_MS),
+          );
+      })
+      .catch(() => {});
   };
 
   const waiting = [];

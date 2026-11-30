@@ -11,6 +11,7 @@ import type { ExecutionContext } from "hono";
 import { createApp } from "./app.ts";
 import { appDeps } from "./deps.ts";
 import { loadEnv } from "./env.ts";
+import { kvSightingGate, type SightingKv } from "./tracking/sighting-gate.ts";
 
 /** The Worker's bindings (wrangler.jsonc) and its settings and secrets. */
 type Bindings = {
@@ -18,6 +19,8 @@ type Bindings = {
   HYPERDRIVE: { connectionString: string };
   /** Wakes the worker when jobs are queued (see @dop/queue's dispatcher). */
   JOBS: WakeQueue;
+  /** KV namespace dop-state: remembers which sites reported recently. */
+  STATE: SightingKv;
 } & Record<string, unknown>;
 
 /** Settings as loadEnv reads them: the Worker's text values. */
@@ -57,6 +60,7 @@ function appFor(bindings: Bindings) {
         await requestDb.db.execute(sql`select 1`);
       },
       trackerSource: null,
+      sightingGate: kvSightingGate(bindings.STATE),
     }),
   );
   built = { app, logger };

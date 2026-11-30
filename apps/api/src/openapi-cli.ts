@@ -77,6 +77,7 @@ const app = createApp({
   turnstileSiteKey: null,
   rateLimiter: { consume: async () => ({ allowed: true, retryAfter: null }) },
   trackerSource: "",
+  sightingGate: null,
 });
 
 // The whole document: the dashboard uses routes the public one leaves out.

@@ -54,6 +54,38 @@ The queue is also tidied regularly (`maintainQueue`): lapsed runs are
 retried, jobs past `keepUntil` cancelled, and finished jobs deleted after
 their keep time.
 
+### Pruning
+
+Free workspaces must cost close to nothing, so what only grows is pruned:
+
+- `prune-rate-limits` (hourly) deletes ended rate-limit windows.
+- `prune-webhook-deliveries` (daily) deletes finished deliveries after 30 days.
+- `prune-provider-events` (daily, 04:40 UTC) deletes `provider_events` rows
+  (the raw payloads, the biggest table) once they are **processed more than
+  180 days ago**, 500 rows a statement and up to 100 statements a run;
+  a larger backlog carries over to the next day. It never deletes:
+  - an event not processed yet: waiting, failing, or held for a workspace
+    that hasn't paid (`held_at`); a held event's age counts from when it was
+    processed after the workspace paid, not from when it arrived;
+  - an event that a `ledger_entries`, `commissions` or `referrals` row
+    points at (`provider_event_id`): that's the audit trail, and the ledger's
+    append-only trigger forbids the update that `on delete set null` would
+    make. Partial indexes on those columns keep the check cheap.
+
+  Why 180 days is safe, by reader of `provider_events`: the billing usage
+  recount and the daily billing run read the last 3 months plus 40 days
+  after each (about 130 days); late referrals, refunds and disputes
+  (`earnPastInvoices`, `applyEarlierTakeBacks`) and the Paddle and Polar
+  equivalents look for events received days earlier, and only payments after
+  a customer's referral earn anyway; imported customers' catch-up reads
+  events since their cutover, within days of activating; the stuck-events
+  job gives up after 30 days and leaves unprocessed rows alone; "Check my
+  setup" counts and dates a workspace's events. Stripe redelivers an event
+  for 3 days and its dashboard resends only the last 30, so the unique
+  (provider, provider_event_id) key has done its job long before. Our own
+  catch-up fetches (Stripe retains 30 days; Paddle and Polar start from the
+  connection's last sync) never reach back that far.
+
 On Cloudflare a cron trigger each minute fires what's due, touching the
 database only when something is. Every 15 minutes it also tidies the queue
 and runs anything a lost message missed. On Node the runner checks its

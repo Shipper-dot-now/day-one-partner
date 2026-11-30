@@ -118,9 +118,27 @@ FirstPromoter and Dub.
 
 The dashboard's overview has a **Check my setup** card. It confirms that:
 
-- the script is running on your program's website (the script reports in at
-  most twice a day per visitor, so open your site once after adding it);
+- the script is running on your program's website (open your site once
+  after adding it; see "Reporting in" below);
 - Stripe (or Paddle or Polar) is connected and its sales are reaching us;
 - referral clicks are being recorded.
 
 Each failed check links to the page where you fix it.
+
+### Reporting in
+
+The script tells `POST /v1/track/seen` (workspace key; the host comes from the
+browser's `Origin`) that it's live, at most twice a day per browser. This
+must cost next to nothing however busy a customer's site is, so:
+
+- the API remembers each workspace and host in the `dop-state` KV namespace
+  for a day (`apps/api/src/tracking/sighting-gate.ts`). A report for a host
+  already remembered is answered from KV and never reaches Postgres, so a
+  site's traffic doesn't keep the database awake. The first report for a host
+  is recorded straight away, and `script_sightings.last_seen_at` is
+  refreshed at most daily, well inside the 7 days after which the check calls
+  the script stale. Without a KV binding (local development) every report is
+  recorded, as before.
+- the answer to a recorded or remembered host is `{ "backoffMs": 259200000 }`
+  (3 days), and the script then stays quiet for that long, not just 12 hours.
+  An unknown key or a full host list gets 204 and no backoff.

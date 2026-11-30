@@ -13,6 +13,7 @@ import type { RequestIdVariables } from "hono/request-id";
 import type { Auth, AuthSession } from "./auth/auth.ts";
 import type { CustomHostnames } from "./custom-domains/cloudflare.ts";
 import type { StateSigner } from "./lib/signed-state.ts";
+import type { SightingGate } from "./tracking/sighting-gate.ts";
 
 /** Everything the HTTP app needs, built once at boot (or by tests). */
 export type AppDeps = {
@@ -86,6 +87,11 @@ export type AppDeps = {
    * Cloudflare, where the dashboard serves it as a static file.
    */
   trackerSource: string | null;
+  /**
+   * Answers repeat "script is live" reports without the database; null
+   * where there's no KV (local development), so every report is recorded.
+   */
+  sightingGate: SightingGate | null;
 };
 
 export type WorkspaceRole = "owner" | "admin" | "member";
