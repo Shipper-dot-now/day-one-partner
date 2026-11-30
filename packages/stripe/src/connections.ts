@@ -153,6 +153,7 @@ const noCredentials = {
   apiKeyCiphertext: null,
   eventsCursor: null,
   eventsSyncedAt: null,
+  eventsActiveAt: null,
   eventsRecoveryCursor: null,
   eventsRecoveryReady: false,
 };
@@ -230,6 +231,8 @@ function saveKeyConnection(
       method: "restricted_key",
       apiKeyCiphertext: cipher.encrypt(input.apiKey),
       eventsCursor: input.eventsCursor,
+      // A new or replaced key is fetched at once.
+      eventsNextSyncAt: now(),
       stripeAccountId: input.stripeAccountId,
       status: "active",
       connectedByUserId: input.userId,

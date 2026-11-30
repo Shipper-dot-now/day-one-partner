@@ -13,7 +13,8 @@ import {
   stripeErrorKind,
   type TokenCipher,
 } from "@dop/stripe";
-import { and, eq } from "drizzle-orm";
+import { and, eq, min } from "drizzle-orm";
+import { nextPollAt } from "./poll.ts";
 import {
   connectionScope,
   type EventStream,
@@ -126,6 +127,7 @@ export async function syncKeyConnection(
           .set({
             eventsCursor: event.id,
             eventsSyncedAt: now(),
+            eventsActiveAt: now(),
             eventsRecoveryCursor: null,
             eventsRecoveryReady: false,
           })
@@ -148,25 +150,60 @@ export async function syncKeyConnection(
     );
     return { status: "revoked" };
   }
-  if (recorded === 0) {
-    await db
-      .update(stripeConnections)
-      .set({ eventsSyncedAt: now() })
-      .where(thisConnection);
-  }
+  // Busy accounts are fetched each minute, quiet ones less often (poll.ts).
+  const at = now();
+  const lastActive = recorded > 0 ? at : latestActivity(connection);
+  await db
+    .update(stripeConnections)
+    .set({
+      ...(recorded === 0 ? { eventsSyncedAt: at } : {}),
+      eventsNextSyncAt: nextPollAt(at, lastActive),
+    })
+    .where(thisConnection);
   return { status: "synced", events: recorded };
 }
 
-/** The restricted-key connections that should be fetched now. */
-export async function dueKeyConnections(db: Database): Promise<string[]> {
+/** A new key counts as active: its owner is likely testing it. */
+function latestActivity(connection: StripeConnection): Date {
+  const { eventsActiveAt, connectedAt } = connection;
+  return eventsActiveAt && eventsActiveAt > connectedAt
+    ? eventsActiveAt
+    : connectedAt;
+}
+
+const activeKeys = and(
+  eq(stripeConnections.method, "restricted_key"),
+  eq(stripeConnections.status, "active"),
+);
+
+/**
+ * The restricted-key connections that should be fetched now, and when the
+ * earliest of the rest will be (null when there are no connections).
+ */
+export async function dueKeyConnections(
+  db: Database,
+  now: Date,
+): Promise<{ due: string[]; nextAt: Date | null }> {
   const rows = await db
-    .select({ id: stripeConnections.id })
+    .select({
+      id: stripeConnections.id,
+      nextAt: stripeConnections.eventsNextSyncAt,
+    })
     .from(stripeConnections)
-    .where(
-      and(
-        eq(stripeConnections.method, "restricted_key"),
-        eq(stripeConnections.status, "active"),
-      ),
-    );
-  return rows.map((row) => row.id);
+    .where(activeKeys);
+  const due = rows.filter((row) => row.nextAt <= now).map((row) => row.id);
+  const later = rows.filter((row) => row.nextAt > now).map((row) => row.nextAt);
+  const nextAt = later.length
+    ? new Date(Math.min(...later.map((date) => date.getTime())))
+    : null;
+  return { due, nextAt };
+}
+
+/** The earliest time any restricted-key connection is next due, if any. */
+export async function earliestKeySync(db: Database): Promise<Date | null> {
+  const [row] = await db
+    .select({ at: min(stripeConnections.eventsNextSyncAt) })
+    .from(stripeConnections)
+    .where(activeKeys);
+  return row?.at ?? null;
 }

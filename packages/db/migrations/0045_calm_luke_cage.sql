@@ -1,0 +1,2 @@
+ALTER TABLE "stripe_connections" ADD COLUMN "events_next_sync_at" timestamp with time zone DEFAULT now() NOT NULL;--> statement-breakpoint
+ALTER TABLE "stripe_connections" ADD COLUMN "events_active_at" timestamp with time zone;

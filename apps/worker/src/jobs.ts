@@ -30,8 +30,10 @@ import type { IsPaused } from "./stripe-events/hold.ts";
 import { createPaddleEmail } from "./stripe-events/paddle-email.ts";
 import { processStripeEvent } from "./stripe-events/process.ts";
 import { requeueStuckEvents } from "./stripe-events/stuck.ts";
+import { QUIET_POLL_MS } from "./stripe-sync/poll.ts";
 import {
   dueKeyConnections,
+  earliestKeySync,
   type SyncDeps,
   syncKeyConnection,
 } from "./stripe-sync/sync-events.ts";
@@ -49,15 +51,19 @@ export type JobDeps = SyncDeps &
     emailTransport: EmailTransport;
     hashIp: (ip: string) => string;
     /**
-     * Told when no restricted-key connection needs fetching, so a host
-     * that pays to wake the database each minute can skip the next few
-     * checks (see cloudflare.ts). A connection made meanwhile loses no
-     * events: its fetching starts from when it connected.
+     * Told when no restricted-key connection needs fetching before a time,
+     * so a host that pays to wake the database each minute can skip the
+     * checks until then (see cloudflare.ts). A connection made meanwhile
+     * is fetched at once by its own job, which tells the host again.
      */
-    keySyncIdle?: () => Promise<void>;
+    keySyncRest?: (until: Date) => Promise<void>;
   };
 
-/** How often restricted-key connections are checked for new events. */
+/**
+ * How often the check for due restricted-key connections runs. Each
+ * connection has its own pace (stripe-sync/poll.ts), and a host that can
+ * remember when the next is due skips the checks in between.
+ */
 export const KEY_SYNC_CRON = "* * * * *";
 /** When the daily check against Stripe runs (UTC). */
 export const RECONCILE_CRON = "15 3 * * *";
@@ -120,8 +126,14 @@ export function registerJobs(runner: JobRegistry, deps: JobDeps): void {
   });
 
   runner.work(jobs.stripeKeySyncDue.name, {}, async () => {
-    const due = await dueKeyConnections(deps.db);
-    if (!due.length) await deps.keySyncIdle?.();
+    const now = new Date();
+    const { due, nextAt } = await dueKeyConnections(deps.db, now);
+    // Nothing due: rest until the next one, or a while when there is none.
+    if (!due.length) {
+      await deps.keySyncRest?.(
+        nextAt ?? new Date(now.getTime() + QUIET_POLL_MS),
+      );
+    }
     for (const connectionId of due) {
       // The queue keeps one job per connection, so a slow fetch isn't doubled.
       await deps.boss.send(
@@ -141,6 +153,10 @@ export function registerJobs(runner: JobRegistry, deps: JobDeps): void {
         const outcome = await syncKeyConnection(deps, connectionId);
         deps.logger.debug({ connectionId, outcome }, "stripe key sync");
       }
+      // Each fetch moves its connection's next time; the host hears the
+      // earliest, which also undoes a rest made before a new connection.
+      const next = await earliestKeySync(deps.db);
+      await deps.keySyncRest?.(next ?? new Date(Date.now() + QUIET_POLL_MS));
     },
   );
 

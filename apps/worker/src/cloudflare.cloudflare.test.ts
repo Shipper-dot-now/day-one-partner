@@ -55,7 +55,7 @@ it("runs the jobs that are due when a wake-up arrives", async () => {
 });
 
 it("queues scheduled jobs from cron, and its wake-up runs them", async () => {
-  await env.STATE.delete("key-sync-idle");
+  await env.STATE.delete("key-sync-wake");
   await runCron("2026-10-25T03:15:00Z");
   const fired = await db
     .select()
@@ -76,14 +76,12 @@ it("queues scheduled jobs from cron, and its wake-up runs them", async () => {
     return states.every((state) => state === "completed");
   });
   // No restricted-key connections: the minutely check rests a while.
-  expect(await env.STATE.get("key-sync-idle")).toBe("1");
+  const rest = Number(await env.STATE.get("key-sync-wake"));
+  expect(rest).toBeGreaterThan(Date.now() + 10 * 60_000);
 });
 
-it("leaves the database alone in a minute with nothing to do", async () => {
-  await env.STATE.put("key-sync-idle", "1");
-  const minute = new Date("2026-10-25T03:16:00Z");
-  await runCron(minute.toISOString());
-  const claimed = await db
+const keySyncClaims = async (minute: Date) =>
+  db
     .select()
     .from(queueScheduleRuns)
     .where(
@@ -92,5 +90,32 @@ it("leaves the database alone in a minute with nothing to do", async () => {
         eq(queueScheduleRuns.name, jobs.stripeKeySyncDue.name),
       ),
     );
-  expect(claimed).toEqual([]);
+
+it("leaves the database alone in a minute with nothing to do", async () => {
+  const minute = new Date("2026-10-25T03:16:00Z");
+  await env.STATE.put("key-sync-wake", String(minute.getTime() + 60_000));
+  await runCron(minute.toISOString());
+  expect(await keySyncClaims(minute)).toEqual([]);
+});
+
+it("checks again once the noted time has come", async () => {
+  const minute = new Date("2026-10-25T03:17:00Z");
+  await env.STATE.put("key-sync-wake", String(minute.getTime()));
+  await runCron(minute.toISOString());
+  expect(await keySyncClaims(minute)).toHaveLength(1);
+});
+
+it("checks at the quarter hour whatever the note says", async () => {
+  // The tidy-up that follows deletes older claims, so use a recent minute.
+  const minute = new Date(Math.floor(Date.now() / 900_000) * 900_000);
+  await env.STATE.put("key-sync-wake", String(minute.getTime() + 600_000));
+  await runCron(minute.toISOString());
+  expect(await keySyncClaims(minute)).toHaveLength(1);
+});
+
+it("checks every minute when the note is unreadable", async () => {
+  const minute = new Date("2026-10-25T03:18:00Z");
+  await env.STATE.put("key-sync-wake", "not a time");
+  await runCron(minute.toISOString());
+  expect(await keySyncClaims(minute)).toHaveLength(1);
 });

@@ -1,5 +1,6 @@
 import { stripeConnections } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
+import { jobs } from "@dop/queue";
 import {
   type FakeRequest,
   fakeStripe,
@@ -80,6 +81,18 @@ describe("connecting with a restricted key", () => {
       "rk_test_merchant123",
     );
     expect(row?.eventsCursor).toBe("evt_latest");
+  });
+
+  it("queues the first fetch at once, due now", async () => {
+    const { cookie, workspaceId } = await owner();
+    await paste(cookie, workspaceId, "rk_test_merchant123");
+    const [row] = await t.deps.db
+      .select()
+      .from(stripeConnections)
+      .where(eq(stripeConnections.workspaceId, workspaceId));
+    const queued = await t.deps.boss.findJobs(jobs.stripeKeySync.name);
+    expect(queued.map((job) => job.data)).toEqual([{ connectionId: row?.id }]);
+    expect(row?.eventsNextSyncAt.getTime()).toBeLessThanOrEqual(Date.now());
   });
 
   it("shows the dashboard how to create the key", async () => {

@@ -55,6 +55,9 @@ retried, jobs past `keepUntil` cancelled, and finished jobs deleted after
 their keep time.
 
 On Cloudflare a cron trigger each minute fires what's due, touching the
-database only when something is. Every 15 minutes it also tidies the queue
+database only when something is. The one schedule that is due every minute,
+`stripe-key-sync-due`, is skipped from the `dop-state` KV note of when a
+restricted-key connection is next due (see `docs/stripe-app.md`), so a
+quiet system leaves the database alone between the quarter hours. Every 15 minutes it also tidies the queue
 and runs anything a lost message missed. On Node the runner checks its
 schedules every 15 seconds and tidies every minute.
