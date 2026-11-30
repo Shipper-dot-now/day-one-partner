@@ -1,7 +1,10 @@
 "use client";
 
+import { dataOrThrow } from "@dop/api-client";
+import { useQuery } from "@tanstack/react-query";
 import { ChevronsUpDownIcon, PlusIcon } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import { useBilling } from "@/components/billing/queries";
 import {
   DropdownMenu,
@@ -17,7 +20,8 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
-import { useWorkspaces } from "./queries";
+import { api } from "@/lib/api";
+import { useWorkspaces, type WorkspaceList } from "./queries";
 
 /** Subscription states we're paid in; anything else is the free plan. */
 const PAYING = new Set(["active", "past_due", "trialing"]);
@@ -28,6 +32,70 @@ function Initial({ name }: { name: string }) {
       {name.slice(0, 1).toUpperCase()}
     </span>
   );
+}
+
+/** The site's favicon, through app/workspace-icon; null for a bad address. */
+function faviconFor(website: string | undefined): string | null {
+  if (!website || !URL.canParse(website)) return null;
+  const { hostname } = new URL(website);
+  return `/workspace-icon?domain=${encodeURIComponent(hostname)}`;
+}
+
+/**
+ * The first program's website. Its own query, quiet on failure, so the
+ * switcher never touches the program pages' loading or error states.
+ */
+function useWorkspaceWebsite(workspaceId: string) {
+  return useQuery({
+    queryKey: ["workspace-website", workspaceId],
+    queryFn: async ({ signal }) =>
+      (
+        await dataOrThrow(
+          api.GET("/v1/workspaces/{workspaceId}/programs", {
+            params: { path: { workspaceId } },
+            signal,
+          }),
+        )
+      ).programs[0]?.websiteUrl ?? null,
+    retry: false,
+    staleTime: 10 * 60_000,
+  }).data;
+}
+
+/**
+ * Shows the initial until the icon loads. A site without a favicon comes
+ * back blank, and a tiny one would look blurry, so those keep the initial.
+ */
+function Favicon({ src, name }: { src: string; name: string }) {
+  const [state, setState] = useState<"loading" | "ok" | "failed">("loading");
+  if (state === "failed") return <Initial name={name} />;
+  return (
+    <span className="relative flex size-8 shrink-0">
+      {state === "loading" && <Initial name={name} />}
+      {/* biome-ignore lint/performance/noImgElement: a remote favicon, nothing to optimise */}
+      <img
+        src={src}
+        alt=""
+        className={
+          state === "ok"
+            ? "size-8 rounded-md border bg-white object-contain p-1"
+            : "absolute size-0 opacity-0"
+        }
+        onLoad={(event) =>
+          setState(event.currentTarget.naturalWidth > 16 ? "ok" : "failed")
+        }
+        onError={() => setState("failed")}
+      />
+    </span>
+  );
+}
+
+/** The workspace's logo, else its website's favicon, else its initial. */
+function WorkspaceIcon({ workspace }: { workspace: WorkspaceList[number] }) {
+  const website = useWorkspaceWebsite(workspace.id) ?? undefined;
+  const src = workspace.logo || faviconFor(website);
+  if (!src) return <Initial name={workspace.name} />;
+  return <Favicon key={src} src={src} name={workspace.name} />;
 }
 
 export function WorkspaceSwitcher({ workspaceId }: { workspaceId: string }) {
@@ -42,7 +110,11 @@ export function WorkspaceSwitcher({ workspaceId }: { workspaceId: string }) {
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger render={<SidebarMenuButton size="lg" />}>
-            <Initial name={name} />
+            {current ? (
+              <WorkspaceIcon workspace={current} />
+            ) : (
+              <Initial name={name} />
+            )}
             <span className="grid flex-1 text-left leading-tight">
               <span className="truncate font-medium">{name}</span>
               <span className="truncate text-muted-foreground text-xs">
@@ -59,7 +131,7 @@ export function WorkspaceSwitcher({ workspaceId }: { workspaceId: string }) {
                   key={workspace.id}
                   render={<Link href={`/workspaces/${workspace.id}`} />}
                 >
-                  <Initial name={workspace.name} />
+                  <WorkspaceIcon workspace={workspace} />
                   {workspace.name}
                 </DropdownMenuItem>
               ))}
