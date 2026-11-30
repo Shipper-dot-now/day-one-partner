@@ -135,7 +135,13 @@ function CaseStudyCard({
       <div className="mt-4">
         <GrowthChart study={study} />
       </div>
-      <p className="mt-4 font-semibold text-2xl text-sun tabular-nums tracking-tight">
+      <p className="mt-4 font-semibold text-sm text-sun leading-snug">
+        {study.free.split(", ")[0]},{" "}
+        <span className="whitespace-nowrap">
+          {study.free.split(", ").slice(1).join(", ")}
+        </span>
+      </p>
+      <p className="mt-2.5 font-semibold text-2xl text-sun tabular-nums tracking-tight">
         {study.stat}
       </p>
       <p className="mt-1 text-auth-panel-foreground/70 text-xs leading-relaxed">
@@ -208,8 +214,9 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
             <span className="whitespace-nowrap text-sun">Day 1.</span>
           </p>
           <p className="mt-4 max-w-md text-auth-panel-foreground/70 text-sm leading-relaxed">
-            Companies that grew with affiliates. Everything in the gold band,
-            under $10k MRR, costs $0 on Day 1 Partner. Then $49/mo flat.
+            It is free to start, so plant affiliates early and harvest the
+            growth later. We only get paid once you can comfortably pay us:
+            $49/mo flat after $10k&nbsp;MRR.
           </p>
         </div>
         <div className="cs-wall grid min-h-0 flex-1 grid-cols-2 gap-5 overflow-hidden">
