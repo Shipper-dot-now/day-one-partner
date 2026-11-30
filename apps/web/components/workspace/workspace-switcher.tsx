@@ -1,10 +1,11 @@
 "use client";
 
+import { dataOrThrow } from "@dop/api-client";
+import { useQuery } from "@tanstack/react-query";
 import { ChevronsUpDownIcon, PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useBilling } from "@/components/billing/queries";
-import { usePrograms } from "@/components/program/queries";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,6 +20,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
+import { api } from "@/lib/api";
 import { useWorkspaces, type WorkspaceList } from "./queries";
 
 /** Subscription states we're paid in; anything else is the free plan. */
@@ -32,16 +34,37 @@ function Initial({ name }: { name: string }) {
   );
 }
 
-/** The site's favicon, via Google's favicon service; null for a bad address. */
+/** The site's favicon, through app/workspace-icon; null for a bad address. */
 function faviconFor(website: string | undefined): string | null {
   if (!website || !URL.canParse(website)) return null;
   const { hostname } = new URL(website);
-  return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname)}&sz=64`;
+  return `/workspace-icon?domain=${encodeURIComponent(hostname)}`;
 }
 
 /**
- * Shows the initial until the icon loads. Google answers an unknown site
- * with a 16px globe, so anything that small keeps the initial.
+ * The first program's website. Its own query, quiet on failure, so the
+ * switcher never touches the program pages' loading or error states.
+ */
+function useWorkspaceWebsite(workspaceId: string) {
+  return useQuery({
+    queryKey: ["workspace-website", workspaceId],
+    queryFn: async ({ signal }) =>
+      (
+        await dataOrThrow(
+          api.GET("/v1/workspaces/{workspaceId}/programs", {
+            params: { path: { workspaceId } },
+            signal,
+          }),
+        )
+      ).programs[0]?.websiteUrl ?? null,
+    retry: false,
+    staleTime: 10 * 60_000,
+  }).data;
+}
+
+/**
+ * Shows the initial until the icon loads. A site without a favicon comes
+ * back blank, and a tiny one would look blurry, so those keep the initial.
  */
 function Favicon({ src, name }: { src: string; name: string }) {
   const [state, setState] = useState<"loading" | "ok" | "failed">("loading");
@@ -69,7 +92,7 @@ function Favicon({ src, name }: { src: string; name: string }) {
 
 /** The workspace's logo, else its website's favicon, else its initial. */
 function WorkspaceIcon({ workspace }: { workspace: WorkspaceList[number] }) {
-  const website = usePrograms(workspace.id).data?.[0]?.websiteUrl;
+  const website = useWorkspaceWebsite(workspace.id) ?? undefined;
   const src = workspace.logo || faviconFor(website);
   if (!src) return <Initial name={workspace.name} />;
   return <Favicon key={src} src={src} name={workspace.name} />;
