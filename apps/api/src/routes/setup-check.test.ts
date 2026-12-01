@@ -53,7 +53,7 @@ const statuses = (body: Report) =>
 describe("the script reporting in", () => {
   it("remembers each host it loaded on, once", async () => {
     const { workspaceId } = await company();
-    expect((await seen(workspaceId)).status).toBe(204);
+    expect((await seen(workspaceId)).status).toBe(200);
     await seen(workspaceId);
     await seen(workspaceId, "https://app.acme.example");
 

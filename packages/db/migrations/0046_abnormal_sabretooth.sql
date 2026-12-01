@@ -1,0 +1,3 @@
+CREATE INDEX "commissions_provider_event_idx" ON "commissions" USING btree ("provider_event_id") WHERE "commissions"."provider_event_id" is not null;--> statement-breakpoint
+CREATE INDEX "ledger_entries_provider_event_idx" ON "ledger_entries" USING btree ("provider_event_id") WHERE "ledger_entries"."provider_event_id" is not null;--> statement-breakpoint
+CREATE INDEX "referrals_provider_event_idx" ON "referrals" USING btree ("provider_event_id") WHERE "referrals"."provider_event_id" is not null;

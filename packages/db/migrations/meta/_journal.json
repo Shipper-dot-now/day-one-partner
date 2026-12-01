@@ -323,6 +323,13 @@
       "when": 1796041747999,
       "tag": "0045_calm_luke_cage",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796056634963,
+      "tag": "0046_abnormal_sabretooth",
+      "breakpoints": true
     }
   ]
 }

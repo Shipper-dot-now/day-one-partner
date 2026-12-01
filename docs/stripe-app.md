@@ -95,7 +95,9 @@ apps like this.
 4. Events from every installed account arrive at one webhook,
    `POST /v1/webhooks/stripe`. Each is verified, stored raw in
    `provider_events` and queued for the worker in the same transaction;
-   redeliveries are no-ops.
+   redeliveries are no-ops. Events of a type nothing reads are deleted
+   180 days after they're processed; the rest are kept (see "Pruning" in
+   `docs/jobs.md`).
 5. The worker processes each event exactly once. Uninstalling the app revokes
    the connection; other event types are stored for Phase 2.
 

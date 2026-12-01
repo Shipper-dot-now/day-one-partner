@@ -29,6 +29,7 @@ import {
 import type { IsPaused } from "./stripe-events/hold.ts";
 import { createPaddleEmail } from "./stripe-events/paddle-email.ts";
 import { processStripeEvent } from "./stripe-events/process.ts";
+import { pruneProviderEvents } from "./stripe-events/prune.ts";
 import { requeueStuckEvents } from "./stripe-events/stuck.ts";
 import { QUIET_POLL_MS } from "./stripe-sync/poll.ts";
 import {
@@ -81,6 +82,9 @@ export const PROVIDER_SYNC_CRON = "20 * * * *";
 export const STUCK_EVENTS_CRON = "45 2 * * *";
 /** Hourly, at a quiet minute: ended rate-limit windows. */
 export const PRUNE_RATE_LIMITS_CRON = "50 * * * *";
+
+/** Daily, at a quiet minute: old processed provider events. */
+export const PRUNE_PROVIDER_EVENTS_CRON = "40 4 * * *";
 
 /** Whether a workspace's tracking is paused for not paying (see hold.ts). */
 const pausedFor =
@@ -209,6 +213,15 @@ export function registerJobs(runner: JobRegistry, deps: JobDeps): void {
     );
   });
   runner.schedule(schedule(jobs.pruneRateLimits.name, PRUNE_RATE_LIMITS_CRON));
+  runner.work(jobs.pruneProviderEvents.name, {}, async ([job]) => {
+    deps.logger.info(
+      await pruneProviderEvents(deps.db, new Date(), job?.signal),
+      "provider events pruned",
+    );
+  });
+  runner.schedule(
+    schedule(jobs.pruneProviderEvents.name, PRUNE_PROVIDER_EVENTS_CRON),
+  );
 }
 
 function registerProviderSyncJobs(runner: JobRegistry, deps: JobDeps) {

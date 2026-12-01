@@ -24,6 +24,7 @@ const app = createApp(
     boss: createJobQueue(database.db),
     checkDatabase: createDatabaseProbe(env.DATABASE_URL),
     trackerSource: readTrackerSource(),
+    sightingGate: null,
   }),
 );
 

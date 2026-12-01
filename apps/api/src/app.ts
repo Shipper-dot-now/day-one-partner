@@ -80,12 +80,9 @@ export function createApp(deps: AppDeps) {
   // the server's memory. Routes that expect less set their own, lower limit.
   app.use(bodyLimit({ maxSize: 2_000_000 }));
   app.use(clientIp(deps.proxySecret, deps.onCloudflare ?? false));
-  // Endpoints anyone can call from any website: generous for a real
-  // visitor, a ceiling for a script.
-  app.use(
-    "/v1/track/*",
-    rateLimit(deps.rateLimiter, { name: "track", window: 60, max: 300 }),
-  );
+  // The tracking endpoints, open to any website, limit themselves
+  // (routes/tracking.ts): a report from a site already on file is answered
+  // before the limiter, which counts in the database.
   app.use(
     "/v1/embed/*",
     rateLimit(deps.rateLimiter, { name: "embed", window: 60, max: 60 }),

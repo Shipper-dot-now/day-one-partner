@@ -260,6 +260,8 @@ export const jobs = {
   ),
   /** Daily: forget finished webhook deliveries after a month. */
   pruneWebhookDeliveries: job("prune-webhook-deliveries", z.object({}), once),
+  /** Daily: forget old processed provider events (see docs/jobs.md). */
+  pruneProviderEvents: job("prune-provider-events", z.object({}), once),
 } as const;
 
 export type JobName = (typeof jobs)[keyof typeof jobs]["name"];

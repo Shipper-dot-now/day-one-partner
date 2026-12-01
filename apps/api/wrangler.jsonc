@@ -19,6 +19,11 @@
     // CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE.
     { "binding": "HYPERDRIVE", "id": "00000000000000000000000000000000" }
   ],
+  // The state namespace (dop-state) the worker also uses; the real id is
+  // set by the deploy stack.
+  "kv_namespaces": [
+    { "binding": "STATE", "id": "00000000000000000000000000000000" }
+  ],
   "queues": {
     "producers": [{ "binding": "JOBS", "queue": "dop-jobs" }]
   }

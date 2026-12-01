@@ -54,6 +54,44 @@ The queue is also tidied regularly (`maintainQueue`): lapsed runs are
 retried, jobs past `keepUntil` cancelled, and finished jobs deleted after
 their keep time.
 
+### Pruning
+
+Free workspaces must cost close to nothing, so what only grows is pruned:
+
+- `prune-rate-limits` (hourly) deletes ended rate-limit windows.
+- `prune-webhook-deliveries` (daily) deletes finished deliveries after 30 days.
+- `prune-provider-events` (daily, 04:40 UTC) deletes old `provider_events`
+  rows (the raw payloads) that nothing will read again: **processed more
+  than 180 days ago, and of a type no code reads**. Most of what a provider
+  sends is like that (`invoice.updated`, `payment_intent.created`,
+  `customer.subscription.updated`), and it is most of the table. 500 rows a
+  statement and up to 100 statements a run; a larger backlog carries over
+  to the next day. Each statement starts after the last row deleted, so a
+  run walks the old rows once however many are kept, and it stops when its
+  run is ending.
+
+  It never deletes:
+  - an event of a type some code reads: every type a handler acts on
+    (`handlersFor`), and the refund and dispute families late take-backs
+    are found by (`refund.%`, `charge.dispute.%`). Those are what
+    `earnPastInvoices`, `earnPastSales`, `applyEarlierTakeBacks`, an
+    imported customer's catch-up and the billing recount read, whatever
+    the event's age, so no commission, refund, referral or bill can come
+    out differently for a pruned event. A provider sending a pruned event
+    again changes nothing either: no handler acts on its type;
+  - an event not processed yet: waiting, failing, or held for a workspace
+    that hasn't paid (`held_at`); a held event's age counts from when it was
+    processed after the workspace paid, not from when it arrived;
+  - an event that a `ledger_entries`, `commissions` or `referrals` row
+    points at (`provider_event_id`): that's the audit trail, and the ledger's
+    append-only trigger forbids the update that `on delete set null` would
+    make. Partial indexes on those columns keep the check cheap;
+  - each workspace's newest event, which "Check my setup" dates it by.
+
+  A new reader of stored events must read only types that are kept: give
+  the type a handler, or add its family to `READ_AGAIN` in
+  `apps/worker/src/stripe-events/prune.ts`.
+
 On Cloudflare a cron trigger each minute fires what's due, touching the
 database only when something is. The one schedule that is due every minute,
 `stripe-key-sync-due`, is skipped from the `dop-state` KV note of when a

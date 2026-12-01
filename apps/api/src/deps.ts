@@ -19,7 +19,7 @@ import { createMailer } from "./mailer.ts";
 /** What differs between hosts: how the database, logs and files are reached. */
 export type HostDeps = Pick<
   AppDeps,
-  "logger" | "db" | "boss" | "checkDatabase" | "trackerSource"
+  "logger" | "db" | "boss" | "checkDatabase" | "trackerSource" | "sightingGate"
 >;
 
 /** The app's dependencies from its settings, the same on every host. */

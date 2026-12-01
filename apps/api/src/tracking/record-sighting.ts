@@ -26,18 +26,20 @@ export function originHost(origin: string | undefined): string | null {
 
 /**
  * Notes that the tracking script loaded on `host` for the workspace whose
- * key it carries. Unknown keys record nothing.
+ * key it carries. Unknown keys record nothing. Resolves to whether the host
+ * is on file for the workspace afterwards (false for an unknown key, or a
+ * full list with nothing stale to replace).
  */
 export async function recordSighting(
   db: Database,
   input: { workspaceKey: string; host: string; now: Date },
-): Promise<void> {
+): Promise<boolean> {
   const { workspaceKey, host, now } = input;
   const [workspace] = await db
     .select({ id: organization.id })
     .from(organization)
     .where(eq(organization.id, workspaceKey));
-  if (!workspace) return;
+  if (!workspace) return false;
 
   const [known] = await db
     .select({ hosts: count() })
@@ -64,7 +66,7 @@ export async function recordSighting(
       )
       .orderBy(asc(scriptSightings.lastSeenAt))
       .limit(1);
-    if (!stalest) return;
+    if (!stalest) return false;
     await db.delete(scriptSightings).where(eq(scriptSightings.id, stalest.id));
   }
 
@@ -84,4 +86,5 @@ export async function recordSighting(
         new Date(now.getTime() - REFRESH_MS),
       ),
     });
+  return true;
 }

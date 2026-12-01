@@ -82,6 +82,10 @@ export const commissions = pgTable(
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
+    // Pruning old provider events looks for the ones still pointed at.
+    index("commissions_provider_event_idx")
+      .on(table.providerEventId)
+      .where(sql`${table.providerEventId} is not null`),
     uniqueIndex("commissions_invoice_key")
       .on(table.workspaceId, table.livemode, table.stripeInvoiceId)
       .where(sql`${table.stripeInvoiceId} is not null`),
@@ -193,6 +197,9 @@ export const ledgerEntries = pgTable(
     ),
     index("ledger_entries_affiliate_idx").on(table.affiliateId, table.currency),
     index("ledger_entries_commission_idx").on(table.commissionId),
+    index("ledger_entries_provider_event_idx")
+      .on(table.providerEventId)
+      .where(sql`${table.providerEventId} is not null`),
     check(
       "ledger_entries_opening_hold_check",
       sql`not ${table.openingBalanceHeld} or (${table.kind} = 'opening_balance' and ${table.commissionId} is null)`,

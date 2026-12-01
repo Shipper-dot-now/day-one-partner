@@ -87,6 +87,7 @@ export default Alchemy.Stack(
       env: {
         HYPERDRIVE: database,
         JOBS: jobs,
+        STATE: state,
         ...shared,
         ...apiSettings,
         // Companies' own domains are routed to this stage's dashboard

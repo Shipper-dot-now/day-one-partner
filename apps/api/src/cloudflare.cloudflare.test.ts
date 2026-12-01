@@ -8,6 +8,7 @@ import {
   programs,
   queueJobs,
   referrals,
+  scriptSightings,
   user,
 } from "@dop/db";
 import { and, eq, sql } from "drizzle-orm";
@@ -204,4 +205,42 @@ it("streams a CSV export page by page after the handler has returned", async () 
   // The header, every customer, and the empty string after the last CRLF.
   expect(lines).toHaveLength(total + 2);
   expect(lines[total]).toContain(`cus_${total - 1}`);
+});
+
+it("answers repeat tracker reports from KV, without the database", async () => {
+  const id = crypto.randomUUID();
+  await database.db.insert(user).values({
+    id,
+    name: "Ada",
+    email: `${id}@example.test`,
+    emailVerified: true,
+  });
+  await database.db
+    .insert(organization)
+    .values({ id, name: "Acme", slug: `acme-${id}`, createdAt: new Date() });
+  const seen = () =>
+    api("/v1/track/seen", {
+      method: "POST",
+      headers: {
+        "Content-Type": "text/plain",
+        Origin: "https://www.acme.test",
+      },
+      body: JSON.stringify({ key: id }),
+    });
+  const sightings = () =>
+    database.db
+      .select()
+      .from(scriptSightings)
+      .where(eq(scriptSightings.workspaceId, id));
+
+  expect(await (await seen()).json()).toEqual({ backoffMs: 259_200_000 });
+  expect(await sightings()).toHaveLength(1);
+  expect(await env.STATE.get(`seen:${id}:www.acme.test`)).toBe("1");
+
+  // A repeat that reached Postgres would write the row again.
+  await database.db
+    .delete(scriptSightings)
+    .where(eq(scriptSightings.workspaceId, id));
+  expect(await (await seen()).json()).toEqual({ backoffMs: 259_200_000 });
+  expect(await sightings()).toHaveLength(0);
 });
