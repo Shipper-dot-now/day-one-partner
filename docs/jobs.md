@@ -60,31 +60,37 @@ Free workspaces must cost close to nothing, so what only grows is pruned:
 
 - `prune-rate-limits` (hourly) deletes ended rate-limit windows.
 - `prune-webhook-deliveries` (daily) deletes finished deliveries after 30 days.
-- `prune-provider-events` (daily, 04:40 UTC) deletes `provider_events` rows
-  (the raw payloads, the biggest table) once they are **processed more than
-  180 days ago**, 500 rows a statement and up to 100 statements a run;
-  a larger backlog carries over to the next day. It never deletes:
+- `prune-provider-events` (daily, 04:40 UTC) deletes old `provider_events`
+  rows (the raw payloads) that nothing will read again: **processed more
+  than 180 days ago, and of a type no code reads**. Most of what a provider
+  sends is like that (`invoice.updated`, `payment_intent.created`,
+  `customer.subscription.updated`), and it is most of the table. 500 rows a
+  statement and up to 100 statements a run; a larger backlog carries over
+  to the next day. Each statement starts after the last row deleted, so a
+  run walks the old rows once however many are kept, and it stops when its
+  run is ending.
+
+  It never deletes:
+  - an event of a type some code reads: every type a handler acts on
+    (`handlersFor`), and the refund and dispute families late take-backs
+    are found by (`refund.%`, `charge.dispute.%`). Those are what
+    `earnPastInvoices`, `earnPastSales`, `applyEarlierTakeBacks`, an
+    imported customer's catch-up and the billing recount read, whatever
+    the event's age, so no commission, refund, referral or bill can come
+    out differently for a pruned event. A provider sending a pruned event
+    again changes nothing either: no handler acts on its type;
   - an event not processed yet: waiting, failing, or held for a workspace
     that hasn't paid (`held_at`); a held event's age counts from when it was
     processed after the workspace paid, not from when it arrived;
   - an event that a `ledger_entries`, `commissions` or `referrals` row
     points at (`provider_event_id`): that's the audit trail, and the ledger's
     append-only trigger forbids the update that `on delete set null` would
-    make. Partial indexes on those columns keep the check cheap.
+    make. Partial indexes on those columns keep the check cheap;
+  - each workspace's newest event, which "Check my setup" dates it by.
 
-  Why 180 days is safe, by reader of `provider_events`: the billing usage
-  recount and the daily billing run read the last 3 months plus 40 days
-  after each (about 130 days); late referrals, refunds and disputes
-  (`earnPastInvoices`, `applyEarlierTakeBacks`) and the Paddle and Polar
-  equivalents look for events received days earlier, and only payments after
-  a customer's referral earn anyway; imported customers' catch-up reads
-  events since their cutover, within days of activating; the stuck-events
-  job gives up after 30 days and leaves unprocessed rows alone; "Check my
-  setup" counts and dates a workspace's events. Stripe redelivers an event
-  for 3 days and its dashboard resends only the last 30, so the unique
-  (provider, provider_event_id) key has done its job long before. Our own
-  catch-up fetches (Stripe retains 30 days; Paddle and Polar start from the
-  connection's last sync) never reach back that far.
+  A new reader of stored events must read only types that are kept: give
+  the type a handler, or add its family to `READ_AGAIN` in
+  `apps/worker/src/stripe-events/prune.ts`.
 
 On Cloudflare a cron trigger each minute fires what's due, touching the
 database only when something is. The one schedule that is due every minute,

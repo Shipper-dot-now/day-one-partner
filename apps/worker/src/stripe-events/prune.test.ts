@@ -27,6 +27,9 @@ async function event(input: {
   processedDaysAgo?: number | null;
   heldDaysAgo?: number;
   provider?: "stripe" | "paddle";
+  /** Default: a type nothing reads. */
+  type?: string;
+  workspaceId?: string;
 }) {
   const stored = daysAgo(input.storedDaysAgo);
   let processed: Date | null = stored;
@@ -40,7 +43,8 @@ async function event(input: {
       provider: input.provider ?? "stripe",
       providerEventId: `evt_${crypto.randomUUID()}`,
       livemode: false,
-      type: "invoice.paid",
+      type: input.type ?? "invoice.updated",
+      workspaceId: input.workspaceId ?? null,
       payload: { data: { object: { customer: "cus_1" } } },
       receivedAt: stored,
       processedAt: processed,
@@ -88,6 +92,47 @@ describe("pruneProviderEvents", () => {
     expect(await remaining()).not.toContain(paddle.id);
   });
 
+  it("never deletes an event of a type the code reads, however old", async () => {
+    const kept = await Promise.all(
+      [
+        // Replayed when a referral is recorded late.
+        { type: "invoice.paid" },
+        { type: "charge.succeeded" },
+        // Found by pattern for a late refund or dispute; no handler.
+        { type: "charge.dispute.created" },
+        { type: "refund.created" },
+        { type: "transaction.completed", provider: "paddle" as const },
+      ].map((input) => event({ storedDaysAgo: 900, ...input })),
+    );
+    // The same name means nothing to another provider.
+    const unread = await event({
+      storedDaysAgo: 900,
+      type: "invoice.paid",
+      provider: "paddle",
+    });
+    expect(await pruneProviderEvents(db, NOW)).toMatchObject({ deleted: 1 });
+    expect((await remaining()).sort()).toEqual(kept.map((e) => e.id).sort());
+    expect(await remaining()).not.toContain(unread.id);
+  });
+
+  it("keeps each workspace's newest event, so its setup check still sees one", async () => {
+    const { workspaceId } = await seedProgram(db);
+    const older = await event({ storedDaysAgo: 400, workspaceId });
+    const newest = await event({ storedDaysAgo: 300, workspaceId });
+    expect(await pruneProviderEvents(db, NOW)).toMatchObject({ deleted: 1 });
+    expect(await remaining()).toEqual([newest.id]);
+    expect(await remaining()).not.toContain(older.id);
+  });
+
+  it("stops when its run is ending, leaving the rest for next time", async () => {
+    const old = await event({ storedDaysAgo: 400 });
+    expect(await pruneProviderEvents(db, NOW, AbortSignal.abort())).toEqual({
+      deleted: 0,
+      more: true,
+    });
+    expect(await remaining()).toEqual([old.id]);
+  });
+
   it("counts a held event's age from when it was processed", async () => {
     const resumed = await event({
       storedDaysAgo: 300,
@@ -132,15 +177,17 @@ describe("pruneProviderEvents", () => {
     expect(await remaining()).not.toContain(plain.id);
   });
 
-  it("works through a backlog in batches", async () => {
+  it("works through a backlog in batches, past the events it keeps", async () => {
     const stored = daysAgo(PROVIDER_EVENT_RETENTION_DAYS + 20);
+    // Older than the backlog and kept: every batch starts after it.
+    const kept = await event({ storedDaysAgo: 900, type: "invoice.paid" });
     await db.insert(providerEvents).values(
       Array.from({ length: PRUNE_BATCH_SIZE + 25 }, () => ({
         id: idAt(stored),
         provider: "stripe" as const,
         providerEventId: `evt_${crypto.randomUUID()}`,
         livemode: false,
-        type: "charge.succeeded",
+        type: "payment_intent.created",
         payload: {},
         receivedAt: stored,
         processedAt: stored,
@@ -150,7 +197,7 @@ describe("pruneProviderEvents", () => {
       deleted: PRUNE_BATCH_SIZE + 25,
       more: false,
     });
-    expect(await remaining()).toEqual([]);
+    expect(await remaining()).toEqual([kept.id]);
   });
 
   it("builds a UUIDv7 floor that sorts by time", () => {

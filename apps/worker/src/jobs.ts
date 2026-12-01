@@ -213,9 +213,9 @@ export function registerJobs(runner: JobRegistry, deps: JobDeps): void {
     );
   });
   runner.schedule(schedule(jobs.pruneRateLimits.name, PRUNE_RATE_LIMITS_CRON));
-  runner.work(jobs.pruneProviderEvents.name, {}, async () => {
+  runner.work(jobs.pruneProviderEvents.name, {}, async ([job]) => {
     deps.logger.info(
-      await pruneProviderEvents(deps.db, new Date()),
+      await pruneProviderEvents(deps.db, new Date(), job?.signal),
       "provider events pruned",
     );
   });
