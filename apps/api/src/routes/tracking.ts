@@ -1,12 +1,15 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
+import { createMiddleware } from "hono/factory";
 import { z } from "zod";
 import { trackingIsPaused } from "../billing/status.ts";
 import type { AppDeps, AppEnv } from "../context.ts";
+import { rateLimit } from "../middleware/rate-limit.ts";
 import { recordClick } from "../tracking/record-click.ts";
 import { originHost, recordSighting } from "../tracking/record-sighting.ts";
 import { recordSignup } from "../tracking/record-signup.ts";
+import type { SightingGate } from "../tracking/sighting-gate.ts";
 
 const ClickRequest = z.object({
   key: z.string().min(1).max(100),
@@ -58,6 +61,31 @@ function parseBody<T extends z.ZodType>(
     : { ok: false, error: "invalid_request" };
 }
 
+/** `workspace key:host`, as the gate remembers a recorded site. */
+const gateKeyOf = (key: string, host: string) => `${key}:${host}`;
+
+/**
+ * Answers a report from a site recorded within the last day, before the
+ * rate limiter and the route: both use the database, and this is what
+ * every visitor's browser sends (see sighting-gate.ts). Anything else
+ * goes on to them.
+ */
+function rememberedSite(gate: SightingGate | null) {
+  return createMiddleware<AppEnv>(async (c, next) => {
+    const host = originHost(c.req.header("origin"));
+    const parsed = parseBody(await c.req.text(), SeenRequest);
+    if (
+      gate &&
+      host &&
+      parsed.ok &&
+      (await gate.isFresh(gateKeyOf(parsed.data.key, host)))
+    ) {
+      return c.json({ backoffMs: SEEN_BACKOFF_MS });
+    }
+    await next();
+  });
+}
+
 /**
  * The tracking script and the click endpoint it calls. Both are used from
  * companies' own websites, so they're open to every origin and never use
@@ -81,6 +109,13 @@ export function trackingRoutes(deps: AppDeps) {
       )
       .use("/v1/track/*", cors({ origin: "*" }))
       .use("/v1/track/*", bodyLimit({ maxSize: MAX_BODY_BYTES }))
+      .use("/v1/track/seen", rememberedSite(sightingGate))
+      // Anyone can call these from any website: generous for a real
+      // visitor, a ceiling for a script.
+      .use(
+        "/v1/track/*",
+        rateLimit(deps.rateLimiter, { name: "track", window: 60, max: 300 }),
+      )
       .post("/v1/track/click", async (c) => {
         const parsed = parseBody(await c.req.text(), ClickRequest);
         if (!parsed.ok) {
@@ -126,19 +161,15 @@ export function trackingRoutes(deps: AppDeps) {
         const host = originHost(c.req.header("origin"));
         if (!host) return c.body(null, 204);
 
-        // A host recorded within the last day isn't looked up again: the
-        // gate answers without the database (see sighting-gate.ts).
-        const gateKey = `${parsed.data.key}:${host}`;
-        if (await sightingGate?.isFresh(gateKey)) {
-          return c.json({ backoffMs: SEEN_BACKOFF_MS });
-        }
+        // Not remembered (rememberedSite answers those): record it, and
+        // remember it for a day.
         const recorded = await recordSighting(db, {
           workspaceKey: parsed.data.key,
           host,
           now: new Date(),
         });
         if (!recorded) return c.body(null, 204);
-        await sightingGate?.markFresh(gateKey);
+        await sightingGate?.markFresh(gateKeyOf(parsed.data.key, host));
         return c.json({ backoffMs: SEEN_BACKOFF_MS });
       })
       // The company's sign-up page reports the new account's email (see

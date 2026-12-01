@@ -138,7 +138,13 @@ must cost next to nothing however busy a customer's site is, so:
   is recorded straight away, and `script_sightings.last_seen_at` is
   refreshed at most daily, well inside the 7 days after which the check calls
   the script stale. Without a KV binding (local development) every report is
-  recorded, as before.
+  recorded, as before. A remembered host is answered before the rate
+  limiter too, which counts requests in Postgres. KV caches a read for
+  about a minute where it was made, so for the first minute after a host
+  is first recorded some reports there still go to the database.
 - the answer to a recorded or remembered host is `{ "backoffMs": 259200000 }`
   (3 days), and the script then stays quiet for that long, not just 12 hours.
-  An unknown key or a full host list gets 204 and no backoff.
+  An unknown key or a full host list gets 204 and no backoff, and nothing
+  is remembered for it: anyone can send any key or host, and remembering
+  each would let them write to KV without end. Those reports are looked up
+  in the database, under the rate limit.
