@@ -1,5 +1,5 @@
 {
-  "id": "727e8636-96c9-42ec-b5f6-ffdd8e18275a",
+  "id": "65c97603-51ba-49b9-8b8d-1dab290c53fd",
   "prevId": "6bb48670-a93d-4ccf-895d-8aac156bf1eb",
   "version": "7",
   "dialect": "postgresql",
@@ -3721,22 +3721,6 @@
         }
       },
       "indexes": {
-        "commissions_provider_event_idx": {
-          "name": "commissions_provider_event_idx",
-          "columns": [
-            {
-              "expression": "provider_event_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"commissions\".\"provider_event_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "commissions_invoice_key": {
           "name": "commissions_invoice_key",
           "columns": [
@@ -4240,22 +4224,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "ledger_entries_provider_event_idx": {
-          "name": "ledger_entries_provider_event_idx",
-          "columns": [
-            {
-              "expression": "provider_event_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"ledger_entries\".\"provider_event_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -8976,6 +8944,19 @@
           "primaryKey": false,
           "notNull": false
         },
+        "events_next_sync_at": {
+          "name": "events_next_sync_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "events_active_at": {
+          "name": "events_active_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "events_recovery_cursor": {
           "name": "events_recovery_cursor",
           "type": "text",
@@ -9531,22 +9512,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "referrals_provider_event_idx": {
-          "name": "referrals_provider_event_idx",
-          "columns": [
-            {
-              "expression": "provider_event_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"referrals\".\"provider_event_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}

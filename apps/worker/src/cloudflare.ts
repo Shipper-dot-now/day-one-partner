@@ -13,6 +13,11 @@ import {
 import { jobDeps } from "./deps.ts";
 import { loadEnv } from "./env.ts";
 import { registerJobs } from "./jobs.ts";
+import {
+  keySyncRest,
+  keySyncResting,
+  type StateStore,
+} from "./key-sync-gate.ts";
 
 /** The Worker's bindings (wrangler.jsonc) and its settings and secrets. */
 type Bindings = {
@@ -21,14 +26,7 @@ type Bindings = {
   /** Wake-ups: a message means jobs are due (see @dop/queue's dispatcher). */
   JOBS: WakeQueue;
   /** A little state kept off the database, so it can sleep. */
-  STATE: {
-    get(key: string): Promise<string | null>;
-    put(
-      key: string,
-      value: string,
-      options?: { expirationTtl?: number },
-    ): Promise<void>;
-  };
+  STATE: StateStore;
 } & Record<string, unknown>;
 
 type ExecutionContext = { waitUntil(promise: Promise<unknown>): void };
@@ -37,8 +35,6 @@ type ExecutionContext = { waitUntil(promise: Promise<unknown>): void };
 const SWEEP_MINUTES = 15;
 /** How long one run keeps claiming jobs; Cloudflare stops it at 15 minutes. */
 const DRAIN_MS = 10 * 60_000;
-/** Set while no restricted-key connection exists; checked again after it. */
-const KEY_SYNC_IDLE = "key-sync-idle";
 
 // Built once per isolate. A connection can't outlive its invocation on
 // Workers, so `db` points at each invocation's own (createRequestDatabase).
@@ -64,10 +60,7 @@ function build(bindings: Bindings) {
       db,
       logger,
       boss: createJobQueue(db, { onQueued: wakeups.wake }),
-      keySyncIdle: () =>
-        bindings.STATE.put(KEY_SYNC_IDLE, "1", {
-          expirationTtl: SWEEP_MINUTES * 60,
-        }),
+      keySyncRest: keySyncRest(bindings.STATE, logger),
     }),
   );
   return { dispatcher, logger };
@@ -117,15 +110,18 @@ export default {
     return invocation(bindings, context, async (dispatcher) => {
       let due = dueSchedules(dispatcher.schedules(), at);
       const keySync = jobs.stripeKeySyncDue.name;
+      // The tidy-up wakes the database anyway, so the check never skips then.
+      const sweep = at.getUTCMinutes() % SWEEP_MINUTES === 0;
       if (
+        !sweep &&
         due.some(({ name }) => name === keySync) &&
-        (await bindings.STATE.get(KEY_SYNC_IDLE)) !== null
+        (await keySyncResting(bindings.STATE, at))
       ) {
         due = due.filter(({ name }) => name !== keySync);
       }
       // Nothing due: the database isn't touched, so it can sleep.
       if (due.length) await dispatcher.fire(at, due);
-      if (at.getUTCMinutes() % SWEEP_MINUTES === 0) await dispatcher.maintain();
+      if (sweep) await dispatcher.maintain();
       return (delays) => delays;
     });
   },

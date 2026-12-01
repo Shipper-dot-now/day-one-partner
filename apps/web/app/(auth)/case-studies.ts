@@ -14,6 +14,8 @@ export type CaseStudy = {
   points: { month: number; mrr: number }[];
   from: string;
   to: string;
+  /** Months that would have cost $0 on Day 1 Partner. */
+  free: string;
   /** Company logo, served from the app's public folder. */
   logo: string;
   /** Full write-up on the marketing site. */
@@ -41,6 +43,7 @@ export const caseStudies: CaseStudy[] = [
     ],
     from: "Sep 2024",
     to: "Nov 2026",
+    free: "11 months at $0 on Day 1 Partner, until Aug 2025",
     logo: "/case-studies/postiz.png",
     href: `${site}/postiz`,
   },
@@ -58,6 +61,7 @@ export const caseStudies: CaseStudy[] = [
     ],
     from: "May 2023",
     to: "Jun 2025",
+    free: "About 2 months at $0 on Day 1 Partner, until summer 2023",
     logo: "/case-studies/submagic.png",
     href: `${site}/submagic`,
   },
@@ -79,6 +83,7 @@ export const caseStudies: CaseStudy[] = [
     ],
     from: "Mar 2023",
     to: "Oct 2026",
+    free: "About 3 months at $0 on Day 1 Partner, until summer 2023",
     logo: "/case-studies/heyreach.png",
     href: `${site}/heyreach`,
   },
@@ -93,14 +98,15 @@ export const caseStudies: CaseStudy[] = [
     points: [
       { month: 0, mrr: 1500 },
       { month: 4, mrr: 3000 },
-      { month: 7, mrr: 19000 },
-      { month: 8, mrr: 33000 },
-      { month: 10, mrr: 70000 },
+      { month: 6, mrr: 10555 },
+      { month: 7, mrr: 20016 },
+      { month: 10, mrr: 47000 },
       { month: 12, mrr: 114000 },
       { month: 16, mrr: 275000 },
     ],
     from: "Dec 2023",
     to: "Apr 2025",
+    free: "6 months at $0 on Day 1 Partner, until Jun 2024",
     logo: "/case-studies/betterpic.png",
     href: `${site}/betterpic`,
   },
@@ -116,11 +122,12 @@ export const caseStudies: CaseStudy[] = [
       { month: 2, mrr: 10000 },
       { month: 4, mrr: 40000 },
       { month: 5, mrr: 60000 },
-      { month: 10, mrr: 200000 },
+      { month: 9, mrr: 200000 },
       { month: 15, mrr: 300000 },
     ],
     from: "Jan 2025",
     to: "Apr 2026",
+    free: "2 months at $0 on Day 1 Partner, until Mar 2025",
     logo: "/case-studies/outrank.png",
     href: `${site}/outrank`,
   },
@@ -143,13 +150,14 @@ export const caseStudies: CaseStudy[] = [
     ],
     from: "Feb 2023",
     to: "Feb 2025",
+    free: "2 months at $0 on Day 1 Partner, until Apr 2023",
     logo: "/case-studies/aragon.png",
     href: `${site}/aragon`,
   },
   {
     slug: "reachinbox",
     name: "ReachInbox",
-    title: "280 affiliates brought in a third of all customers.",
+    title: "Affiliates brought in about a third of all customers.",
     stat: "1 in 3",
     statLabel: "customers from affiliates, $6M ARR in about 18 months",
     affiliatesMonth: null,
@@ -160,6 +168,7 @@ export const caseStudies: CaseStudy[] = [
     ],
     from: "Jun 2024",
     to: "May 2025",
+    free: "At least 6 months at $0 on Day 1 Partner, from Dec 2023",
     logo: "/case-studies/reachinbox.png",
     href: `${site}/reachinbox`,
   },

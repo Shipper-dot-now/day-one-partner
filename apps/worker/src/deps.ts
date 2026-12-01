@@ -14,7 +14,7 @@ import type { JobDeps } from "./jobs.ts";
 
 /** What differs between hosts: how the database, logs and queue are reached. */
 export type HostDeps = Pick<JobDeps, "db" | "logger" | "boss"> &
-  Partial<Pick<JobDeps, "keySyncIdle">>;
+  Partial<Pick<JobDeps, "keySyncRest">>;
 
 /** The jobs' dependencies from the worker's settings, on every host. */
 export function jobDeps(env: Env, host: HostDeps): JobDeps {
