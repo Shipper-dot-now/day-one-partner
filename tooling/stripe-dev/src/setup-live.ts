@@ -1,13 +1,20 @@
 import { createStripeClient } from "@dop/stripe";
 import { setUpDeployed } from "./setup-deployed.ts";
 
-// `pnpm stripe:setup:live acct_…`: sets up our live Stripe account for
+// `pnpm stripe:setup:live acct_…`: sets up the live Stripe account for
 // production (setup-deployed.ts) and writes what it needs to
 // tooling/deploy/.env.production. Only runs when the live key there belongs
 // to the account named.
 
 const ENV_FILE = new URL("../../deploy/.env.production", import.meta.url);
-const APP_URL = "https://app.dayonepartner.com";
+
+/** Production's address, from APP_DOMAIN in tooling/deploy/.env.production. */
+function appUrl(): string {
+  const domain = (process.env.APP_DOMAIN ?? "").trim();
+  if (!domain)
+    throw new Error("Set APP_DOMAIN in tooling/deploy/.env.production first");
+  return `https://${domain}`;
+}
 
 function liveKey(): string {
   const key = process.env.STRIPE_SECRET_KEY ?? "";
@@ -31,7 +38,7 @@ async function setUp(expectedAccount: string | undefined): Promise<void> {
   process.stdout.write(`Live mode of ${name}\n`);
   await setUpDeployed({
     stripe,
-    appUrl: APP_URL,
+    appUrl: appUrl(),
     envFile: ENV_FILE,
     dashboardPath: "",
   });

@@ -65,18 +65,20 @@ nothing.
 
 ## The Stripe App
 
-**Hidden for now.** Until Stripe publishes the app, its install link only
-works for test accounts, so the dashboard offers restricted keys alone
-(`STRIPE_APP_LISTED` in `apps/web/components/workspace/stripe-connection-card.tsx`).
-Only the workspace Stripe's reviewers sign in to
-(`STRIPE_APP_REVIEW_WORKSPACES`, next to it) is offered the app.
-Once it's published, set `STRIPE_APP_LISTED` to `true`, remove the review
-workspace, set production's
-`STRIPE_APP_INSTALL_URL` to the public install link, and click "Install the
-app" again in `tooling/e2e/tests/stripe.spec.ts`. The API route and any
+**Hidden until published.** Until Stripe publishes the app, its install
+link only works for test accounts, so the dashboard offers restricted keys
+alone. Two build-time settings of the dashboard control this
+(`apps/web/components/workspace/stripe-connection-card.tsx`):
+`NEXT_PUBLIC_STRIPE_APP_REVIEW_WORKSPACES` lists the workspace ids Stripe's
+reviewers sign in to, which are offered the app before it's published, and
+`NEXT_PUBLIC_STRIPE_APP_LISTED=true` offers it to everyone. Once it's
+published, set `NEXT_PUBLIC_STRIPE_APP_LISTED=true`, clear the review
+workspaces, set production's `STRIPE_APP_INSTALL_URL` to the public install
+link, and click "Install the app" again in
+`tooling/e2e/tests/stripe.spec.ts`. The API route and any
 existing app connections are unaffected.
 
-We use **our Stripe App** with OAuth, not Stripe Connect. Connect only allows one platform per Stripe account, so a
+We use **a Stripe App** with OAuth, not Stripe Connect. Connect only allows one platform per Stripe account, so a
 company already using another Stripe tool couldn't connect us; Stripe Apps
 install on any account. Stripe marks OAuth as the recommended method for
 apps like this.
@@ -103,18 +105,17 @@ apps like this.
 
 ## One-time setup (per Stripe developer account)
 
-The app lives in its own Stripe account, **Day One Partner**
-(`acct_example`), not Day1Partner: Stripe won't publish a public
-app from a Connect platform account ("A Connect platform account can't
-publish an app on the Stripe Marketplace"), and Day1Partner became one by
-mistake. We don't use Connect anywhere. In the app's account, never choose
-a "Platform" or "Marketplace" business model and never start Connect's
-setup ("Test Connect", "Build your Connect integration"): that blocks the
-app for good.
+Give the app its own Stripe account, one that isn't a Connect platform:
+Stripe won't publish a public app from a Connect platform account ("A
+Connect platform account can't publish an app on the Stripe Marketplace").
+Nothing here uses Connect. In the app's account, never choose a "Platform"
+or "Marketplace" business model and never start Connect's setup ("Test
+Connect", "Build your Connect integration"): that blocks the app for
+good.
 
 ### 1. Create the app
 
-The project lives outside this repo, in `~/stripe-apps/day-one-partner`
+The app's project (from `stripe apps create`) lives outside this repo
 (Stripe's app tooling supports pnpm 10, not 11+). It has no Dashboard UI:
 the manifest (`stripe-app.json`) only sets OAuth, our icon (a 300×300 PNG)
 and these read-only permissions, which match what the code calls:
@@ -132,7 +133,7 @@ and these read-only permissions, which match what the code calls:
 | `dispute_read` | Hold commissions on disputed payments |
 | `promotion_code_read`, `coupon_read` | Discount-code attribution |
 
-Its redirect URIs are `https://app.dayonepartner.com/v1/stripe/oauth/callback`
+Its redirect URIs are `https://<app-domain>/v1/stripe/oauth/callback`
 and `https://localhost:3000/v1/stripe/oauth/callback`: Stripe only accepts
 HTTPS, so local testing runs the dashboard with `pnpm dev:https`. It's
 `sandbox_install_compatible`, so it can be tested in sandboxes before
@@ -142,7 +143,7 @@ Upload a new version from that folder, to the live account (uploading
 doesn't publish it):
 
 ```bash
-stripe switch context acct_example --live
+stripe switch context <the app account's id> --live
 stripe apps upload --live
 ```
 
@@ -154,8 +155,8 @@ once the app is published. Copy the one for the environment into
 ### 2. Create the webhook endpoint
 
 Only after the app is uploaded: with no app yet, choosing "Connected
-accounts" events can lead into Connect's setup, which is how Day1Partner
-became a Connect platform. If Stripe asks you to set up Connect, stop.
+accounts" events can lead into Connect's setup, which turns the account
+into a Connect platform. If Stripe asks you to set up Connect, stop.
 
 In the app's account: **Developers → Webhooks → Add destination**.
 

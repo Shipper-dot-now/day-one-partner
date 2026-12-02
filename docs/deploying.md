@@ -8,7 +8,7 @@ database.
 | When | Stage | Database | Address |
 | --- | --- | --- | --- |
 | CI passes on `main` | `production` | Neon production | The app's own domain |
-| CI passes on the `staging` branch | `staging` | Neon `staging` branch | Its `APP_DOMAIN` (staging.example.com) or `dop-web-staging.<subdomain>`; public, Stripe test mode |
+| CI passes on the `staging` branch | `staging` | Neon `staging` branch | Its `APP_DOMAIN` (e.g. staging.example.com) or `dop-web-staging.<subdomain>`; public, Stripe test mode |
 | A PR is opened or pushed | `pr-<n>` | Neon branch `preview/pr-<n>`, a copy of staging | `dop-web-pr-<n>.<subdomain>`; public, Stripe test mode |
 | The PR closes | `pr-<n>` destroyed | Branch deleted | — |
 
@@ -91,7 +91,7 @@ connection. Previews get their branch's from CI.
    it and the account id to GitHub (`CLOUDFLARE_API_TOKEN`,
    `CLOUDFLARE_ACCOUNT_ID`). It asks for the Cloudflare email and Global
    API Key, which only Cloudflare's token API accepts, and doesn't keep
-   them. The token can edit Workers Scripts, Queues, KV and Hyperdrive,
+   them, and for the zone of the app's domain (or set `CLOUDFLARE_ZONE`). The token can edit Workers Scripts, Queues, KV and Hyperdrive,
    read Secrets Store and Account Settings (Alchemy's state store), and
    edit Workers Routes and DNS and read the zone of the app's domain.
 
