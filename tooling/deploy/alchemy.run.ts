@@ -84,6 +84,10 @@ export default Alchemy.Stack(
       ...bundle("api"),
       // Reached only through the dashboard's service binding.
       workersDev: false,
+      // Run next to Neon, not next to the visitor: every query otherwise
+      // crosses an ocean (about 330ms each from Europe). Matches
+      // apps/api/wrangler.jsonc.
+      placement: { mode: "smart" },
       env: {
         HYPERDRIVE: database,
         JOBS: jobs,

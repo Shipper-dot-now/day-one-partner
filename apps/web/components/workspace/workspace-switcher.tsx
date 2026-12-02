@@ -1,10 +1,10 @@
 "use client";
 
 import { dataOrThrow } from "@dop/api-client";
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
 import { ChevronsUpDownIcon, PlusIcon } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useBilling } from "@/components/billing/queries";
 import {
   DropdownMenu,
@@ -45,8 +45,8 @@ function faviconFor(website: string | undefined): string | null {
  * The first program's website. Its own query, quiet on failure, so the
  * switcher never touches the program pages' loading or error states.
  */
-function useWorkspaceWebsite(workspaceId: string) {
-  return useQuery({
+function websiteQuery(workspaceId: string) {
+  return queryOptions({
     queryKey: ["workspace-website", workspaceId],
     queryFn: async ({ signal }) =>
       (
@@ -59,7 +59,31 @@ function useWorkspaceWebsite(workspaceId: string) {
       ).programs[0]?.websiteUrl ?? null,
     retry: false,
     staleTime: 10 * 60_000,
-  }).data;
+  });
+}
+
+function useWorkspaceWebsite(workspaceId: string) {
+  return useQuery(websiteQuery(workspaceId)).data;
+}
+
+/**
+ * Looks up every workspace's website and loads its icon while the menu is
+ * still closed, so the icons are there the moment it opens.
+ */
+function usePreloadedIcons(workspaces: WorkspaceList) {
+  const websites = useQueries({
+    queries: workspaces.map((workspace) => websiteQuery(workspace.id)),
+  });
+  const sources = workspaces.map(
+    (workspace, index) =>
+      workspace.logo || faviconFor(websites[index]?.data ?? undefined),
+  );
+  const key = sources.join(" ");
+  useEffect(() => {
+    for (const src of key.split(" ")) {
+      if (src) new Image().src = src;
+    }
+  }, [key]);
 }
 
 /**
@@ -78,7 +102,7 @@ function Favicon({ src, name }: { src: string; name: string }) {
         alt=""
         className={
           state === "ok"
-            ? "size-8 rounded-md border bg-white object-contain p-1"
+            ? "size-8 rounded-md object-contain"
             : "absolute size-0 opacity-0"
         }
         onLoad={(event) =>
@@ -100,6 +124,7 @@ function WorkspaceIcon({ workspace }: { workspace: WorkspaceList[number] }) {
 
 export function WorkspaceSwitcher({ workspaceId }: { workspaceId: string }) {
   const { data: workspaces = [] } = useWorkspaces();
+  usePreloadedIcons(workspaces);
   const current = workspaces.find((w) => w.id === workspaceId);
   const name = current?.name ?? "Workspace";
   const status = useBilling(workspaceId).data?.subscription?.status;

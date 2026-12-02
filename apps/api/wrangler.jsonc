@@ -8,6 +8,9 @@
   // From 2026-08-04, Node.js compatibility is on by default.
   "compatibility_date": "2026-10-09",
   "observability": { "enabled": true },
+  // Run next to the database rather than next to the visitor: every query
+  // otherwise crosses an ocean (about 330ms each from Europe).
+  "placement": { "mode": "smart" },
   // Reached only through the dashboard Worker's service binding.
   "workers_dev": false,
   "vars": {
