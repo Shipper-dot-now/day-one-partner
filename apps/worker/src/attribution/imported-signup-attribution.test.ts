@@ -109,7 +109,10 @@ describe("crediting an imported sign-up who becomes a customer", () => {
     const { affiliate } = await importedSignup("maria@chatbots.example", {
       uid: "100042",
     });
-    await customerCreated("billing@chatbots.example", "Chargebee handle: 100042");
+    await customerCreated(
+      "billing@chatbots.example",
+      "Chargebee handle: 100042",
+    );
     const [referral] = await db.select().from(referrals);
     expect(referral).toMatchObject({
       affiliateId: affiliate.id,
