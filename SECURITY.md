@@ -1,6 +1,6 @@
 # Security policy
 
-Day One Partner tracks referrals, calculates commissions and pays people.
+Day 1 Partner tracks referrals, calculates commissions and pays people.
 We take reports about it seriously and are grateful for them.
 
 ## Reporting a vulnerability
