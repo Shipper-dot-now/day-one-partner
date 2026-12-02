@@ -65,9 +65,16 @@ Everything the dashboard does is also an MCP tool and a REST endpoint, so Claude
 
 ## Quick start (Docker)
 
-<!-- QUICKSTART -->
+```bash
+git clone https://github.com/Shipper-dot-now/day-one-partner.git
+cd day-one-partner
+cp .env.example .env
+docker compose up
+```
 
-The full guide, with every setting, is in [docs/self-hosting.md](docs/self-hosting.md).
+Open http://localhost:3000 and sign up. Your verification code arrives in the local inbox at http://localhost:8025.
+
+Production setup (domain, email, Stripe, backups) is in [docs/self-hosting.md](docs/self-hosting.md).
 
 ## Connect your AI agent (MCP)
 
