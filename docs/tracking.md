@@ -147,7 +147,8 @@ window.DayOnePartner.signup(user.email);
   with a click id they made themselves, so an affiliate could otherwise
   claim people who sign up later. A browser's sign-up is recorded only when
   it's reported from the same internet connection as the click (compared as
-  keyed hashes, never raw IPs), or from a page on the company's website: one
+  keyed hashes, never raw IPs; self-hosted, see `docs/visitor-ips.md`), or
+  from a page on the company's website: one
   of its programs' website addresses or a subdomain of it (website
   `www.example.com` covers `example.com`, `app.example.com` and so on, from
   the browser's `Origin`). If your app lives on another domain than your

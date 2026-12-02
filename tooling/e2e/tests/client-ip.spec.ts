@@ -77,6 +77,13 @@ test("visitors' IPs reach the API only through the dashboard", async ({
   const first = await click("/v1/track/click", visitor);
   expect(await ipHashOf(first)).not.toBeNull();
   expect(await click("/v1/track/click", visitor)).toBe(first);
+  // A caller's own X-Forwarded-For comes before the proxy's entry, and is
+  // ignored: still the same visitor.
+  expect(
+    await click("/v1/track/click", {
+      "X-Forwarded-For": "198.51.100.66, 203.0.113.9",
+    }),
+  ).toBe(first);
   expect(
     await click("/v1/track/click", { "X-Forwarded-For": "203.0.113.10" }),
   ).not.toBe(first);

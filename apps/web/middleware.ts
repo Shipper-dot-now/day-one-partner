@@ -1,5 +1,6 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { type NextRequest, NextResponse } from "next/server";
+import { trustedProxyHops, visitorIp } from "@/lib/client-ip";
 import { embedResponse } from "@/lib/embed-headers";
 
 /** Read by the API's client-ip middleware; keep the names in step. */
@@ -16,14 +17,19 @@ const NEEDS_IP = ["/api/auth/", "/v1/track/", "/v1/embed/"];
 /**
  * Where the API runs on Node (local development, the end-to-end tests),
  * API calls go out through next.config.ts's rewrites. The visitor's address
- * from X-Forwarded-For is passed on with a secret the API checks, so nobody
- * can claim an address by calling the API directly.
+ * is passed on with a secret the API checks, so nobody can claim an address
+ * by calling the API directly. It's read from X-Forwarded-For, counted from
+ * the right past the TRUSTED_PROXY_HOPS reverse proxies of your own (see
+ * docs/visitor-ips.md); with none, no address is believed.
  */
 function toApi(request: NextRequest): NextResponse {
   const headers = new Headers(request.headers);
   headers.delete(CLIENT_IP_HEADER);
   headers.delete(PROXY_SECRET_HEADER);
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const ip = visitorIp(
+    request.headers.get("x-forwarded-for"),
+    trustedProxyHops(process.env.TRUSTED_PROXY_HOPS),
+  );
   const secret = process.env.PROXY_SECRET;
   if (ip && secret) {
     headers.set(CLIENT_IP_HEADER, ip);
