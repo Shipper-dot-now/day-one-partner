@@ -1,5 +1,5 @@
 #!/bin/sh
-# Starts one part of self-hosted Day One Partner: setup, api, worker or web.
+# Starts one part of self-hosted Day 1 Partner: setup, api, worker or web.
 # Any other command runs as given (for example `sh`).
 set -eu
 

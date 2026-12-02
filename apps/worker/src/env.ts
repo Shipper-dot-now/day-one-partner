@@ -46,7 +46,7 @@ const envSchema = z
       (value) => (value === "" ? undefined : value),
       z.email().optional(),
     ),
-    EMAIL_FROM_NAME: z.string().min(1).default("Day One Partner"),
+    EMAIL_FROM_NAME: z.string().min(1).default("Day 1 Partner"),
     /** Our billing of workspaces; off unless BILLING_PRICE_ID is set. */
     ...billingEnv,
     /**

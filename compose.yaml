@@ -1,4 +1,4 @@
-# Self-hosted Day One Partner: `cp .env.example .env && docker compose up`.
+# Self-hosted Day 1 Partner: `cp .env.example .env && docker compose up`.
 # See docs/self-hosting.md for every setting and for running it in production.
 name: day-one-partner
 

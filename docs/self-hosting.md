@@ -1,6 +1,6 @@
 # Self-hosting
 
-Run all of Day One Partner on your own machine or server with Docker: the
+Run all of Day 1 Partner on your own machine or server with Docker: the
 dashboard, the API, the background worker and Postgres. Migrations apply
 themselves on every start, and a self-hosted install never bills anyone.
 
@@ -19,16 +19,51 @@ cp .env.example .env
 docker compose up
 ```
 
-The first start builds the image, which takes a few minutes. When the logs
-show `api listening` and `worker started`:
+The first start builds the image from source, which takes a few minutes.
+To skip the build, use a prebuilt image instead (below). When the logs show
+`api listening` and `worker started`:
 
 1. Open http://localhost:3000 and click **Sign up**.
-2. Day One Partner emails a 6-digit code. Until you set up real email, every
+2. Day 1 Partner emails a 6-digit code. Until you set up real email, every
    email lands in the bundled inbox at http://localhost:8025. Enter the code.
 3. Name your company to create your workspace. You're on the dashboard.
 
 To check it's healthy: http://localhost:3001/health/ready answers
 `{"status":"ok"}` once the database is reachable.
+
+On a remote server, Mailpit is only bound to `127.0.0.1:8025` there. Reach
+it through an SSH tunnel, then open http://localhost:8025 on your own
+machine:
+
+```bash
+ssh -L 8025:localhost:8025 user@your-server
+```
+
+Or set `SMTP_URL` to a real mail server (see [Email](#email)) before the
+first sign-up, so the code goes straight to your inbox.
+
+### Prebuilt image or building from source
+
+Every release tag (`v1.2.3`) publishes a ready-made image for amd64 and
+arm64 to `ghcr.io/shipper-dot-now/day-one-partner` (built by
+`.github/workflows/self-host.yml`). To use it instead of building, set
+`DOP_IMAGE` in `.env` to a release:
+
+```bash
+DOP_IMAGE=ghcr.io/shipper-dot-now/day-one-partner:1.2.3
+```
+
+Then pull it and start without building:
+
+```bash
+docker compose pull
+docker compose up -d --no-build
+```
+
+Tags follow the release: `1.2.3`, `1.2` for the latest patch of a minor
+version, and `latest`. Pin a full version in production. Leave `DOP_IMAGE`
+unset to build from your checkout, which is what you want when you change
+the code.
 
 Run it in the background with `docker compose up -d`, follow the logs with
 `docker compose logs -f`, and stop it with `docker compose down` (your data
@@ -187,6 +222,9 @@ holds nothing; leave it or remove it from your override's `depends_on`.
 git pull
 docker compose up -d --build
 ```
+
+With a prebuilt image, change `DOP_IMAGE` to the new release instead, then
+`docker compose pull && docker compose up -d --no-build`.
 
 `setup` applies any new migrations before the API and worker start. Read the
 release notes before upgrading across a major version.

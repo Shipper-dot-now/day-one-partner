@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# Self-hosted Day One Partner: one image for every part. compose.yaml runs it
+# Self-hosted Day 1 Partner: one image for every part. compose.yaml runs it
 # four times with a different command each:
 #
 #   setup   creates any missing secrets, then applies database migrations

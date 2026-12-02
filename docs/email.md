@@ -16,7 +16,7 @@ Set these on the worker only. The API does not need provider credentials.
 | `ENCHARGE_API_KEY` | Encharge's transactional email API key from the account settings, not its Ingest write key |
 | `SMTP_URL` | SMTP mode: `smtp://user:pass@host:587`, or `smtps://` for TLS from the start |
 | `EMAIL_FROM_ADDRESS` | A sender address verified in the Encharge account, or one your SMTP server may send from |
-| `EMAIL_FROM_NAME` | Sender name; defaults to `Day One Partner` |
+| `EMAIL_FROM_NAME` | Sender name; defaults to `Day 1 Partner` |
 | `WEB_URL` | The dashboard's origin, for links in notification emails (the API's value) |
 
 Encharge mode requires the API key and sender address at startup, and SMTP
