@@ -55,7 +55,10 @@ test("a new account confirms its email with the code before anything else", asyn
   const wrong = code === "000000" ? "111111" : "000000";
   await page.getByLabel("Verification code").fill(wrong);
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("alert")).toBeVisible();
+  // The form error, not Next.js's empty route announcer (also role=alert).
+  await expect(
+    page.getByRole("alert").and(page.locator("[data-slot=alert]")),
+  ).toBeVisible();
 
   await page.getByLabel("Verification code").fill(code);
   await page.getByRole("button", { name: "Continue" }).click();
