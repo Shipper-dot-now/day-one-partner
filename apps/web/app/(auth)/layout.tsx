@@ -1,6 +1,7 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
 import { Brand } from "@/components/brand";
+import { SELF_HOSTED } from "@/lib/self-hosted";
 import { type CaseStudy, caseStudies } from "./case-studies";
 
 const W = 280;
@@ -215,8 +216,14 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           </p>
           <p className="mt-4 max-w-md text-auth-panel-foreground/70 text-sm leading-relaxed">
             It is free to start, so plant affiliates early and harvest the
-            growth later. We only get paid once you can comfortably pay us:
-            $49/mo flat after $10k&nbsp;MRR.
+            growth later.
+            {!SELF_HOSTED && (
+              <>
+                {" "}
+                We only get paid once you can comfortably pay us: $49/mo flat
+                after $10k&nbsp;MRR.
+              </>
+            )}
           </p>
         </div>
         <div className="cs-wall grid min-h-0 flex-1 grid-cols-2 gap-5 overflow-hidden">

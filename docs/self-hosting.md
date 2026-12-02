@@ -78,8 +78,9 @@ the new values; nothing is rebuilt.
 service needs:
 
 - **Billing of workspaces.** No plan, no usage limit, no checkout, no locked
-  workspaces, whatever the `BILLING_*` variables say. The Billing page is
-  hidden.
+  workspaces, whatever the `BILLING_*` variables say. The Billing page just
+  says the install is free, and the image's dashboard leaves out the hosted
+  service's pricing lines (built with `NEXT_PUBLIC_SELF_HOSTED=true`).
 - **Staff pages.** `STAFF_EMAILS` is ignored, so nobody sees the billing
   terms page.
 

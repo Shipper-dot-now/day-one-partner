@@ -41,6 +41,10 @@ echo
 
 step "Dashboard"
 wait_for "$WEB_URL/sign-in"
+if curl -sf "$WEB_URL/sign-up" | grep -q '49/mo'; then
+  fail "the self-hosted dashboard shows the hosted service's pricing"
+fi
+echo "ok: no hosted pricing"
 
 step "Migrations applied"
 expected="$(jq '.entries | length' packages/db/migrations/meta/_journal.json)"

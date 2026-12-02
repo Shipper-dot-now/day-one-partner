@@ -1,7 +1,13 @@
 import { CheckIcon } from "lucide-react";
+import { SELF_HOSTED } from "@/lib/self-hosted";
+
+/** The hosted service's pricing; a self-hosted install charges nothing. */
+const pricing = [
+  "Free until your affiliates bring in $10,000 a month. No card needed.",
+];
 
 const reasons = [
-  "Free until your affiliates bring in $10,000 a month. No card needed.",
+  ...(SELF_HOSTED ? [] : pricing),
   "Works with Stripe, Paddle and Polar: connect in a few clicks and see one sale work end to end.",
   "Set it up yourself, with your developer, or with your AI tool.",
   "Switching? Your affiliates, their links and unpaid balances come with you.",
@@ -28,10 +34,12 @@ export function WelcomePanel() {
           </li>
         ))}
       </ul>
-      <p className="text-muted-foreground text-xs">
-        At that size, Rewardful and FirstPromoter cost $99 a month (October
-        2026).
-      </p>
+      {!SELF_HOSTED && (
+        <p className="text-muted-foreground text-xs">
+          At that size, Rewardful and FirstPromoter cost $99 a month (October
+          2026).
+        </p>
+      )}
     </section>
   );
 }

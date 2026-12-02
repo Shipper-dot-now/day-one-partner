@@ -21,6 +21,7 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { api } from "@/lib/api";
+import { SELF_HOSTED } from "@/lib/self-hosted";
 import { useWorkspaces, type WorkspaceList } from "./queries";
 
 /** Subscription states we're paid in; anything else is the free plan. */
@@ -117,9 +118,11 @@ export function WorkspaceSwitcher({ workspaceId }: { workspaceId: string }) {
             )}
             <span className="grid flex-1 text-left leading-tight">
               <span className="truncate font-medium">{name}</span>
-              <span className="truncate text-muted-foreground text-xs">
-                {plan}
-              </span>
+              {!SELF_HOSTED && (
+                <span className="truncate text-muted-foreground text-xs">
+                  {plan}
+                </span>
+              )}
             </span>
             <ChevronsUpDownIcon className="ml-auto" />
           </DropdownMenuTrigger>

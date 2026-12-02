@@ -43,11 +43,13 @@ ARG API_INTERNAL_URL=http://api:3001
 
 # One step, so the image never holds the package store or dev dependencies:
 # install only the three apps and what they use (no deploy or end-to-end
-# tooling), build the dashboard, then keep only what runs.
+# tooling), build the dashboard without the hosted service's pricing lines,
+# then keep only what runs.
 RUN set -eux; \
     apps="--filter @dop/api... --filter @dop/worker... --filter @dop/web..."; \
     pnpm install --frozen-lockfile $apps; \
-    API_INTERNAL_URL="${API_INTERNAL_URL}" pnpm --filter @dop/web build; \
+    API_INTERNAL_URL="${API_INTERNAL_URL}" NEXT_PUBLIC_SELF_HOSTED=true \
+      pnpm --filter @dop/web build; \
     pnpm install --prod --frozen-lockfile --offline $apps; \
     rm -rf "$(pnpm store path)" /root/.cache apps/web/.next/cache \
       tooling/e2e tooling/manual tooling/deploy
