@@ -272,7 +272,10 @@ A later payment whose Stripe email matches is credited to the affiliate whose
 link the visitor clicked, even when they pay from another device or browser
 and the checkout carries no referral. It only counts in the browser that
 clicked the link, within the program's cookie window; only a hash of the email
-is stored. It complements passing the referral to Stripe, not replaces it.
+is stored. Call it in the browser on the company's own site (the program's
+website domain or a subdomain of it), never from the server: a server-side
+call isn't recorded. It complements passing the referral to Stripe, not
+replaces it.
 
 ## Verify the complete journey
 

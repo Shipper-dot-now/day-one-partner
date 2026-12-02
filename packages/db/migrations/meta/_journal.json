@@ -330,6 +330,13 @@
       "when": 1796056634963,
       "tag": "0046_abnormal_sabretooth",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796203164830,
+      "tag": "0047_clumsy_quasar",
+      "breakpoints": true
     }
   ]
 }

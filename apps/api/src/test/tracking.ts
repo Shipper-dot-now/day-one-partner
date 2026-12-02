@@ -40,13 +40,18 @@ export function track(
   t: TestApp,
   path: string,
   body: Record<string, unknown>,
-  { ip = "203.0.113.7", agent = BROWSER } = {},
+  {
+    ip = "203.0.113.7",
+    agent = BROWSER,
+    origin = "https://acme.example" as string | null,
+  } = {},
 ) {
   return t.app.request(path, {
     method: "POST",
     headers: {
       "Content-Type": "text/plain",
-      Origin: "https://acme.example",
+      // A server calling us sends no Origin.
+      ...(origin === null ? {} : { Origin: origin }),
       "User-Agent": agent,
       "X-Dop-Client-Ip": ip,
       "X-Dop-Proxy-Secret": PROXY_SECRET,

@@ -174,7 +174,7 @@ export function trackingRoutes(deps: AppDeps) {
       })
       // The company's sign-up page reports the new account's email (see
       // DayOnePartner.signup). The answer is the same either way, so it can't
-      // be used to find out who signed up.
+      // be used to find out who signed up, nor whether it was recorded.
       .post("/v1/track/signup", async (c) => {
         const parsed = parseBody(await c.req.text(), SignupRequest);
         if (!parsed.ok) {
@@ -185,11 +185,16 @@ export function trackingRoutes(deps: AppDeps) {
         }
         if (!(await trackingIsPaused(deps, parsed.data.key))) {
           await recordSignup(db, {
-            workspaceKey: parsed.data.key,
-            referral: parsed.data.referral,
-            email: parsed.data.email,
-            userAgent: c.req.header("user-agent")?.slice(0, 512) ?? null,
-            now: new Date(),
+            hashIp,
+            input: {
+              workspaceKey: parsed.data.key,
+              referral: parsed.data.referral,
+              email: parsed.data.email,
+              userAgent: c.req.header("user-agent")?.slice(0, 512) ?? null,
+              ip: c.get("clientIp"),
+              originHost: originHost(c.req.header("origin")),
+              now: new Date(),
+            },
           });
         }
         return c.body(null, 204);

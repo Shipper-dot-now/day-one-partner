@@ -107,12 +107,30 @@ FirstPromoter and Dub.
   (`signupEmailHash`), against the click. Never the address.
 - **What counts:** only a click the browser really made, through an approved
   affiliate, within the program's cookie window. One sign-up per click, and
-  the first one for an address wins, so an affiliate can't claim addresses.
+  the first one for an address wins.
+- **Where from:** anyone can send any email with a click id they made
+  themselves, so an affiliate could otherwise claim people who sign up
+  later. A sign-up is recorded only when it's reported from the same
+  internet connection as the click (compared as keyed hashes, never raw
+  IPs), or from a page on the company's website: one of its programs'
+  website addresses or a subdomain of it (website `www.example.com` covers
+  `example.com`, `app.example.com` and so on, from the browser's `Origin`).
+  Call `signup` in the browser, on your own site; a call from your server
+  (no `Origin`, your server's IP) isn't recorded. If your app lives on
+  another domain than your program's website, sign-ups count only from
+  the click's own connection.
+- **Daily cap:** one affiliate's clicks are credited with at most 100
+  sign-ups a day; more aren't recorded.
+- **Review:** a sale credited through a sign-up that came from another
+  connection than the click (say, the visitor clicked on their phone and
+  signed up at home) is held for the company's review instead of being
+  approved by itself (see `docs/commissions.md`, "Fraud check").
 - **When it credits:** a checkout, customer or invoice with no referral link
   and no affiliate discount code, whose email matches, within the program's
   cookie window of the sign-up. A referral on the checkout always wins.
 - **Endpoint:** `POST /v1/track/signup` with `{ key, email, referral }`. It
-  answers 204 either way, so it can't reveal who signed up.
+  answers 204 either way, so it can't reveal who signed up or whether it
+  was recorded.
 
 ## 4. Check your setup
 

@@ -75,6 +75,14 @@ export const signups = pgTable(
       .notNull()
       .references(() => clicks.id, { onDelete: "cascade" }),
     emailHash: text().notNull(),
+    /** The keyed hash of the IP it was reported from, like the click's. */
+    ipHash: text(),
+    /**
+     * Reported from another connection than the click (or one we couldn't
+     * tell), and taken only because the page was on the company's website:
+     * a sale it credits is held for review.
+     */
+    otherConnection: boolean().notNull().default(false),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -83,6 +91,11 @@ export const signups = pgTable(
       table.emailHash,
     ),
     uniqueIndex("signups_click_key").on(table.clickId),
+    // Counting an affiliate's sign-ups of the last day (the daily cap).
+    index("signups_workspace_created_idx").on(
+      table.workspaceId,
+      table.createdAt,
+    ),
   ],
 );
 
