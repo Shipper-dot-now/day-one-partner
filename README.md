@@ -136,14 +136,23 @@ Billing is off unless you configure it, so a self-hosted install charges nobody.
 
 [Day 1 Partner](https://dayonepartner.com) is the hosted version: nothing to install, and free until $10k MRR, then $49 a month.
 
+### What hosted adds
+
+The app is the same code. Hosted adds the parts that are work to run yourself:
+
+- **Managed email delivery.** Sign-up codes and affiliate emails go out from the first day, with no SMTP server to set up.
+- **Ops.** Servers, backups and upgrades are handled for you.
+- **Managed payouts** (coming soon). Pay affiliates in any country, with their tax forms collected for you.
+
 | | Open source (this repo) | [Hosted](https://dayonepartner.com) |
 | --- | --- | --- |
 | Tracking, commissions, fraud checks, portal | Yes | Yes |
-| Payout files and payout tracking | Yes | Yes |
 | Imports from Rewardful, FirstPromoter, Tolt and Dub | Yes | Yes |
 | MCP server, REST API, webhooks | Yes | Yes |
-| Transactional email | Your own sender | Included |
-| Setup, updates and backups | You run it | Managed |
+| Payout files and payout tracking | Yes, you send the money | Yes |
+| Managed payouts in any country, with tax forms | No | Coming soon |
+| Transactional email | Your own SMTP sender | Included |
+| Setup, upgrades and backups | You run them | Managed |
 | Price | Free | Free until $10k MRR, then $49 a month |
 
 ## Local development

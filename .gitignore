@@ -11,8 +11,7 @@ dist/
 **/next-env.d.ts
 *.tsbuildinfo
 
-# env — secrets come from Phase; only the example is committed.
-# .phase.json holds no secrets and is shared on purpose.
+# env: only the examples are committed.
 .env
 .env.*
 !.env.example
