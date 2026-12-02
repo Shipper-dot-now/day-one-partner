@@ -1,5 +1,6 @@
-import { stripeConnections } from "@dop/db";
+import { member, stripeConnections } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   addMember,
@@ -166,6 +167,23 @@ describe("connecting Stripe", () => {
       code: "ac_123",
       state: "forged.state",
     });
+
+    expect(result.location.searchParams.get("reason")).toBe("invalid_state");
+    expect(await t.deps.db.select().from(stripeConnections)).toEqual([]);
+  });
+
+  it("rejects a token signed for something else", async () => {
+    const { cookie, workspaceId } = await owner();
+    const [owned] = await t.deps.db
+      .select({ userId: member.userId })
+      .from(member)
+      .where(eq(member.organizationId, workspaceId));
+    const state = t.deps.stateSigner.sign(
+      { purpose: "embed", workspaceId, userId: owned?.userId ?? "" },
+      900,
+    );
+
+    const result = await callback(cookie, { code: "ac_123", state });
 
     expect(result.location.searchParams.get("reason")).toBe("invalid_state");
     expect(await t.deps.db.select().from(stripeConnections)).toEqual([]);

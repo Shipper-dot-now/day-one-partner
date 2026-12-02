@@ -90,6 +90,7 @@ export function stripeConnectRoutes(deps: AppDeps) {
     .openapi(startConnect, (c) => {
       const state = stateSigner.sign(
         {
+          purpose: "stripe-connect",
           workspaceId: c.get("workspace").id,
           userId: c.get("session").user.id,
         },
