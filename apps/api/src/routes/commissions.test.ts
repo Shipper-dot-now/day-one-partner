@@ -110,6 +110,30 @@ describe("commissions", () => {
     expect(second.commissions).toHaveLength(1);
   });
 
+  it("pages only from the workspace's own commissions", async () => {
+    const c = await company();
+    const other = await company();
+    await seedCommission(t, {
+      workspaceId: c.workspaceId,
+      amount: 100n,
+      paidDaysAgo: 3,
+    });
+    const foreign = await seedCommission(t, {
+      workspaceId: other.workspaceId,
+      amount: 100n,
+      paidDaysAgo: 1,
+    });
+    const page = await parsed(
+      t.app.request(
+        `${c.base}/commissions?before=${foreign.id}`,
+        asUser(c.cookie, "GET"),
+      ),
+      Page,
+    );
+    // Another workspace's commission is no cursor: nothing comes after it.
+    expect(page.commissions).toEqual([]);
+  });
+
   it("totals what's pending, due and held, by currency, and agrees with the list", async () => {
     const c = await company();
     await seedCommission(t, {

@@ -32,12 +32,22 @@ const nets = (db: Database) =>
  * Commissions after `before` in the list's order (newest payment first,
  * ties by id), so pages never skip or repeat one.
  */
-function olderThan(db: Database, before: string) {
-  const cursor = db
+function olderThan(
+  db: Database,
+  cursor: { workspaceId: string; before: string },
+) {
+  // Only this workspace's commissions can be a cursor: another's would
+  // reveal when it was paid.
+  const row = db
     .select({ paidAt: commissions.paidAt, id: commissions.id })
     .from(commissions)
-    .where(eq(commissions.id, before));
-  return sql`(${commissions.paidAt}, ${commissions.id}) < (select paid_at, id from (${cursor}) as cursor)`;
+    .where(
+      and(
+        eq(commissions.id, cursor.before),
+        eq(commissions.workspaceId, cursor.workspaceId),
+      ),
+    );
+  return sql`(${commissions.paidAt}, ${commissions.id}) < (select paid_at, id from (${row}) as cursor)`;
 }
 
 /** A workspace's commissions, newest payment first, a page at a time. */
@@ -69,7 +79,12 @@ export async function listCommissions(
         eq(commissions.workspaceId, input.workspaceId),
         eq(commissions.livemode, input.livemode),
         input.heldOnly ? eq(commissions.review, "held") : undefined,
-        input.before ? olderThan(db, input.before) : undefined,
+        input.before
+          ? olderThan(db, {
+              workspaceId: input.workspaceId,
+              before: input.before,
+            })
+          : undefined,
       ),
     )
     .orderBy(desc(commissions.paidAt), desc(commissions.id))
