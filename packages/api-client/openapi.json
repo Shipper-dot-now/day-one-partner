@@ -11471,6 +11471,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Automatic payouts aren't offered on this install",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }

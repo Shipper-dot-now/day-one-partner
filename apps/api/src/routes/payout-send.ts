@@ -40,6 +40,7 @@ export function payoutSendRoutes(deps: AppDeps) {
       409: errorResponse(
         "PayPal isn't connected, nothing in the batch is left to send that way, or payouts are on hold while an import finishes",
       ),
+      503: errorResponse("Automatic payouts aren't offered on this install"),
     },
   });
   const settle = createRoute({
@@ -89,6 +90,8 @@ export function payoutSendRoutes(deps: AppDeps) {
       return c.json({ error: "payout_not_sending" }, 409);
     })
     .openapi(send, async (c) => {
+      // The install-wide switch stops sending too, not only connecting.
+      if (!deps.automaticPayouts) return c.json({ error: "unavailable" }, 503);
       const result = await deps.db.transaction((tx) =>
         requestPayoutSend(tx, {
           workspaceId: c.get("workspace").id,

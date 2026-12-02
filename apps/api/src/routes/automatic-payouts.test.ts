@@ -117,6 +117,11 @@ describe("where automatic payouts aren't offered", () => {
       });
       expect(scheduled.status).toBe(503);
       expect(await off.deps.db.select().from(payoutAccounts)).toEqual([]);
+      const batch = await owedBatch(c);
+      const send = await c.request(`/payout-batches/${batch.id}/send`, "POST", {
+        provider: "paypal",
+      });
+      expect(send.status).toBe(503);
     } finally {
       await off.close();
     }
