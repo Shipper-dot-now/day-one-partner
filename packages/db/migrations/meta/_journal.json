@@ -337,6 +337,13 @@
       "when": 1796203164830,
       "tag": "0047_clumsy_quasar",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796235333682,
+      "tag": "0048_provider_events_per_workspace",
+      "breakpoints": true
     }
   ]
 }

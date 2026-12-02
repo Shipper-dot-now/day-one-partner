@@ -51,10 +51,17 @@ export const providerEvents = pgTable(
     heldAt: timestamp({ withTimezone: true }),
   },
   (table) => [
-    uniqueIndex("provider_events_provider_event_key").on(
-      table.provider,
-      table.providerEventId,
-    ),
+    // Stripe event ids are unique across Stripe, and a connected account's
+    // events reach us once whichever workspace they end up crediting.
+    uniqueIndex("provider_events_provider_event_key")
+      .on(table.provider, table.providerEventId)
+      .where(sql`${table.provider} in ('stripe', 'stripe_billing')`),
+    // Paddle and Polar events arrive through one workspace's connection, so
+    // a repeat is only a repeat within that workspace: another workspace
+    // can never claim an event id first and have the real one dropped.
+    uniqueIndex("provider_events_workspace_event_key")
+      .on(table.provider, table.workspaceId, table.providerEventId)
+      .where(sql`${table.provider} in ('paddle', 'polar')`),
     index("provider_events_unprocessed_idx")
       .on(table.receivedAt)
       .where(sql`${table.processedAt} is null`),

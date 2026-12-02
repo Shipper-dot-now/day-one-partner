@@ -1,6 +1,6 @@
 # Commissions and the ledger
 
-How Day One Partner turns a referred customer's Stripe payments into what an
+How Day 1 Partner turns a referred customer's Stripe payments into what an
 affiliate is owed, and how the numbers are kept matching Stripe.
 
 ## Earning

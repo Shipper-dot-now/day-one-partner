@@ -38,7 +38,7 @@ pick the workspace and allow it; no key is involved.
 
    Cursor and VS Code take the same address and header in their
    `mcp.json`; the page shows each file's shape.
-3. Ask the agent to set up Day One Partner, or paste the instructions from
+3. Ask the agent to set up Day 1 Partner, or paste the instructions from
    the Import page's **Let your agent do it**.
 
 Source platforms' keys never go through the agent: the owner connects the

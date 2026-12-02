@@ -1,6 +1,6 @@
 # Payouts
 
-How a company pays its promoters what they're owed. Day One Partner never
+How a company pays its promoters what they're owed. Day 1 Partner never
 holds money: it works out who is owed what, then either sends PayPal payouts
 from the company's own PayPal account (see "Automatic payouts" below) or
 gives the company a file to pay with, and records each payment.

@@ -4,6 +4,7 @@ import {
   type Transaction,
 } from "@dop/db";
 import { type JobQueue, jobs, transactionDb } from "@dop/queue";
+import { sql } from "drizzle-orm";
 
 /** One event from a Paddle or Polar account, as we store it. */
 export type ProviderEventInput = {
@@ -26,7 +27,9 @@ export type ProviderEventInput = {
 /**
  * Stores a Paddle or Polar event exactly as received and queues its
  * processing in the same transaction, like Stripe's events (the same job
- * processes all of them). A repeat of the same event id is a no-op.
+ * processes all of them). A repeat of the same event id for the same
+ * workspace is a no-op; the same id reaching another workspace is its own
+ * event there.
  * Returns whether the event was new.
  */
 export async function recordProviderEvent(
@@ -45,7 +48,14 @@ export async function recordProviderEvent(
       type: event.type,
       payload: event.payload,
     })
-    .onConflictDoNothing()
+    .onConflictDoNothing({
+      target: [
+        providerEvents.provider,
+        providerEvents.workspaceId,
+        providerEvents.providerEventId,
+      ],
+      where: sql`${providerEvents.provider} in ('paddle', 'polar')`,
+    })
     .returning({ id: providerEvents.id });
   if (!row) return false;
   await input.boss.send(
