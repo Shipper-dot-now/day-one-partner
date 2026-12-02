@@ -42,9 +42,30 @@ export const WEBHOOK_URL_MAX = 2048;
 const PRIVATE_SUFFIXES = [
   ".localhost",
   ".local",
+  ".localdomain",
   ".internal",
+  ".intranet",
+  ".corp",
+  ".private",
   ".home.arpa",
   ".lan",
+  ".onion",
+  // Reserved names that never resolve publicly.
+  ".test",
+  ".example",
+  ".invalid",
+];
+/**
+ * Public names that resolve to whatever address they spell out, private
+ * ones included (127.0.0.1.nip.io), or always to loopback.
+ */
+const ADDRESS_ECHO_DOMAINS = [
+  "nip.io",
+  "sslip.io",
+  "xip.io",
+  "traefik.me",
+  "localtest.me",
+  "lvh.me",
 ];
 const IPV4_LITERAL = /^\d{1,3}(\.\d{1,3}){3}$/;
 
@@ -55,7 +76,10 @@ function hostProblem(hostname: string): string | null {
     return "Use a domain name, not an IP address.";
   if (
     host === "localhost" ||
-    PRIVATE_SUFFIXES.some((suffix) => host.endsWith(suffix))
+    PRIVATE_SUFFIXES.some((suffix) => host.endsWith(suffix)) ||
+    ADDRESS_ECHO_DOMAINS.some(
+      (domain) => host === domain || host.endsWith(`.${domain}`),
+    )
   )
     return "Use a public address: local and internal hosts can't be reached.";
   if (!host.includes("."))
@@ -66,8 +90,10 @@ function hostProblem(hostname: string): string | null {
 /**
  * What's wrong with a webhook endpoint's address, if anything: it must be
  * a public https URL with a domain name, with no username, password or
- * fragment. Hosts are checked by name; the deployed app can't reach
- * private networks whatever a name resolves to.
+ * fragment. Hosts are checked by name only. On Cloudflare Workers that's
+ * enough, since a Worker can't reach private networks whatever a name
+ * resolves to; a worker run on Node inside a private network should also
+ * block private addresses at its egress.
  */
 export function webhookUrlProblems(input: string): string[] {
   if (input.length > WEBHOOK_URL_MAX)
