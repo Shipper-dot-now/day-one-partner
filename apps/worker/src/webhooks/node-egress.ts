@@ -116,7 +116,16 @@ export function guardedFetch(options: EgressOptions = {}): typeof fetch {
     return new Promise<Response>((resolve, reject) => {
       const answered = (response: IncomingMessage) => {
         response.resume();
-        resolve(new Response(null, { status: response.statusCode ?? 500 }));
+        const status = response.statusCode ?? 500;
+        // Node reads any 3-digit status, but a Response only holds 200-599
+        // and throws otherwise, here, outside any catch.
+        if (status < 200 || status > 599) {
+          reject(
+            new Error(`the server answered ${status}, not an HTTP status`),
+          );
+          return;
+        }
+        resolve(new Response(null, { status }));
       };
       const request = send(
         url,

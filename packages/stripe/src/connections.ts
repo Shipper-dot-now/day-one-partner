@@ -1,6 +1,7 @@
 import {
   type Database,
   type Executor,
+  isUniqueViolation,
   type StripeConnection,
   stripeConnections,
 } from "@dop/db";
@@ -159,12 +160,7 @@ const noCredentials = {
 };
 
 const isAccountTaken = (error: unknown) =>
-  error instanceof Error &&
-  "cause" in error &&
-  typeof error.cause === "object" &&
-  error.cause !== null &&
-  "constraint" in error.cause &&
-  error.cause.constraint === "stripe_connections_account_mode_key";
+  isUniqueViolation(error, "stripe_connections_account_mode_key");
 
 /**
  * Records a connection for the workspace, replacing any earlier one in the
