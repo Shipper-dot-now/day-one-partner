@@ -4,14 +4,19 @@ A company's AI agent (Claude.ai, ChatGPT, Claude Code, Cursor, VS Code or
 any MCP client) can set up tracking in the company's app, move its
 affiliate program over from Rewardful, FirstPromoter, Tolt or Dub, and run
 the program day to day: change its terms, review affiliates and held
-commissions, adjust commissions and record payouts. It talks to Day One
+commissions, make payout batches and record payouts. It talks to Day One
 Partner through an MCP server, connected either by the person signing in
 (OAuth, for chat apps) or with an API key (for coding tools).
 
 An agent acts as that person, with their role in the workspace at the time
 of each call: a member's agent can read everything a member sees but
 change nothing; an owner's or admin's can run the program as they would
-in the dashboard. The API's own role checks decide, not the tools.
+in the dashboard, except what moves money or changes where it's sent
+from: sending payouts through PayPal, settling them by hand, PayPal's
+credentials, the payout schedule and adjusting commissions are for a
+person in the dashboard only (see [api.md](api.md#base-url-and-authentication)),
+so a leaked key or token can't pay anyone. The API's own role checks
+decide, not the tools.
 
 ## For companies
 
@@ -92,7 +97,8 @@ through `@dop/logger`).
 - **Scope.** A key belongs to one workspace and acts as the member who
   made it, with their role at the time of each request. It works only on
   `/v1/workspaces/:workspaceId/…` for its own workspace (any other gets
-  404) and on `/v1/mcp`. It can't list, make or revoke keys. A key made
+  404) and on `/v1/mcp`. It can't list, make or revoke keys, nor move
+  money (403 `api_key_not_allowed`; see [api.md](api.md#base-url-and-authentication)). A key made
   by someone who leaves the workspace stops working; one whose maker is
   made a member loses admin access with them.
 - **Who.** Owners and admins make and revoke keys, from the dashboard
@@ -159,10 +165,13 @@ roles, money units and asking the owner first. Reads are annotated
 | `list_commissions`, `get_commission` | Commissions (all or held for review, paged) and one's rule, sale and adjustments |
 | `get_commission_totals`, `list_opening_balances` | Pending, due, held and paid per currency; imported balances |
 | `review_commission` | Approves or rejects a held commission (destructive) |
-| `adjust_commission` | A signed adjustment with a reason; makes the idempotency id when the agent doesn't pass one (destructive) |
 
-**Payouts** (`payout-tools.ts`). Day One Partner never sends money; these
-record what the company did.
+There's no tool to adjust a commission: that's for the owner in the
+dashboard, and the server's instructions tell the agent so.
+
+**Payouts** (`payout-tools.ts`). These tools never send money; they
+record what the company did. Sending through PayPal, settling by hand,
+PayPal's credentials and the schedule are dashboard only.
 
 | Tool | Does |
 | --- | --- |

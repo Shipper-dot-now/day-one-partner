@@ -1,8 +1,10 @@
 import {
   type Database,
+  type Executor,
   ledgerEntries,
   lockWorkspaceMoney,
   migrationPayoutHold,
+  type Payout,
   payouts,
 } from "@dop/db";
 import { emitPayoutEvent, type JobQueue } from "@dop/queue";
@@ -118,6 +120,11 @@ export function cancelPayout(
     now: Date;
     /** Set when the payout provider failed it: why, for the company. */
     providerError?: string;
+    /**
+     * Asked under the money lock, so a send can't start in between: true
+     * keeps a payout the provider may still be paying (being_sent).
+     */
+    mayStillBeSent?: (tx: Executor, payout: Payout) => Promise<boolean>;
   },
 ): Promise<CancelResult> {
   return db.transaction(async (tx) => {
@@ -133,6 +140,8 @@ export function cancelPayout(
       return { ok: false, reason: "not_pending" };
     // Money on its way through PayPal or Wise is settled by their answer.
     if (payout.sendRequestedAt && input.providerError === undefined)
+      return { ok: false, reason: "being_sent" };
+    if (await input.mayStillBeSent?.(tx, payout))
       return { ok: false, reason: "being_sent" };
     await tx
       .update(payouts)

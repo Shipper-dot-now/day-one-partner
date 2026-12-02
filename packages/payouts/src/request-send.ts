@@ -1,4 +1,5 @@
 import {
+  type Database,
   type Executor,
   lockWorkspaceMoney,
   migrationPayoutHold,
@@ -6,7 +7,7 @@ import {
   payouts,
 } from "@dop/db";
 import { type JobQueue, jobs, transactionDb } from "@dop/queue";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { PayoutProvider } from "./accounts.ts";
 
 export type SendRequest =
@@ -136,15 +137,33 @@ export async function releaseUnsent(
   return released.length;
 }
 
-/** Marks payouts as submitted to the provider, just before they are. */
-export async function markSubmitted(
-  db: Executor,
-  payoutIds: string[],
-): Promise<void> {
-  await db
-    .update(payouts)
-    .set({ providerStatus: SUBMITTED })
-    .where(and(inArray(payouts.id, payoutIds), isNull(payouts.sentAt)));
+/**
+ * Marks payouts as submitted to the provider, just before they are, and
+ * returns the ids to send. Under the money lock it takes only those still
+ * pending and being sent, so one settled or cancelled by hand since the
+ * batch was read is never handed to the provider.
+ */
+export function markSubmitted(
+  db: Database,
+  input: { workspaceId: string; payoutIds: string[] },
+): Promise<string[]> {
+  return db.transaction(async (tx) => {
+    await lockWorkspaceMoney(tx, input.workspaceId);
+    const marked = await tx
+      .update(payouts)
+      .set({ providerStatus: SUBMITTED })
+      .where(
+        and(
+          inArray(payouts.id, input.payoutIds),
+          eq(payouts.workspaceId, input.workspaceId),
+          eq(payouts.status, "pending"),
+          isNotNull(payouts.sentVia),
+          isNull(payouts.sentAt),
+        ),
+      )
+      .returning({ id: payouts.id });
+    return marked.map((row) => row.id);
+  });
 }
 
 /**

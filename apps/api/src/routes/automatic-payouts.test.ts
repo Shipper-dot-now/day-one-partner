@@ -1,4 +1,4 @@
-import { ledgerEntries, payoutAccounts, queueJobs } from "@dop/db";
+import { ledgerEntries, payoutAccounts, payouts, queueJobs } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -213,6 +213,40 @@ describe("settling a payout being sent by hand", () => {
       },
     );
     expect(again.status).toBe(409);
+  });
+});
+
+describe("recording a payout PayPal may have as not sent", () => {
+  it("waits for PayPal while the same connection can still settle it", async () => {
+    const c = await payoutCompany(t);
+    const batch = await owedBatch(c);
+    const payoutId = batch.payouts[0]?.id ?? "";
+    await connect(c);
+    await c.request(`/payout-batches/${batch.id}/send`, "POST", {
+      provider: "paypal",
+    });
+    // Handed to PayPal, and its answer never stored.
+    await t.deps.db
+      .update(payouts)
+      .set({ providerStatus: "SUBMITTED" })
+      .where(eq(payouts.id, payoutId));
+    const notSent = () =>
+      c.request(`/payouts/${payoutId}/settle-by-hand`, "POST", {
+        outcome: "not_sent",
+      });
+
+    const refused = await notSent();
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({
+      error: "payout_may_be_sent",
+      problems: [expect.stringContaining("PayPal may already have")],
+    });
+
+    // Disconnected: only the owner can tell now, after checking PayPal.
+    expect(
+      (await c.request("/automatic-payouts/paypal", "DELETE")).status,
+    ).toBe(204);
+    expect((await notSent()).status).toBe(204);
   });
 });
 

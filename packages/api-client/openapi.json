@@ -3,7 +3,7 @@
   "info": {
     "title": "Day One Partner API",
     "version": "1.0.0",
-    "description": "Run an affiliate program on Day One Partner from your own code: programs, affiliates, commissions, payouts, imports, webhooks and CSV exports.\n\n**Authentication.** Send an API key as `Authorization: Bearer dop_api_…`. Owners and admins create keys on the dashboard's **AI agents** page. A key belongs to one workspace and acts as the member who made it, with their role at the time of each request.\n\n**Money** is an integer count of minor units in a string, with an ISO currency code: `{ \"amount\": \"1500\", \"currency\": \"USD\" }` is $15.00. Never a float.\n\n**Errors** are JSON: `{ \"error\": \"code\", \"problems\": [\"…\"] }`. A request that doesn't match the schema gets 400 `invalid_request`, with one problem per field, such as `body.commission.reward.basisPoints: Too big…`."
+    "description": "Run an affiliate program on Day One Partner from your own code: programs, affiliates, commissions, payouts, imports, webhooks and CSV exports.\n\n**Authentication.** Send an API key as `Authorization: Bearer dop_api_…`. Owners and admins create keys on the dashboard's **AI agents** page. A key belongs to one workspace and acts as the member who made it, with their role at the time of each request. Moving money is for a person in the dashboard only: sending payouts through PayPal, settling them by hand, PayPal's credentials, the payout schedule and adjusting commissions answer 403 `api_key_not_allowed` to a key.\n\n**Money** is an integer count of minor units in a string, with an ISO currency code: `{ \"amount\": \"1500\", \"currency\": \"USD\" }` is $15.00. Never a float.\n\n**Errors** are JSON: `{ \"error\": \"code\", \"problems\": [\"…\"] }`. A request that doesn't match the schema gets 400 `invalid_request`, with one problem per field, such as `body.commission.reward.basisPoints: Too big…`."
   },
   "components": {
     "schemas": {
@@ -8917,7 +8917,7 @@
     "/v1/workspaces/{workspaceId}/commissions/{commissionId}/adjustments": {
       "post": {
         "summary": "Adjust a commission's amount by hand",
-        "description": "Adds a signed change to the commission, with a reason, as a new ledger entry: nothing already recorded changes. The adjustment is pending, held or due as the commission is. What's left of the commission can't go below zero, and rejected commissions can't be adjusted. Send the same id to retry safely.",
+        "description": "Adds a signed change to the commission, with a reason, as a new ledger entry: nothing already recorded changes. The adjustment is pending, held or due as the commission is. What's left of the commission can't go below zero, and rejected commissions can't be adjusted. Send the same id to retry safely. Dashboard only: API keys and agent tokens get 403.",
         "parameters": [
           {
             "schema": {
@@ -11249,7 +11249,7 @@
     "/v1/workspaces/{workspaceId}/payouts/{payoutId}/settle-by-hand": {
       "post": {
         "summary": "Settle a payout stuck being sent, after checking PayPal",
-        "description": "For a payout PayPal hasn't settled (its credentials stopped working, it was reconnected to another app, or it keeps refusing): `paid` records it paid, `not_sent` cancels it so it's owed again. Check PayPal first: this is the only way to settle a payout being sent by hand.",
+        "description": "For a payout PayPal hasn't settled (its credentials stopped working, it was reconnected to another app, or it keeps refusing): `paid` records it paid, `not_sent` cancels it so it's owed again. Check PayPal first: this is the only way to settle a payout being sent by hand. `not_sent` is refused while PayPal may have the payout and the same connection is still active. Dashboard only: API keys and agent tokens get 403.",
         "parameters": [
           {
             "schema": {
@@ -11322,7 +11322,7 @@
             }
           },
           "403": {
-            "description": "Role not allowed",
+            "description": "Role not allowed, or called with an API key or agent token: only a person in the dashboard can do this (api_key_not_allowed)",
             "content": {
               "application/json": {
                 "schema": {
@@ -11342,7 +11342,7 @@
             }
           },
           "409": {
-            "description": "The payout isn't being sent through PayPal",
+            "description": "The payout isn't being sent through PayPal, or PayPal may already have it (payout_may_be_sent)",
             "content": {
               "application/json": {
                 "schema": {
@@ -11357,7 +11357,7 @@
     "/v1/workspaces/{workspaceId}/payout-batches/{batchId}/send": {
       "post": {
         "summary": "Send a batch's PayPal payouts through the connected account",
-        "description": "Sends every pending PayPal payout in the batch from the company's own PayPal balance. Each is then paid, cancelled or returned as PayPal reports, within about 15 minutes of PayPal deciding. Payouts by other methods stay to pay by hand.",
+        "description": "Sends every pending PayPal payout in the batch from the company's own PayPal balance. Each is then paid, cancelled or returned as PayPal reports, within about 15 minutes of PayPal deciding. Payouts by other methods stay to pay by hand. Dashboard only: API keys and agent tokens get 403.",
         "parameters": [
           {
             "schema": {
@@ -11443,7 +11443,7 @@
             }
           },
           "403": {
-            "description": "Role not allowed",
+            "description": "Role not allowed, or called with an API key or agent token: only a person in the dashboard can do this (api_key_not_allowed)",
             "content": {
               "application/json": {
                 "schema": {

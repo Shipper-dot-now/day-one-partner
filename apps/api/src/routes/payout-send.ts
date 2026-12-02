@@ -1,18 +1,26 @@
 import { requestPayoutSend, settleByHand } from "@dop/payouts";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
+import { browserOnly } from "../auth/bearer.ts";
 import { requireWorkspace } from "../auth/middleware.ts";
 import type { AppDeps, AppEnv } from "../context.ts";
 import { errorResponse, workspaceErrors } from "../lib/openapi.ts";
 
-/** Sending a batch's payouts through the company's connected PayPal. */
-export function payoutSendRoutes(deps: AppDeps) {
+const dashboardOnly = errorResponse(
+  "Role not allowed, or called with an API key or agent token: only a person in the dashboard can do this (api_key_not_allowed)",
+);
+
+const MAY_BE_SENT =
+  "PayPal may already have this payout, and the PayPal connection it was sent through is still active, so PayPal's own answer settles it within about an hour. Record it as not sent only if PayPal has been disconnected or connected again since.";
+
+function contracts(db: AppDeps["db"]) {
+  const managers = requireWorkspace(db, ["owner", "admin"]);
   const send = createRoute({
     method: "post",
     path: "/v1/workspaces/{workspaceId}/payout-batches/{batchId}/send",
     summary: "Send a batch's PayPal payouts through the connected account",
     description:
-      "Sends every pending PayPal payout in the batch from the company's own PayPal balance. Each is then paid, cancelled or returned as PayPal reports, within about 15 minutes of PayPal deciding. Payouts by other methods stay to pay by hand.",
-    middleware: [requireWorkspace(deps.db, ["owner", "admin"])] as const,
+      "Sends every pending PayPal payout in the batch from the company's own PayPal balance. Each is then paid, cancelled or returned as PayPal reports, within about 15 minutes of PayPal deciding. Payouts by other methods stay to pay by hand. Dashboard only: API keys and agent tokens get 403.",
+    middleware: [browserOnly, managers] as const,
     request: {
       params: z.object({
         workspaceId: z.string().min(1),
@@ -37,6 +45,7 @@ export function payoutSendRoutes(deps: AppDeps) {
         },
       },
       ...workspaceErrors,
+      403: dashboardOnly,
       409: errorResponse(
         "PayPal isn't connected, nothing in the batch is left to send that way, or payouts are on hold while an import finishes",
       ),
@@ -48,8 +57,8 @@ export function payoutSendRoutes(deps: AppDeps) {
     path: "/v1/workspaces/{workspaceId}/payouts/{payoutId}/settle-by-hand",
     summary: "Settle a payout stuck being sent, after checking PayPal",
     description:
-      "For a payout PayPal hasn't settled (its credentials stopped working, it was reconnected to another app, or it keeps refusing): `paid` records it paid, `not_sent` cancels it so it's owed again. Check PayPal first: this is the only way to settle a payout being sent by hand.",
-    middleware: [requireWorkspace(deps.db, ["owner", "admin"])] as const,
+      "For a payout PayPal hasn't settled (its credentials stopped working, it was reconnected to another app, or it keeps refusing): `paid` records it paid, `not_sent` cancels it so it's owed again. Check PayPal first: this is the only way to settle a payout being sent by hand. `not_sent` is refused while PayPal may have the payout and the same connection is still active. Dashboard only: API keys and agent tokens get 403.",
+    middleware: [browserOnly, managers] as const,
     request: {
       params: z.object({
         workspaceId: z.string().min(1),
@@ -67,9 +76,22 @@ export function payoutSendRoutes(deps: AppDeps) {
     responses: {
       204: { description: "Settled" },
       ...workspaceErrors,
-      409: errorResponse("The payout isn't being sent through PayPal"),
+      403: dashboardOnly,
+      409: errorResponse(
+        "The payout isn't being sent through PayPal, or PayPal may already have it (payout_may_be_sent)",
+      ),
     },
   });
+  return { send, settle };
+}
+
+/**
+ * Sending a batch's payouts through the company's connected PayPal, and
+ * settling one stuck on its way. Both move money, so they're for a person
+ * in the dashboard only: an API key or agent token gets 403.
+ */
+export function payoutSendRoutes(deps: AppDeps) {
+  const { send, settle } = contracts(deps.db);
   return new OpenAPIHono<AppEnv>()
     .openapi(settle, async (c) => {
       const result = await settleByHand(
@@ -87,6 +109,11 @@ export function payoutSendRoutes(deps: AppDeps) {
       if (result.ok) return c.body(null, 204);
       if (result.reason === "not_found")
         return c.json({ error: "payout_not_found" }, 404);
+      if (result.reason === "may_be_sent")
+        return c.json(
+          { error: "payout_may_be_sent", problems: [MAY_BE_SENT] },
+          409,
+        );
       return c.json({ error: "payout_not_sending" }, 409);
     })
     .openapi(send, async (c) => {

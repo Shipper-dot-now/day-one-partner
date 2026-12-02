@@ -104,11 +104,23 @@ export function workspaceSession(deps: BearerDeps) {
   });
 }
 
+/** What a key or agent token is told on a dashboard-only route. */
+export const BROWSER_ONLY_PROBLEM =
+  "Only a person signed in to the dashboard can do this. API keys and AI agents can't: open the dashboard and do it there.";
+
 /**
- * For routes only a person in the dashboard may call, such as managing API
- * keys: a leaked key or token must not be able to mint more.
+ * For routes only a person in the dashboard may call: managing API keys,
+ * so a leaked key or token can't mint more, and everything that moves
+ * money or changes where it's sent from (sending payouts, settling them
+ * by hand, PayPal credentials, the payout schedule, adjusting
+ * commissions). A key carries its maker's full role, so these need the
+ * person.
  */
 export const browserOnly = createMiddleware<WorkspaceEnv>(async (c, next) => {
-  if (c.get("bearer")) return c.json({ error: "api_key_not_allowed" }, 403);
+  if (c.get("bearer"))
+    return c.json(
+      { error: "api_key_not_allowed", problems: [BROWSER_ONLY_PROBLEM] },
+      403,
+    );
   await next();
 });

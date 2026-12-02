@@ -94,7 +94,6 @@ describe("MCP program tools", () => {
     for (const name of [
       "credit_customer",
       "review_commission",
-      "adjust_commission",
       "mark_payout_batch_paid",
       "cancel_payout",
       "mark_payout_returned",
