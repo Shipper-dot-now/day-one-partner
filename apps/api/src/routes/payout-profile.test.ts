@@ -117,6 +117,38 @@ describe("payout details", () => {
     expect(await locked.json()).toEqual({ error: "too_many_attempts" });
   });
 
+  it("count guesses made at the same time, and asking again adds none", async () => {
+    const c = await payoutCompany(t);
+    await setProfile(t, c.ada);
+    await setProfile(t, c.ada, { ...paypal, email: "new@pay.test" });
+    const confirm = (value: string) =>
+      t.app.request(
+        "/v1/me/payout-profile/confirm",
+        asUser(c.ada, "POST", { code: value }),
+      );
+    const latestCode = async () => {
+      const queued = await t.deps.boss.findJobs<Email>(jobs.email.name);
+      const codes = queued.flatMap(({ data: { template } }) =>
+        template.kind === "payout-details-code" ? [template.code] : [],
+      );
+      return codes.at(-1) ?? "";
+    };
+    const first = await latestCode();
+    const wrong = first === "123456" ? "654321" : "123456";
+    const guesses = await Promise.all(
+      Array.from({ length: 12 }, () => confirm(wrong)),
+    );
+    const statuses = guesses.map(({ status }) => status);
+    expect(statuses.filter((status) => status === 422)).toHaveLength(5);
+    expect(statuses.filter((status) => status === 409)).toHaveLength(7);
+
+    // A fresh code for the same live change doesn't reset the count.
+    await setProfile(t, c.ada, { ...paypal, email: "other@pay.test" });
+    const locked = await confirm(await latestCode());
+    expect(locked.status).toBe(409);
+    expect(await locked.json()).toEqual({ error: "too_many_attempts" });
+  });
+
   it("refuses details a payout couldn't be sent to", async () => {
     const c = await payoutCompany(t);
     for (const bad of [

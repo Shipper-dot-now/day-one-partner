@@ -1,7 +1,7 @@
 import { type Database, payoutProfileChanges, user } from "@dop/db";
 import { enqueueEmail, type JobQueue, transactionDb } from "@dop/queue";
 import type { z } from "@hono/zod-openapi";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, gt, lt, type SQL, sql } from "drizzle-orm";
 import type { PayoutProfileJson } from "./json.ts";
 import { payoutProfileOf, savePayoutProfile } from "./profile.ts";
 
@@ -71,15 +71,27 @@ export async function requestPayoutProfile(
       expiresAt: new Date(input.now.getTime() + CODE_MINUTES * 60_000),
       createdAt: input.now,
     };
-    await tx
+    // Asking again while a code is still live replaces the code but keeps
+    // its wrong attempts and expiry, so re-asking can't buy more guesses.
+    const stillLive = gt(payoutProfileChanges.expiresAt, input.now);
+    const [saved] = await tx
       .insert(payoutProfileChanges)
       .values({ userId: input.userId, ...values })
-      .onConflictDoUpdate({ target: payoutProfileChanges.userId, set: values });
+      .onConflictDoUpdate({
+        target: payoutProfileChanges.userId,
+        set: {
+          ...values,
+          attempts: sql`CASE WHEN ${stillLive} THEN ${payoutProfileChanges.attempts} ELSE 0 END`,
+          expiresAt: sql`CASE WHEN ${stillLive} THEN ${payoutProfileChanges.expiresAt} ELSE excluded.expires_at END`,
+        },
+      })
+      .returning({ expiresAt: payoutProfileChanges.expiresAt });
+    const expiresAt = saved?.expiresAt ?? values.expiresAt;
     await enqueueEmail(
       deps.boss,
       {
         to: person.email,
-        expiresAt: values.expiresAt.toISOString(),
+        expiresAt: expiresAt.toISOString(),
         template: {
           kind: "payout-details-code",
           name: person.name,
@@ -106,21 +118,20 @@ export async function confirmPayoutProfile(
 ): Promise<ConfirmResult> {
   const { db } = deps;
   const where = eq(payoutProfileChanges.userId, input.userId);
-  const [change] = await db.select().from(payoutProfileChanges).where(where);
-  if (!change) return { ok: false, reason: "no_change" };
+  // Spend an attempt before checking the code, in one statement, so
+  // parallel guesses can't all read the same count and slip past the cap.
+  const [change] = await db
+    .update(payoutProfileChanges)
+    .set({ attempts: sql`${payoutProfileChanges.attempts} + 1` })
+    .where(and(where, lt(payoutProfileChanges.attempts, MAX_ATTEMPTS)))
+    .returning();
+  if (!change) return refusal(db, where, input.now);
   if (change.expiresAt <= input.now) {
     await db.delete(payoutProfileChanges).where(where);
     return { ok: false, reason: "expired" };
   }
-  if (change.attempts >= MAX_ATTEMPTS)
-    return { ok: false, reason: "too_many_attempts" };
-  if (change.codeHash !== codeHash(deps, input.userId, input.code)) {
-    await db
-      .update(payoutProfileChanges)
-      .set({ attempts: sql`${payoutProfileChanges.attempts} + 1` })
-      .where(where);
+  if (change.codeHash !== codeHash(deps, input.userId, input.code))
     return { ok: false, reason: "wrong_code" };
-  }
   const profile = await savePayoutProfile(db, input.userId, {
     method: change.method,
     email: change.email,
@@ -128,4 +139,19 @@ export async function confirmPayoutProfile(
   });
   await db.delete(payoutProfileChanges).where(where);
   return { ok: true, profile };
+}
+
+/** Why a code couldn't even be tried: no change, an expired one, or no attempts left. */
+async function refusal(
+  db: Database,
+  where: SQL,
+  now: Date,
+): Promise<ConfirmResult> {
+  const [change] = await db.select().from(payoutProfileChanges).where(where);
+  if (!change) return { ok: false, reason: "no_change" };
+  if (change.expiresAt <= now) {
+    await db.delete(payoutProfileChanges).where(where);
+    return { ok: false, reason: "expired" };
+  }
+  return { ok: false, reason: "too_many_attempts" };
 }
