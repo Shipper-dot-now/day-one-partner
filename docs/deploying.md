@@ -1,6 +1,6 @@
 # Deploying
 
-Day One Partner runs on Cloudflare Workers, with Postgres on Neon. One
+Day 1 Partner runs on Cloudflare Workers, with Postgres on Neon. One
 Alchemy stack ([tooling/deploy/alchemy.run.ts](../tooling/deploy/alchemy.run.ts))
 defines every environment; they differ only in stage name, env file and
 database.
