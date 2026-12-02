@@ -92,8 +92,8 @@ function hostProblem(hostname: string): string | null {
  * a public https URL with a domain name, with no username, password or
  * fragment. Hosts are checked by name only. On Cloudflare Workers that's
  * enough, since a Worker can't reach private networks whatever a name
- * resolves to; a worker run on Node inside a private network should also
- * block private addresses at its egress.
+ * resolves to; on Node, the worker checks the resolved addresses at
+ * delivery (apps/worker/src/webhooks/node-egress.ts).
  */
 export function webhookUrlProblems(input: string): string[] {
   if (input.length > WEBHOOK_URL_MAX)
