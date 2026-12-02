@@ -175,7 +175,9 @@ it("leaves an affiliate whose held balance was released by hand", async () => {
 
 it("brings a FirstPromoter import made before due figures were used down to what was due", async () => {
   const ctx = await firstpromoterContext(t);
-  await importOld(ctx, goldPromoterAccount(30_930), { confirmAttribution: false });
+  await importOld(ctx, goldPromoterAccount(30_930), {
+    confirmAttribution: false,
+  });
   expect((await balances(ctx))[0]).toMatchObject({ due: 33_900n });
 
   const update = await preview(ctx);

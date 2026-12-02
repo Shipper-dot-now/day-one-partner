@@ -19,7 +19,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="License: AGPL-3.0" /></a>
   <a href="https://github.com/Shipper-dot-now/day-one-partner/actions/workflows/ci.yml"><img src="https://github.com/Shipper-dot-now/day-one-partner/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="#connect-your-ai-agent-mcp"><img src="https://img.shields.io/badge/MCP-59%20tools-black" alt="MCP: 59 tools" /></a>
+  <a href="#connect-your-ai-agent-mcp"><img src="https://img.shields.io/badge/MCP-61%20tools-black" alt="MCP: 61 tools" /></a>
   <a href="#quick-start-docker"><img src="https://img.shields.io/badge/self--host-Docker-2496ED" alt="Self-host with Docker" /></a>
 </p>
 
@@ -60,7 +60,7 @@ Everything the dashboard does is also an MCP tool and a REST endpoint, so Claude
 | Affiliate portal | Sign-up pages on your own domain, a portal with links, earnings and payout details, ready-made posts to share, and refer-a-friend embedded in your app |
 | Payouts | PayPal and Wise batch files plus CSV, a minimum payout, paid and returned tracking. Sending straight from your PayPal account is in beta and off by default |
 | Switching | Read-only imports from Rewardful, FirstPromoter, Tolt and Dub over their APIs, balances checked before they're imported, CSV and JSON upload with optional AI column mapping |
-| Agents and code | MCP server with 59 tools (OAuth or API key), REST API with an OpenAPI reference, signed webhooks, CSV exports, an installable setup skill |
+| Agents and code | MCP server with 61 tools (OAuth or API key), REST API with an OpenAPI reference, signed webhooks, CSV exports, an installable setup skill |
 | Teams | Workspaces with owner, admin and member roles, email or Google sign-in |
 
 ## Quick start (Docker)
