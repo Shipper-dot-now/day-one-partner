@@ -3,6 +3,8 @@ import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { createMiddleware } from "hono/factory";
 import { z } from "zod";
+import { API_KEY_PREFIX } from "../api-keys/keys.ts";
+import { checkBearer } from "../auth/bearer.ts";
 import { trackingIsPaused } from "../billing/status.ts";
 import type { AppDeps, AppEnv } from "../context.ts";
 import { rateLimit } from "../middleware/rate-limit.ts";
@@ -59,6 +61,42 @@ function parseBody<T extends z.ZodType>(
   return parsed.success
     ? { ok: true, data: parsed.data }
     : { ok: false, error: "invalid_request" };
+}
+
+type ServerCaller =
+  | { ok: true; fromServer: boolean }
+  | { ok: false; response: Response };
+
+/**
+ * Whether a sign-up report comes from the company's server: it carries one
+ * of the workspace's API keys as `Authorization: Bearer dop_api_...`. No
+ * header is a browser's report. A header that isn't a live key of this
+ * workspace is refused, so a mistake in a server's setup shows up.
+ */
+async function serverCaller(
+  deps: AppDeps,
+  c: { req: { header: (name: string) => string | undefined } },
+  workspaceKey: string,
+): Promise<ServerCaller> {
+  const authorization = c.req.header("authorization");
+  if (authorization === undefined) return { ok: true, fromServer: false };
+  const refused = (status: 401 | 429, body: object, headers = {}) => ({
+    ok: false as const,
+    response: Response.json(body, { status, headers }),
+  });
+  const token = /^Bearer\s+(\S+)$/i.exec(authorization)?.[1] ?? "";
+  if (!token.startsWith(API_KEY_PREFIX))
+    return refused(401, { error: "invalid_api_key" });
+  const check = await checkBearer(deps, authorization);
+  if (!check.ok && check.status === 429)
+    return refused(
+      429,
+      { error: "rate_limited" },
+      { "Retry-After": String(check.retryAfter) },
+    );
+  if (!check.ok || check.credential.workspaceId !== workspaceKey)
+    return refused(401, { error: "invalid_api_key" });
+  return { ok: true, fromServer: true };
 }
 
 /** `workspace key:host`, as the gate remembers a recorded site. */
@@ -172,9 +210,10 @@ export function trackingRoutes(deps: AppDeps) {
         await sightingGate?.markFresh(gateKeyOf(parsed.data.key, host));
         return c.json({ backoffMs: SEEN_BACKOFF_MS });
       })
-      // The company's sign-up page reports the new account's email (see
-      // DayOnePartner.signup). The answer is the same either way, so it can't
-      // be used to find out who signed up, nor whether it was recorded.
+      // The company's server (with an API key) or its sign-up page (see
+      // DayOnePartner.signup) reports the new account's email. The answer
+      // is the same either way, so it can't be used to find out who signed
+      // up, nor whether it was recorded.
       .post("/v1/track/signup", async (c) => {
         const parsed = parseBody(await c.req.text(), SignupRequest);
         if (!parsed.ok) {
@@ -183,6 +222,8 @@ export function trackingRoutes(deps: AppDeps) {
             parsed.error === "too_large" ? 413 : 400,
           );
         }
+        const caller = await serverCaller(deps, c, parsed.data.key);
+        if (!caller.ok) return caller.response;
         if (!(await trackingIsPaused(deps, parsed.data.key))) {
           await recordSignup(db, {
             hashIp,
@@ -193,6 +234,7 @@ export function trackingRoutes(deps: AppDeps) {
               userAgent: c.req.header("user-agent")?.slice(0, 512) ?? null,
               ip: c.get("clientIp"),
               originHost: originHost(c.req.header("origin")),
+              fromServer: caller.fromServer,
               now: new Date(),
             },
           });

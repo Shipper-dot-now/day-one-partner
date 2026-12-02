@@ -222,9 +222,10 @@ A commission is **held** for review when:
   say which card paid;
 - the referral click came from an internet connection the affiliate signs
   in from (compared as keyed hashes, never raw IPs);
-- the customer was credited through a reported sign-up (no referral on the
-  payment) that came from another internet connection than the click, which
-  is how an affiliate reporting someone else's email shows up (see
+- the customer was credited through a sign-up a browser reported (no
+  referral on the payment, no API key on the report) from another internet
+  connection than the click, which is how an affiliate reporting someone
+  else's email shows up (see
   [tracking.md](tracking.md#3-record-sign-ups-recommended)); or
 - the referral click came from a paid ad, which is how an affiliate bidding
   on the company's brand name shows up. The click's landing address carries

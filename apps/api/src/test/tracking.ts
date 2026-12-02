@@ -32,7 +32,7 @@ export async function companyWithAffiliate(
     `/v1/programs/${(program as { slug: string }).slug}/applications`,
     asUser(affiliate, "POST", {}),
   );
-  return { workspaceId };
+  return { workspaceId, owner: cookie };
 }
 
 /** Calls a tracking endpoint the way the script does, from a visitor's page. */

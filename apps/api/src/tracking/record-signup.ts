@@ -13,6 +13,12 @@ export type SignupInput = {
   ip: string | null;
   /** The host of the page that reported it (the browser's Origin). */
   originHost: string | null;
+  /**
+   * Reported by the company's own server with one of its API keys, rather
+   * than by a browser: trusted, so not checked against the click's
+   * connection or the company's site.
+   */
+  fromServer: boolean;
   now: Date;
 };
 
@@ -88,20 +94,23 @@ async function signupsToday(
  * address without someone having clicked their link. One sign-up per click,
  * and the first one for an address wins.
  *
- * Since anyone can send any email with a click id they made themselves,
- * the report must also come from the click's own connection (the same IP
- * hash) or from a page on the company's website (one of its programs'
- * websites, or a subdomain), and an affiliate's clicks claim at most
- * MAX_SIGNUPS_PER_AFFILIATE_PER_DAY a day. One taken from another
- * connection is marked, and a sale it credits is held for review.
- * Returns whether it was recorded.
+ * A report from the company's server, with its API key, is trusted. A
+ * report from a browser isn't: anyone can send any email with a click id
+ * they made themselves, so it must come from the click's own connection
+ * (the same IP hash) or from a page on the company's website (one of its
+ * programs' websites, or a subdomain). One a browser reported from
+ * another connection is marked, and a sale it credits is held for review.
+ * Either way an affiliate's clicks claim at most
+ * MAX_SIGNUPS_PER_AFFILIATE_PER_DAY a day. Returns whether it was recorded.
  */
 export async function recordSignup(
   db: Database,
   { input, hashIp }: { input: SignupInput; hashIp: (ip: string) => string },
 ): Promise<boolean> {
   const token = parseReferralToken(input.referral);
-  if (token?.kind !== "click" || isLikelyBot(input.userAgent)) return false;
+  if (token?.kind !== "click") return false;
+  // A server's own user agent says nothing about the visitor.
+  if (!input.fromServer && isLikelyBot(input.userAgent)) return false;
   const click = await clickOf(db, input.workspaceKey, token.clickId);
   if (
     !click ||
@@ -109,9 +118,12 @@ export async function recordSignup(
   ) {
     return false;
   }
-  const ipHash = input.ip ? hashIp(input.ip) : null;
+  // The server's address isn't the visitor's: nothing to compare.
+  const ipHash = input.ip && !input.fromServer ? hashIp(input.ip) : null;
   const sameConnection = ipHash !== null && ipHash === click.ipHash;
-  if (!sameConnection && !(await fromCompanySite(db, input))) return false;
+  const trusted =
+    input.fromServer || sameConnection || (await fromCompanySite(db, input));
+  if (!trusted) return false;
   const today = await signupsToday(db, {
     workspaceKey: input.workspaceKey,
     affiliateId: click.affiliateId,
@@ -125,7 +137,7 @@ export async function recordSignup(
       clickId: token.clickId,
       emailHash: signupEmailHash(input.workspaceKey, input.email),
       ipHash,
-      otherConnection: !sameConnection,
+      otherConnection: !input.fromServer && !sameConnection,
       createdAt: input.now,
     })
     .onConflictDoNothing()

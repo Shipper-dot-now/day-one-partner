@@ -257,21 +257,45 @@ within a minute of Paddle or Polar completing the payment.
 
 ## Sign-ups
 
-When the application has accounts, record each sign-up in the browser right
-after the account is created, with the email the account uses:
+When the application has accounts, record each sign-up from the application's
+server right after the account is created: ad blockers can't stop it. Pass the
+referral from the browser with the sign-up form (read it with
+`DayOnePartner.ready`, as for checkout), and send it with the account's email
+and a workspace API key kept in a server environment variable:
+
+```js
+if (referral) {
+  await fetch("https://<api-domain>/v1/track/signup", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.DOP_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ key: "<workspace id>", email, referral }),
+  });
+}
+```
+
+Never send the key to the browser. A tracking failure must never block the
+sign-up: catch and log errors. A refused key answers 401 `invalid_api_key`;
+anything else answers 204.
+
+Without server access, call it in the browser instead, on the company's own
+site (the program's website domain or a subdomain of it):
 
 ```js
 window.DayOnePartner?.signup(email);
 ```
 
+A browser's report counts only from the visitor's own connection or the
+company's site, and a sale it credits from another connection than the click
+waits for review; a call from the server without the key isn't recorded.
+
 A later payment whose Stripe email matches is credited to the affiliate whose
 link the visitor clicked, even when they pay from another device or browser
-and the checkout carries no referral. It only counts in the browser that
-clicked the link, within the program's cookie window; only a hash of the email
-is stored. Call it in the browser on the company's own site (the program's
-website domain or a subdomain of it), never from the server: a server-side
-call isn't recorded. It complements passing the referral to Stripe, not
-replaces it.
+and the checkout carries no referral, within the program's cookie window; only
+a hash of the email is stored. It complements passing the referral to Stripe,
+not replaces it.
 
 ## Verify the complete journey
 
