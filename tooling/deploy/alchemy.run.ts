@@ -87,7 +87,7 @@ export default Alchemy.Stack(
       // Run next to Neon, not next to the visitor: every query otherwise
       // crosses an ocean (about 330ms each from Europe). Matches
       // apps/api/wrangler.jsonc.
-      placement: { mode: "smart" },
+      placement: { region: "aws:us-east-2" },
       env: {
         HYPERDRIVE: database,
         JOBS: jobs,
