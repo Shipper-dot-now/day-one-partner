@@ -147,7 +147,10 @@ page. They deliver events by webhook to `WEBHOOK_BASE_URL` (defaults to
    Set `WEB_URL=https://affiliates.example.com` in `.env`. It must match
    the address in the browser exactly: sign-in cookies, OAuth and email links
    are built from it. The proxy must pass `X-Forwarded-For` (all of the above
-   do by default) so rate limits and click tracking see visitors' real IPs.
+   do by default), and you must set `TRUSTED_PROXY_HOPS=1` in `.env` (one
+   proxy in front) so rate limits and click tracking see visitors' real IPs.
+   Without it, visitor IPs are ignored, because a caller could otherwise
+   write any address into that header.
 2. **Your own secrets** in `.env`, backed up (above).
 3. **Real email** through SMTP (above).
 4. **A live Stripe key** when you're ready for real money (above).
