@@ -5,8 +5,9 @@ We take reports about it seriously and are grateful for them.
 
 ## Reporting a vulnerability
 
-Email **security@dayonepartner.com**. Please don't open a public issue,
-pull request or discussion for a security problem.
+Report it privately through GitHub: open the **Security** tab of this
+repository and choose **Report a vulnerability**. Please don't open a public
+issue, pull request or discussion for a security problem.
 
 Include what you can:
 
@@ -16,8 +17,6 @@ Include what you can:
 - the affected version or commit, and whether it's the hosted service or a
   self-hosted install.
 
-You can also use GitHub's private vulnerability reporting on this
-repository, if it's turned on.
 
 ## What to expect
 
