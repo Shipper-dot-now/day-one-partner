@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useBilling } from "@/components/billing/queries";
 import {
   Sidebar,
   SidebarContent,
@@ -63,11 +64,22 @@ const workspace: NavItem[] = [
   { title: "Workspace settings", path: "/settings", icon: SettingsIcon },
 ];
 
-const groups = [
-  { label: "Program", items: program },
-  { label: "Connect", items: connect },
-  { label: "Workspace", items: workspace },
-];
+const BILLING_PATH = "/settings/billing";
+
+/** Installs that don't bill (self-hosted ones) have no Billing page to show. */
+function useGroups(workspaceId: string) {
+  const billingOff = useBilling(workspaceId).data?.enabled === false;
+  return [
+    { label: "Program", items: program },
+    { label: "Connect", items: connect },
+    {
+      label: "Workspace",
+      items: billingOff
+        ? workspace.filter((item) => item.path !== BILLING_PATH)
+        : workspace,
+    },
+  ];
+}
 
 function NavLinks({ items, base }: { items: NavItem[]; base: string }) {
   const pathname = usePathname();
@@ -88,6 +100,7 @@ function NavLinks({ items, base }: { items: NavItem[]; base: string }) {
 
 export function AppSidebar({ workspaceId }: { workspaceId: string }) {
   const base = `/workspaces/${workspaceId}`;
+  const groups = useGroups(workspaceId);
 
   return (
     <Sidebar collapsible="icon">

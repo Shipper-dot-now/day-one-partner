@@ -22,6 +22,7 @@
     "@dop/stripe": "workspace:*",
     "disposable-email-domains-js": "1.26.0",
     "drizzle-orm": "^0.45.4",
+    "nodemailer": "^10.6.2",
     "zod": "^4.6.0"
   },
   "devDependencies": {

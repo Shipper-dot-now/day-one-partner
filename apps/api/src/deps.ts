@@ -67,8 +67,9 @@ export function appDeps(env: Env, host: HostDeps): AppDeps {
     },
     automaticPayouts: env.AUTOMATIC_PAYOUTS === "on",
     customDomains: customDomainsOf(env),
-    billing: billingOf(env),
-    staffEmails: env.STAFF_EMAILS,
+    // A self-hosted install bills nobody and has no staff of ours.
+    billing: env.SELF_HOSTED ? null : billingOf(env),
+    staffEmails: env.SELF_HOSTED ? new Set<string>() : env.STAFF_EMAILS,
     proxySecret: env.PROXY_SECRET ?? null,
     onCloudflare: env.CLIENT_IP_SOURCE === "cloudflare",
     turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? null,
