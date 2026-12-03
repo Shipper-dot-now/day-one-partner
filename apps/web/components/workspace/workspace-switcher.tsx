@@ -1,10 +1,10 @@
 "use client";
 
 import { dataOrThrow } from "@dop/api-client";
-import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { ChevronsUpDownIcon, PlusIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useBilling } from "@/components/billing/queries";
 import {
   DropdownMenu,
@@ -26,6 +26,54 @@ import { useWorkspaces, type WorkspaceList } from "./queries";
 /** Subscription states we're paid in; anything else is the free plan. */
 const PAYING = new Set(["active", "past_due", "trialing"]);
 
+/** Each workspace's site from the last visit, so icons show before the API answers. */
+const ICONS_KEY = "dop:workspace-icons";
+/** Icons this browser has loaded fine before: shown at once, no initial first. */
+const LOADED_KEY = "dop:workspace-icons-loaded";
+
+type Icons = Record<string, string | null>;
+
+function readStored(key: string): unknown {
+  try {
+    return JSON.parse(window.localStorage.getItem(key) ?? "null");
+  } catch {
+    return null;
+  }
+}
+
+function writeStored(key: string, value: unknown) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Storage can be off (private windows); icons then wait for the API.
+  }
+}
+
+function storedIcons(): Icons | undefined {
+  const stored = readStored(ICONS_KEY);
+  if (!stored || typeof stored !== "object" || Array.isArray(stored)) {
+    return undefined;
+  }
+  return Object.fromEntries(
+    Object.entries(stored).filter(
+      ([, host]) => host === null || typeof host === "string",
+    ),
+  );
+}
+
+function loadedIcons(): string[] {
+  const stored = readStored(LOADED_KEY);
+  return Array.isArray(stored)
+    ? stored.filter((src): src is string => typeof src === "string")
+    : [];
+}
+
+/** Remembers whether an icon loaded fine; keeps the most recent few. */
+function rememberLoaded(src: string, ok: boolean) {
+  const others = loadedIcons().filter((other) => other !== src);
+  writeStored(LOADED_KEY, ok ? [src, ...others].slice(0, 50) : others);
+}
+
 function Initial({ name }: { name: string }) {
   return (
     <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-foreground font-semibold text-background text-sm">
@@ -34,51 +82,55 @@ function Initial({ name }: { name: string }) {
   );
 }
 
-/** The site's favicon, through app/workspace-icon; null for a bad address. */
-function faviconFor(website: string | undefined): string | null {
-  if (!website || !URL.canParse(website)) return null;
-  const { hostname } = new URL(website);
-  return `/workspace-icon?domain=${encodeURIComponent(hostname)}`;
+/** The site's favicon, through app/workspace-icon. */
+function faviconFor(host: string | null | undefined): string | null {
+  return host ? `/workspace-icon?domain=${encodeURIComponent(host)}` : null;
 }
 
 /**
- * The first program's website. Its own query, quiet on failure, so the
- * switcher never touches the program pages' loading or error states.
+ * Every workspace's site in one call, seeded from the last visit so the
+ * icons are there at once. Quiet on failure: the initials stay.
  */
-function websiteQuery(workspaceId: string) {
-  return queryOptions({
-    queryKey: ["workspace-website", workspaceId],
+function useWorkspaceIcons(workspaces: WorkspaceList): Icons {
+  const query = useQuery({
+    queryKey: ["workspace-icons"],
     queryFn: async ({ signal }) =>
-      (
-        await dataOrThrow(
-          api.GET("/v1/workspaces/{workspaceId}/programs", {
-            params: { path: { workspaceId } },
-            signal,
-          }),
-        )
-      ).programs[0]?.websiteUrl ?? null,
+      (await dataOrThrow(api.GET("/v1/me/workspace-icons", { signal }))).icons,
+    initialData: storedIcons,
+    // The stored copy is only a head start: always ask the API too.
+    initialDataUpdatedAt: 0,
     retry: false,
     staleTime: 10 * 60_000,
   });
+  const { data, isFetching, isFetchedAfterMount, refetch } = query;
+
+  useEffect(() => {
+    if (isFetchedAfterMount && data) writeStored(ICONS_KEY, data);
+  }, [data, isFetchedAfterMount]);
+
+  // A workspace made since the last answer: ask once more for its site.
+  const ids = workspaces.map((workspace) => workspace.id).join(" ");
+  const askedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!data || !isFetchedAfterMount || isFetching) return;
+    if (askedFor.current === ids) return;
+    if (ids.split(" ").some((id) => id && !(id in data))) {
+      askedFor.current = ids;
+      void refetch();
+    }
+  }, [data, ids, isFetching, isFetchedAfterMount, refetch]);
+
+  return data ?? {};
 }
 
-function useWorkspaceWebsite(workspaceId: string) {
-  return useQuery(websiteQuery(workspaceId)).data;
+/** The workspace's logo, else its website's favicon; null for the initial. */
+function iconFor(workspace: WorkspaceList[number], icons: Icons) {
+  return workspace.logo || faviconFor(icons[workspace.id]);
 }
 
-/**
- * Looks up every workspace's website and loads its icon while the menu is
- * still closed, so the icons are there the moment it opens.
- */
-function usePreloadedIcons(workspaces: WorkspaceList) {
-  const websites = useQueries({
-    queries: workspaces.map((workspace) => websiteQuery(workspace.id)),
-  });
-  const sources = workspaces.map(
-    (workspace, index) =>
-      workspace.logo || faviconFor(websites[index]?.data ?? undefined),
-  );
-  const key = sources.join(" ");
+/** Loads every workspace's icon while the menu is still closed. */
+function usePreloadedIcons(sources: (string | null)[]) {
+  const key = sources.filter(Boolean).join(" ");
   useEffect(() => {
     for (const src of key.split(" ")) {
       if (src) new Image().src = src;
@@ -87,11 +139,14 @@ function usePreloadedIcons(workspaces: WorkspaceList) {
 }
 
 /**
- * Shows the initial until the icon loads. A site without a favicon comes
- * back blank, and a tiny one would look blurry, so those keep the initial.
+ * Shows the initial until the icon loads, unless it loaded fine here
+ * before. A site without a favicon comes back blank, and a tiny one would
+ * look blurry, so those keep the initial.
  */
 function Favicon({ src, name }: { src: string; name: string }) {
-  const [state, setState] = useState<"loading" | "ok" | "failed">("loading");
+  const [state, setState] = useState<"loading" | "ok" | "failed">(() =>
+    loadedIcons().includes(src) ? "ok" : "loading",
+  );
   if (state === "failed") return <Initial name={name} />;
   return (
     <span className="relative flex size-8 shrink-0">
@@ -105,26 +160,37 @@ function Favicon({ src, name }: { src: string; name: string }) {
             ? "size-8 rounded-md object-contain"
             : "absolute size-0 opacity-0"
         }
-        onLoad={(event) =>
-          setState(event.currentTarget.naturalWidth > 16 ? "ok" : "failed")
-        }
-        onError={() => setState("failed")}
+        onLoad={(event) => {
+          const ok = event.currentTarget.naturalWidth > 16;
+          rememberLoaded(src, ok);
+          setState(ok ? "ok" : "failed");
+        }}
+        onError={() => {
+          rememberLoaded(src, false);
+          setState("failed");
+        }}
       />
     </span>
   );
 }
 
 /** The workspace's logo, else its website's favicon, else its initial. */
-function WorkspaceIcon({ workspace }: { workspace: WorkspaceList[number] }) {
-  const website = useWorkspaceWebsite(workspace.id) ?? undefined;
-  const src = workspace.logo || faviconFor(website);
+function WorkspaceIcon({
+  workspace,
+  icons,
+}: {
+  workspace: WorkspaceList[number];
+  icons: Icons;
+}) {
+  const src = iconFor(workspace, icons);
   if (!src) return <Initial name={workspace.name} />;
   return <Favicon key={src} src={src} name={workspace.name} />;
 }
 
 export function WorkspaceSwitcher({ workspaceId }: { workspaceId: string }) {
   const { data: workspaces = [] } = useWorkspaces();
-  usePreloadedIcons(workspaces);
+  const icons = useWorkspaceIcons(workspaces);
+  usePreloadedIcons(workspaces.map((workspace) => iconFor(workspace, icons)));
   const current = workspaces.find((w) => w.id === workspaceId);
   const name = current?.name ?? "Workspace";
   const status = useBilling(workspaceId).data?.subscription?.status;
@@ -136,7 +202,7 @@ export function WorkspaceSwitcher({ workspaceId }: { workspaceId: string }) {
         <DropdownMenu>
           <DropdownMenuTrigger render={<SidebarMenuButton size="lg" />}>
             {current ? (
-              <WorkspaceIcon workspace={current} />
+              <WorkspaceIcon workspace={current} icons={icons} />
             ) : (
               <Initial name={name} />
             )}
@@ -156,7 +222,7 @@ export function WorkspaceSwitcher({ workspaceId }: { workspaceId: string }) {
                   key={workspace.id}
                   render={<Link href={`/workspaces/${workspace.id}`} />}
                 >
-                  <WorkspaceIcon workspace={workspace} />
+                  <WorkspaceIcon workspace={workspace} icons={icons} />
                   {workspace.name}
                 </DropdownMenuItem>
               ))}
