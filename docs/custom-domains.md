@@ -58,6 +58,10 @@ and set one hex colour for the page's buttons. Both show on the company's
 sign-up pages, on its own domain and on ours (`/join/{slug}`); the text on
 the buttons is black or white, whichever reads on the colour.
 
+The same colour fills the company's refer-a-friend page, its logo becomes
+the browser tab's icon on its own domain, and its emails to affiliates
+carry both (see `docs/email.md`).
+
 They are kept in `workspace_brands` (the logo as base64, so there is no
 file store) and travel with the public reads as `brand`. The logo is
 served at `GET /v1/brands/{workspaceId}/logo`, checked by its first bytes

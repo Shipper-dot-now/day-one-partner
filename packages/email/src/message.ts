@@ -12,6 +12,21 @@ const actionUrl = z.url().refine((value) => {
 export const emailSchema = z.object({
   to: z.email(),
   expiresAt: z.iso.datetime(),
+  /**
+   * The company an email to an affiliate is about: it's sent in its name,
+   * with its logo and colour. Absent for our own account emails.
+   */
+  sender: z
+    .object({
+      name: z.string().min(1).max(200),
+      logoUrl: actionUrl.nullable(),
+      color: z
+        .string()
+        .regex(/^#[0-9a-f]{6}$/)
+        .nullable(),
+      textColor: z.enum(["#000000", "#ffffff"]).nullable(),
+    })
+    .optional(),
   template: z.discriminatedUnion("kind", [
     z.object({
       kind: z.literal("migration-finished"),
@@ -145,5 +160,7 @@ export type RenderedEmail = {
   subject: string;
   html: string;
   text: string;
+  /** The sender's display name in place of ours, for a company's email. */
+  fromName?: string;
 };
 export type EmailTransport = { send: (email: RenderedEmail) => Promise<void> };

@@ -38,6 +38,16 @@ export function SiteFrame({
   useEffect(() => {
     document.title = `${site.companyName} affiliate program`;
   }, [site.companyName]);
+  // The company's logo in the browser tab, in place of ours.
+  useEffect(() => {
+    if (!site.brand.logoUrl) return;
+    for (const icon of document.querySelectorAll<HTMLLinkElement>(
+      'link[rel="icon"], link[rel="apple-touch-icon"]',
+    )) {
+      icon.href = site.brand.logoUrl;
+      icon.removeAttribute("type");
+    }
+  }, [site.brand.logoUrl]);
   return (
     <BrandColors
       brand={site.brand}

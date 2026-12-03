@@ -84,6 +84,21 @@ describe("signing in on a company's own domain", () => {
     expect(body.payouts).toEqual([]);
   });
 
+  it("emails in the company's name, linking to its own portal", async () => {
+    const c = await company("partners.acme.test", "auto");
+    await applyAndSignIn(c, "ada@example.com");
+    const queued = await t.deps.boss.findJobs<Email>(jobs.email.name);
+    const kinds = (kind: string) =>
+      queued.filter((job) => job.data.template.kind === kind);
+    const [approved] = kinds("affiliate-approved");
+    expect(approved?.data.template).toMatchObject({
+      actionUrl: "https://partners.acme.test/dashboard",
+    });
+    expect(approved?.data.sender).toMatchObject({ name: expect.any(String) });
+    const [code] = kinds("site-sign-in-code");
+    expect(code?.data.sender?.name).toBe(approved?.data.sender?.name);
+  });
+
   it("shows only this company's programs, not others the affiliate promotes", async () => {
     const acme = await company("partners.acme.test", "auto");
     const other = await company("partners.other.test", "auto");

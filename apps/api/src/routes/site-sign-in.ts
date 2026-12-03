@@ -93,6 +93,7 @@ export function siteSignInRoutes(deps: AppDeps) {
           site,
           email: body.email,
           pageUrl: `https://${site.hostname}${page}`,
+          webUrl: deps.urls.web,
           now: new Date(),
         });
       }

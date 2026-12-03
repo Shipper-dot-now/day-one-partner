@@ -18,6 +18,19 @@ Set these on the worker only. The API does not need provider credentials.
 | `EMAIL_FROM_NAME` | Sender name; defaults to `Day One Partner` |
 | `WEB_URL` | The dashboard's origin, for links in notification emails (the API's value) |
 
+## Emails in a company's name
+
+Emails to an affiliate about one company's program are sent in that
+company's name: approved, commission earned, payment sent, and the code
+for its own portal. They carry a `sender` (from `companyEmails` in
+`@dop/db`): the sender's display name is the company's (the address stays
+`EMAIL_FROM_ADDRESS`), the top of the email shows its logo or name, the
+button takes its colour, and the footer says "Sent for {company} by Day One
+Partner". Their link goes to the company's own portal
+(`https://{domain}/dashboard`) once its domain serves, else to ours
+(`/portal`). Emails about a person's own account (verification, password,
+payout details) and to a company's team stay in our name.
+
 Encharge mode requires the API key and sender address at startup. Production
 rejects preview mode. Configure the sender domain in Encharge before enabling
 delivery. There are no account flows or hosted templates to provision; the

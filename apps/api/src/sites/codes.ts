@@ -1,4 +1,4 @@
-import { type Database, siteSignInCodes } from "@dop/db";
+import { companyEmails, type Database, siteSignInCodes } from "@dop/db";
 import { enqueueEmail, type JobQueue, transactionDb } from "@dop/queue";
 import { and, eq, gt, lt, sql } from "drizzle-orm";
 import type { ActiveSite } from "./site.ts";
@@ -38,7 +38,13 @@ const scope = (workspaceId: string, email: string) =>
  */
 export async function sendSiteCode(
   deps: Deps,
-  input: { site: ActiveSite; email: string; pageUrl: string; now: Date },
+  input: {
+    site: ActiveSite;
+    email: string;
+    pageUrl: string;
+    webUrl: string;
+    now: Date;
+  },
 ): Promise<void> {
   const { site, email, now } = input;
   const code = sixDigits();
@@ -62,10 +68,15 @@ export async function sendSiteCode(
       })
       .returning({ email: siteSignInCodes.email });
     if (!written) return;
+    const { sender } = await companyEmails(tx, {
+      workspaceId: site.workspaceId,
+      webUrl: input.webUrl,
+    });
     await enqueueEmail(
       deps.boss,
       {
         to: email,
+        sender,
         expiresAt: values.expiresAt.toISOString(),
         template: {
           kind: "site-sign-in-code",

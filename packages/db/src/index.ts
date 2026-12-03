@@ -17,6 +17,11 @@ export {
 export type { Database, Executor, Transaction } from "./client.ts";
 export { createDb } from "./client.ts";
 export { statusSql } from "./commission-status-sql.ts";
+export {
+  type CompanySender,
+  companyEmails,
+  pruneSiteSignInCodes,
+} from "./company-emails.ts";
 export type {
   SourceCommission,
   SourceConfiguration,

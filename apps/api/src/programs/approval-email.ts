@@ -1,4 +1,10 @@
-import { affiliates, type Executor, programs, user } from "@dop/db";
+import {
+  affiliates,
+  companyEmails,
+  type Executor,
+  programs,
+  user,
+} from "@dop/db";
 import { enqueueEmail, type JobQueue, transactionDb } from "@dop/queue";
 import { and, eq } from "drizzle-orm";
 
@@ -22,10 +28,15 @@ export async function queueApprovalEmail(
       ),
     );
   if (!recipient) throw new Error("Approved affiliate recipient missing");
+  const company = await companyEmails(tx, {
+    workspaceId: input.workspaceId,
+    webUrl: deps.webUrl,
+  });
   await enqueueEmail(
     deps.boss,
     {
       to: recipient.email,
+      sender: company.sender,
       expiresAt: new Date(
         input.now.getTime() + 7 * 24 * 3600_000,
       ).toISOString(),
@@ -33,7 +44,7 @@ export async function queueApprovalEmail(
         kind: "affiliate-approved",
         name: recipient.name,
         programName: recipient.programName,
-        actionUrl: new URL("/portal", deps.webUrl).href,
+        actionUrl: company.portalUrl,
       },
     },
     { db: transactionDb(tx) },
