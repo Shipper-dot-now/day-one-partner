@@ -12132,6 +12132,42 @@
         }
       }
     },
+    "/v1/me/workspace-icons": {
+      "get": {
+        "summary": "The website to show each of the signed-in user's workspaces by",
+        "responses": {
+          "200": {
+            "description": "A hostname per workspace id, null for none",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "icons": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": ["string", "null"]
+                      }
+                    }
+                  },
+                  "required": ["icons"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/workspaces/{workspaceId}/custom-domain": {
       "get": {
         "summary": "The workspace's own domain for its sign-up pages",
