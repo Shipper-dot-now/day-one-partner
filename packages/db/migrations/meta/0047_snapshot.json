@@ -1,5 +1,5 @@
 {
-  "id": "d7e8b6f2-49fe-45f7-9ff6-3aba9aa8eedf",
+  "id": "e8da8a10-e2cf-4f96-8aae-b86a829fcdb6",
   "prevId": "17a273c2-0191-498d-8d43-aa521a83d3c5",
   "version": "7",
   "dialect": "postgresql",
@@ -3273,6 +3273,12 @@
           "primaryKey": true,
           "notNull": true
         },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3294,6 +3300,19 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "free_workspaces_created_by_user_id_fk": {
+          "name": "free_workspaces_created_by_user_id_fk",
+          "tableFrom": "free_workspaces",
+          "tableTo": "user",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },

@@ -214,6 +214,8 @@ export const freeWorkspaces = pgTable("free_workspaces", {
   workspaceId: text()
     .primaryKey()
     .references(() => organization.id, { onDelete: "cascade" }),
+  /** Optional: the user who asked for it, for the record. */
+  createdBy: text().references(() => user.id, { onDelete: "set null" }),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
 
