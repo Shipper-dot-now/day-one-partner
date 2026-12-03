@@ -55,6 +55,7 @@ import { providerWebhookRoutes } from "./routes/provider-webhooks.ts";
 import { reconciliationRoutes } from "./routes/reconciliation.ts";
 import { setupCheckRoutes } from "./routes/setup-check.ts";
 import { staffRoutes } from "./routes/staff.ts";
+import { staffWorkspaceRoutes } from "./routes/staff-workspaces.ts";
 import { statsRoutes } from "./routes/stats.ts";
 import { stripeConnectRoutes } from "./routes/stripe-connect.ts";
 import { stripeDisconnectRoutes } from "./routes/stripe-disconnect.ts";
@@ -166,6 +167,7 @@ function registerRoutes(app: OpenAPIHono<AppEnv>, deps: AppDeps) {
   app.route("/", billingRoutes(deps));
   app.route("/", billingCheckoutRoutes(deps));
   app.route("/", staffRoutes(deps));
+  app.route("/", staffWorkspaceRoutes(deps));
   app.route("/", joinRoutes(deps));
   app.route("/", workspaceIconRoutes(deps));
   app.route("/", customDomainRoutes(deps));

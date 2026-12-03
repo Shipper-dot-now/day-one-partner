@@ -153,6 +153,17 @@ and for the subscription it follows (or a paying one replacing one that
 ended, never an old Checkout opened again); the webhook's events apply on
 top. Stripe's pay page is only shown to the owner.
 
+## Free workspaces
+
+Our staff can exempt a single workspace from billing, such as one we run
+ourselves: `PUT /v1/staff/workspaces/{workspaceId}/free` with
+`{ "free": true }` (or the switch on the workspace's staff Billing page).
+It's a row in `free_workspaces`, for both modes. A free workspace has no
+standing (`workspaceStanding` returns null), so it's never warned, locked
+or paused; no fee is recorded or charged for it, and fees it owed from
+before stay uncharged. Its Billing page says it's free. `{ "free": false }`
+bills it again, owed fees included.
+
 ## Subscribing
 
 The owner subscribes from **Billing** through Stripe Checkout, and manages

@@ -10,6 +10,7 @@ import {
 import {
   billingCharges,
   billingTermsFor,
+  freeWorkspaceIds,
   type WorkspaceBilling,
   workspaceBilling,
 } from "@dop/db";
@@ -82,7 +83,7 @@ async function chargeOne({ deps, subscriber, month, terms, now }: Charge) {
  * itself, and monthly fees are charged as the month goes over (fees.ts). Each charge is claimed before
  * Stripe is asked, so a crash part-way finishes the same charge on the next
  * run instead of making a second one. One workspace failing doesn't hold up the others;
- * it's tried again on the next daily run.
+ * it's tried again on the next daily run. Free workspaces are skipped.
  */
 export async function chargeUsageFees(
   deps: BillingDeps & { logger?: Logger },
@@ -109,9 +110,11 @@ export async function chargeUsageFees(
       ),
     )
     .orderBy(asc(workspaceBilling.workspaceId));
+  const free = await freeWorkspaceIds(deps.db);
   let charged = 0;
   let failed = 0;
   for (const subscriber of subscribers) {
+    if (free.has(subscriber.workspaceId)) continue;
     try {
       if (await chargeOne({ deps, subscriber, month, terms, now })) {
         charged += 1;

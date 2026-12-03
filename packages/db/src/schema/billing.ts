@@ -205,6 +205,18 @@ export const billingNotices = pgTable(
   ],
 );
 
+/**
+ * Workspaces our staff exempted from billing, in both modes: never
+ * charged a fee, never warned, locked or paused. Removing the row ends it.
+ */
+export const freeWorkspaces = pgTable("free_workspaces", {
+  workspaceId: text()
+    .primaryKey()
+    .references(() => organization.id, { onDelete: "cascade" }),
+  createdBy: text().references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
+
 export type BillingTermsRow = typeof billingTerms.$inferSelect;
 export type WorkspaceBilling = typeof workspaceBilling.$inferSelect;
 export type BillingUsage = typeof billingUsage.$inferSelect;
