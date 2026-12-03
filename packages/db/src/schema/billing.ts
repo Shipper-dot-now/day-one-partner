@@ -206,14 +206,14 @@ export const billingNotices = pgTable(
 );
 
 /**
- * Workspaces our staff exempted from billing, in both modes: never
- * charged a fee, never warned, locked or paused. Removing the row ends it.
+ * Workspaces exempt from billing, in both modes: never charged a fee,
+ * never warned, locked or paused. Rows are written directly in the
+ * database; there's no route for them. Deleting the row ends it.
  */
 export const freeWorkspaces = pgTable("free_workspaces", {
   workspaceId: text()
     .primaryKey()
     .references(() => organization.id, { onDelete: "cascade" }),
-  createdBy: text().references(() => user.id, { onDelete: "set null" }),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
 

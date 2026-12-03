@@ -204,9 +204,8 @@ function useCheckoutReturn(workspaceId: string): boolean {
  * Shows the workspace while its billing is in order. No card is fine until
  * a month's fee is owed. During the week's grace after a payment problem, a
  * banner says so on every page; once the workspace locks, every page but
- * Billing, account settings and our staff's pages (where a workspace can be
- * made free) is the lock screen. The API refuses a locked workspace's other
- * routes too.
+ * Billing and account settings is the lock screen. The API refuses a locked
+ * workspace's other routes too.
  */
 export function BillingGate({
   workspaceId,
@@ -219,7 +218,7 @@ export function BillingGate({
   const confirming = useCheckoutReturn(workspaceId);
   const billing = useBilling(workspaceId);
   const standing = billing.data?.standing;
-  const open = ["/settings/billing", "/account", "/staff/"].some((page) =>
+  const open = ["/settings/billing", "/account"].some((page) =>
     pathname.startsWith(`/workspaces/${workspaceId}${page}`),
   );
   if (billing.isPending) return <Skeleton className="h-48 w-full" />;

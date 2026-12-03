@@ -155,14 +155,19 @@ top. Stripe's pay page is only shown to the owner.
 
 ## Free workspaces
 
-Our staff can exempt a single workspace from billing, such as one we run
-ourselves: `PUT /v1/staff/workspaces/{workspaceId}/free` with
-`{ "free": true }` (or the switch on the workspace's staff Billing page).
-It's a row in `free_workspaces`, for both modes. A free workspace has no
-standing (`workspaceStanding` returns null), so it's never warned, locked
-or paused; no fee is recorded or charged for it, and fees it owed from
-before stay uncharged. Its Billing page says it's free. `{ "free": false }`
-bills it again, owed fees included.
+Free workspaces are set directly in the database: a row in
+`free_workspaces` exempts that workspace from billing, in both modes. There
+is no route or dashboard switch for it.
+
+```sql
+insert into free_workspaces (workspace_id) values ('<workspace id>')
+on conflict do nothing;
+```
+
+A free workspace has no standing (`workspaceStanding` returns null), so
+it's never warned, locked or paused; no fee is recorded or charged for it,
+and fees it owed from before stay uncharged. Its Billing page says it's
+free. Deleting the row bills it again, owed fees included.
 
 ## Subscribing
 

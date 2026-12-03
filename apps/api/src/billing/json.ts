@@ -26,7 +26,7 @@ export const BillingJson = z
   .object({
     /** False on installs without billing, and for free workspaces. */
     enabled: z.boolean(),
-    /** Our staff exempted this workspace from billing: it's never charged. */
+    /** The workspace is exempt from billing: it's never charged. */
     free: z.boolean(),
     plan: z.union([
       z.object({

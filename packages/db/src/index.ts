@@ -29,11 +29,7 @@ export type {
   SourceRule,
 } from "./connector-types.ts";
 export { isUniqueViolation } from "./errors.ts";
-export {
-  freeWorkspaceIds,
-  isFreeWorkspace,
-  setFreeWorkspace,
-} from "./free-workspaces.ts";
+export { freeWorkspaceIds, isFreeWorkspace } from "./free-workspaces.ts";
 export { type Balance, ledgerBalances } from "./ledger-balances.ts";
 export { migrationPayoutHold } from "./migration-payout-hold.ts";
 export type {
