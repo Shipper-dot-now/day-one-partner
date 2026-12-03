@@ -9,6 +9,7 @@ import {
 import {
   billingCharges,
   billingTermsFor,
+  freeWorkspaceIds,
   stripeConnections,
   type WorkspaceBilling,
   workspaceBilling,
@@ -106,17 +107,21 @@ async function claimFee(
     .onConflictDoNothing();
 }
 
-/** One workspace, or every one with Stripe connected: revenue comes from there. */
+/**
+ * One workspace, or every one with Stripe connected: revenue comes from
+ * there. Free workspaces are never charged, so they're left out.
+ */
 async function workspacesToCheck(
   deps: BillingDeps,
   workspaceId?: string,
 ): Promise<string[]> {
-  if (workspaceId) return [workspaceId];
+  const free = await freeWorkspaceIds(deps.db);
+  if (workspaceId) return free.has(workspaceId) ? [] : [workspaceId];
   const rows = await deps.db
     .selectDistinct({ id: stripeConnections.workspaceId })
     .from(stripeConnections)
     .where(eq(stripeConnections.livemode, deps.livemode));
-  return rows.map(({ id }) => id);
+  return rows.map(({ id }) => id).filter((id) => !free.has(id));
 }
 
 async function claimAll(
@@ -142,10 +147,15 @@ async function claimAll(
   return failed;
 }
 
+/**
+ * Paying subscribers, leaving out free workspaces: a fee one owed from
+ * before it was made free stays uncharged.
+ */
 async function subscribers(
   deps: BillingDeps,
   workspaceId?: string,
 ): Promise<Subscriber[]> {
+  const free = await freeWorkspaceIds(deps.db);
   const rows = await deps.db
     .select()
     .from(workspaceBilling)
@@ -159,7 +169,9 @@ async function subscribers(
     )
     .orderBy(asc(workspaceBilling.workspaceId));
   return rows.flatMap(({ stripeSubscriptionId, ...row }) =>
-    stripeSubscriptionId ? [{ ...row, stripeSubscriptionId }] : [],
+    stripeSubscriptionId && !free.has(row.workspaceId)
+      ? [{ ...row, stripeSubscriptionId }]
+      : [],
   );
 }
 

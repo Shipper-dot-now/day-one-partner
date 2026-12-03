@@ -2153,6 +2153,9 @@
           "enabled": {
             "type": "boolean"
           },
+          "free": {
+            "type": "boolean"
+          },
           "plan": {
             "anyOf": [
               {
@@ -2271,6 +2274,7 @@
         },
         "required": [
           "enabled",
+          "free",
           "plan",
           "usage",
           "overLimit",

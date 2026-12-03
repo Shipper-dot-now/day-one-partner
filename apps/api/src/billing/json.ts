@@ -24,8 +24,10 @@ export const BillingStandingJson = z
 /** How a workspace is billed by us, and where it stands this month. */
 export const BillingJson = z
   .object({
-    /** False on installs without billing: everything is free. */
+    /** False on installs without billing, and for free workspaces. */
     enabled: z.boolean(),
+    /** The workspace is exempt from billing: it's never charged. */
+    free: z.boolean(),
     plan: z.union([
       z.object({
         model: z.enum(["flat", "percentage", "monthly_fee"]),

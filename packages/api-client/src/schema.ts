@@ -12514,6 +12514,7 @@ export interface components {
     };
     Billing: {
       enabled: boolean;
+      free: boolean;
       plan: {
         /** @enum {string} */
         model: "flat" | "percentage" | "monthly_fee";

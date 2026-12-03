@@ -11,6 +11,7 @@ import {
 import { and, asc, eq, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
 import { billingTermsFor } from "./billing-terms.ts";
 import type { Executor } from "./client.ts";
+import { isFreeWorkspace } from "./free-workspaces.ts";
 import { billingCharges, workspaceBilling } from "./schema/billing.ts";
 
 type Scope = { workspaceId: string; livemode: boolean };
@@ -92,13 +93,14 @@ export async function owedFee(
 
 /**
  * Where the workspace's billing stands (see billingStanding), or null when
- * all is well or billing is off: no terms for this month, from our staff
- * or the install's env.
+ * all is well, the workspace is free, or billing is off: no terms for this
+ * month, from our staff or the install's env.
  */
 export async function workspaceStanding(
   db: Executor,
   input: Scope & { now: Date; defaults: BillingTerms | null },
 ): Promise<BillingStanding | null> {
+  if (await isFreeWorkspace(db, input.workspaceId)) return null;
   const terms = await billingTermsFor(db, {
     livemode: input.livemode,
     month: billingMonth(input.now),

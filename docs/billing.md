@@ -153,6 +153,22 @@ and for the subscription it follows (or a paying one replacing one that
 ended, never an old Checkout opened again); the webhook's events apply on
 top. Stripe's pay page is only shown to the owner.
 
+## Free workspaces
+
+Free workspaces are set directly in the database: a row in
+`free_workspaces` exempts that workspace from billing, in both modes. There
+is no route or dashboard switch for it.
+
+```sql
+insert into free_workspaces (workspace_id) values ('<workspace id>')
+on conflict do nothing;
+```
+
+A free workspace has no standing (`workspaceStanding` returns null), so
+it's never warned, locked or paused; no fee is recorded or charged for it,
+and fees it owed from before stay uncharged. Its Billing page says it's
+free. Deleting the row bills it again, owed fees included.
+
 ## Subscribing
 
 The owner subscribes from **Billing** through Stripe Checkout, and manages
