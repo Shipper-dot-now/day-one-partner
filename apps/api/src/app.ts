@@ -21,6 +21,7 @@ import { authProviderRoutes } from "./routes/auth-providers.ts";
 import { billingRoutes } from "./routes/billing.ts";
 import { billingCheckoutRoutes } from "./routes/billing-checkout.ts";
 import { billingWebhookRoutes } from "./routes/billing-webhook.ts";
+import { brandRoutes } from "./routes/brand.ts";
 import { commissionDetailRoutes } from "./routes/commission-detail.ts";
 import { commissionRoutes } from "./routes/commissions.ts";
 import { customDomainRoutes } from "./routes/custom-domain.ts";
@@ -54,6 +55,8 @@ import { promotionCodeRoutes } from "./routes/promotion-codes.ts";
 import { providerWebhookRoutes } from "./routes/provider-webhooks.ts";
 import { reconciliationRoutes } from "./routes/reconciliation.ts";
 import { setupCheckRoutes } from "./routes/setup-check.ts";
+import { sitePortalRoutes } from "./routes/site-portal.ts";
+import { siteSignInRoutes } from "./routes/site-sign-in.ts";
 import { staffRoutes } from "./routes/staff.ts";
 import { statsRoutes } from "./routes/stats.ts";
 import { stripeConnectRoutes } from "./routes/stripe-connect.ts";
@@ -86,6 +89,15 @@ export function createApp(deps: AppDeps) {
   app.use(
     "/v1/embed/*",
     rateLimit(deps.rateLimiter, { name: "embed", window: 60, max: 60 }),
+  );
+  // Signing in on a company's own domain: a few codes a minute is plenty.
+  app.use(
+    "/v1/sites/:hostname/code",
+    rateLimit(deps.rateLimiter, { name: "site-code", window: 60, max: 5 }),
+  );
+  app.use(
+    "/v1/sites/:hostname/session",
+    rateLimit(deps.rateLimiter, { name: "site-session", window: 60, max: 10 }),
   );
 
   // Only the dashboard may call authenticated routes from a browser.
@@ -167,6 +179,9 @@ function registerRoutes(app: OpenAPIHono<AppEnv>, deps: AppDeps) {
   app.route("/", staffRoutes(deps));
   app.route("/", joinRoutes(deps));
   app.route("/", customDomainRoutes(deps));
+  app.route("/", brandRoutes(deps));
+  app.route("/", siteSignInRoutes(deps));
+  app.route("/", sitePortalRoutes(deps));
   app.route("/", migrationRoutes(deps));
   app.route("/", migrationNormalizeRoutes(deps));
   app.route("/", migrationHistoryRoutes(deps));

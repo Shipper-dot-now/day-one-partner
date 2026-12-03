@@ -39,6 +39,13 @@ export const emailSchema = z.object({
       actionUrl,
     }),
     z.object({
+      /** Signs an affiliate in to one company's portal on its own domain. */
+      kind: z.literal("site-sign-in-code"),
+      companyName: z.string(),
+      code: z.string().regex(/^\d{6}$/),
+      actionUrl,
+    }),
+    z.object({
       kind: z.literal("affiliate-approved"),
       name: z.string(),
       programName: z.string(),
@@ -118,6 +125,7 @@ export const EXPIRING_KINDS: ReadonlySet<Email["template"]["kind"]> = new Set([
   "verification",
   "verification-code",
   "payout-details-code",
+  "site-sign-in-code",
   "password-reset",
   "invitation",
 ]);

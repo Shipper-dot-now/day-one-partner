@@ -7,11 +7,12 @@ const CLIENT_IP_HEADER = "x-dop-client-ip";
 const PROXY_SECRET_HEADER = "x-dop-proxy-secret";
 /**
  * The only API calls that use the visitor's IP: sign-in rate limits and
- * sessions, click tracking, and the refer-a-friend embed. On Cloudflare
+ * sessions, click tracking, the refer-a-friend embed, and signing in on a
+ * company's own domain. On Cloudflare
  * these never reach middleware: cloudflare.js hands them to the API Worker,
  * which reads the IP from Cloudflare.
  */
-const NEEDS_IP = ["/api/auth/", "/v1/track/", "/v1/embed/"];
+const NEEDS_IP = ["/api/auth/", "/v1/track/", "/v1/embed/", "/v1/sites/"];
 
 /**
  * Where the API runs on Node (local development, the end-to-end tests),
@@ -71,5 +72,6 @@ export const config = {
     "/api/auth/:path*",
     "/v1/track/:path*",
     "/v1/embed/:path*",
+    "/v1/sites/:path*",
   ],
 };

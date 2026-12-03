@@ -34,9 +34,11 @@ import * as promo from "./promo.ts";
 import * as promotionCodes from "./promotion-codes.ts";
 import { providerConnections } from "./provider-connections.ts";
 import { rateLimits } from "./rate-limits.ts";
+import { siteSignInCodes } from "./site-sign-in-codes.ts";
 import * as stripe from "./stripe.ts";
 import * as tracking from "./tracking.ts";
 import { webhookDeliveries, webhookEndpoints } from "./webhooks.ts";
+import { workspaceBrands } from "./workspace-brands.ts";
 
 /** Every table, for the Drizzle client's relational queries. */
 export const schema = {
@@ -76,6 +78,8 @@ export const schema = {
   ...tracking,
   webhookEndpoints,
   webhookDeliveries,
+  siteSignInCodes,
+  workspaceBrands,
 };
 
 /** The tables Better Auth's Drizzle adapter reads and writes. */

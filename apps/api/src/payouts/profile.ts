@@ -50,7 +50,13 @@ export async function savePayoutProfile(
 /** Payments the promoter has received, newest first, across programs. */
 export async function receivedPayouts(
   db: Database,
-  input: { userId: string; livemode: boolean; limit: number },
+  input: {
+    userId: string;
+    livemode: boolean;
+    limit: number;
+    /** Only this company's payments. */
+    workspaceId?: string;
+  },
 ): Promise<z.infer<typeof ReceivedPayoutJson>[]> {
   const rows = await db
     .select({ payout: payouts, companyName: organization.name })
@@ -62,6 +68,9 @@ export async function receivedPayouts(
         eq(affiliates.userId, input.userId),
         eq(payouts.livemode, input.livemode),
         eq(payouts.status, "paid"),
+        input.workspaceId
+          ? eq(payouts.workspaceId, input.workspaceId)
+          : undefined,
       ),
     )
     .orderBy(desc(payouts.paidAt), desc(payouts.id))

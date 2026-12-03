@@ -9,6 +9,7 @@ import { FormError } from "@/components/form/form-parts";
 import { submitWith } from "@/components/form/submit";
 import { useAppForm } from "@/components/form/use-app-form";
 import { QueryReadError } from "@/components/query-read-error";
+import { BrandColors, CompanyMark } from "@/components/site/company-brand";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -167,12 +168,20 @@ export function JoinPanel({ slug }: { slug: string }) {
     );
   if (!program.data || isPending)
     return <Skeleton className="h-72 w-full max-w-lg" />;
+  const { brand, companyName } = program.data;
   return (
-    <Card className="w-full max-w-lg">
-      <Pitch program={program.data} />
-      <CardContent>
-        {session ? <SignedIn slug={slug} /> : <SignedOut slug={slug} />}
-      </CardContent>
-    </Card>
+    <BrandColors brand={brand} className="w-full max-w-lg">
+      <Card>
+        {brand.logoUrl && (
+          <div className="px-(--card-spacing)">
+            <CompanyMark name={companyName} brand={brand} />
+          </div>
+        )}
+        <Pitch program={program.data} />
+        <CardContent>
+          {session ? <SignedIn slug={slug} /> : <SignedOut slug={slug} />}
+        </CardContent>
+      </Card>
+    </BrandColors>
   );
 }

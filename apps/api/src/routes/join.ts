@@ -1,6 +1,7 @@
 import { commissionRuleOf, type Program } from "@dop/db";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { requireUser } from "../auth/middleware.ts";
+import { findBrand } from "../brands/store.ts";
 import type { AppDeps, AppEnv } from "../context.ts";
 import { acceptInvitation } from "../embed/invitations.ts";
 import { errorResponse } from "../lib/openapi.ts";
@@ -120,6 +121,7 @@ export function joinRoutes(deps: AppDeps) {
       return c.json(
         {
           name: found.program.name,
+          brand: await findBrand(db, found.program.workspaceId),
           companyName: found.companyName,
           websiteUrl: found.program.websiteUrl,
           approval: found.program.approval,

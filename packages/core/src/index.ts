@@ -36,6 +36,14 @@ export {
   termsForMonth,
 } from "./billing-terms.ts";
 export {
+  LOGO_TYPES,
+  type LogoType,
+  logoTypeOf,
+  MAX_LOGO_BYTES,
+  parseBrandColor,
+  textColorOn,
+} from "./brand.ts";
+export {
   addMonths,
   type CommissionReview,
   type CommissionStatus,

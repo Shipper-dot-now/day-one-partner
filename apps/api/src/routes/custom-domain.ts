@@ -1,6 +1,7 @@
 import type { CustomDomain } from "@dop/db";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { requireWorkspace } from "../auth/middleware.ts";
+import { BrandJson } from "../brands/store.ts";
 import type { AppDeps, AppEnv } from "../context.ts";
 import { CloudflareError } from "../custom-domains/cloudflare.ts";
 import {
@@ -37,6 +38,7 @@ const CustomDomainStatusJson = z
 const SiteJson = z
   .object({
     companyName: z.string(),
+    brand: BrandJson,
     /** The dashboard's origin, where promoters sign up and sign in. */
     appUrl: z.string(),
     programs: z.array(z.object({ slug: z.string(), name: z.string() })),

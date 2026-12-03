@@ -1,5 +1,6 @@
 "use client";
 
+import type { Schemas } from "@dop/api-client";
 import {
   Card,
   CardContent,
@@ -16,6 +17,15 @@ const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 /** Payments the affiliate has received, once there are any. */
 export function ReceivedPayouts() {
   const { data: payouts } = useReceivedPayouts();
+  return <PayoutList payouts={payouts} />;
+}
+
+/** A list of payments received, newest first; nothing before the first. */
+export function PayoutList({
+  payouts,
+}: {
+  payouts: Schemas["ReceivedPayout"][] | undefined;
+}) {
   if (!payouts || payouts.length === 0) return null;
   return (
     <Card>
