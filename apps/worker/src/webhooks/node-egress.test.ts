@@ -1,5 +1,5 @@
 import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import { type AddressInfo, createServer as createTcpServer } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { postWebhook } from "./deliver.ts";
 import { guardedFetch, type Resolve } from "./node-egress.ts";
@@ -87,5 +87,27 @@ describe("sending webhooks on Node", () => {
     expect(lookups).toBe(1);
     // Sent under its own name, to the checked address.
     expect(received).toEqual([`POST hooks.acme.example:${port}`]);
+  });
+
+  it("records an answer outside HTTP's status range as a failure", async () => {
+    // Node's parser takes any 3-digit status; a Response can't hold 600.
+    const odd = createTcpServer((socket) => {
+      socket.once("data", () =>
+        socket.end("HTTP/1.1 600 Odd\r\nContent-Length: 0\r\n\r\n"),
+      );
+    });
+    await new Promise<void>((resolve) => odd.listen(0, "127.0.0.1", resolve));
+    const oddPort = (odd.address() as AddressInfo).port;
+    try {
+      const send = guardedFetch({
+        resolve: dns({ "hooks.acme.example": ["127.0.0.1"] }),
+        isAllowed: () => true,
+      });
+      const attempt = await post(send, `http://hooks.acme.example:${oddPort}/`);
+      expect(attempt).toMatchObject({ ok: false, status: null, retry: true });
+      expect(attempt.ok ? "" : attempt.error).toMatch(/answered 600/);
+    } finally {
+      await new Promise((resolve) => odd.close(resolve));
+    }
   });
 });
