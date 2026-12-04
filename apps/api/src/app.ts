@@ -65,6 +65,7 @@ import { stripeKeyRoutes } from "./routes/stripe-key.ts";
 import { stripeWebhookRoutes } from "./routes/stripe-webhook.ts";
 import { trackingRoutes } from "./routes/tracking.ts";
 import { webhookRoutes } from "./routes/webhooks.ts";
+import { workspaceIconRoutes } from "./routes/workspace-icons.ts";
 
 /**
  * Builds the HTTP app from its dependencies without binding a port, so tests
@@ -178,6 +179,7 @@ function registerRoutes(app: OpenAPIHono<AppEnv>, deps: AppDeps) {
   app.route("/", billingCheckoutRoutes(deps));
   app.route("/", staffRoutes(deps));
   app.route("/", joinRoutes(deps));
+  app.route("/", workspaceIconRoutes(deps));
   app.route("/", customDomainRoutes(deps));
   app.route("/", brandRoutes(deps));
   app.route("/", siteSignInRoutes(deps));

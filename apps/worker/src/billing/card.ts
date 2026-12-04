@@ -1,4 +1,4 @@
-import { billingCharges, workspaceBilling } from "@dop/db";
+import { billingCharges, isFreeWorkspace, workspaceBilling } from "@dop/db";
 import { adoptSavedCard, retryFeeInvoice } from "@dop/stripe";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { type FeeDeps, record } from "./fee-records.ts";
@@ -8,11 +8,13 @@ import { type FeeDeps, record } from "./fee-records.ts";
  * fees are charged to, and tries every unpaid fee on it straight away, so
  * a workspace locked over a declined fee unlocks as soon as the new card
  * pays. Each fee is read from Stripe first, so a retry never pays twice.
+ * A free workspace's old unpaid fees are never tried.
  */
 export async function chargeSavedCard(
   deps: FeeDeps,
   input: { workspaceId: string; now: Date },
 ): Promise<{ paid: number }> {
+  if (await isFreeWorkspace(deps.db, input.workspaceId)) return { paid: 0 };
   const [billing] = await deps.db
     .select()
     .from(workspaceBilling)

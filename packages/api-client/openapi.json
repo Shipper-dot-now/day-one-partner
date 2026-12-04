@@ -2153,6 +2153,9 @@
           "enabled": {
             "type": "boolean"
           },
+          "free": {
+            "type": "boolean"
+          },
           "plan": {
             "anyOf": [
               {
@@ -2271,6 +2274,7 @@
         },
         "required": [
           "enabled",
+          "free",
           "plan",
           "usage",
           "overLimit",
@@ -12169,6 +12173,42 @@
                     }
                   },
                   "required": ["memberships"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/workspace-icons": {
+      "get": {
+        "summary": "The website to show each of the signed-in user's workspaces by",
+        "responses": {
+          "200": {
+            "description": "A hostname per workspace id, null for none",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "icons": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": ["string", "null"]
+                      }
+                    }
+                  },
+                  "required": ["icons"]
                 }
               }
             }

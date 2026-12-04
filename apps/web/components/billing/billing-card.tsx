@@ -43,6 +43,13 @@ export function planLine(plan: Plan): string {
   return `${free}, then a flat monthly plan.`;
 }
 
+/** The plan in a sentence, or why there's none. */
+function planSummary(billing: Billing): string {
+  if (billing.free) return "This workspace is free: it's never charged.";
+  if (billing.plan) return planLine(billing.plan);
+  return "Day One Partner is free on this install.";
+}
+
 const time = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
 const timeOf = (iso: string) => time.format(new Date(iso));
 
@@ -178,11 +185,7 @@ export function BillingCard({ workspaceId }: { workspaceId: string }) {
             </Badge>
           )}
         </CardTitle>
-        <CardDescription>
-          {data.plan
-            ? planLine(data.plan)
-            : "Day One Partner is free on this install."}
-        </CardDescription>
+        <CardDescription>{planSummary(data)}</CardDescription>
         {data.enabled && (
           <CardAction>
             <Refresh billing={billing} />

@@ -12,11 +12,14 @@ const BLANK = Uint8Array.from(
 
 const HOSTNAME = /^(?=.{1,253}$)([a-z0-9-]{1,63}\.)+[a-z]{2,63}$/;
 
-function image(body: BodyInit, type: string, maxAge: number) {
+/** A real favicon: public, so the edge and the browser keep it for a week. */
+const FOUND = "public, max-age=604800, stale-while-revalidate=86400";
+
+function image(body: BodyInit, type: string, cacheControl: string) {
   return new Response(body, {
     headers: {
       "Content-Type": type,
-      "Cache-Control": `private, max-age=${maxAge}`,
+      "Cache-Control": cacheControl,
       "X-Content-Type-Options": "nosniff",
     },
   });
@@ -28,7 +31,7 @@ export async function GET(request: Request) {
     ?.trim()
     .toLowerCase();
   if (!domain || !HOSTNAME.test(domain)) {
-    return image(BLANK, "image/png", 86_400);
+    return image(BLANK, "image/png", "private, max-age=86400");
   }
   try {
     const response = await fetch(
@@ -38,10 +41,10 @@ export async function GET(request: Request) {
     const type = response.headers.get("content-type") ?? "";
     // Google answers an unknown site with a 404 and a stock globe.
     if (!response.ok || !type.startsWith("image/")) {
-      return image(BLANK, "image/png", 86_400);
+      return image(BLANK, "image/png", "private, max-age=86400");
     }
-    return image(await response.arrayBuffer(), type, 86_400);
+    return image(await response.arrayBuffer(), type, FOUND);
   } catch {
-    return image(BLANK, "image/png", 300);
+    return image(BLANK, "image/png", "private, max-age=300");
   }
 }

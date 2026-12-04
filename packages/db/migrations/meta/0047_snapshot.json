@@ -1,5 +1,5 @@
 {
-  "id": "2a536f77-d51a-431f-b8cd-57a974786027",
+  "id": "e8da8a10-e2cf-4f96-8aae-b86a829fcdb6",
   "prevId": "17a273c2-0191-498d-8d43-aa521a83d3c5",
   "version": "7",
   "dialect": "postgresql",
@@ -3261,6 +3261,65 @@
           "value": "\"billing_usage\".\"month\" ~ '^\\d{4}-\\d{2}$'"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.free_workspaces": {
+      "name": "free_workspaces",
+      "schema": "",
+      "columns": {
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "free_workspaces_workspace_id_organization_id_fk": {
+          "name": "free_workspaces_workspace_id_organization_id_fk",
+          "tableFrom": "free_workspaces",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "free_workspaces_created_by_user_id_fk": {
+          "name": "free_workspaces_created_by_user_id_fk",
+          "tableFrom": "free_workspaces",
+          "tableTo": "user",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.workspace_billing": {
@@ -8891,79 +8950,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.site_sign_in_codes": {
-      "name": "site_sign_in_codes",
-      "schema": "",
-      "columns": {
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "email": {
-          "name": "email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "code_hash": {
-          "name": "code_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "attempts": {
-          "name": "attempts",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "site_sign_in_codes_workspace_id_organization_id_fk": {
-          "name": "site_sign_in_codes_workspace_id_organization_id_fk",
-          "tableFrom": "site_sign_in_codes",
-          "tableTo": "organization",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "site_sign_in_codes_workspace_id_email_pk": {
-          "name": "site_sign_in_codes_workspace_id_email_pk",
-          "columns": [
-            "workspace_id",
-            "email"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.stripe_connections": {
       "name": "stripe_connections",
       "schema": "",
@@ -10215,73 +10201,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.workspace_brands": {
-      "name": "workspace_brands",
-      "schema": "",
-      "columns": {
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "color": {
-          "name": "color",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "logo_type": {
-          "name": "logo_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "logo_base64": {
-          "name": "logo_base64",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "workspace_brands_workspace_id_organization_id_fk": {
-          "name": "workspace_brands_workspace_id_organization_id_fk",
-          "tableFrom": "workspace_brands",
-          "tableTo": "organization",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "workspace_brands_logo_whole": {
-          "name": "workspace_brands_logo_whole",
-          "value": "(\"workspace_brands\".\"logo_type\" is null) = (\"workspace_brands\".\"logo_base64\" is null)"
-        },
-        "workspace_brands_color_hex": {
-          "name": "workspace_brands_color_hex",
-          "value": "\"workspace_brands\".\"color\" is null or \"workspace_brands\".\"color\" ~ '^#[0-9a-f]{6}$'"
-        }
-      },
       "isRLSEnabled": false
     }
   },

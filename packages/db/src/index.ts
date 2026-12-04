@@ -34,6 +34,7 @@ export type {
   SourceRule,
 } from "./connector-types.ts";
 export { isUniqueViolation } from "./errors.ts";
+export { freeWorkspaceIds, isFreeWorkspace } from "./free-workspaces.ts";
 export { type Balance, ledgerBalances } from "./ledger-balances.ts";
 export { migrationPayoutHold } from "./migration-payout-hold.ts";
 export type {
@@ -99,6 +100,7 @@ export {
   billingNotices,
   billingTerms,
   billingUsage,
+  freeWorkspaces,
   type WorkspaceBilling,
   workspaceBilling,
 } from "./schema/billing.ts";

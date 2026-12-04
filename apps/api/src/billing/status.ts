@@ -11,6 +11,7 @@ import {
   billingTermsFor,
   billingUsage,
   type Database,
+  isFreeWorkspace,
   type WorkspaceBilling,
   workspaceBilling,
   workspaceStanding,
@@ -107,6 +108,7 @@ export function standingJson(
 
 const OFF: z.infer<typeof BillingJson> = {
   enabled: false,
+  free: false,
   plan: null,
   usage: null,
   overLimit: false,
@@ -170,7 +172,7 @@ async function usageNow(
   };
 }
 
-/** Where the workspace stands this month. */
+/** Where the workspace stands this month; nothing to show when it's free. */
 export async function billingStatus(
   db: Database,
   billing: Billing | null,
@@ -183,6 +185,9 @@ export async function billingStatus(
 ): Promise<z.infer<typeof BillingJson>> {
   const terms = await termsNow(db, billing, input);
   if (!terms) return OFF;
+  if (await isFreeWorkspace(db, input.workspaceId)) {
+    return { ...OFF, free: true };
+  }
   const { plan, basis } = terms;
   const usage = await usageNow(db, { ...input, basis });
   const row = await billingRowOf(db, input);
@@ -193,6 +198,7 @@ export async function billingStatus(
   });
   return {
     enabled: true,
+    free: false,
     plan: {
       model: plan.model,
       freeUpTo: json(plan.freeUpTo),

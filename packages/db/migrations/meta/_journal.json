@@ -334,8 +334,15 @@
     {
       "idx": 47,
       "version": "7",
-      "when": 1796261469808,
-      "tag": "0047_fluffy_vindicator",
+      "when": 1796307389692,
+      "tag": "0047_optimal_warhawk",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796402931732,
+      "tag": "0048_ambiguous_jubilee",
       "breakpoints": true
     }
   ]
