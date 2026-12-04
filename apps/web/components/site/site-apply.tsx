@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useHostname } from "./queries";
@@ -21,7 +20,6 @@ export function SiteApply({ slug }: { slug: string }) {
 }
 
 function Apply({ hostname, slug }: { hostname: string; slug: string }) {
-  const router = useRouter();
   const { save } = useSitePass(hostname);
   const [sent, setSent] = useState<Sent | null>(null);
   return (
@@ -33,7 +31,9 @@ function Apply({ hostname, slug }: { hostname: string; slug: string }) {
         onSent={setSent}
         onSignedIn={(pass) => {
           save(pass);
-          router.push("/dashboard");
+          // A full load, so the portal starts fresh with the company's
+          // title and icon in place of the app's defaults.
+          window.location.assign("/dashboard");
         }}
       />
       {!sent && (

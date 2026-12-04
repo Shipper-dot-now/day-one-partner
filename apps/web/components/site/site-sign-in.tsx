@@ -109,7 +109,9 @@ function CodeStep({
     <form.AppForm>
       <form.Form className="flex flex-col gap-4">
         <p className="text-muted-foreground text-sm">
-          If {sent.email} can sign in here, a 6-digit code is on its way.
+          {slug
+            ? `We sent a 6-digit code to ${sent.email}.`
+            : `If ${sent.email} can sign in here, a 6-digit code is on its way.`}
         </p>
         <FormError error={explained(signIn.error)} />
         <form.AppField name="code">
