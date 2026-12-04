@@ -24,6 +24,8 @@ export type FakePayPal = {
   items: Record<string, string>;
   refuseToken: boolean;
   created: unknown[];
+  /** Runs when the sender signs in, just before it sends. */
+  onToken?: () => Promise<void>;
 };
 
 export function fakePayPal(): FakePayPal {
@@ -42,6 +44,7 @@ function paypalFetch(state: FakePayPal) {
   return async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
     const request = new Request(input, init);
     const url = new URL(request.url);
+    if (url.pathname === "/v1/oauth2/token") await state.onToken?.();
     if (url.pathname === "/v1/oauth2/token")
       return state.refuseToken
         ? new Response("{}", { status: 401 })

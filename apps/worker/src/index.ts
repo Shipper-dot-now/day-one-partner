@@ -5,6 +5,7 @@ import { createJobQueue, createJobRunner } from "@dop/queue";
 import { jobDeps } from "./deps.ts";
 import { loadEnv } from "./env.ts";
 import { registerJobs } from "./jobs.ts";
+import { guardedFetch } from "./webhooks/node-egress.ts";
 
 // The worker on Node, for local development and the end-to-end tests: it
 // polls the queue. Deployed, it runs on Cloudflare (cloudflare.ts).
@@ -19,7 +20,12 @@ const database = createDb(env.DATABASE_URL);
 const boss = createJobQueue(database.db);
 const runner = createJobRunner({ db: database.db, logger });
 
-registerJobs(runner, jobDeps(env, { db: database.db, logger, boss }));
+registerJobs(runner, {
+  ...jobDeps(env, { db: database.db, logger, boss }),
+  // On Node the worker may sit inside a private network: webhooks go only
+  // to public addresses, checked when the name resolves (node-egress.ts).
+  webhookFetch: guardedFetch(),
+});
 runner.start();
 logger.info("worker started");
 

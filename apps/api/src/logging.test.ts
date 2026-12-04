@@ -25,6 +25,15 @@ it("never writes credentials, at the top or nested deep", () => {
         },
       },
       connection: { webhookSecret: "whsec_top-secret-4" },
+      response: {
+        body: {
+          access_token: "top-secret-5",
+          refresh_token: "top-secret-6",
+          client_secret: "top-secret-7",
+        },
+        headers: { "set-cookie": "session=top-secret-8" },
+      },
+      account: { credentialsCiphertext: "v1.top-secret-9" },
     },
     "something happened",
   );

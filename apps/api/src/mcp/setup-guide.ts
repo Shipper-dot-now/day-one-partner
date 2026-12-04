@@ -4,17 +4,17 @@
 /** The setup skill, as the MCP server's guide. */
 export const setupGuide = `---
 name: day-one-partner-setup
-description: Integrate Day One Partner referral tracking and Stripe (or Paddle or Polar) attribution into a company's existing website or application, including existing referred customers during a platform migration. Use when adding the tracking script, passing referrals to Stripe, or verifying a Day One Partner setup.
+description: Integrate Day 1 Partner referral tracking and Stripe (or Paddle or Polar) attribution into a company's existing website or application, including existing referred customers during a platform migration. Use when adding the tracking script, passing referrals to Stripe, or verifying a Day 1 Partner setup.
 ---
 
-# Set up Day One Partner
+# Set up Day 1 Partner
 
 Integrate referral tracking in the company's application repository. Follow the
 application's architecture, installed dependencies, and test commands. This
 skill contains the tracking and Stripe contracts needed for the integration;
-it does not require access to the Day One Partner source repository.
+it does not require access to the Day 1 Partner source repository.
 
-If the Day One Partner MCP server is connected (the dashboard origin's
+If the Day 1 Partner MCP server is connected (the dashboard origin's
 \`/v1/mcp\`, by signing in or with an API key from the dashboard's AI agents
 page), use
 \`get_setup_status\` and \`list_programs\` to read the workspace's public tracker
@@ -28,7 +28,7 @@ Use the workspace's Tracking page to copy the script URL and workspace ID.
 The \`data-key\` value is the public workspace ID, not a Stripe key or secret.
 Record these inputs before editing:
 
-- Day One Partner public origin, including the scheme, without a trailing slash.
+- Day 1 Partner public origin, including the scheme, without a trailing slash.
 - Workspace ID and an approved affiliate's referral code for testing.
 - Marketing and application origins, including any separate domains.
 - Checkout flow: Payment Links, Pricing Tables, Buy Buttons, Checkout Sessions,
@@ -37,14 +37,14 @@ Record these inputs before editing:
 - Stripe account and mode used by the application's existing checkout.
 
 An owner or admin must connect that Stripe account to the workspace through
-Day One Partner's Stripe page, using the Stripe App or the read-only restricted
+Day 1 Partner's Stripe page, using the Stripe App or the read-only restricted
 key flow. Connect before generating test events: restricted-key synchronization
 starts from the newest event at connection time and fetches subsequent events
 on a one-minute schedule. Keep test and live accounts/modes consistent.
 
 Never request Stripe secrets in chat, put secrets in browser code, or commit
 credentials. The application keeps using its existing server-side Stripe key.
-The restricted key belongs in the Day One Partner connection form.
+The restricted key belongs in the Day 1 Partner connection form.
 
 If these inputs are unavailable, inspect what the application already configures,
 complete independent changes, and report the specific missing values. Do not
@@ -59,7 +59,7 @@ metadata, \`client_reference_id\`, authentication, pricing, and idempotency logi
 so the integration preserves them.
 
 Choose the matching flow below. Add no package dependency for tracking; the
-browser script is hosted by Day One Partner. Do not build commission, payout,
+browser script is hosted by Day 1 Partner. Do not build commission, payout,
 or webhook forwarding logic in the company app for this integration.
 
 ## Load the tracker
@@ -78,7 +78,7 @@ and the application. Replace both placeholders with the copied values:
 Use the framework's supported script-loading mechanism if it supplies one.
 Preserve \`data-key\` on the actual external script element; the tracker reads
 \`document.currentScript\`. Do not inline, bundle, or convert it to a module.
-Allow the Day One Partner origin in the site's CSP \`script-src\` and
+Allow the Day 1 Partner origin in the site's CSP \`script-src\` and
 \`connect-src\` policies if those policies restrict it.
 
 The script recognizes \`?ref=CODE\`, \`?via=CODE\`, \`?fpr=CODE\` and \`?deal=CODE\`. It records the
@@ -91,7 +91,7 @@ For a FirstPromoter migration, use the referral parameter shown in the import
 preview. Add \`data-referral-param="deal"\` to the script when the campaign uses
 \`deal\`, replacing that value for other campaigns. Set it on both marketing and
 app pages. With this attribute, the tracker reads the campaign parameter first,
-then the canonical \`via\` parameter used by new Day One Partner links. An
+then the canonical \`via\` parameter used by new Day 1 Partner links. An
 unrelated \`ref\` value cannot override the campaign parameter.
 Verify an original exported link that contains both parameters, and check the
 recorded click's promoter before completing the switch.
@@ -223,13 +223,13 @@ if (referral && !customer.metadata.dop_referral) {
 \`\`\`
 
 Use the application's existing concurrency/idempotency approach when multiple
-requests can attach a first referral. Once Day One Partner has attributed a
+requests can attach a first referral. Once Day 1 Partner has attributed a
 customer, later referrals do not move that customer to another affiliate.
 
 ## Paddle or Polar
 
 If the application takes payments through Paddle or Polar rather than Stripe,
-an owner or admin connects that account on Day One Partner's Payments page
+an owner or admin connects that account on Day 1 Partner's Payments page
 with a key they create there (a Paddle API key or a Polar Organization Access
 Token). Never request it in chat. The rest of this skill's Stripe steps don't
 apply; the referral goes to the provider instead:
@@ -256,23 +256,50 @@ apply; the referral goes to the provider instead:
 - **Polar checkouts created on the server:** merge
   \`dop_referral: referral\` into the checkout's existing \`metadata\`.
 
-Verify with a sandbox purchase: the commission appears in Day One Partner
+Verify with a sandbox purchase: the commission appears in Day 1 Partner
 within a minute of Paddle or Polar completing the payment.
 
 ## Sign-ups
 
-When the application has accounts, record each sign-up in the browser right
-after the account is created, with the email the account uses:
+When the application has accounts, record each sign-up from the application's
+server right after the account is created: ad blockers can't stop it. Pass the
+referral from the browser with the sign-up form (read it with
+\`DayOnePartner.ready\`, as for checkout), and send it with the account's email
+and a workspace API key kept in a server environment variable:
+
+\`\`\`js
+if (referral) {
+  await fetch("https://<api-domain>/v1/track/signup", {
+    method: "POST",
+    headers: {
+      Authorization: \`Bearer \${process.env.DOP_API_KEY}\`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ key: "<workspace id>", email, referral }),
+  });
+}
+\`\`\`
+
+Never send the key to the browser. A tracking failure must never block the
+sign-up: catch and log errors. A refused key answers 401 \`invalid_api_key\`;
+anything else answers 204.
+
+Without server access, call it in the browser instead, on the company's own
+site (the program's website domain or a subdomain of it):
 
 \`\`\`js
 window.DayOnePartner?.signup(email);
 \`\`\`
 
+A browser's report counts only from the visitor's own connection or the
+company's site, and a sale it credits from another connection than the click
+waits for review; a call from the server without the key isn't recorded.
+
 A later payment whose Stripe email matches is credited to the affiliate whose
 link the visitor clicked, even when they pay from another device or browser
-and the checkout carries no referral. It only counts in the browser that
-clicked the link, within the program's cookie window; only a hash of the email
-is stored. It complements passing the referral to Stripe, not replaces it.
+and the checkout carries no referral, within the program's cookie window; only
+a hash of the email is stored. It complements passing the referral to Stripe,
+not replaces it.
 
 ## Verify the complete journey
 
@@ -303,7 +330,7 @@ Then exercise these cases in Stripe test mode:
 Report changed files, checks run, observed Stripe fields, and any manual step
 still required. Separate observed attribution from checks that could not run.
 Check attributed customers as well as eligible commissions. A successful
-checkout redirect alone does not prove that attribution reached Day One Partner.
+checkout redirect alone does not prove that attribution reached Day 1 Partner.
 
 ## Connect an existing affiliate platform
 
@@ -317,7 +344,7 @@ connected.
 Find the connected source with \`list_migration_connectors\`, then poll
 \`get_migration_connector\`. Show the owner the discovered counts, currencies
 and unresolved settings. Source attribution is preserved when supplied; otherwise
-the preview uses Day One Partner's last-click default. Advanced corrections use
+the preview uses Day 1 Partner's last-click default. Advanced corrections use
 \`confirm_migration_attribution\`. Use \`map_migration_program\` only after the owner
 confirms an existing destination program matches source terms unavailable
 through the API. Complex flows and custom reward agreements require review.

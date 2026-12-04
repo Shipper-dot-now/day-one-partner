@@ -7,9 +7,11 @@ const WORKSPACE_PATHS = "/v1/workspaces/{workspaceId}/";
 
 /**
  * Workspace routes only the dashboard uses: Stripe's OAuth and Checkout
- * redirects, and API keys, which a key can't manage. Every route outside
- * /v1/workspaces (sign-in, the affiliate portal, the embed, staff, health)
- * is left out too: API keys work only on workspace routes.
+ * redirects, and the routes a key or agent token is refused on
+ * (`browserOnly`): API keys, and moving money or changing where it's sent
+ * from. Every route outside /v1/workspaces (sign-in, the affiliate portal,
+ * the embed, staff, health) is left out too: API keys work only on
+ * workspace routes.
  */
 const DASHBOARD_ONLY = new Set(
   [
@@ -19,12 +21,17 @@ const DASHBOARD_ONLY = new Set(
     "billing/portal",
     "api-keys",
     "api-keys/{apiKeyId}",
+    "payout-batches/{batchId}/send",
+    "payouts/{payoutId}/settle-by-hand",
+    "automatic-payouts/paypal",
+    "automatic-payouts/schedule",
+    "commissions/{commissionId}/adjustments",
   ].map((path) => `${WORKSPACE_PATHS}${path}`),
 );
 
 const description = `Run an affiliate program on Day One Partner from your own code: programs, affiliates, commissions, payouts, imports, webhooks and CSV exports.
 
-**Authentication.** Send an API key as \`Authorization: Bearer ${API_KEY_PREFIX}…\`. Owners and admins create keys on the dashboard's **AI agents** page. A key belongs to one workspace and acts as the member who made it, with their role at the time of each request.
+**Authentication.** Send an API key as \`Authorization: Bearer ${API_KEY_PREFIX}…\`. Owners and admins create keys on the dashboard's **AI agents** page. A key belongs to one workspace and acts as the member who made it, with their role at the time of each request. Moving money is for a person in the dashboard only: sending payouts through PayPal, settling them by hand, PayPal's credentials, the payout schedule and adjusting commissions answer 403 \`api_key_not_allowed\` to a key.
 
 **Money** is an integer count of minor units in a string, with an ISO currency code: \`{ "amount": "1500", "currency": "USD" }\` is $15.00. Never a float.
 

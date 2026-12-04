@@ -65,7 +65,12 @@ export default defineConfig({
         ? `pnpm exec next start --port ${WEB_PORT}`
         : `pnpm exec next dev --port ${WEB_PORT}`,
       cwd: "../../apps/web",
-      env: { API_INTERNAL_URL: `http://localhost:${API_PORT}`, PROXY_SECRET },
+      // The tests stand in for one reverse proxy by sending X-Forwarded-For.
+      env: {
+        API_INTERNAL_URL: `http://localhost:${API_PORT}`,
+        PROXY_SECRET,
+        TRUSTED_PROXY_HOPS: "1",
+      },
       url: `${WEB_URL}/sign-in`,
       reuseExistingServer: !CI,
       timeout: 120_000,

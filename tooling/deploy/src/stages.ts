@@ -18,13 +18,13 @@ export const isProduction = (stage: string) => stage === PRODUCTION;
 export const nameFor = (base: string, stage: string) =>
   isProduction(stage) ? base : `${base}-${stage}`;
 
-/** The account's workers.dev subdomain, e.g. `dayonepartner.workers.dev`. */
+/** The account's workers.dev subdomain, e.g. `my-team.workers.dev`. */
 export const workersSubdomain = Effect.gen(function* () {
   const subdomain = (yield* Config.String("WORKERS_SUBDOMAIN")).trim();
   if (!subdomain.endsWith(".workers.dev")) {
     return yield* Effect.die(
       new Error(
-        "Set WORKERS_SUBDOMAIN to the account's workers.dev subdomain (Workers & Pages → your subdomain), e.g. dayonepartner.workers.dev",
+        "Set WORKERS_SUBDOMAIN to the account's workers.dev subdomain (Workers & Pages → your subdomain), e.g. my-team.workers.dev",
       ),
     );
   }

@@ -3,6 +3,7 @@ import { payoutSchedules } from "@dop/db";
 import { findPayoutAccount, revokePayoutAccount } from "@dop/payouts";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { and, eq } from "drizzle-orm";
+import { browserOnly } from "../auth/bearer.ts";
 import { requireWorkspace } from "../auth/middleware.ts";
 import type { AppDeps, AppEnv } from "../context.ts";
 import { errorResponse, workspaceErrors } from "../lib/openapi.ts";
@@ -19,6 +20,11 @@ const unavailable = errorResponse(
   "Automatic payouts aren't offered on this install",
 );
 
+/**
+ * PayPal's credentials and the schedule decide where payouts are sent from
+ * and when, so only a person in the dashboard changes them: an API key or
+ * agent token gets 403 (browserOnly). Reading the status stays open.
+ */
 function contracts(db: AppDeps["db"]) {
   const managers = requireWorkspace(db, ["owner", "admin"]);
   const status = createRoute({
@@ -39,7 +45,7 @@ function contracts(db: AppDeps["db"]) {
     method: "put",
     path: "/v1/workspaces/{workspaceId}/automatic-payouts/paypal",
     summary: "Connect the company's PayPal app to send payouts from",
-    middleware: [managers] as const,
+    middleware: [browserOnly, managers] as const,
     request: {
       params: WorkspaceParams,
       body: {
@@ -72,7 +78,7 @@ function contracts(db: AppDeps["db"]) {
     summary: "Disconnect PayPal",
     description:
       "Payouts already sent settle once the same PayPal app is connected again, or by hand (settle-by-hand).",
-    middleware: [managers] as const,
+    middleware: [browserOnly, managers] as const,
     request: { params: WorkspaceParams },
     responses: {
       204: { description: "Disconnected" },
@@ -86,7 +92,7 @@ function contracts(db: AppDeps["db"]) {
     summary: "Pay promoters automatically each month, or stop",
     description:
       "On `dayOfMonth`, everyone ready is put in a batch and sent through the connected PayPal account. `null` turns it off.",
-    middleware: [managers] as const,
+    middleware: [browserOnly, managers] as const,
     request: {
       params: WorkspaceParams,
       body: {

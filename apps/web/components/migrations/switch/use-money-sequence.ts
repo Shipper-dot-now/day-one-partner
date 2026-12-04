@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 
-// Pacing Daniel signed off on: calm, about 9 seconds in all.
+// Pacing: calm, about 9 seconds in all.
 const heyAt = 400;
 const heyHold = 2200;
 const firstLands = 620;

@@ -45,6 +45,8 @@ export function appDeps(env: Env, host: HostDeps): AppDeps {
           : undefined,
       mailer: createMailer(host.boss),
       rateLimiter,
+      // Tests sign in far faster than any person; everything else is limited.
+      enforceRateLimits: env.NODE_ENV !== "test",
       logger: host.logger,
       turnstileSecretKey: env.TURNSTILE_SECRET_KEY,
     }),

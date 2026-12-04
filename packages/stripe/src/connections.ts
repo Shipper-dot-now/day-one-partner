@@ -158,6 +158,14 @@ const noCredentials = {
   eventsRecoveryReady: false,
 };
 
+const isAccountTaken = (error: unknown) =>
+  error instanceof Error &&
+  "cause" in error &&
+  typeof error.cause === "object" &&
+  error.cause !== null &&
+  "constraint" in error.cause &&
+  error.cause.constraint === "stripe_connections_account_mode_key";
+
 /**
  * Records a connection for the workspace, replacing any earlier one in the
  * same mode (an app install replaces a key and vice versa). A Stripe
@@ -193,7 +201,14 @@ async function upsertConnection(
       target: [stripeConnections.workspaceId, stripeConnections.livemode],
       set: values,
     })
-    .returning();
+    .returning()
+    .catch((error: unknown) => {
+      // Two workspaces connecting the same account at once: the check above
+      // passed for both, and the unique index refuses the second.
+      if (isAccountTaken(error))
+        throw new StripeAccountInUseError(values.stripeAccountId);
+      throw error;
+    });
   if (!connection)
     throw new Error("Saving the Stripe connection returned no row");
   return connection;

@@ -1,6 +1,6 @@
 # Commissions and the ledger
 
-How Day One Partner turns a referred customer's Stripe payments into what an
+How Day 1 Partner turns a referred customer's Stripe payments into what an
 affiliate is owed, and how the numbers are kept matching Stripe.
 
 ## Earning
@@ -169,7 +169,9 @@ An owner or admin can correct a commission's amount (a one-off deal, a
 mistake) with
 `POST /v1/workspaces/{id}/commissions/{commissionId}/adjustments`, body
 `{ id, amount: { amount, currency }, reason }`, or "Adjust amount" on the
-commission's page. The change is a new `adjustment` ledger entry tied to
+commission's page. It changes what an affiliate is paid, so it's for a
+person signed in to the dashboard only: an API key or agent token gets 403
+`api_key_not_allowed`. The change is a new `adjustment` ledger entry tied to
 the commission, a signed amount in the commission's currency, so nothing
 recorded is edited; `commission_adjustments` keeps the reason and who made
 it, one row per entry. Because the entry belongs to the commission, it
@@ -219,7 +221,12 @@ A commission is **held** for review when:
   alone, since it may be in a payout. Stripe only: Paddle and Polar don't
   say which card paid;
 - the referral click came from an internet connection the affiliate signs
-  in from (compared as keyed hashes, never raw IPs); or
+  in from (compared as keyed hashes, never raw IPs);
+- the customer was credited through a sign-up a browser reported (no
+  referral on the payment, no API key on the report) from another internet
+  connection than the click, which is how an affiliate reporting someone
+  else's email shows up (see
+  [tracking.md](tracking.md#3-record-sign-ups-recommended)); or
 - the referral click came from a paid ad, which is how an affiliate bidding
   on the company's brand name shows up. The click's landing address carries
   an ad network's click ID (`gclid`, `gbraid`, `wbraid`, `dclid`, `msclkid`,

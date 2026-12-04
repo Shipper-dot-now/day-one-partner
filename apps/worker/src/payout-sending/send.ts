@@ -97,12 +97,17 @@ export async function sendPayoutBatch(
     await sender.prepare();
     for (const { key, group } of await sendsOf(deps, input, sendable)) {
       // From here the provider may have them, until its answer is stored.
-      await markSubmitted(
-        deps.db,
-        group.map((payout) => payout.id),
+      // Only those still pending go: one settled by hand meanwhile stays.
+      const submitted = new Set(
+        await markSubmitted(deps.db, {
+          workspaceId,
+          payoutIds: group.map((payout) => payout.id),
+        }),
       );
+      const sending = group.filter((payout) => submitted.has(payout.id));
+      if (!sending.length) continue;
       const sent = await sender.send(
-        group.map((payout) => ({
+        sending.map((payout) => ({
           key: payout.id,
           amount: payout.amount,
           currency: payout.currency,

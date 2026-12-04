@@ -24,7 +24,7 @@ function appUrl(): string {
   const subdomain = (process.env.WORKERS_SUBDOMAIN ?? "").trim();
   if (!subdomain.endsWith(".workers.dev")) {
     throw new Error(
-      "Set WORKERS_SUBDOMAIN in tooling/deploy/.env.staging, e.g. dayonepartner.workers.dev",
+      "Set WORKERS_SUBDOMAIN in tooling/deploy/.env.staging, e.g. my-team.workers.dev",
     );
   }
   return `https://dop-web-staging.${subdomain}`;

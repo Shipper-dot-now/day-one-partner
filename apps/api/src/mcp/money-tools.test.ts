@@ -54,8 +54,8 @@ const Batch = z.object({
 });
 
 describe("MCP commission and payout tools", () => {
-  it("reviews and adjusts commissions", async () => {
-    const { client, workspaceId } = await companyAgent();
+  it("reviews commissions, and leaves adjusting them to the dashboard", async () => {
+    const { client, workspaceId, request } = await companyAgent();
     const held = await seedCommission(t, {
       workspaceId,
       amount: 1_000n,
@@ -82,19 +82,17 @@ describe("MCP commission and payout tools", () => {
     expect(again.isError).toBe(true);
     expect(textOf(again)).toMatch(/409 \(not_held\)/);
 
-    const change = {
-      commissionId: held.id,
-      amount: { amount: "-250", currency: "USD" },
-      reason: "Partial refund agreed by email",
-    };
-    const made = Adjustment.parse(
-      await callJson(client, "adjust_commission", change),
+    // Adjusting moves money: no tool for it, only the owner in the dashboard.
+    const { tools } = await client.listTools();
+    expect(tools.map((tool) => tool.name)).not.toContain("adjust_commission");
+    const made = await parsed(
+      request(`/commissions/${held.id}/adjustments`, "POST", {
+        id: crypto.randomUUID(),
+        amount: { amount: "-250", currency: "USD" },
+        reason: "Partial refund agreed by email",
+      }),
+      Adjustment,
     );
-    expect(made.amount).toEqual({ amount: "-250", currency: "USD" });
-    const retried = Adjustment.parse(
-      await callJson(client, "adjust_commission", { ...change, id: made.id }),
-    );
-    expect(retried.id).toBe(made.id);
     expect(
       await callJson(client, "get_commission", { commissionId: held.id }),
     ).toMatchObject({

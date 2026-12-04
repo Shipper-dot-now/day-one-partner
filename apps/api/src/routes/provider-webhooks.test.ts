@@ -71,6 +71,41 @@ describe("receiving webhooks", () => {
     expect(queued).toHaveLength(1);
   });
 
+  it("keeps a Paddle event id apart per workspace, so another can't claim it first", async () => {
+    const first = await owner(t);
+    const second = await owner(t);
+    expect(
+      (await connect(t, first, "paddle", SANDBOX_KEY)).status,
+    ).toBeLessThan(300);
+    fake.seller = "slr_2";
+    expect(
+      (await connect(t, second, "paddle", SANDBOX_KEY)).status,
+    ).toBeLessThan(300);
+    expect((await paddleDelivery(first.workspaceId, paddleBody)).status).toBe(
+      200,
+    );
+    expect((await paddleDelivery(second.workspaceId, paddleBody)).status).toBe(
+      200,
+    );
+    expect((await paddleDelivery(second.workspaceId, paddleBody)).status).toBe(
+      200,
+    );
+    const events = await t.deps.db.select().from(providerEvents);
+    expect(
+      events.map((e) => [e.providerEventId, e.workspaceId]).sort(),
+    ).toEqual(
+      [
+        ["evt_1", first.workspaceId],
+        ["evt_1", second.workspaceId],
+      ].sort(),
+    );
+    const queued = await t.deps.db
+      .select()
+      .from(queueJobs)
+      .where(eq(queueJobs.name, "stripe-event"));
+    expect(queued).toHaveLength(2);
+  });
+
   it("rejects a bad signature and ignores workspaces that aren't connected", async () => {
     const { cookie, workspaceId } = await owner(t);
     await connect(t, { cookie, workspaceId }, "paddle", SANDBOX_KEY);

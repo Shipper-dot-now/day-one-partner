@@ -25,12 +25,27 @@ everything but change nothing. It works only on
 a minute (429 `rate_limited` with `Retry-After`). A wrong or revoked key
 is 401 `invalid_api_key`.
 
+A key carries its maker's whole role, so what moves money or changes
+where it's sent from is for a person signed in to the dashboard only. A
+key or agent token gets 403 `api_key_not_allowed`, with a problem saying
+to use the dashboard, on:
+
+- sending a batch through PayPal (`POST …/payout-batches/{batchId}/send`)
+  and settling a payout by hand (`POST …/payouts/{payoutId}/settle-by-hand`);
+- connecting or disconnecting PayPal and setting the payout schedule
+  (`PUT`/`DELETE …/automatic-payouts/paypal`, `PUT …/automatic-payouts/schedule`);
+- adjusting a commission (`POST …/commissions/{commissionId}/adjustments`).
+
+Keys still read everything, review commissions, make payout batches and
+download their files, and record payouts the company made itself.
+
 ## What the document covers
 
 `/openapi.json` lists the workspace routes, each with the `bearerAuth`
 scheme and a tag for its area. Routes only the dashboard can use are
 left out (`lib/openapi-document.ts`): Stripe's OAuth and Checkout
-redirects, API keys, and everything outside `/v1/workspaces` (sign-in,
+redirects, API keys, the dashboard-only money routes above, and
+everything outside `/v1/workspaces` (sign-in,
 the affiliate portal, the refer-a-friend embed, staff pages, health).
 The typed client in `packages/api-client` is generated from the whole
 document (`openapi-cli.ts`), so the dashboard keeps its routes.
@@ -69,6 +84,7 @@ some:
 | 401 | No key, or a wrong one |
 | 402 | The workspace is locked until its owner pays; billing routes stay open |
 | 403 `forbidden` | The key's role can't do this |
+| 403 `api_key_not_allowed` | Only a person in the dashboard can do this |
 | 404 | No such workspace (for this key) or object |
 | 409, 422 | The request broke a business rule; `problems` says which |
 | 429 `rate_limited` | Too many requests; wait `Retry-After` seconds |

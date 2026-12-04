@@ -91,28 +91,84 @@ The script also emits a `dayonepartner:ready` event on `window` with
 
 ## 3. Record sign-ups (recommended)
 
-If people create an account before they pay, call this in the browser right
-after an account is created, with its email:
+If people create an account before they pay, report each new account's
+email with the referral it came with. A later payment whose Stripe email
+matches is then credited to the affiliate, even when the person pays from
+another device or browser and the checkout carries no referral. This is the
+standard "lead" tracking of Rewardful, FirstPromoter and Dub.
+
+### From your server (recommended)
+
+Ad blockers and privacy settings stop some browser calls; a call from your
+server always arrives. Send the referral the visitor's browser holds along
+with the sign-up form (read it with `DayOnePartner.ready`, as for checkout),
+then, right after the account is created, call this from your backend with
+one of the workspace's API keys (made on the dashboard's **AI agents** page;
+see [api.md](api.md)):
+
+```js
+if (referral) {
+  await fetch("https://<api-domain>/v1/track/signup", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.DOP_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      key: "<workspace id>",
+      email: user.email,
+      referral,
+    }),
+  });
+}
+```
+
+Keep the key on the server: it acts as the member who made it.
+
+### Or from the browser
+
+Call this in the browser right after an account is created, with its email:
 
 ```js
 window.DayOnePartner.signup(user.email);
 ```
 
-A later payment whose Stripe email matches is then credited to the affiliate,
-even when the person pays from another device or browser and the checkout
-carries no referral. This is the standard "lead" tracking of Rewardful,
-FirstPromoter and Dub.
+### How it's checked
 
 - **What's stored:** a hash of the email, salted per workspace
   (`signupEmailHash`), against the click. Never the address.
 - **What counts:** only a click the browser really made, through an approved
   affiliate, within the program's cookie window. One sign-up per click, and
-  the first one for an address wins, so an affiliate can't claim addresses.
+  the first one for an address wins.
+- **From your server:** a call with one of the workspace's API keys is
+  trusted and recorded as it is. A key that isn't one of the workspace's
+  answers 401 `invalid_api_key`, and nothing is recorded.
+- **From a browser:** the call has no key, and anyone can send any email
+  with a click id they made themselves, so an affiliate could otherwise
+  claim people who sign up later. A browser's sign-up is recorded only when
+  it's reported from the same internet connection as the click (compared as
+  keyed hashes, never raw IPs; self-hosted, see `docs/visitor-ips.md`), or
+  from a page on the company's website: one
+  of its programs' website addresses or a subdomain of it (website
+  `www.example.com` covers `example.com`, `app.example.com` and so on, from
+  the browser's `Origin`). If your app lives on another domain than your
+  program's website, browser sign-ups count only from the click's own
+  connection. A call with no key from your server (no `Origin`, your
+  server's IP) isn't recorded: add the key.
+- **Review:** a sale credited through a browser's sign-up that came from
+  another connection than the click (say, the visitor clicked on their
+  phone and signed up at home) is held for the company's review instead of
+  being approved by itself (see `docs/commissions.md`, "Fraud check").
+  Sign-ups from your server are never held for this.
+- **Daily cap:** either way, one affiliate's clicks are credited with at
+  most 100 sign-ups a day; more aren't recorded.
 - **When it credits:** a checkout, customer or invoice with no referral link
   and no affiliate discount code, whose email matches, within the program's
   cookie window of the sign-up. A referral on the checkout always wins.
-- **Endpoint:** `POST /v1/track/signup` with `{ key, email, referral }`. It
-  answers 204 either way, so it can't reveal who signed up.
+- **Endpoint:** `POST /v1/track/signup` with `{ key, email, referral }`, and
+  `Authorization: Bearer <API key>` from a server. Apart from a refused key,
+  it answers 204 either way, so it can't reveal who signed up or whether it
+  was recorded.
 
 ## 4. Check your setup
 
