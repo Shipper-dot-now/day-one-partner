@@ -1,6 +1,6 @@
 # Billing
 
-How Day One Partner charges workspaces. It's free until a workspace's
+How Day 1 Partner charges workspaces. It's free until a workspace's
 monthly usage passes a limit, then it pays through a subscription in our own
 Stripe account. Billing is **off** unless `BILLING_WEBHOOK_SECRET` is set
 and there are terms (from the env's `BILLING_PRICE_ID`, or saved by staff),

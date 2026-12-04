@@ -1,6 +1,6 @@
 # Agent guidance
 
-Day One Partner is an affiliate platform for Stripe-first SaaS. The backend
+Day 1 Partner is an affiliate platform for Stripe-first SaaS. The backend
 handles other people's money, so correctness beats speed everywhere.
 
 ## Layout

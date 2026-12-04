@@ -1,0 +1,79 @@
+name: Bug report
+description: Something in Day 1 Partner does not work as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. Please remove API keys, webhook secrets, customer emails and other personal data from anything you paste.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Connect Stripe in test mode
+        2. Open an affiliate link and pay with a test card
+        3. See error ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: How do you run Day 1 Partner?
+      options:
+        - Docker (compose.yaml)
+        - Cloudflare Workers
+        - Local development (pnpm dev)
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: provider
+    attributes:
+      label: Payment provider
+      options:
+        - Stripe
+        - Paddle
+        - Polar
+        - None connected
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Tracking and referrals
+        - Commissions and the ledger
+        - Fraud checks and reviews
+        - Payouts
+        - Affiliate portal and sign-up pages
+        - Import from Rewardful, FirstPromoter, Tolt or Dub
+        - MCP server, REST API or webhooks
+        - Self-hosting or install
+        - Other
+
+  - type: input
+    id: version
+    attributes:
+      label: Commit or version
+      description: Output of `git rev-parse --short HEAD`, or the release tag.
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant output from `docker compose logs`, the API or worker, or the browser console. Redact secrets.
+      render: shell

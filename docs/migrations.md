@@ -16,7 +16,7 @@ never returned in status responses, and deleted when processing finishes.
 
 | Source | Credentials and documented behavior |
 | --- | --- |
-| [Rewardful](https://developers.rewardful.com/rest-api/overview) | Company API secret using Basic authentication. Campaigns expose commission, duration, cookie and hold settings; the API omits first/last-click attribution, so the summary shows first click, Rewardful's default for new campaigns, and the owner can change it. A cap of at least as many payments as months ("12 payments within 12 months") copies as the months limit, since with at most one payment a month it never binds first; a tighter cap needs review. Only referrals that signed up or converted are read, not visitors. A pending commission isn't awaiting approval at Rewardful, it becomes due by itself at its `due_at`: one due after the switch imports pending until that date; one still pending past its date (held back by the campaign's minimum payout) is held for review. A confirmed PayPal or Wise email becomes the payout details of a person new to Day One Partner, never of someone already here. |
+| [Rewardful](https://developers.rewardful.com/rest-api/overview) | Company API secret using Basic authentication. Campaigns expose commission, duration, cookie and hold settings; the API omits first/last-click attribution, so the summary shows first click, Rewardful's default for new campaigns, and the owner can change it. A cap of at least as many payments as months ("12 payments within 12 months") copies as the months limit, since with at most one payment a month it never binds first; a tighter cap needs review. Only referrals that signed up or converted are read, not visitors. A pending commission isn't awaiting approval at Rewardful, it becomes due by itself at its `due_at`: one due after the switch imports pending until that date; one still pending past its date (held back by the campaign's minimum payout) is held for review. A confirmed PayPal or Wise email becomes the payout details of a person new to Day 1 Partner, never of someone already here. |
 | [FirstPromoter](https://docs.firstpromoter.com/api-reference-v2/api-admin/authentication) | A v2 Bearer API key plus Account ID; key creation requires Super Admin or Admin Plus access. Campaigns, rewards and payouts are read alongside memberships (archived promoters included), links, referrals and commissions. Unsupported schedules and missing hold evidence stay available for review without stopping the import. Balances import when the commissions add up to FirstPromoter's own figure (see below). |
 | [Tolt](https://docs.tolt.com/api-reference/authentication) | Secret Bearer API key for v2. Groups map to programs, and a group without its own website uses the program's. Simple percentage flows copy automatically; overlapping flows, overrides, product limits, unknown options and other unsupported conditions need review. Paid commissions are settled; refunded and rejected ones never become a balance; an unpaid commission already in a payout run is held back (Tolt has no payout API). Disabled links aren't imported, and a link whose parameter the tracking script doesn't read is flagged. |
 | [Dub](https://dub.co/docs/api-reference/introduction) | Workspace Bearer API key with read access. Its public API omits reward definitions, so confirm a matching destination program. Partners outside the program's largest reward group are held for review, since one program pays one rate. A commission Dub has put in a payout (`processed`) is held back. Keep hosted short links active or arrange redirects before retiring Dub. |
@@ -94,7 +94,7 @@ leaves a note on the promoter instead. New restricted keys are asked for
 **Promotion Codes** and **Coupons** read access.
 
 **Payout details.** Where the source says how a promoter is paid, a PayPal or
-Wise email becomes the payout details of a person new to Day One Partner,
+Wise email becomes the payout details of a person new to Day 1 Partner,
 never of someone already here (their details serve every company they
 promote). Rewardful: a confirmed PayPal or Wise, the login email when its own
 field is empty. FirstPromoter: the selected PayPal or Wise method (else another
@@ -157,7 +157,7 @@ email is never taken as a Stripe ID: it only finds the one Stripe customer it
 belongs to (see below). Existing Stripe subscriptions
 keep billing normally. The switch asks whether affiliates should be emailed
 when they earn: untick it to try an import out on a live Stripe account
-without affiliates hearing from Day One Partner. The programs it imports then
+without affiliates hearing from Day 1 Partner. The programs it imports then
 have **Commission emails** off until the company turns it on in the program's
 settings. Owners and admins receive an email after processing,
 including when records still need attention. Failed imports can be retried or
@@ -473,7 +473,7 @@ cannot subtract it twice. The reason and acting user are kept for audit.
 Reversals update the company and promoter totals in the same Stripe mode.
 
 A reversal does not delete customers, remove accounts or undo payments made
-outside Day One Partner. Customer attribution stays fixed. If an incorrect
+outside Day 1 Partner. Customer attribution stays fixed. If an incorrect
 batch contains customer assignments, stop the cutover and have an operator
 review it before enabling new commissions. Refunds against historical source
 payments cannot be reconstructed from an aggregate opening balance; review

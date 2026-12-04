@@ -40,7 +40,7 @@ const token = await new SignJWT({
 | Claim   | Required | Notes |
 | ------- | -------- | ----- |
 | `sub`   | yes      | Your id for the customer. The same `sub` is always the same promoter, even if their email changes. |
-| `email` | yes      | Where we'd reach them, and how they can later claim a Day One Partner account. |
+| `email` | yes      | Where we'd reach them, and how they can later claim a Day 1 Partner account. |
 | `name`  | no       | Shown on your Affiliates page and used for their referral code. Defaults to the start of their email. |
 | `exp`   | yes      | An hour from now at most; tokens that live longer are refused. Mint a fresh one on every page load. |
 
@@ -105,7 +105,7 @@ customer you rejected or suspended.
   URL as soon as it loads and never sends a Referer, then works from a pass
   held in memory (no cookies). A pass only shows that one customer's
   membership in your program, expires after two hours, never signs anyone in
-  to Day One Partner, and ends when you replace the secret.
+  to Day 1 Partner, and ends when you replace the secret.
 - **Existing accounts decide for themselves.** If the email you send already
-  belongs to a Day One Partner account, your page still works, but your
+  belongs to a Day 1 Partner account, your page still works, but your
   program only shows in that person's portal once they accept it there.
