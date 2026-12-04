@@ -1,0 +1,130 @@
+name: Self-host image
+
+# Builds the self-host image and proves `cp .env.example .env && docker
+# compose up` gives a working install: health, migrations, sign-up with the
+# emailed code, a workspace and the dashboard (docker/smoke-test.sh).
+#
+# On a version tag (v1.2.3) it also publishes the image to
+# ghcr.io/shipper-dot-now/day-one-partner for amd64 and arm64. Nothing is
+# published from branches or pull requests.
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+concurrency:
+  group: self-host-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/shipper-dot-now/day-one-partner
+
+jobs:
+  smoke:
+    name: Build and smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # The same file a self-hoster starts from, unedited.
+      - name: Settings from the example
+        run: cp .env.example .env
+
+      - name: Build the image
+        run: docker compose build
+
+      - name: Start the stack
+        run: docker compose up -d
+
+      - name: Smoke test
+        run: docker/smoke-test.sh
+
+      - name: Secrets were generated, not left empty
+        run: |
+          docker compose exec -T api sh -c '. "$SECRETS_FILE" && [ ${#BETTER_AUTH_SECRET} -ge 32 ] && [ ${#PROXY_SECRET} -ge 32 ]'
+
+      # The image this run tested, for trying a pull request's build locally:
+      # gunzip -c day-one-partner-image.tar.gz | docker load
+      - name: Save the tested image
+        if: ${{ github.event_name == 'pull_request' }}
+        run: docker save day-one-partner:local | gzip > day-one-partner-image.tar.gz
+
+      - name: Upload the tested image
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: day-one-partner-image
+          path: day-one-partner-image.tar.gz
+          retention-days: 3
+
+      - name: Logs
+        if: ${{ !cancelled() }}
+        run: docker compose logs --no-color --timestamps
+
+      - name: Stop
+        if: ${{ always() }}
+        run: docker compose down --volumes
+
+  publish:
+    name: Publish to GHCR
+    needs: smoke
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            API_INTERNAL_URL=http://api:3001

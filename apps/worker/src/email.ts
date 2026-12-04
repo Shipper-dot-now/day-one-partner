@@ -41,6 +41,10 @@ export function createEmailTransport(env: Env, logger: Logger): EmailTransport {
   if (env.EMAIL_TRANSPORT === "preview") {
     return createPreviewTransport(logger);
   }
+  if (env.EMAIL_TRANSPORT === "smtp") {
+    // The Node entry passes its own SMTP transport in (smtp-email.ts).
+    throw new Error("SMTP delivery runs only where the worker runs on Node");
+  }
   if (!env.ENCHARGE_API_KEY || !env.EMAIL_FROM_ADDRESS) {
     throw new Error("Encharge delivery requires API key and sender address");
   }

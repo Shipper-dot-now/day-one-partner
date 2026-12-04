@@ -53,3 +53,25 @@ it("supports an explicit local preview sink and rejects malformed sender address
     }),
   ).toThrow("Invalid environment");
 });
+
+it("sends through SMTP once its server and sender are set, also in production", () => {
+  const smtp = { ...base, NODE_ENV: "production", EMAIL_TRANSPORT: "smtp" };
+  expect(() => loadEnv(smtp)).toThrow("Set SMTP_URL");
+  expect(() =>
+    loadEnv({ ...smtp, SMTP_URL: "https://mail.example.test" }),
+  ).toThrow("An smtp:// or smtps:// URL");
+  expect(
+    loadEnv({
+      ...smtp,
+      SMTP_URL: "smtp://mail.example.test:587",
+      EMAIL_FROM_ADDRESS: "accounts@example.test",
+    }).SMTP_URL,
+  ).toBe("smtp://mail.example.test:587");
+});
+
+it("keeps billing off on a self-hosted install", () => {
+  const env = { ...base, EMAIL_TRANSPORT: "preview" };
+  expect(loadEnv(env).SELF_HOSTED).toBe(false);
+  expect(loadEnv({ ...env, SELF_HOSTED: "true" }).SELF_HOSTED).toBe(true);
+  expect(() => loadEnv({ ...env, SELF_HOSTED: "yes" })).toThrow("SELF_HOSTED");
+});

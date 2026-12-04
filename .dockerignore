@@ -1,0 +1,23 @@
+# Everything the image builds comes from the source; nothing local leaks in.
+**/node_modules
+**/.next
+**/.turbo
+**/.open-next
+**/.wrangler
+**/.alchemy
+**/dist
+**/coverage
+**/test-results
+**/playwright-report
+**/blob-report
+**/*.tsbuildinfo
+**/.DS_Store
+.git
+.github
+.logs
+.claude
+.env
+.env.*
+!.env.example
+compose.yaml
+compose.*.yaml

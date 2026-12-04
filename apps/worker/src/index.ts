@@ -5,6 +5,7 @@ import { createJobQueue, createJobRunner } from "@dop/queue";
 import { jobDeps } from "./deps.ts";
 import { loadEnv } from "./env.ts";
 import { registerJobs } from "./jobs.ts";
+import { createSmtpTransport } from "./smtp-email.ts";
 import { guardedFetch } from "./webhooks/node-egress.ts";
 
 // The worker on Node, for local development and the end-to-end tests: it
@@ -20,8 +21,19 @@ const database = createDb(env.DATABASE_URL);
 const boss = createJobQueue(database.db);
 const runner = createJobRunner({ db: database.db, logger });
 
+// SMTP needs Node's sockets, so only this entry offers it.
+const smtp =
+  env.EMAIL_TRANSPORT === "smtp" && env.SMTP_URL && env.EMAIL_FROM_ADDRESS
+    ? {
+        emailTransport: createSmtpTransport({
+          url: env.SMTP_URL,
+          from: { email: env.EMAIL_FROM_ADDRESS, name: env.EMAIL_FROM_NAME },
+        }),
+      }
+    : {};
+
 registerJobs(runner, {
-  ...jobDeps(env, { db: database.db, logger, boss }),
+  ...jobDeps(env, { db: database.db, logger, boss, ...smtp }),
   // On Node the worker may sit inside a private network: webhooks go only
   // to public addresses, checked when the name resolves (node-egress.ts).
   webhookFetch: guardedFetch(),

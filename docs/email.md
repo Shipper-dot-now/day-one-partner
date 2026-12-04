@@ -12,10 +12,11 @@ Set these on the worker only. The API does not need provider credentials.
 
 | Variable | Value |
 | --- | --- |
-| `EMAIL_TRANSPORT` | `encharge` (default), or `preview` for local development and tests |
+| `EMAIL_TRANSPORT` | `encharge` (default), `smtp` (where the worker runs on Node, as in self-hosting), or `preview` for local development and tests |
 | `ENCHARGE_API_KEY` | Encharge's transactional email API key from the account settings, not its Ingest write key |
-| `EMAIL_FROM_ADDRESS` | A sender address verified in the Encharge account |
-| `EMAIL_FROM_NAME` | Sender name; defaults to `Day One Partner` |
+| `SMTP_URL` | SMTP mode: `smtp://user:pass@host:587`, or `smtps://` for TLS from the start |
+| `EMAIL_FROM_ADDRESS` | A sender address verified in the Encharge account, or one your SMTP server may send from |
+| `EMAIL_FROM_NAME` | Sender name; defaults to `Day 1 Partner` |
 | `WEB_URL` | The dashboard's origin, for links in notification emails (the API's value) |
 
 ## Emails in a company's name
@@ -31,8 +32,11 @@ Partner". Their link goes to the company's own portal
 (`/portal`). Emails about a person's own account (verification, password,
 payout details) and to a company's team stay in our name.
 
-Encharge mode requires the API key and sender address at startup. Production
-rejects preview mode. Configure the sender domain in Encharge before enabling
+Encharge mode requires the API key and sender address at startup, and SMTP
+mode its URL and sender address. Production rejects preview mode. SMTP is
+only offered by the worker's Node entry (`src/index.ts`, through
+`src/smtp-email.ts`): Workers can't open SMTP connections, so the
+Cloudflare deploy keeps using Encharge. Configure the sender domain in Encharge before enabling
 delivery. There are no account flows or hosted templates to provision; the
 application sends its rendered HTML directly to the
 [transactional email endpoint](https://docs.encharge.io/transactional-email-api/reference).
