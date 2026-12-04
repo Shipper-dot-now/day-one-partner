@@ -47,6 +47,31 @@ export function useEmbedStats(pass: string, days: StatsDays) {
   });
 }
 
+/** One membership's stats on a company's own domain, with its pass. */
+export function useSiteStats(
+  input: { hostname: string; pass: string; affiliateId: string },
+  days: StatsDays,
+) {
+  const tz = viewerTimeZone();
+  const { hostname, pass, affiliateId } = input;
+  return useQuery({
+    queryKey: ["site-stats", hostname, pass, affiliateId, days, tz],
+    retry: false,
+    queryFn: ({ signal }) =>
+      dataOrThrow(
+        api.GET("/v1/sites/{hostname}/affiliates/{affiliateId}/stats", {
+          params: {
+            path: { hostname, affiliateId },
+            header: { authorization: `Bearer ${pass}` },
+            query: { days, tz },
+          },
+          signal,
+        }),
+      ),
+    placeholderData: keepPreviousData,
+  });
+}
+
 export function useMembershipStats(affiliateId: string, days: StatsDays) {
   const tz = viewerTimeZone();
   return useQuery({

@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 
 /** The hostname this page is on; undefined until the browser has it. */
-function useHostname(): string | undefined {
+export function useHostname(): string | undefined {
   const [hostname, setHostname] = useState<string>();
   useEffect(() => setHostname(window.location.hostname), []);
   return hostname;

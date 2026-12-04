@@ -24,6 +24,32 @@ function payoutDetailsCodeCopy(
   };
 }
 
+/** The code that confirms a new account's email. */
+function verificationCodeCopy(
+  template: Template<"verification-code">,
+): EmailCopy {
+  return {
+    subject: "Your Day One Partner verification code",
+    title: "Confirm your email address",
+    introduction: `Hi ${template.name}, enter this code on the Day One Partner page you signed up on, or use the button below.`,
+    action: "Confirm email",
+    note: "If you didn't sign up for Day One Partner, you can ignore this email. Never share this code with anyone.",
+  };
+}
+
+/** The code that signs an affiliate in to one company's own portal. */
+function siteSignInCodeCopy(
+  template: Template<"site-sign-in-code">,
+): EmailCopy {
+  return {
+    subject: `Your sign-in code for ${oneLine(template.companyName)}`,
+    title: `Sign in to ${template.companyName}'s affiliate program`,
+    introduction: `Enter this code on ${template.companyName}'s affiliate page to see your links and earnings.`,
+    action: "Open the affiliate page",
+    note: "If you didn't ask for this, you can ignore this email. Never share this code with anyone.",
+  };
+}
+
 export function emailCopy(template: Email["template"]): EmailCopy {
   switch (template.kind) {
     case "migration-finished":
@@ -55,15 +81,11 @@ export function emailCopy(template: Email["template"]): EmailCopy {
         note: "If you didn't request this email, you can ignore it.",
       };
     case "verification-code":
-      return {
-        subject: "Your Day One Partner verification code",
-        title: "Confirm your email address",
-        introduction: `Hi ${template.name}, enter this code on the Day One Partner page you signed up on, or use the button below.`,
-        action: "Confirm email",
-        note: "If you didn't sign up for Day One Partner, you can ignore this email. Never share this code with anyone.",
-      };
+      return verificationCodeCopy(template);
     case "payout-details-code":
       return payoutDetailsCodeCopy(template);
+    case "site-sign-in-code":
+      return siteSignInCodeCopy(template);
     case "password-reset":
       return {
         subject: "Reset your Day One Partner password",

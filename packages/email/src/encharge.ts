@@ -42,7 +42,7 @@ export function createEnchargeTransport(
           redirect: "manual",
           body: JSON.stringify({
             to: email.to,
-            from,
+            from: email.fromName ? { ...from, name: email.fromName } : from,
             subject: email.subject,
             html: email.html,
             UTMTags: false,

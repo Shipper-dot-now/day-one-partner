@@ -5,6 +5,7 @@ import { SettingsCard } from "@/components/account/settings-card";
 import { FormError } from "@/components/form/form-parts";
 import { PageHeader } from "@/components/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
+import { BrandingCard } from "@/components/workspace/branding-card";
 import { CompanyForm } from "@/components/workspace/company-form";
 import { CustomDomainCard } from "@/components/workspace/custom-domain-card";
 import { LeaveWorkspace } from "@/components/workspace/leave-workspace";
@@ -44,6 +45,11 @@ export default function WorkspaceSettingsPage() {
               <p className="text-sm">{workspace.name}</p>
             </SettingsCard>
           )}
+          <BrandingCard
+            key={`brand:${workspaceId}`}
+            workspaceId={workspaceId}
+            name={workspace.name}
+          />
           <CustomDomainCard
             key={`domain:${workspaceId}`}
             workspaceId={workspaceId}

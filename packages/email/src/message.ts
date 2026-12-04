@@ -12,6 +12,21 @@ const actionUrl = z.url().refine((value) => {
 export const emailSchema = z.object({
   to: z.email(),
   expiresAt: z.iso.datetime(),
+  /**
+   * The company an email to an affiliate is about: it's sent in its name,
+   * with its logo and colour. Absent for our own account emails.
+   */
+  sender: z
+    .object({
+      name: z.string().min(1).max(200),
+      logoUrl: actionUrl.nullable(),
+      color: z
+        .string()
+        .regex(/^#[0-9a-f]{6}$/)
+        .nullable(),
+      textColor: z.enum(["#000000", "#ffffff"]).nullable(),
+    })
+    .optional(),
   template: z.discriminatedUnion("kind", [
     z.object({
       kind: z.literal("migration-finished"),
@@ -36,6 +51,13 @@ export const emailSchema = z.object({
       code: z.string().regex(/^\d{6}$/),
       /** Where the money would go, as the affiliate typed it. */
       destination: z.string(),
+      actionUrl,
+    }),
+    z.object({
+      /** Signs an affiliate in to one company's portal on its own domain. */
+      kind: z.literal("site-sign-in-code"),
+      companyName: z.string(),
+      code: z.string().regex(/^\d{6}$/),
       actionUrl,
     }),
     z.object({
@@ -118,6 +140,7 @@ export const EXPIRING_KINDS: ReadonlySet<Email["template"]["kind"]> = new Set([
   "verification",
   "verification-code",
   "payout-details-code",
+  "site-sign-in-code",
   "password-reset",
   "invitation",
 ]);
@@ -137,5 +160,7 @@ export type RenderedEmail = {
   subject: string;
   html: string;
   text: string;
+  /** The sender's display name in place of ours, for a company's email. */
+  fromName?: string;
 };
 export type EmailTransport = { send: (email: RenderedEmail) => Promise<void> };

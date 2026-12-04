@@ -16,20 +16,48 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { BrandColors, CompanyMark } from "./company-brand";
 import { useSite } from "./queries";
+import { SiteApply } from "./site-apply";
 
 type Site = Schemas["Site"];
 
-/** The company's name in place of our logo, and a small credit below. */
-function SiteFrame({ site, children }: { site: Site; children: ReactNode }) {
+/**
+ * The company's logo (or name) and colour in place of ours, and a small
+ * credit below. `wide` lays out a full page, such as the portal.
+ */
+export function SiteFrame({
+  site,
+  wide = false,
+  children,
+}: {
+  site: Site;
+  wide?: boolean;
+  children: ReactNode;
+}) {
   useEffect(() => {
     document.title = `${site.companyName} affiliate program`;
   }, [site.companyName]);
+  // The company's logo in the browser tab, in place of ours.
+  useEffect(() => {
+    if (!site.brand.logoUrl) return;
+    for (const icon of document.querySelectorAll<HTMLLinkElement>(
+      'link[rel="icon"], link[rel="apple-touch-icon"]',
+    )) {
+      icon.href = site.brand.logoUrl;
+      icon.removeAttribute("type");
+    }
+  }, [site.brand.logoUrl]);
   return (
-    <div className="flex min-h-svh flex-col items-center justify-center gap-8 p-6">
-      <p className="font-semibold text-2xl tracking-tight">
-        {site.companyName}
-      </p>
+    <BrandColors
+      brand={site.brand}
+      className={
+        wide
+          ? "mx-auto flex min-h-svh w-full max-w-3xl flex-col items-start gap-8 p-6 md:p-10"
+          : "flex min-h-svh flex-col items-center justify-center gap-8 p-6"
+      }
+    >
+      <CompanyMark name={site.companyName} brand={site.brand} />
       {children}
       <p className="text-muted-foreground text-xs">
         Affiliate program run with{" "}
@@ -41,7 +69,7 @@ function SiteFrame({ site, children }: { site: Site; children: ReactNode }) {
           Day One Partner
         </a>
       </p>
-    </div>
+    </BrandColors>
   );
 }
 
@@ -68,7 +96,11 @@ const missing = (
 );
 
 /** Loads the company for this hostname, then renders its page. */
-function WithSite({ children }: { children: (site: Site) => ReactNode }) {
+export function WithSite({
+  children,
+}: {
+  children: (site: Site) => ReactNode;
+}) {
   const site = useSite();
   if (site.isError) {
     return (
@@ -89,33 +121,6 @@ function WithSite({ children }: { children: (site: Site) => ReactNode }) {
     );
   }
   return site.data ? children(site.data) : missing;
-}
-
-/**
- * Affiliates sign up and sign in on the dashboard's address, never here: a
- * company's own domain holds no session (site-hosts.ts).
- */
-function Apply({ site, slug }: { site: Site; slug: string }) {
-  const next = encodeURIComponent(`/join/${slug}`);
-  return (
-    <div className="flex flex-col gap-3 sm:flex-row">
-      <Button
-        size="lg"
-        nativeButton={false}
-        render={<a href={`${site.appUrl}/sign-up?next=${next}`} />}
-      >
-        Create an account to apply
-      </Button>
-      <Button
-        size="lg"
-        variant="outline"
-        nativeButton={false}
-        render={<a href={`${site.appUrl}/sign-in?next=${next}`} />}
-      >
-        I have an account
-      </Button>
-    </div>
-  );
 }
 
 function Program({ site, slug }: { site: Site; slug: string }) {
@@ -142,7 +147,7 @@ function Program({ site, slug }: { site: Site; slug: string }) {
     <Card className="w-full max-w-lg">
       <Pitch program={program.data} />
       <CardContent>
-        <Apply site={site} slug={slug} />
+        <SiteApply slug={slug} />
       </CardContent>
     </Card>
   );

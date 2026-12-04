@@ -39,6 +39,9 @@ const notEmbed = "/((?!embed/).*)";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // `next dev` only: 127.0.0.1 stands in for a company's own domain
+  // locally and in the end-to-end tests (docs/custom-domains.md).
+  allowedDevOrigins: ["127.0.0.1"],
   rewrites: () => Promise.resolve(apiRewrites()),
   // dayonepartner.com links to /login and /signup.
   redirects: () =>

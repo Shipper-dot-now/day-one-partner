@@ -81,3 +81,18 @@ it("aborts a stalled provider request with a safe timeout error", async () => {
     ),
   ).rejects.toThrow(/^Encharge request failed or timed out$/);
 });
+
+it("sends a company's email under its name, from our address", async () => {
+  const fetchFn = vi.fn<typeof fetch>(() =>
+    Promise.resolve(new Response(null, { status: 202 })),
+  );
+  await createEnchargeTransport({ apiKey, from, fetchFn }).send({
+    ...email,
+    fromName: "Acme",
+  });
+  const [, init] = fetchFn.mock.calls[0] ?? [];
+  expect(JSON.parse(String(init?.body)).from).toEqual({
+    email: from.email,
+    name: "Acme",
+  });
+});

@@ -2,6 +2,7 @@ import { formatAmounts, money } from "@dop/core";
 import {
   affiliates,
   commissions,
+  companyEmails,
   type Database,
   programs,
   user,
@@ -31,6 +32,7 @@ const BATCH = 1_000;
 
 type Candidate = {
   id: string;
+  workspaceId: string;
   affiliateId: string;
   name: string;
   email: string;
@@ -55,6 +57,7 @@ export async function sendCommissionEmails(
   const candidates = await deps.db
     .select({
       id: commissions.id,
+      workspaceId: commissions.workspaceId,
       affiliateId: commissions.affiliateId,
       name: user.name,
       email: user.email,
@@ -128,10 +131,15 @@ function announce(
         currency: commissions.currency,
       });
     if (claimed.length === 0 || !first.commissionEmails) return claimed.length;
+    const company = await companyEmails(tx, {
+      workspaceId: first.workspaceId,
+      webUrl: deps.webUrl,
+    });
     await enqueueEmail(
       deps.boss,
       {
         to: first.email,
+        sender: company.sender,
         expiresAt: new Date(now.getTime() + NOTIFICATION_TTL_MS).toISOString(),
         template: {
           kind: "commission-earned",
@@ -139,7 +147,7 @@ function announce(
           programName: first.programName,
           amount: formatAmounts(totalsOf(claimed)),
           sales: claimed.length,
-          actionUrl: new URL("/portal", deps.webUrl).href,
+          actionUrl: company.portalUrl,
         },
       },
       { db: transactionDb(tx) },

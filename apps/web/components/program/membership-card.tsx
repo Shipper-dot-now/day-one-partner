@@ -1,4 +1,5 @@
 import type { Schemas } from "@dop/api-client";
+import type { ReactNode } from "react";
 import { PromoterPosts } from "@/components/promo/promoter-posts";
 import { MembershipStats } from "@/components/stats/membership-stats";
 import { Badge } from "@/components/ui/badge";
@@ -56,8 +57,17 @@ function tiersLine(membership: Membership): string | null {
   return `${describeTiers(tiers)}.${progress}`;
 }
 
-/** One program an affiliate belongs to: what they earn and their links. */
-export function MembershipCard({ membership }: { membership: Membership }) {
+/**
+ * One program an affiliate belongs to: what they earn and their links.
+ * `stats` replaces the signed-in stats panel, for a company's own portal.
+ */
+export function MembershipCard({
+  membership,
+  stats,
+}: {
+  membership: Membership;
+  stats?: ReactNode;
+}) {
   const { program, status, links } = membership;
   const earned = earningsLine(membership.earnings);
   const tiers = tiersLine(membership);
@@ -107,7 +117,7 @@ export function MembershipCard({ membership }: { membership: Membership }) {
       )}
       {status === "approved" && (
         <CardContent className="border-t pt-4">
-          <MembershipStats affiliateId={membership.id} />
+          {stats ?? <MembershipStats affiliateId={membership.id} />}
         </CardContent>
       )}
     </Card>

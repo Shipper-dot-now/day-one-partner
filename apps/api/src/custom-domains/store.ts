@@ -7,6 +7,7 @@ import {
   programs,
 } from "@dop/db";
 import { and, asc, eq } from "drizzle-orm";
+import { findBrand } from "../brands/store.ts";
 import type { AppDeps } from "../context.ts";
 import { CloudflareError, DUPLICATE_HOSTNAME } from "./cloudflare.ts";
 
@@ -161,5 +162,9 @@ export async function findSite(db: Database, hostname: string) {
     .from(programs)
     .where(eq(programs.workspaceId, site.workspaceId))
     .orderBy(asc(programs.createdAt));
-  return { companyName: site.companyName, programs: listed };
+  return {
+    companyName: site.companyName,
+    brand: await findBrand(db, site.workspaceId),
+    programs: listed,
+  };
 }

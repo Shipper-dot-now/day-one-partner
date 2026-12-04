@@ -1,5 +1,6 @@
 import { POST_BODY_MAX, POST_TITLE_MAX } from "@dop/core";
 import { z } from "@hono/zod-openapi";
+import { BrandJson } from "../brands/store.ts";
 import { CommissionTotalsJson } from "../commissions/json.ts";
 import { MoneyJson } from "../lib/money-json.ts";
 
@@ -172,6 +173,7 @@ export const PublicProgramJson = z
     websiteUrl: z.url(),
     approval: z.enum(["auto", "manual"]),
     commission: CommissionRuleJson,
+    brand: BrandJson,
   })
   .openapi("PublicProgram");
 

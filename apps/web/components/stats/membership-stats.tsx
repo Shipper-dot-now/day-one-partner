@@ -4,7 +4,12 @@ import type { Schemas } from "@dop/api-client";
 import { useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DailyChart } from "./daily-chart";
-import { type StatsDays, useEmbedStats, useMembershipStats } from "./queries";
+import {
+  type StatsDays,
+  useEmbedStats,
+  useMembershipStats,
+  useSiteStats,
+} from "./queries";
 import { RangeTabs } from "./range-tabs";
 import { StatTiles } from "./stat-tiles";
 
@@ -64,5 +69,16 @@ export function MembershipStats({ affiliateId }: { affiliateId: string }) {
 export function EmbedStats({ pass }: { pass: string }) {
   const [days, setDays] = useState<StatsDays>("30");
   const stats = useEmbedStats(pass, days);
+  return <OwnStatsPanel days={days} onDaysChange={setDays} stats={stats} />;
+}
+
+/** The same, on a company's own domain. */
+export function SiteStats(props: {
+  hostname: string;
+  pass: string;
+  affiliateId: string;
+}) {
+  const [days, setDays] = useState<StatsDays>("30");
+  const stats = useSiteStats(props, days);
   return <OwnStatsPanel days={days} onDaysChange={setDays} stats={stats} />;
 }

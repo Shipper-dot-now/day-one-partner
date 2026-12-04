@@ -226,3 +226,52 @@ describe("a verification code", () => {
     ).toThrow();
   });
 });
+
+describe("an email in a company's name", () => {
+  const sender = {
+    name: "Acme <Partners>",
+    logoUrl: "https://app.example.test/v1/brands/ws_1/logo?v=1",
+    color: "#ff6600",
+    textColor: "#000000" as const,
+  };
+  const approved: Email["template"] = {
+    kind: "affiliate-approved",
+    name: "Ada",
+    programName: "Acme Partners",
+    actionUrl: "https://partners.acme.test/dashboard",
+  };
+
+  it("shows its logo and colour, says who it's from, and is sent in its name", () => {
+    const email = renderEmail({ ...base, sender, template: approved });
+    expect(email.html).toContain(
+      '<img src="https://app.example.test/v1/brands/ws_1/logo?v=1" alt="Acme &lt;Partners&gt;"',
+    );
+    expect(email.html).toContain('bgcolor="#ff6600"');
+    expect(email.html).toContain("color:#000000;text-decoration:none");
+    expect(email.html).toContain(
+      "Sent for Acme &lt;Partners&gt; by Day One Partner.",
+    );
+    expect(email.text).toContain(
+      "Sent for Acme <Partners> by Day One Partner.",
+    );
+    expect(email.fromName).toBe("Acme <Partners>");
+  });
+
+  it("uses its name and our colour when it has no logo or colour", () => {
+    const plain = { ...sender, logoUrl: null, color: null, textColor: null };
+    const email = renderEmail({ ...base, sender: plain, template: approved });
+    expect(email.html).not.toContain("<img");
+    expect(email.html).toContain('bgcolor="#0a2a66"');
+    expect(email.fromName).toBe("Acme <Partners>");
+  });
+
+  it("refuses a colour that isn't a plain hex code", () => {
+    expect(() =>
+      renderEmail({
+        ...base,
+        sender: { ...sender, color: 'red" onclick="x' },
+        template: approved,
+      }),
+    ).toThrow();
+  });
+});

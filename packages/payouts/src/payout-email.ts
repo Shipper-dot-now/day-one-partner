@@ -1,8 +1,8 @@
 import { formatMoney, money } from "@dop/core";
 import {
   affiliates,
+  companyEmails,
   type Executor,
-  organization,
   type Payout,
   user,
 } from "@dop/db";
@@ -24,11 +24,10 @@ export async function queuePayoutSentEmails(
   input: { workspaceId: string; paid: Payout[]; now: Date },
 ): Promise<void> {
   if (input.paid.length === 0) return;
-  const [company] = await tx
-    .select({ name: organization.name })
-    .from(organization)
-    .where(eq(organization.id, input.workspaceId));
-  if (!company) throw new Error("Workspace of a payout missing");
+  const company = await companyEmails(tx, {
+    workspaceId: input.workspaceId,
+    webUrl: deps.webUrl,
+  });
   const people = await tx
     .select({ affiliateId: affiliates.id, name: user.name, email: user.email })
     .from(affiliates)
@@ -43,7 +42,6 @@ export async function queuePayoutSentEmails(
   const expiresAt = new Date(
     input.now.getTime() + NOTIFICATION_TTL_MS,
   ).toISOString();
-  const actionUrl = new URL("/portal", deps.webUrl).href;
   for (const payout of input.paid) {
     const person = byAffiliate.get(payout.affiliateId);
     if (!person) throw new Error("Promoter of a payout missing");
@@ -52,13 +50,14 @@ export async function queuePayoutSentEmails(
       {
         to: person.email,
         expiresAt,
+        sender: company.sender,
         template: {
           kind: "payout-sent",
           name: person.name,
-          companyName: company.name,
+          companyName: company.sender.name,
           amount: formatMoney(money(payout.amount, payout.currency)),
           method: methodNames[payout.method],
-          actionUrl,
+          actionUrl: company.portalUrl,
         },
       },
       { db: transactionDb(tx) },

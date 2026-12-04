@@ -1,4 +1,9 @@
-import { type Database, pruneRateLimits, trackingPaused } from "@dop/db";
+import {
+  type Database,
+  pruneRateLimits,
+  pruneSiteSignInCodes,
+  trackingPaused,
+} from "@dop/db";
 import type { EmailTransport } from "@dop/email";
 import type { Logger } from "@dop/logger";
 import { type JobRegistry, jobs, schedule } from "@dop/queue";
@@ -208,7 +213,11 @@ export function registerJobs(runner: JobRegistry, deps: JobDeps): void {
   runner.schedule(schedule(jobs.stuckEvents.name, STUCK_EVENTS_CRON));
   runner.work(jobs.pruneRateLimits.name, {}, async () => {
     deps.logger.info(
-      { deleted: await pruneRateLimits(deps.db) },
+      {
+        deleted: await pruneRateLimits(deps.db),
+        // Sign-in codes for companies' own domains, once expired.
+        siteCodes: await pruneSiteSignInCodes(deps.db, new Date()),
+      },
       "rate limits pruned",
     );
   });

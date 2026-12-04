@@ -4,7 +4,9 @@ import { ApiError, type Schemas } from "@dop/api-client";
 import { GiftIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { LinkBuilder } from "@/components/program/link-builder";
+import { usePublicProgram } from "@/components/program/queries";
 import { PromoterPosts } from "@/components/promo/promoter-posts";
+import { BrandColors } from "@/components/site/company-brand";
 import { EmbedStats } from "@/components/stats/membership-stats";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatMoney } from "@/lib/money";
@@ -41,6 +43,8 @@ function earnings(totals: Membership["earnings"]): string | null {
   });
   return parts.length > 0 ? parts.join(" · ") : null;
 }
+
+const NO_BRAND = { logoUrl: null, color: null, textColor: null };
 
 /** A calm, centred note for every state that isn't the page itself. */
 function Notice({ children }: { children: string }) {
@@ -105,17 +109,21 @@ export function EmbedView({ slug }: { slug: string }) {
       ? null
       : problem(pass.error ?? membership.error, token !== null);
   const ready = membership.data && pass.data;
+  // The company's colour, as on its sign-up page; ours until it loads.
+  const brand = usePublicProgram(slug).data?.brand;
 
   return (
-    <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-8 px-4 py-8 sm:px-6">
-      {message && <Notice>{message}</Notice>}
-      {!message && !ready && <Skeleton className="h-72 w-full rounded-xl" />}
-      {!message && membership.data && pass.data && (
-        <Referral membership={membership.data} pass={pass.data.pass} />
-      )}
-      <footer className="mt-auto pt-4 text-center text-muted-foreground text-xs">
-        Referrals by Day One Partner
-      </footer>
-    </main>
+    <BrandColors brand={brand ?? NO_BRAND}>
+      <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-8 px-4 py-8 sm:px-6">
+        {message && <Notice>{message}</Notice>}
+        {!message && !ready && <Skeleton className="h-72 w-full rounded-xl" />}
+        {!message && membership.data && pass.data && (
+          <Referral membership={membership.data} pass={pass.data.pass} />
+        )}
+        <footer className="mt-auto pt-4 text-center text-muted-foreground text-xs">
+          Referrals by Day One Partner
+        </footer>
+      </main>
+    </BrandColors>
   );
 }
