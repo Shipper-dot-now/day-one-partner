@@ -2,7 +2,7 @@
 
 Besides Stripe (see `docs/stripe-app.md`), a workspace can take its sales
 from **Paddle** (Billing, not Classic) or **Polar**. Both work the same way
-in Day One Partner; a workspace can connect any of the three.
+in Day 1 Partner; a workspace can connect any of the three.
 
 ## Connecting
 

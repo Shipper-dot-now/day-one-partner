@@ -82,4 +82,12 @@ describe("loadEnv", () => {
     });
     expect(env.PROXY_SECRET).toBe("a-proxy-secret-of-at-least-32-chars");
   });
+
+  it("marks a self-hosted install, where billing settings can't turn billing on", () => {
+    expect(loadEnv(base).SELF_HOSTED).toBe(false);
+    const priced = { ...base, BILLING_PRICE_ID: "price_1" };
+    expect(() => loadEnv(priced)).toThrow(/BILLING_WEBHOOK_SECRET/);
+    expect(loadEnv({ ...priced, SELF_HOSTED: "true" }).SELF_HOSTED).toBe(true);
+    expect(() => loadEnv({ ...base, SELF_HOSTED: "1" })).toThrow(/SELF_HOSTED/);
+  });
 });

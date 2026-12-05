@@ -7,6 +7,12 @@ const optionalValue = z.preprocess(
   z.string().min(1).optional(),
 );
 
+/** "true" or "false", as env files hold it; anything else is refused. */
+const flag = z
+  .enum(["true", "false"])
+  .default("false")
+  .transform((value) => value === "true");
+
 const CUSTOM_DOMAIN_SETTINGS = [
   "CUSTOM_DOMAINS_ZONE_ID",
   "CUSTOM_DOMAINS_API_TOKEN",
@@ -117,6 +123,11 @@ const envSchema = z
       z.string().min(32, "Use 32+ random characters").optional(),
     ),
     /**
+     * A self-hosted install: our own billing of workspaces and the staff
+     * pages that set its terms stay off, whatever their variables say.
+     */
+    SELF_HOSTED: flag,
+    /**
      * Day One Partner staff, comma-separated emails: they can change the
      * billing terms. Their accounts must have a verified email.
      */
@@ -143,10 +154,14 @@ const envSchema = z
       path: ["PROXY_SECRET"],
     },
   )
-  .refine((env) => !env.BILLING_PRICE_ID || env.BILLING_WEBHOOK_SECRET, {
-    message: "Set BILLING_WEBHOOK_SECRET when billing is on",
-    path: ["BILLING_WEBHOOK_SECRET"],
-  })
+  .refine(
+    (env) =>
+      env.SELF_HOSTED || !env.BILLING_PRICE_ID || env.BILLING_WEBHOOK_SECRET,
+    {
+      message: "Set BILLING_WEBHOOK_SECRET when billing is on",
+      path: ["BILLING_WEBHOOK_SECRET"],
+    },
+  )
   .refine(
     (env) =>
       Boolean(env.TURNSTILE_SITE_KEY) === Boolean(env.TURNSTILE_SECRET_KEY),

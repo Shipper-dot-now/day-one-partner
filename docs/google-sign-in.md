@@ -26,9 +26,9 @@ callback URLs registered in advance, which a per-PR domain can't be.
 ## One-time setup
 
 In the [Google Cloud console](https://console.cloud.google.com/), in a project
-for Day One Partner:
+for Day 1 Partner:
 
-1. **Google Auth Platform → Branding**: app name "Day One Partner", support
+1. **Google Auth Platform → Branding**: app name "Day 1 Partner", support
    email, logo, and the dashboard's domain under authorised domains.
 2. **Audience**: External, then publish the app. The scopes we request
    (`openid`, `email`, `profile`) don't need Google's app review.

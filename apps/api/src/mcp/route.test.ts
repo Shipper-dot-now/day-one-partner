@@ -57,7 +57,6 @@ describe("MCP server", () => {
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       "activate_imported_customer",
-      "adjust_commission",
       "apply_balance_update",
       "assign_promotion_code",
       "cancel_payout",

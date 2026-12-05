@@ -68,6 +68,29 @@ describe("sending a batch through PayPal", () => {
     });
   });
 
+  it("never sends a payout settled by hand after the batch was read", async () => {
+    const paypal = fakePayPal();
+    const { batch, payout } = await seedSending(db);
+    // The owner records it as not sent while the job is signing in.
+    paypal.onToken = async () => {
+      await db
+        .update(payouts)
+        .set({ status: "cancelled", cancelledAt: NOW })
+        .where(eq(payouts.id, payout.id));
+    };
+    await sendPayoutBatch(
+      payoutDeps(db, paypal),
+      { batchId: batch.id, provider: "paypal" },
+      NOW,
+    );
+    expect(paypal.created).toEqual([]);
+    expect(await payoutRow(db, payout.id)).toMatchObject({
+      status: "cancelled",
+      providerStatus: null,
+      sentAt: null,
+    });
+  });
+
   it("hands the payouts back to pay by hand when PayPal refuses the batch", async () => {
     const paypal = fakePayPal();
     paypal.create = { status: 422, body: { name: "INSUFFICIENT_FUNDS" } };

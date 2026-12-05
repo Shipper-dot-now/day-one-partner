@@ -115,6 +115,7 @@ async function reviewEarning(
       affiliateUserId: owner.affiliate.userId,
       customerEmail: input.payment.customerEmail,
       clickId: referral.clickId,
+      viaSignup: referral.source === "signup",
       hashIp: input.hashIp,
       paidAds: owner.program.paidAdReferrals,
     }))

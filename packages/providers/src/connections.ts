@@ -1,5 +1,6 @@
 import {
   type Executor,
+  isUniqueViolation,
   type PaymentProvider,
   type ProviderConnection,
   providerConnections,
@@ -78,12 +79,7 @@ export function connectionCredentials(
 }
 
 const isAccountTaken = (error: unknown) =>
-  error instanceof Error &&
-  "cause" in error &&
-  typeof error.cause === "object" &&
-  error.cause !== null &&
-  "constraint" in error.cause &&
-  error.cause.constraint === "provider_connections_account_key";
+  isUniqueViolation(error, "provider_connections_account_key");
 
 /**
  * Stores a workspace's connection, replacing any earlier one for the same

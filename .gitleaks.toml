@@ -1,0 +1,34 @@
+# Secret scanning rules for gitleaks (CI: .github/workflows/security.yml).
+# Gitleaks' default rules, minus the fake credentials tests use on purpose.
+
+[extend]
+useDefault = true
+
+# Tests use short, made-up Stripe test-mode keys and the public sample
+# secret from the Standard Webhooks spec. Live keys are never allowed.
+[[allowlists]]
+description = "Fake test-mode credentials in tests"
+condition = "AND"
+paths = [
+  '''\.test\.ts$''',
+  '''(^|/)vitest(\.[a-z]+)?\.config\.ts$''',
+  '''(^|/)src/test/[^/]+\.ts$''',
+]
+regexTarget = "match"
+regexes = [
+  '''(sk|rk|pk)_test_''',
+  '''whsec_''',
+  '''_test\b''',
+]
+
+# The test harness signs sessions with a fixed secret that only exists in tests.
+[[allowlists]]
+description = "Fixed secrets of the test harness"
+paths = [
+  '''^apps/api/src/test/harness\.ts$''',
+  '''^apps/worker/src/test/harness\.ts$''',
+]
+regexTarget = "line"
+regexes = [
+  '''^\s*(export\s+)?const\s+(SECRET|WEBHOOK_SECRET)\s*=''',
+]

@@ -4,6 +4,7 @@ import {
   type Executor,
   session,
   sharedPayoutAccounts,
+  signups,
   user,
 } from "@dop/db";
 import { isDisposableEmail } from "disposable-email-domains-js";
@@ -22,7 +23,9 @@ const sameEmail = (a: string | null, b: string | null) =>
 /**
  * The fraud check: a commission is held for the company to review when the
  * paying customer's email is the affiliate's own or a disposable address,
- * the click came from an internet address the affiliate signs in from, or
+ * the click came from an internet address the affiliate signs in from, the
+ * customer was credited through a sign-up reported from another connection
+ * than the click (how an affiliate claiming someone's email shows up), or
  * (unless the program allows them) the click came from a paid ad, which is
  * how an affiliate bidding on the company's brand shows up. Held, not blocked: the company
  * decides, and a false alarm costs nobody money.
@@ -38,6 +41,8 @@ export async function reviewSale(
     stripeCustomerId: string | null;
     customerEmail: string | null;
     clickId: string | null;
+    /** True when the sale was credited through a reported sign-up. */
+    viaSignup: boolean;
     hashIp: (ip: string) => string;
     /** The program's choice for sales through an affiliate's paid ad. */
     paidAds: "review" | "allow";
@@ -90,6 +95,8 @@ export async function reviewSale(
       reason:
         "The referral click came from an internet connection the affiliate signs in from.",
     };
+  if (input.viaSignup && (await signedUpElsewhere(db, input.clickId)))
+    return { review: "held", reason: SIGNED_UP_ELSEWHERE };
   const ad = input.paidAds === "review" ? paidAdSource(click) : null;
   return ad
     ? {
@@ -97,6 +104,22 @@ export async function reviewSale(
         reason: `The referral click came from ${ad}. Check the affiliate isn't bidding on your brand name.`,
       }
     : clear;
+}
+
+const SIGNED_UP_ELSEWHERE =
+  "The customer was credited through a sign-up reported from a different internet connection than the referral click. Check the affiliate didn't report the customer's email themselves.";
+
+/**
+ * Whether the sign-up that credited the sale was reported from another
+ * connection than the click: a real visitor usually clicks and signs up
+ * from the same one.
+ */
+async function signedUpElsewhere(db: Executor, clickId: string) {
+  const [signup] = await db
+    .select({ otherConnection: signups.otherConnection })
+    .from(signups)
+    .where(eq(signups.clickId, clickId));
+  return signup?.otherConnection ?? false;
 }
 
 /** Whether the click's address is one the affiliate signs in from. */

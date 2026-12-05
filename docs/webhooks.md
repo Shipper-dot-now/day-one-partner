@@ -145,14 +145,31 @@ deleted after 30 days.
 An endpoint must be `https`, with a domain name: IP addresses, `localhost`,
 single-label hosts and `.local`, `.localhost`, `.internal`, `.home.arpa`
 and `.lan` names are refused (422), as are addresses with a username,
-password or `#fragment`. Names are checked as written, not resolved;
-deployed, deliveries go out from Cloudflare Workers, which can't reach
-private networks. To try an endpoint on your machine, expose it through
-a tunnel with a public https address.
+password or `#fragment`. When an endpoint is saved, names are checked as
+written, not resolved.
+
+At delivery:
+
+- **On Cloudflare Workers** (the hosted service), deliveries use the
+  platform's `fetch`, which can't reach private networks.
+- **On Node** (local development and self-hosting), the worker may sit
+  inside a private network, so `apps/worker/src/webhooks/node-egress.ts`
+  resolves the name itself for each delivery and refuses it (a failed
+  attempt, "resolves to a private or reserved address") if any address it
+  gives is loopback, private, link-local (cloud metadata included),
+  carrier-grade NAT, multicast, reserved or documentation space, in IPv4
+  or IPv6, including IPv6 forms that carry an IPv4 address (`::ffff:…`,
+  NAT64, 6to4). The connection then goes to the checked address itself,
+  so a name that answers differently a moment later (DNS rebinding) can't
+  swap it. Redirects are never followed.
+
+To try an endpoint on your machine, expose it through a tunnel with a
+public https address.
 
 ## Code
 
 - Event types, URL rules, signing: `packages/core/src/webhook-*.ts`
+- Sending on Node, public addresses only: `apps/worker/src/webhooks/node-egress.ts`
 - Tables: `packages/db/src/schema/webhooks.ts`
 - Emitting (`emitWebhookEvent` and per-object helpers) and the event
   objects: `packages/queue/src/webhook*.ts`

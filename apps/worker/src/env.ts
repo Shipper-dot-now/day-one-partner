@@ -6,6 +6,12 @@ const optionalValue = z.preprocess(
   z.string().min(1).optional(),
 );
 
+/** "true" or "false", as env files hold it; anything else is refused. */
+const flag = z
+  .enum(["true", "false"])
+  .default("false")
+  .transform((value) => value === "true");
+
 const envSchema = z
   .object({
     NODE_ENV: z
@@ -21,23 +27,51 @@ const envSchema = z
     STRIPE_SECRET_KEY: z.string().regex(/^(sk|rk)_(test|live)_/),
     /** The dashboard's origin, for links in notification emails; the API's value. */
     WEB_URL: z.url(),
-    EMAIL_TRANSPORT: z.enum(["encharge", "preview"]).default("encharge"),
+    /**
+     * encharge: Encharge's API. smtp: any SMTP server (SMTP_URL), only where
+     * the worker runs on Node. preview: saved to local files, never sent.
+     */
+    EMAIL_TRANSPORT: z
+      .enum(["encharge", "smtp", "preview"])
+      .default("encharge"),
     ENCHARGE_API_KEY: optionalValue,
+    /** smtp://user:pass@host:587, or smtps:// for TLS from the start. */
+    SMTP_URL: optionalValue.pipe(
+      z
+        .url()
+        .refine((url) => /^smtps?:\/\//.test(url), "An smtp:// or smtps:// URL")
+        .optional(),
+    ),
     EMAIL_FROM_ADDRESS: z.preprocess(
       (value) => (value === "" ? undefined : value),
       z.email().optional(),
     ),
-    EMAIL_FROM_NAME: z.string().min(1).default("Day One Partner"),
+    EMAIL_FROM_NAME: z.string().min(1).default("Day 1 Partner"),
     /** Our billing of workspaces; off unless BILLING_PRICE_ID is set. */
     ...billingEnv,
+    /**
+     * A self-hosted install: our own billing of workspaces stays off,
+     * whatever the billing variables say.
+     */
+    SELF_HOSTED: flag,
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "production" && env.EMAIL_TRANSPORT === "preview") {
       ctx.addIssue({
         code: "custom",
         path: ["EMAIL_TRANSPORT"],
-        message: "Production email requires Encharge",
+        message: "Production email requires Encharge or SMTP",
       });
+    }
+    if (env.EMAIL_TRANSPORT === "smtp") {
+      for (const key of ["SMTP_URL", "EMAIL_FROM_ADDRESS"] as const) {
+        if (!env[key])
+          ctx.addIssue({
+            code: "custom",
+            path: [key],
+            message: `Set ${key} for SMTP delivery`,
+          });
+      }
     }
     if (env.EMAIL_TRANSPORT === "encharge") {
       for (const key of ["ENCHARGE_API_KEY", "EMAIL_FROM_ADDRESS"] as const) {

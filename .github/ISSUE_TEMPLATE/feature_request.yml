@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest a new feature, import source, payment provider or MCP tool.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The affiliate program or agent workflow you want to run, and what gets in the way today.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would help?
+      description: The feature, tool or endpoint you have in mind. Mention the platform or API it would use, if you know it.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contributing
+      options:
+        - label: I would like to open a pull request for this.

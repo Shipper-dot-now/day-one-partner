@@ -4070,7 +4070,7 @@ export interface paths {
     put?: never;
     /**
      * Adjust a commission's amount by hand
-     * @description Adds a signed change to the commission, with a reason, as a new ledger entry: nothing already recorded changes. The adjustment is pending, held or due as the commission is. What's left of the commission can't go below zero, and rejected commissions can't be adjusted. Send the same id to retry safely.
+     * @description Adds a signed change to the commission, with a reason, as a new ledger entry: nothing already recorded changes. The adjustment is pending, held or due as the commission is. What's left of the commission can't go below zero, and rejected commissions can't be adjusted. Send the same id to retry safely. Dashboard only: API keys and agent tokens get 403.
      */
     post: {
       parameters: {
@@ -6125,7 +6125,7 @@ export interface paths {
     put?: never;
     /**
      * Settle a payout stuck being sent, after checking PayPal
-     * @description For a payout PayPal hasn't settled (its credentials stopped working, it was reconnected to another app, or it keeps refusing): `paid` records it paid, `not_sent` cancels it so it's owed again. Check PayPal first: this is the only way to settle a payout being sent by hand.
+     * @description For a payout PayPal hasn't settled (its credentials stopped working, it was reconnected to another app, or it keeps refusing): `paid` records it paid, `not_sent` cancels it so it's owed again. Check PayPal first: this is the only way to settle a payout being sent by hand. `not_sent` is refused while PayPal may have the payout and the same connection is still active. Dashboard only: API keys and agent tokens get 403.
      */
     post: {
       parameters: {
@@ -6180,7 +6180,7 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
-        /** @description Role not allowed */
+        /** @description Role not allowed, or called with an API key or agent token: only a person in the dashboard can do this (api_key_not_allowed) */
         403: {
           headers: {
             [name: string]: unknown;
@@ -6198,7 +6198,7 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
-        /** @description The payout isn't being sent through PayPal */
+        /** @description The payout isn't being sent through PayPal, or PayPal may already have it (payout_may_be_sent) */
         409: {
           headers: {
             [name: string]: unknown;
@@ -6226,7 +6226,7 @@ export interface paths {
     put?: never;
     /**
      * Send a batch's PayPal payouts through the connected account
-     * @description Sends every pending PayPal payout in the batch from the company's own PayPal balance. Each is then paid, cancelled or returned as PayPal reports, within about 15 minutes of PayPal deciding. Payouts by other methods stay to pay by hand.
+     * @description Sends every pending PayPal payout in the batch from the company's own PayPal balance. Each is then paid, cancelled or returned as PayPal reports, within about 15 minutes of PayPal deciding. Payouts by other methods stay to pay by hand. Dashboard only: API keys and agent tokens get 403.
      */
     post: {
       parameters: {
@@ -6285,7 +6285,7 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
-        /** @description Role not allowed */
+        /** @description Role not allowed, or called with an API key or agent token: only a person in the dashboard can do this (api_key_not_allowed) */
         403: {
           headers: {
             [name: string]: unknown;
@@ -6305,6 +6305,15 @@ export interface paths {
         };
         /** @description PayPal isn't connected, nothing in the batch is left to send that way, or payouts are on hold while an import finishes */
         409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Automatic payouts aren't offered on this install */
+        503: {
           headers: {
             [name: string]: unknown;
           };

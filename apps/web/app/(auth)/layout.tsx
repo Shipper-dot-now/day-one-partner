@@ -1,6 +1,7 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
 import { Brand } from "@/components/brand";
+import { SELF_HOSTED } from "@/lib/self-hosted";
 import { type CaseStudy, caseStudies } from "./case-studies";
 
 const W = 280;
@@ -194,10 +195,58 @@ const wallStyles = `
 @media (prefers-reduced-motion: reduce) { .cs-wall-col { animation: none; } }
 `;
 
-export default function AuthLayout({ children }: { children: ReactNode }) {
+/**
+ * The hosted service's panel: its pricing and a wall of customer case
+ * studies that link to its marketing site.
+ */
+function HostedPanel() {
   const half = Math.ceil(caseStudies.length / 2);
   const left = caseStudies.slice(0, half);
   const right = caseStudies.slice(half);
+  return (
+    <>
+      <style>{wallStyles}</style>
+      <div className="max-w-xl">
+        <p className="font-light font-serif text-5xl leading-[1.05] tracking-tight">
+          Affiliates from{" "}
+          <span className="whitespace-nowrap text-sun">Day 1.</span>
+        </p>
+        <p className="mt-4 max-w-md text-auth-panel-foreground/70 text-sm leading-relaxed">
+          It is free to start, so plant affiliates early and harvest the growth
+          later. We only get paid once you can comfortably pay us: $49/mo flat
+          after $10k&nbsp;MRR.
+        </p>
+      </div>
+      <div className="cs-wall grid min-h-0 flex-1 grid-cols-2 gap-5 overflow-hidden">
+        <Column studies={left} />
+        <div className="pt-16">
+          <Column studies={right.length ? right : left} reverse />
+        </div>
+      </div>
+    </>
+  );
+}
+
+/**
+ * A self-hosted install's panel: no pricing, no customer names or figures,
+ * no links to the hosted service's site.
+ */
+function SelfHostedPanel() {
+  return (
+    <div className="max-w-xl">
+      <p className="font-light font-serif text-5xl leading-[1.05] tracking-tight">
+        Affiliates from{" "}
+        <span className="whitespace-nowrap text-sun">Day 1.</span>
+      </p>
+      <p className="mt-4 max-w-md text-auth-panel-foreground/70 text-sm leading-relaxed">
+        Track referrals, work out commissions and pay your affiliates, all on
+        this install.
+      </p>
+    </div>
+  );
+}
+
+export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="grid min-h-svh lg:grid-cols-[1fr_1.1fr]">
       <div className="flex flex-col gap-4 p-6 md:p-10">
@@ -207,24 +256,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         </div>
       </div>
       <div className="hidden h-svh flex-col gap-8 overflow-hidden bg-auth-panel px-12 pt-14 text-auth-panel-foreground lg:sticky lg:top-0 lg:flex">
-        <style>{wallStyles}</style>
-        <div className="max-w-xl">
-          <p className="font-light font-serif text-5xl leading-[1.05] tracking-tight">
-            Affiliates from{" "}
-            <span className="whitespace-nowrap text-sun">Day 1.</span>
-          </p>
-          <p className="mt-4 max-w-md text-auth-panel-foreground/70 text-sm leading-relaxed">
-            It is free to start, so plant affiliates early and harvest the
-            growth later. We only get paid once you can comfortably pay us:
-            $49/mo flat after $10k&nbsp;MRR.
-          </p>
-        </div>
-        <div className="cs-wall grid min-h-0 flex-1 grid-cols-2 gap-5 overflow-hidden">
-          <Column studies={left} />
-          <div className="pt-16">
-            <Column studies={right.length ? right : left} reverse />
-          </div>
-        </div>
+        {SELF_HOSTED ? <SelfHostedPanel /> : <HostedPanel />}
       </div>
     </div>
   );

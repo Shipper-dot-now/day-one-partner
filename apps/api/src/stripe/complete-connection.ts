@@ -3,7 +3,13 @@ import { z } from "zod";
 import { workspaceRoles } from "../auth/middleware.ts";
 import type { AppDeps } from "../context.ts";
 
-const ConnectState = z.object({ workspaceId: z.string(), userId: z.string() });
+// The signer is shared with other signed tokens; the purpose keeps one kind
+// from being accepted as another.
+const ConnectState = z.object({
+  purpose: z.literal("stripe-connect"),
+  workspaceId: z.string(),
+  userId: z.string(),
+});
 
 export type ConnectOutcome =
   | { ok: true; workspaceId: string }

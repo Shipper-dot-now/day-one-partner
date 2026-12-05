@@ -1,6 +1,7 @@
 {
   "name": "@dop/stripe-dev",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",

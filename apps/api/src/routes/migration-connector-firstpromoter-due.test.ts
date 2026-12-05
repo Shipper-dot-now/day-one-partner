@@ -5,7 +5,10 @@ import { asc, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { OpeningBalanceJson } from "../commissions/opening-balances.ts";
 import { driveConnector, status } from "../test/connector-source.ts";
-import { DAY_MS, goldPromoterAccount } from "../test/firstpromoter-gold-promoter.ts";
+import {
+  DAY_MS,
+  goldPromoterAccount,
+} from "../test/firstpromoter-gold-promoter.ts";
 import { firstpromoterContext } from "../test/firstpromoter-source.ts";
 import { createTestApp, type TestApp } from "../test/harness.ts";
 import { asUser, parsed } from "../test/programs.ts";

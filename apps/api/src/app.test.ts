@@ -137,6 +137,12 @@ describe("OpenAPI document", () => {
       "/v1/workspaces/{workspaceId}/stripe/connect",
       "/v1/workspaces/{workspaceId}/api-keys",
       "/v1/workspaces/{workspaceId}/billing/checkout",
+      // Refused to keys (browserOnly), so not offered to them.
+      "/v1/workspaces/{workspaceId}/payout-batches/{batchId}/send",
+      "/v1/workspaces/{workspaceId}/payouts/{payoutId}/settle-by-hand",
+      "/v1/workspaces/{workspaceId}/automatic-payouts/paypal",
+      "/v1/workspaces/{workspaceId}/automatic-payouts/schedule",
+      "/v1/workspaces/{workspaceId}/commissions/{commissionId}/adjustments",
     ]) {
       expect(paths).not.toContain(hidden);
     }

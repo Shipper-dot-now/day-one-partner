@@ -1,0 +1,3 @@
+DROP INDEX "provider_events_provider_event_key";--> statement-breakpoint
+CREATE UNIQUE INDEX "provider_events_workspace_event_key" ON "provider_events" USING btree ("provider","workspace_id","provider_event_id") WHERE "provider_events"."provider" in ('paddle', 'polar');--> statement-breakpoint
+CREATE UNIQUE INDEX "provider_events_provider_event_key" ON "provider_events" USING btree ("provider","provider_event_id") WHERE "provider_events"."provider" in ('stripe', 'stripe_billing');

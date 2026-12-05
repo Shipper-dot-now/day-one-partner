@@ -1,5 +1,6 @@
 import { ADJUSTMENT_REASON_MAX } from "@dop/core";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
+import { browserOnly } from "../auth/bearer.ts";
 import { requireWorkspace } from "../auth/middleware.ts";
 import { type AdjustResult, adjustCommission } from "../commissions/adjust.ts";
 import { adjustmentsOf } from "../commissions/adjustments.ts";
@@ -58,8 +59,12 @@ export function commissionAdjustmentRoutes(deps: AppDeps) {
     path: "/v1/workspaces/{workspaceId}/commissions/{commissionId}/adjustments",
     summary: "Adjust a commission's amount by hand",
     description:
-      "Adds a signed change to the commission, with a reason, as a new ledger entry: nothing already recorded changes. The adjustment is pending, held or due as the commission is. What's left of the commission can't go below zero, and rejected commissions can't be adjusted. Send the same id to retry safely.",
-    middleware: [requireWorkspace(db, ["owner", "admin"])] as const,
+      "Adds a signed change to the commission, with a reason, as a new ledger entry: nothing already recorded changes. The adjustment is pending, held or due as the commission is. What's left of the commission can't go below zero, and rejected commissions can't be adjusted. Send the same id to retry safely. Dashboard only: API keys and agent tokens get 403.",
+    // Changes what an affiliate is paid: a person in the dashboard only.
+    middleware: [
+      browserOnly,
+      requireWorkspace(db, ["owner", "admin"]),
+    ] as const,
     request: {
       params: z.object({
         workspaceId: z.string().min(1),

@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { hashApiKey, MAX_KEYS_PER_WORKSPACE } from "../api-keys/keys.ts";
+import { BROWSER_ONLY_PROBLEM } from "../auth/bearer.ts";
 import {
   addMember,
   createTestApp,
@@ -163,7 +164,10 @@ describe("API keys", () => {
     ];
     for (const res of await Promise.all(attempts)) {
       expect(res.status).toBe(403);
-      expect(await res.json()).toEqual({ error: "api_key_not_allowed" });
+      expect(await res.json()).toEqual({
+        error: "api_key_not_allowed",
+        problems: [BROWSER_ONLY_PROBLEM],
+      });
     }
   });
 

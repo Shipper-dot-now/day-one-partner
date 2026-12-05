@@ -1,6 +1,6 @@
 # Payouts
 
-How a company pays its promoters what they're owed. Day One Partner never
+How a company pays its promoters what they're owed. Day 1 Partner never
 holds money: it works out who is owed what, then either sends PayPal payouts
 from the company's own PayPal account (see "Automatic payouts" below) or
 gives the company a file to pay with, and records each payment.
@@ -73,6 +73,12 @@ card is hidden, and connecting or scheduling answers 503.
   the Payouts page. We check PayPal accepts them and, when PayPal lists
   the app's scopes, that it may send Payouts, then store them encrypted
   (`payout_accounts`).
+- **Dashboard only:** sending, settling by hand, connecting or
+  disconnecting PayPal and the schedule need a person signed in to the
+  dashboard (`browserOnly`): an API key or agent token gets 403
+  `api_key_not_allowed`, so a leaked one can't pay anyone or swap the
+  account money is sent from. Keys can still make batches and record
+  payouts the company made itself.
 - **Sending** (`POST …/payout-batches/:id/send`, or "Send with PayPal"):
   the batch's pending PayPal payouts are marked as being sent (`sentVia`,
   `sendRequestedAt`) and the `payout-send` job is queued in the same
@@ -107,7 +113,16 @@ card is hidden, and connecting or scheduling answers 503.
 - **Settle by hand** (`POST …/payouts/:id/settle-by-hand`, shown on a
   payout PayPal has a problem with): the only way to settle a payout being
   sent without PayPal's answer. After checking PayPal, the owner records
-  it paid, or not sent (cancelled, so it's owed again).
+  it paid, or not sent (cancelled, so it's owed again). "Not sent" is
+  refused (409 `payout_may_be_sent`) for a payout marked `SUBMITTED` while
+  the PayPal connection it went through is still active: the send is
+  retried under the same key and PayPal's answer settles it, so cancelling
+  it could pay twice. Once PayPal is disconnected or connected again, the
+  owner decides.
+- **Settled meanwhile:** just before handing payouts to PayPal, the job
+  marks them `SUBMITTED` under the workspace's money lock, taking only
+  those still pending; one cancelled or settled by hand after the batch
+  was read is never sent.
 - **Outcomes** (`payout-sync`, every 15 minutes) go through the same code
   as the company's buttons:
 

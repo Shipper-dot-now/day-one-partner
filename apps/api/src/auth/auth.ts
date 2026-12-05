@@ -36,6 +36,11 @@ export type AuthDeps = {
    * only when NODE_ENV is production.
    */
   rateLimiter?: RateLimiter | undefined;
+  /**
+   * Counts the limits whatever NODE_ENV says, so an install that forgot
+   * NODE_ENV=production isn't left without sign-in limits.
+   */
+  enforceRateLimits?: boolean | undefined;
   /** Turns on Cloudflare Turnstile for sign-up, sign-in and password reset. */
   turnstileSecretKey?: string | undefined;
   /** Where Better Auth's own log lines go; the console when unset. */
@@ -64,6 +69,7 @@ export function createAuth({
   mailer,
   google,
   rateLimiter,
+  enforceRateLimits,
   turnstileSecretKey,
   logger,
 }: AuthDeps) {
@@ -97,6 +103,7 @@ export function createAuth({
     ...(rateLimiter
       ? {
           rateLimit: {
+            ...(enforceRateLimits ? { enabled: true } : {}),
             customStorage: rateLimiter,
             // Anyone may register an agent (agent-oauth.ts); few need to.
             customRules: { "/oauth2/register": { window: 60, max: 10 } },

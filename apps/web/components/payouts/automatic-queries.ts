@@ -1,6 +1,6 @@
 "use client";
 
-import { dataOrThrow } from "@dop/api-client";
+import { ApiError, dataOrThrow } from "@dop/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
@@ -124,6 +124,12 @@ export function useSettleByHand(workspaceId: string) {
       );
       await refresh();
     },
-    onError: () => toast.error("Couldn't record that. Try again."),
+    // PayPal may still have it: say why, rather than "try again".
+    onError: (error) =>
+      toast.error(
+        error instanceof ApiError && error.problems.length > 0
+          ? error.problems.join(" ")
+          : "Couldn't record that. Try again.",
+      ),
   });
 }

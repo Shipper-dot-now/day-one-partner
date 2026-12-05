@@ -15,6 +15,18 @@ const SECRET_KEYS = [
   "webhookSecret",
   "clientSecret",
   "proxySecret",
+  "secretKey",
+  "privateKey",
+  // Provider payloads and errors use snake_case.
+  "api_key",
+  "access_token",
+  "refresh_token",
+  "client_secret",
+  // Encrypted or hashed credentials are still not for logs.
+  "apiKeyCiphertext",
+  "credentialsCiphertext",
+  "codeHash",
+  "keyHash",
 ];
 /** The same, for header names pino can only reach with brackets. */
 const SECRET_HEADERS = [
@@ -22,6 +34,7 @@ const SECRET_HEADERS = [
   "x-dop-proxy-secret",
   "x-encharge-token",
   "x-api-key",
+  "set-cookie",
 ];
 
 /**

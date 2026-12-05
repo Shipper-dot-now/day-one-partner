@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/Shipper-dot-now/day-one-partner/security/advisories/new
+    about: Report security problems privately here, never in a public issue.
+  - name: Self-hosting docs
+    url: https://github.com/Shipper-dot-now/day-one-partner/blob/main/docs/self-hosting.md
+    about: Running Day 1 Partner on your own server with Docker.
+  - name: Hosted Day 1 Partner support
+    url: https://dayonepartner.com
+    about: Questions about the hosted app, your account or billing go to the hosted support team, not this tracker.

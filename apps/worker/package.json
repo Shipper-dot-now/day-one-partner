@@ -1,6 +1,7 @@
 {
   "name": "@dop/worker",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "dev": "node --env-file-if-exists=../../.env.local --watch src/index.ts | pino-pretty --colorize --translateTime SYS:HH:MM:ss --ignore pid,hostname --singleLine",
@@ -22,6 +23,7 @@
     "@dop/stripe": "workspace:*",
     "disposable-email-domains-js": "1.26.0",
     "drizzle-orm": "^0.45.4",
+    "nodemailer": "^10.6.2",
     "zod": "^4.6.0"
   },
   "devDependencies": {

@@ -20,9 +20,24 @@ function fail(message: string): never {
 }
 
 /** Stops on the first failing step; the steps before it stay done. */
-function run(args: string[], cwd: string): void {
-  const result = spawnSync("pnpm", args, { cwd, stdio: "inherit" });
+function run(args: string[], cwd: string, env: Record<string, string> = {}) {
+  const result = spawnSync("pnpm", args, {
+    cwd,
+    stdio: "inherit",
+    env: { ...process.env, ...env },
+  });
   if (result.status !== 0) fail(`Failed: pnpm ${args.join(" ")}`);
+}
+
+/** The env file's NEXT_PUBLIC_ settings, which Next.js builds into the dashboard. */
+function publicSettings(envFile: string): Record<string, string> {
+  const settings = parseEnv(readFileSync(envFile, "utf8"));
+  return Object.fromEntries(
+    Object.entries(settings).filter(
+      (entry): entry is [string, string] =>
+        entry[0].startsWith("NEXT_PUBLIC_") && typeof entry[1] === "string",
+    ),
+  );
 }
 
 function envFileFor(name: string): string {
@@ -54,7 +69,7 @@ switch (command) {
   case "deploy": {
     const envFile = envFileFor(stage);
     await migrate(envFile);
-    run(["build:cloudflare"], repoPath(""));
+    run(["build:cloudflare"], repoPath(""), publicSettings(envFile));
     alchemy(["deploy", "--stage", stage, "--env-file", envFile]);
     break;
   }

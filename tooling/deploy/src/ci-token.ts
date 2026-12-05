@@ -9,7 +9,6 @@ import { ask, askHidden, gh, say } from "./prompt.ts";
 // Alchemy's state store. Cloudflare only lets a Global API Key create
 // tokens, so it's asked for here, hidden, and never stored.
 
-const ZONE = "dayonepartner.com";
 const API = "https://api.cloudflare.com/client/v4";
 
 /** Account permissions: the Workers, queues, KV, Hyperdrive and state store. */
@@ -99,14 +98,18 @@ async function main(): Promise<void> {
     "Global API Key (dash.cloudflare.com/profile/api-tokens → Global API Key → View): ",
   );
   const credentials = { email, key };
+  // The zone production's APP_DOMAIN is on, such as example.com.
+  const zoneName =
+    process.env.CLOUDFLARE_ZONE?.trim() ||
+    (await ask("Cloudflare zone of the app's domain (e.g. example.com): "));
 
   const [zone] = await cloudflare<
     { id: string; account: { id: string; name: string } }[]
-  >(credentials, `/zones?name=${ZONE}`);
-  if (!zone) throw new Error(`${ZONE} isn't on this Cloudflare login`);
+  >(credentials, `/zones?name=${encodeURIComponent(zoneName)}`);
+  if (!zone) throw new Error(`${zoneName} isn't on this Cloudflare login`);
   const account = zone.account;
   const confirm = await ask(
-    `Deploy to account "${account.name}" (${account.id}), which has ${ZONE}? [y/N] `,
+    `Deploy to account "${account.name}" (${account.id}), which has ${zoneName}? [y/N] `,
   );
   if (confirm.toLowerCase() !== "y")
     throw new Error("Stopped; nothing created");

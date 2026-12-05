@@ -9,10 +9,11 @@ import {
 import { createTestApp, type TestApp } from "../test/harness.ts";
 import { asUser } from "../test/programs.ts";
 
-// Some companies bill with Chargebee, which charges through Stripe. FirstPromoter
-// knows each customer by Chargebee's ID (its UID), and Chargebee writes that
-// ID into the Stripe customers it creates: "Chargebee handle: 100042". The
-// billing email there often differs from the one the customer signed up with.
+// Some companies bill with Chargebee, which charges through Stripe.
+// FirstPromoter knows each customer by Chargebee's ID (its UID), and
+// Chargebee writes that ID into the Stripe customers it creates: "Chargebee
+// handle: 100042". The billing email there often differs from the one the
+// customer signed up with.
 
 let t: TestApp;
 beforeAll(async () => {

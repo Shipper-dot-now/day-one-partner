@@ -31,16 +31,21 @@ type StripeConnection = Schemas["StripeConnection"];
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
 /**
- * Whether companies are offered our Stripe App. Off until Stripe publishes
+ * Whether companies are offered the Stripe App. Off until Stripe publishes
  * it (docs/stripe-app.md): before then its install link only works for test
- * accounts. Connections made with it keep working either way.
+ * accounts. Connections made with it keep working either way. Set at build
+ * time: NEXT_PUBLIC_STRIPE_APP_LISTED=true offers it to everyone, and
+ * NEXT_PUBLIC_STRIPE_APP_REVIEW_WORKSPACES (comma-separated workspace ids)
+ * offers it to the workspaces Stripe's app reviewers sign in to.
  */
-const STRIPE_APP_LISTED = false;
+const STRIPE_APP_LISTED = process.env.NEXT_PUBLIC_STRIPE_APP_LISTED === "true";
 
-/** Stripe's app review workspace, offered the app before it's published. */
-const STRIPE_APP_REVIEW_WORKSPACES = new Set([
-  "yazUlm0e9EtHE2Lh84T17B0K2YLG8UbG",
-]);
+const STRIPE_APP_REVIEW_WORKSPACES = new Set(
+  (process.env.NEXT_PUBLIC_STRIPE_APP_REVIEW_WORKSPACES ?? "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean),
+);
 
 export const offersStripeApp = (workspaceId: string) =>
   STRIPE_APP_LISTED || STRIPE_APP_REVIEW_WORKSPACES.has(workspaceId);
