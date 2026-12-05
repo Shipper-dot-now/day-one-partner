@@ -340,8 +340,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/stripe
       disposable-email-domains-js:
-        specifier: 1.26.0
-        version: 1.26.0
+        specifier: 2.5.0
+        version: 2.5.0
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@cloudflare/workers-types@5.20261024.1)(@electric-sql/pglite@0.3.15)(@libsql/client@0.17.4)(@opentelemetry/api@1.9.1)(kysely@0.29.6)(pg@8.23.1)(postgres@3.4.9)
@@ -3975,8 +3975,8 @@ packages:
   dijkstrajs@1.0.3:
     resolution: {integrity: sha512-qiSlmBq9+BCdCA/L46dw8Uy93mloxsPSbwnm5yrKn2vMPiy8KyAskTF6zuV/j5BMsmOGZDPs7KjU+mjb670kfA==}
 
-  disposable-email-domains-js@1.26.0:
-    resolution: {integrity: sha512-pSqALZAiuw6HDC1HqhhtvShRnniUNObQ6kzwa5N280XbyxxCPBZnQQ7fO6Uk/CNTi4cAaKE1UZl3Mc30Zfj4UA==}
+  disposable-email-domains-js@2.5.0:
+    resolution: {integrity: sha512-SXh6/oA3FY8cCRCtjBF8ybP8wU2A0exIS3w0Bjwy36SpXNKgLy+hm8UjCELBhZMZxEzR8fRrFtZJVOJKapm8Cw==}
 
   dot-prop@6.0.1:
     resolution: {integrity: sha512-tE7ztYzXHIeyvc7N+hR3oi7FIbf/NIjVP9hmAt3yMXzrQ072/fpjGLx2GxNxGxUl5V73MEqYzioOMoVhGMJ5cA==}
@@ -7801,7 +7801,7 @@ snapshots:
   '@libsql/isomorphic-ws@0.1.5':
     dependencies:
       '@types/ws': 8.18.2
-      ws: 8.21.0
+      ws: 8.22.0
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -9376,7 +9376,7 @@ snapshots:
 
   dijkstrajs@1.0.3: {}
 
-  disposable-email-domains-js@1.26.0: {}
+  disposable-email-domains-js@2.5.0: {}
 
   dot-prop@6.0.1:
     dependencies:
