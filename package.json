@@ -38,9 +38,9 @@
     "deploy:preview-setup": "node --env-file-if-exists=.env.local tooling/deploy/src/preview-setup.ts"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.0",
+    "@biomejs/biome": "^2.6.9",
     "@types/node": "^24.0.0",
-    "turbo": "^2.11.0",
+    "turbo": "^2.11.13",
     "typescript": "^7.0.2"
   }
 }
