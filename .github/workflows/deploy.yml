@@ -62,10 +62,17 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # The Stripe App review workspaces are their own environment secret, so
+      # setting them doesn't mean rewriting DEPLOY_ENV. Skipped where unset.
       - name: Write the env file
-        run: printf '%s\n' "$DEPLOY_ENV" > "tooling/deploy/.env.$STAGE"
+        run: |
+          printf '%s\n' "$DEPLOY_ENV" > "tooling/deploy/.env.$STAGE"
+          if [ -n "$STRIPE_APP_REVIEW_WORKSPACES" ]; then
+            printf 'NEXT_PUBLIC_STRIPE_APP_REVIEW_WORKSPACES=%s\n' "$STRIPE_APP_REVIEW_WORKSPACES" >> "tooling/deploy/.env.$STAGE"
+          fi
         env:
           DEPLOY_ENV: ${{ secrets.DEPLOY_ENV }}
+          STRIPE_APP_REVIEW_WORKSPACES: ${{ secrets.NEXT_PUBLIC_STRIPE_APP_REVIEW_WORKSPACES }}
 
       # Alchemy's state-store login, where Alchemy looks for it, so CI never
       # fetches it through a preview Worker, which a scoped token can't
