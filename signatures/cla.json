@@ -1,1 +1,12 @@
-{"signedContributors":[]}
+{
+  "signedContributors": [
+    {
+      "name": "seyimarv",
+      "id": 69355485,
+      "comment_id": 7466206622,
+      "created_at": "2026-12-06T22:31:27Z",
+      "repoId": 1484602425,
+      "pullRequestNo": 9
+    }
+  ]
+}
