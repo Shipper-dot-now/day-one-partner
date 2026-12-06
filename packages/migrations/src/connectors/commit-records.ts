@@ -58,6 +58,17 @@ export async function commitSourceRecord(
   }
 }
 
+/** A promoter's codes at the source, their links' included. */
+export function sourceCodesOf(
+  lookups: BatchLookups,
+  row: MigrationConnectorRecord & { data: SourcePromoter },
+): Set<string> {
+  const codes = new Set(row.data.promoter.codes);
+  for (const data of lookups.linksOf(row))
+    if (data.kind === "link" && data.code) codes.add(data.code);
+  return codes;
+}
+
 async function commitPromoter(
   ctx: ImportContext,
   lookups: BatchLookups,
@@ -67,13 +78,10 @@ async function commitPromoter(
     throw new MigrationConflict(
       "This source referrer appears in a previous import under another account label. Reconcile that import before creating another membership or opening balance.",
     );
-  const codes = new Set(row.data.promoter.codes);
+  const codes = sourceCodesOf(lookups, row);
   const urls = new Set(row.data.promoter.links);
   for (const data of lookups.linksOf(row))
-    if (data.kind === "link") {
-      if (data.code) codes.add(data.code);
-      if (data.url) urls.add(data.url);
-    }
+    if (data.kind === "link" && data.url) urls.add(data.url);
   if (row.issues.length) throw new MigrationConflict(row.issues.join(" "));
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.data.promoter.email))
     throw new MigrationConflict(

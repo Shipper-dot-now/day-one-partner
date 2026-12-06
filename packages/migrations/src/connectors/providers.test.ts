@@ -151,6 +151,31 @@ it("does not treat a Tolt internal cus_ record ID as a Stripe customer ID", asyn
     profile: { stripeCustomerId: null, uid: "merchant-user-42" },
   });
 });
+it("keeps a Tolt partner's ID as a code, since Tolt credits ?ref= with it", async () => {
+  const page = await toltAdapter.readPage({
+    task: { resource: "partners", cursor: null },
+    request: request({
+      data: [
+        {
+          id: "part_Gr1HjZeB",
+          email: "Sam@Example.com",
+          first_name: "Sam",
+          last_name: null,
+          status: "active",
+          group_id: "grp_1",
+          program_id: "prg_1",
+        },
+      ],
+      has_more: false,
+      next_cursor: null,
+    }),
+  });
+  expect(page.records[0]).toMatchObject({
+    kind: "promoter",
+    promoter: { email: "sam@example.com", codes: ["part_Gr1HjZeB"] },
+  });
+});
+
 it("keeps commissions reserved by a Tolt payout out of payable imports", async () => {
   const page = await toltAdapter.readPage({
     task: { resource: "commissions", cursor: null },
