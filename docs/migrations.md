@@ -440,6 +440,14 @@ visitor cookies from the old tracker are not imported. Test a fresh referral,
 existing referred customers and any cross-domain path before switching off the
 old service.
 
+Links keep working, but a new customer is credited only when the company's
+checkout passes the referral to Stripe (`client_reference_id` or
+`metadata.dop_referral`) or its sign-up is recorded. Swapping the script
+doesn't change the checkout, which often still passes the old platform's
+referral. So the switch screen's "Swap the tracking script" step completes,
+and says the old script can go, only once Setup check has seen a referred
+customer credited here; until then it says what the checkout still sends.
+
 ## Read the source again after the switch
 
 A connected import can be read again once it has switched, while the old

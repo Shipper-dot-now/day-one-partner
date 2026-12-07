@@ -1457,7 +1457,8 @@
               "paddle_connection",
               "polar_connection",
               "provider_events",
-              "referral_clicks"
+              "referral_clicks",
+              "referral_handoff"
             ]
           },
           "status": {

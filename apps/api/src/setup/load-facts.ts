@@ -9,6 +9,7 @@ import {
   scriptSightings,
 } from "@dop/db";
 import { and, count, eq, isNotNull, isNull, max } from "drizzle-orm";
+import { loadHandoffFacts } from "./load-handoff.ts";
 
 async function eventCounts(
   db: Database,
@@ -53,7 +54,7 @@ export async function loadSetupFacts(
   },
 ): Promise<SetupFacts> {
   const { workspaceId, connection } = input;
-  const [websites, sightings, [clickTotals], events, providers] =
+  const [websites, sightings, [clickTotals], events, providers, handoff] =
     await Promise.all([
       db
         .select({ url: programs.websiteUrl })
@@ -87,6 +88,7 @@ export async function loadSetupFacts(
             eq(providerConnections.livemode, input.livemode),
           ),
         ),
+      loadHandoffFacts(db, input),
     ]);
   return {
     now: input.now,
@@ -105,5 +107,6 @@ export async function loadSetupFacts(
       total: clickTotals?.total ?? 0,
       lastAt: clickTotals?.lastAt ?? null,
     },
+    handoff,
   };
 }

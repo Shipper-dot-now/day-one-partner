@@ -12692,7 +12692,8 @@ export interface components {
         | "paddle_connection"
         | "polar_connection"
         | "provider_events"
-        | "referral_clicks";
+        | "referral_clicks"
+        | "referral_handoff";
       /** @enum {string} */
       status: "pass" | "warn" | "fail";
       title: string;

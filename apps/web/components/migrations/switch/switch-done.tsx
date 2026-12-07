@@ -3,6 +3,7 @@ import type { Schemas } from "@dop/api-client";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { BalanceUpdate, canUpdateBalances } from "../balance-update";
+import { HandoffReadiness, useHandoffCheck } from "./handoff-readiness";
 import { SwitchReceipt } from "./receipt";
 import { RefreshSource } from "./refresh-source";
 import { SourcePayoutStep } from "./source-payout-step";
@@ -72,6 +73,7 @@ function LastSteps({
   connector: Connector;
 }) {
   const info = sources[connector.source];
+  const handoff = useHandoffCheck(workspaceId);
   const [origin, setOrigin] = useState("https://app.dayonepartner.com");
   useEffect(() => setOrigin(window.location.origin), []);
   const agentInstructions = `Finish tracking for Day One Partner workspace ${workspaceId} using its existing import. Use the Day One Partner MCP server: call get_setup_guide and follow it. Install tracking and the checkout handoff in my app, then verify an original affiliate link and referred Stripe test payment. Keep customer subscriptions billing normally and report unresolved records.`;
@@ -101,7 +103,11 @@ function LastSteps({
     );
   return (
     <ol className="space-y-3">
-      <Step n={1} done={false} title="Swap the tracking script">
+      <Step
+        n={1}
+        done={handoff?.status === "pass"}
+        title="Swap the tracking script"
+      >
         Add the script and checkout handoff, then test an original affiliate
         link.
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
@@ -122,6 +128,7 @@ function LastSteps({
             {copied}
           </span>
         </div>
+        <HandoffReadiness check={handoff} source={info.name} />
       </Step>
       <SourcePayoutStep workspaceId={workspaceId} connector={connector} />
       <p className="text-sm text-muted-foreground">
