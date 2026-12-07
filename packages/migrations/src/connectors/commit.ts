@@ -12,6 +12,7 @@ import { z } from "zod";
 import { MigrationConflict } from "../records.ts";
 import { type BatchLookups, batchLookups } from "./commit-lookups.ts";
 import { commitSourceRecord } from "./commit-records.ts";
+import { addLaterCodes } from "./later-codes.ts";
 import { checkAuthority, enqueueConnector, findConnector } from "./store.ts";
 
 /**
@@ -60,6 +61,7 @@ export async function commitConnectorBatch(
     const done: string[] = [];
     for (const row of rows)
       if (await commitOne(tx, { item, row, lookups })) done.push(row.id);
+    await addLaterCodes(tx, current, { rows, lookups });
     if (done.length)
       await tx
         .update(migrationConnectorRecords)

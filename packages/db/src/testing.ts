@@ -56,16 +56,29 @@ export async function prepareTestDatabase(suffix: string): Promise<string> {
   return url;
 }
 
+const hyperdrivePrepared = new Map<string, Promise<void>>();
+
 /**
  * `prepareTestDatabase`, emptied, for a Worker under test: points its
  * HYPERDRIVE binding at the database the way Wrangler reads it. Emptied
- * once per run, as the Worker tests can't reset between tests themselves. Local Hyperdrive wants
- * a user and password in the URL; CI's has them, and a local Postgres that
- * trusts its own user ignores the password, so any will do.
+ * once per run, as the Worker tests can't reset between tests themselves.
+ * The Cloudflare test pool calls this as it starts each test file's worker,
+ * often at once, so every call in a run shares the first one's work:
+ * otherwise two would race to create the database, or one would empty it
+ * under another file's tests. Local Hyperdrive wants a user and password in
+ * the URL; CI's has them, and a local Postgres that trusts its own user
+ * ignores the password, so any will do.
  */
-export async function prepareHyperdriveTestDatabase(
-  suffix: string,
-): Promise<void> {
+export function prepareHyperdriveTestDatabase(suffix: string): Promise<void> {
+  let prepared = hyperdrivePrepared.get(suffix);
+  if (!prepared) {
+    prepared = prepareHyperdrive(suffix);
+    hyperdrivePrepared.set(suffix, prepared);
+  }
+  return prepared;
+}
+
+async function prepareHyperdrive(suffix: string): Promise<void> {
   const prepared = await prepareTestDatabase(suffix);
   await resetDatabase(prepared);
   const url = new URL(prepared);

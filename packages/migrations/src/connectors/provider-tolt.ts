@@ -109,7 +109,9 @@ function partners(row: MigrationRawRow): SourceRecord[] {
         email: r.email.toLowerCase(),
         name: [r.first_name, r.last_name].filter(Boolean).join(" ") || r.email,
         status: sourceStatus(r.status),
-        codes: [],
+        // Tolt credits ?ref= with the partner's ID too, and apps that create
+        // partners through its API often link that way, so it stays a code.
+        codes: [r.id],
         links: [],
       },
       issues: r.group_id

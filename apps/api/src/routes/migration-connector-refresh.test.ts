@@ -3,6 +3,7 @@ import {
   ledgerBalances,
   ledgerEntries,
   migrationConnectors,
+  referralCodes,
   user,
 } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
@@ -205,6 +206,36 @@ it("changes nothing when the source says the same", async () => {
   await driveConnector(t, ctx.id, atSwitch);
   await switchNow(ctx, atSwitch);
   expect(await openingBalances()).toEqual(["partner-1: 3580"]);
+});
+
+it("gives an affiliate already in a code the source added since, never one someone else holds", async () => {
+  const ctx = await switched();
+  const token = (id: number, ref: string) => {
+    const p = promoter(id, id === 1 ? 3580 : 5000);
+    return {
+      ...p,
+      promoter_campaigns: [{ ...p.promoter_campaigns[0], ref_token: ref }],
+    };
+  };
+  const renamed = firstpromoterSource({
+    promoters: [token(1, "sam-new"), token(2, "partner-1")],
+    commissions: [commission(11, 1, 3580), commission(12, 2, 3000)],
+  });
+  await refresh(ctx);
+  await driveConnector(t, ctx.id, renamed);
+  await switchNow(ctx, renamed);
+  const codes = await t.deps.db
+    .select({ email: user.email, code: referralCodes.code })
+    .from(referralCodes)
+    .innerJoin(affiliates, eq(affiliates.id, referralCodes.affiliateId))
+    .innerJoin(user, eq(user.id, affiliates.userId));
+  expect(
+    codes.map((c) => `${c.email.split("@")[0]}: ${c.code}`).sort(),
+  ).toEqual([
+    "partner-1: partner-1",
+    "partner-1: sam-new",
+    "partner-2: partner-2",
+  ]);
 });
 
 it("is only for an import that has finished its switch", async () => {
