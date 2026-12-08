@@ -27,6 +27,8 @@ const CHECK_STEP: Record<Check["id"], SetupStep["id"]> = {
   polar_connection: "stripe",
   provider_events: "stripe",
   referral_clicks: "test_sale",
+  // Passing the referral at checkout is part of tracking.
+  referral_handoff: "tracking",
 };
 
 /** Steps whose findings say more than "not set up yet" before they're done. */

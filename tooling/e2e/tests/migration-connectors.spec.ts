@@ -65,9 +65,7 @@ test("switches with one click and confirms source payouts after import", async (
       path: info.outputPath("connector-result.png"),
       fullPage: true,
     });
-    await expect(
-      page.getByRole("heading", { name: "Swap the tracking script" }),
-    ).toBeVisible();
+    await verifyOldScriptStays(page);
     const payoutsOff = page
       .getByRole("region", { name: "Import needs attention", exact: true })
       .getByLabel("Done, payouts are off");
@@ -229,4 +227,17 @@ async function verifyNothingToUpdate(page: Page) {
     imported.getByText("Every balance already matches the current rules."),
   ).toBeVisible();
   await imported.getByRole("button", { name: "Close", exact: true }).click();
+}
+
+/** No referred customer credited here yet: the old platform's script stays. */
+async function verifyOldScriptStays(page: Page) {
+  await expect(
+    page.getByRole("heading", { name: "Swap the tracking script" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "Keep Rewardful's script running until a referred customer is credited here",
+      { exact: false },
+    ),
+  ).toBeVisible();
 }

@@ -4,13 +4,12 @@
  * next. Pure, so the API gathers the facts and the rules stay testable.
  */
 
+import { type HandoffFacts, handoffCheck } from "./setup-check-handoff.ts";
 import {
   type ProviderFacts,
   paysElsewhere,
   providerChecks,
 } from "./setup-check-providers.ts";
-
-export type { ProviderFacts } from "./setup-check-providers.ts";
 
 export const CHECK_STATUSES = ["pass", "warn", "fail"] as const;
 export type CheckStatus = (typeof CHECK_STATUSES)[number];
@@ -24,6 +23,7 @@ export const SETUP_CHECK_IDS = [
   "polar_connection",
   "provider_events",
   "referral_clicks",
+  "referral_handoff",
 ] as const;
 export type SetupCheckId = (typeof SETUP_CHECK_IDS)[number];
 
@@ -70,6 +70,8 @@ export type SetupFacts = {
   providers: ProviderFacts[];
   events: { received: number; failed: number; lastReceivedAt: Date | null };
   clicks: { total: number; lastAt: Date | null };
+  /** Whether referred visitors become credited customers. */
+  handoff: HandoffFacts;
 };
 
 const MINUTE_MS = 60 * 1000;
@@ -292,5 +294,6 @@ export function runSetupChecks(facts: SetupFacts): SetupCheck[] {
     stripeEventsCheck(facts),
     ...providerChecks(facts),
     clicksCheck(facts),
+    handoffCheck(facts),
   ].filter((result): result is SetupCheck => result !== null);
 }

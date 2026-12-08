@@ -177,7 +177,14 @@ The dashboard's overview has a **Check my setup** card. It confirms that:
 - the script is running on your program's website (open your site once
   after adding it; see "Reporting in" below);
 - Stripe (or Paddle or Polar) is connected and its sales are reaching us;
-- referral clicks are being recorded.
+- referral clicks are being recorded;
+- referred visitors become credited customers: once one is credited
+  through a checkout, metadata, a sign-up or a discount code, this passes.
+  It warns when recent Stripe checkouts still carry another platform's
+  referral (FirstPromoter's `fprom_ref`, Tolt's `tolt_referral`), or when
+  20 or more clicks in 30 days have credited nobody: the script records
+  clicks, but only the checkout handing the referral to Stripe (or a
+  recorded sign-up) credits a sale.
 
 Each failed check links to the page where you fix it.
 

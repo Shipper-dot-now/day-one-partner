@@ -119,7 +119,6 @@ export {
 export {
   CHECK_STATUSES,
   type CheckStatus,
-  type ProviderFacts,
   runSetupChecks,
   SETUP_CHECK_IDS,
   SETUP_FIXES,
@@ -130,6 +129,11 @@ export {
   siteHost,
   timeAgo,
 } from "./setup-check.ts";
+export {
+  type HandoffFacts,
+  OLD_PLATFORM_KEYS,
+} from "./setup-check-handoff.ts";
+export type { ProviderFacts } from "./setup-check-providers.ts";
 export { signupEmailHash } from "./signup-email.ts";
 export { slugify } from "./slug.ts";
 export {

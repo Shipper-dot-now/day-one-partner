@@ -25,6 +25,12 @@ function healthy(overrides: Partial<SetupFacts> = {}): SetupFacts {
     providers: [],
     events: { received: 3, failed: 0, lastReceivedAt: minutesAgo(10) },
     clicks: { total: 2, lastAt: minutesAgo(30) },
+    handoff: {
+      clicks: 25,
+      credited: 2,
+      lastCreditedAt: minutesAgo(60 * 24),
+      oldPlatformKeys: [],
+    },
     ...overrides,
   };
 }
@@ -55,6 +61,7 @@ describe("runSetupChecks", () => {
       ["stripe_connection", "pass"],
       ["stripe_events", "pass"],
       ["referral_clicks", "pass"],
+      ["referral_handoff", "pass"],
     ]);
   });
 
@@ -219,6 +226,7 @@ describe("timeAgo", () => {
         ["paddle_connection", "pass"],
         ["provider_events", "pass"],
         ["referral_clicks", "pass"],
+        ["referral_handoff", "pass"],
       ]);
       expect(result(facts, "paddle_connection")?.detail).toBe(
         "Connected to Acme Ltd.",
