@@ -1,6 +1,6 @@
 # Day 1 Partner Individual Contributor License Agreement
 
-Version 1.0
+Version 1.1
 
 Thank you for contributing to Day 1 Partner. This agreement is based on the Apache Software Foundation Individual Contributor License Agreement, the same base used by many open source projects that also run a hosted service. It makes clear what rights you give the project when you contribute. You keep the copyright in your contribution, and everything you contribute stays available to everyone under this repository's open source license.
 
@@ -20,7 +20,7 @@ Subject to the terms of this agreement, You grant the Day 1 Partner project owne
 
 ## 3. Right to relicense
 
-The license in section 2 includes the right for the Day 1 Partner project owner to license Your Contributions, and works that include them, under any terms it chooses, in addition to the open source license of this repository. This includes proprietary and commercial licenses, and use in closed source products and services, such as the hosted version of Day 1 Partner, without making their source code available.
+The license in section 2 includes the right for the Day 1 Partner project owner to license Your Contributions, and works that include them, under any terms it chooses, in addition to the open source license of this repository. This includes proprietary and commercial licenses, and use in closed source products and services, such as the hosted version of Day 1 Partner, without making their source code available. It also includes the right to change the license this repository is published under.
 
 The Day 1 Partner project owner may assign or transfer the rights granted in this agreement, in whole or in part, to a successor or affiliate.
 

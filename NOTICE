@@ -1,18 +1,18 @@
 Day 1 Partner
 Copyright (c) 2026 CHGROUP - FZCO
 
-All code in this repository is licensed under the GNU Affero General Public
-License v3.0 (see LICENSE), unless a file or subdirectory says otherwise.
+All code in this repository is licensed under the Functional Source License,
+Version 1.1, ALv2 Future License (FSL-1.1-ALv2, see LICENSE), unless a file or
+subdirectory says otherwise.
 
 Contributions are accepted under the Contributor License Agreement in CLA.md,
 which lets CHGROUP - FZCO also offer this software under other terms. For a
-commercial license that does not carry the AGPL's obligations, write to
-hello@dayonepartner.com.
+license on other terms, write to hello@dayonepartner.com.
 
 Third-party packages this software depends on keep their own licenses, as
 listed in each package's metadata.
 
 The Day 1 Partner name and logo, and any third-party names and logos that
-appear in this repository, are not licensed under the AGPL v3.0 or any other
+appear in this repository, are not licensed under the FSL-1.1-ALv2 or any other
 license in this repository. Third-party names and logos belong to their
 owners and are used only to identify them.

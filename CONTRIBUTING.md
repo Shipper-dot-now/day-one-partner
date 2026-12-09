@@ -38,4 +38,4 @@ The CLA is based on the Apache individual CLA, a common choice for open source p
 
 ## License of contributions
 
-Contributions are published in this repository under the [GNU AGPL v3.0](LICENSE), the license of this repository, as set out in the [CLA](CLA.md).
+Contributions are published in this repository under the [FSL-1.1-ALv2](LICENSE), the license of this repository, as set out in the [CLA](CLA.md).
