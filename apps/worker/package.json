@@ -23,13 +23,13 @@
     "@dop/stripe": "workspace:*",
     "disposable-email-domains-js": "1.26.0",
     "drizzle-orm": "^0.45.4",
-    "nodemailer": "^10.6.2",
+    "nodemailer": "^10.6.4",
     "zod": "^4.6.0"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "1.4.7",
+    "@cloudflare/vitest-plugin": "1.10.3",
     "pino-pretty": "^13.2.0",
-    "vitest": "^5.0.4",
-    "wrangler": "4.152.0"
+    "vitest": "^5.1.2",
+    "wrangler": "4.171.0"
   }
 }
