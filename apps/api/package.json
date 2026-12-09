@@ -1,7 +1,7 @@
 {
   "name": "@dop/api",
   "private": true,
-  "license": "AGPL-3.0-only",
+  "license": "FSL-1.1-ALv2",
   "type": "module",
   "scripts": {
     "dev": "node --env-file-if-exists=../../.env.local --watch src/index.ts | pino-pretty --colorize --translateTime SYS:HH:MM:ss --ignore pid,hostname --singleLine",

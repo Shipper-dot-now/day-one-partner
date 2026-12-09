@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="License: AGPL-3.0" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-FSL--1.1--ALv2-blue" alt="License: FSL-1.1-ALv2" /></a>
   <a href="https://github.com/Shipper-dot-now/day-one-partner/actions/workflows/ci.yml"><img src="https://github.com/Shipper-dot-now/day-one-partner/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="#connect-your-ai-agent-mcp"><img src="https://img.shields.io/badge/MCP-61%20tools-black" alt="MCP: 61 tools" /></a>
   <a href="#quick-start-docker"><img src="https://img.shields.io/badge/self--host-Docker-2496ED" alt="Self-host with Docker" /></a>
@@ -224,6 +224,6 @@ Found a security problem? Please report it privately, as described in [SECURITY.
 
 ## License
 
-Day 1 Partner is licensed under the [GNU AGPL v3.0](LICENSE). You can use it, change it and self-host it for free, including for a commercial affiliate program. If you offer a modified version to others over a network, the AGPL asks you to publish your changes under the same license.
+Day 1 Partner is open source under FSL ([Functional Source License, Version 1.1, ALv2 Future License](LICENSE), FSL-1.1-ALv2): free to use, self-host and modify; you can't offer it as a competing hosted service. Running it for your own company's affiliate program is fine, commercial or not. Two years after each release, that release also becomes available under the Apache License 2.0.
 
-Need other terms, for example to build it into a closed source product? A commercial license is available on request: write to hello@dayonepartner.com. Contributions come in under the [CLA](CLA.md), which keeps that option open. See [NOTICE](NOTICE).
+Need other terms? Write to hello@dayonepartner.com. Contributions come in under the [CLA](CLA.md), which keeps that option open. See [NOTICE](NOTICE).
