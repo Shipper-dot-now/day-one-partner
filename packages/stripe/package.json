@@ -12,14 +12,14 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "vitest": "^5.0.4"
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "@dop/core": "workspace:*",
     "@dop/db": "workspace:*",
     "@dop/queue": "workspace:*",
     "drizzle-orm": "^0.45.4",
-    "stripe": "^23.0.0",
+    "stripe": "^23.2.0",
     "zod": "^4.6.7"
   }
 }
