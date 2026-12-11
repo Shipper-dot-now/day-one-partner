@@ -46,11 +46,11 @@ function Step({
 function ScriptSteps({
   workspaceId,
   snippet,
-  couponId,
+  couponIds,
 }: {
   workspaceId: string;
   snippet: string;
-  couponId: string | null;
+  couponIds: string[];
 }) {
   return (
     <div className="flex flex-col gap-6">
@@ -65,7 +65,7 @@ function ScriptSteps({
         <CodeBlock code={snippet} />
       </Step>
       <Step number={2} title="Pass the referral to your checkout">
-        <CheckoutReferral workspaceId={workspaceId} couponId={couponId} />
+        <CheckoutReferral workspaceId={workspaceId} couponIds={couponIds} />
       </Step>
       <Step number={3} title="Record sign-ups (recommended)">
         <CardDescription>
@@ -88,9 +88,13 @@ function ScriptSteps({
 export function TrackingInstructions({ workspaceId }: { workspaceId: string }) {
   const snippet = useTrackingSnippet(workspaceId);
   const programs = usePrograms(workspaceId);
-  const couponId =
-    programs.data?.find((program) => program.customerCouponId)
-      ?.customerCouponId ?? null;
+  const couponIds = [
+    ...new Set(
+      programs.data?.flatMap((program) =>
+        program.customerCouponId ? [program.customerCouponId] : [],
+      ),
+    ),
+  ];
   return (
     <div className="flex flex-col gap-6">
       <Tabs defaultValue="links">
@@ -102,7 +106,7 @@ export function TrackingInstructions({ workspaceId }: { workspaceId: string }) {
           <ScriptSteps
             workspaceId={workspaceId}
             snippet={snippet}
-            couponId={couponId}
+            couponIds={couponIds}
           />
         </TabsContent>
         <TabsContent value="codes" className="pt-4">

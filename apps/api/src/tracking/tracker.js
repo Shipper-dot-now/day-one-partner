@@ -20,6 +20,8 @@
 //   checkout.
 // At sign-up, window.DayOnePartner.signup(email) lets a later payment under
 // that email be credited even from another device (see docs/tracking.md).
+// window.DayOnePartner.offer() says which program referred the visitor and
+// the Stripe coupon it gives them, for a pricing page.
 // It also tells us it's live on the site, which powers the dashboard's
 // "Check my setup": at most twice a day per browser, and not again for days
 // once we've said it's already on file (the answer's backoffMs).
@@ -350,6 +352,45 @@
       });
     });
 
+  // One lookup per referral per page; a failed one is asked again.
+  const offers = new Map();
+
+  const askOffer = (value) =>
+    fetch(`${apiOrigin}/v1/track/offer`, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify({ key: workspaceKey, referral: value }),
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((answer) =>
+        typeof answer?.program === "string"
+          ? { program: answer.program, coupon: answer.coupon ?? null }
+          : null,
+      );
+
+  /**
+   * What the referred visitor is offered: { program, coupon }, the slug of
+   * their affiliate's program and the Stripe coupon ID it gives (or null),
+   * or null when no affiliate referred them. Resolves once the referral is
+   * known; never rejects. A checkout server should ask us itself (POST
+   * /v1/track/offer) rather than trust a coupon the browser sends.
+   */
+  const offer = () =>
+    new Promise((resolve) => {
+      ready((value) => {
+        if (
+          !(value && workspaceKey && apiOrigin && typeof fetch === "function")
+        )
+          return resolve(null);
+        if (!offers.has(value))
+          offers.set(
+            value,
+            askOffer(value).catch(() => offers.delete(value) && null),
+          );
+        resolve(offers.get(value));
+      });
+    });
+
   const pageLoaded =
     document.readyState === "loading"
       ? new Promise((resolve) =>
@@ -360,6 +401,7 @@
       : Promise.resolve();
 
   window.DayOnePartner = { referral, decorate, ready, signup, workspaceKey };
+  window.DayOnePartner.offer = offer;
 
   const landingCode = readParam();
   const clickRecorded = landingCode

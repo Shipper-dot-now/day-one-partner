@@ -12,24 +12,49 @@ import {
   type SaleProvider,
 } from "@/lib/payment-providers";
 import { useConnectedProviders } from "./queries";
+import { useDashboardOrigin } from "./tracking-snippet";
 
 const READ_REFERRAL = `// In the browser: read who referred this visitor.
 window.DayOnePartner.ready((referral) => {
   // Send \`referral\` along with your "create checkout" request.
 });`;
 
+/** Where the server asks which discount a referral gets. */
+type OfferLookup = { origin: string; workspaceId: string };
+
+/** The referred-customer discount line(s) for the Stripe snippet. */
+function stripeDiscount(couponIds: string[], lookup: OfferLookup) {
+  if (couponIds.length === 0) return { before: "", option: "" };
+  if (couponIds.length === 1)
+    return {
+      before: "",
+      option: `\n  // Referred customers get your program's discount.\n  ...(referral && { discounts: [{ coupon: "${couponIds[0]}" }] }),`,
+    };
+  return {
+    before: `
+// Your programs give different discounts: ask which one this referral gets.
+const offer = referral
+  ? await fetch("${lookup.origin}/v1/track/offer", {
+      method: "POST",
+      body: JSON.stringify({ key: "${lookup.workspaceId}", referral }),
+    }).then((response) => response.json())
+  : null;
+`,
+    option:
+      "\n  ...(offer?.coupon && { discounts: [{ coupon: offer.coupon }] }),",
+  };
+}
+
 /** Stripe's server checkout code, with the referred-customer discount if set. */
-function stripeCheckout(couponId: string | null) {
-  const discount = couponId
-    ? `\n  // Referred customers get your program's discount.\n  ...(referral && { discounts: [{ coupon: "${couponId}" }] }),`
-    : "";
+function stripeCheckout(couponIds: string[], lookup: OfferLookup) {
+  const discount = stripeDiscount(couponIds, lookup);
   return `${READ_REFERRAL}
 
-// On your server, when creating the Stripe Checkout Session:
+// On your server, when creating the Stripe Checkout Session:${discount.before}
 await stripe.checkout.sessions.create({
   // ...your existing options
   ...(referral && { client_reference_id: referral }),
-  ...(referral && { metadata: { dop_referral: referral } }),${discount}
+  ...(referral && { metadata: { dop_referral: referral } }),${discount.option}
 });`;
 }
 
@@ -52,13 +77,16 @@ await polar.checkouts.create({
 /** What needs no code with a provider, and the code for a custom checkout. */
 type Guide = { hosted: string; custom: string; code: string };
 
-function guides(couponId: string | null): Record<SaleProvider, Guide> {
+function guides(
+  couponIds: string[],
+  lookup: OfferLookup,
+): Record<SaleProvider, Guide> {
   return {
     stripe: {
       hosted: "Using Stripe Payment Links, Pricing Tables or Buy Buttons?",
       custom:
         "Building your own checkout? Include the referral when you create the Checkout Session:",
-      code: stripeCheckout(couponId),
+      code: stripeCheckout(couponIds, lookup),
     },
     paddle: {
       hosted: "Using Paddle buttons (paddle_button)?",
@@ -81,14 +109,16 @@ function guides(couponId: string | null): Record<SaleProvider, Guide> {
  */
 export function CheckoutReferral({
   workspaceId,
-  couponId,
+  couponIds,
 }: {
   workspaceId: string;
-  couponId: string | null;
+  /** The distinct coupons the workspace's programs give referred customers. */
+  couponIds: string[];
 }) {
   const connected = useConnectedProviders(workspaceId);
   const [chosen, setChosen] = useState<SaleProvider>();
-  const byProvider = guides(couponId);
+  const origin = useDashboardOrigin();
+  const byProvider = guides(couponIds, { origin, workspaceId });
   return (
     <Tabs
       value={chosen ?? connected?.[0] ?? "stripe"}
