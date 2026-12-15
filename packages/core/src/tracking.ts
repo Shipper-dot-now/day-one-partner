@@ -13,8 +13,9 @@ export function isLikelyBot(userAgent: string | null): boolean {
 
 /**
  * The link parameters the tracking script reads an affiliate's code from
- * (apps/api/src/tracking/tracker.js keeps the same list; a test checks).
- * Other platforms' links use most of them, so imported links keep working.
+ * (apps/api/src/tracking/tracker.js keeps the same list; a test checks):
+ * every one FirstPromoter, Tolt and Rewardful read, so an affiliate's link
+ * from any of them keeps working.
  */
 export const TRACKING_PARAMETERS = [
   "fpr",
@@ -25,6 +26,16 @@ export const TRACKING_PARAMETERS = [
   "_from",
   "_by",
   "_go",
+  "_get",
+  "a",
+  "tolt",
+  "aff",
+  "lmref",
+  "tap_s",
+  "afmc",
+  "f2f-ref",
+  "join",
+  "ali",
 ] as const;
 
 const CLICK_ID =
