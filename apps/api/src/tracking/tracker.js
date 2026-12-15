@@ -20,6 +20,8 @@
 //   checkout.
 // At sign-up, window.DayOnePartner.signup(email) lets a later payment under
 // that email be credited even from another device (see docs/tracking.md).
+// window.DayOnePartner.offer() says which program referred the visitor and
+// the Stripe coupon it gives them, for a pricing page.
 // It also tells us it's live on the site, which powers the dashboard's
 // "Check my setup": at most twice a day per browser, and not again for days
 // once we've said it's already on file (the answer's backoffMs).
@@ -29,7 +31,37 @@
 // private to the script, which browsers load as a classic script.
 {
   const STORAGE_KEY = "dop_ref";
-  const PARAMS = ["fpr", "via", "fp_ref", "deal", "ref", "_from", "_by", "_go"];
+  // Every link parameter FirstPromoter, Tolt and Rewardful read, so an
+  // affiliate's link from any of them still credits them here.
+  const PARAMS = [
+    "fpr",
+    "via",
+    "fp_ref",
+    "deal",
+    "ref",
+    "_from",
+    "_by",
+    "_go",
+    "_get",
+    "a",
+    "tolt",
+    "aff",
+    "lmref",
+    "tap_s",
+    "afmc",
+    "f2f-ref",
+    "join",
+    "ali",
+  ];
+  // The cookies FirstPromoter, Tolt and Rewardful left, and how to read the
+  // affiliate's code from each: a visitor who clicked an old link before the
+  // switch still credits that affiliate.
+  const OLD_COOKIES = [
+    ["_fprom_ref", (value) => value],
+    ["tolt_data", (value) => JSON.parse(value)?.partner_id],
+    ["rewardful.referral", (value) => JSON.parse(value)?.affiliate?.token],
+  ];
+  const OLD_COOKIE_TRIED = "dop_old_cookie";
   // Used only when the click can't be recorded; the program decides otherwise.
   const FALLBACK_LIFETIME_MS = 60 * 24 * 60 * 60 * 1000;
   const CLICK_TIMEOUT_MS = 3000;
@@ -46,30 +78,67 @@
   // The longest wait we accept when our answer says to back off.
   const SEEN_MAX_BACKOFF_MS = 30 * 24 * 60 * 60 * 1000;
 
-  /** The affiliate code in the page's ?ref= or ?via=, if any. */
+  /** The one valid code in `values`, or null when there's none or several. */
+  const single = (values) =>
+    values.length === 1 && values[0] && VALID_CODE.test(values[0])
+      ? values[0]
+      : null;
+
+  /**
+   * The affiliate code in the page's link, if any. The site's own parameter
+   * (data-referral-param) wins; otherwise any parameter an old platform
+   * read, as long as all of them name the same code.
+   */
   const readParam = () => {
     const query = new URLSearchParams(window.location.search);
     const preferred = document.currentScript?.getAttribute(
       "data-referral-param",
     );
-    if (preferred) {
-      const name = query.has(preferred) ? preferred : "via";
-      const values = query.getAll(name);
-      const value = values[0];
-      return values.length === 1 && value && VALID_CODE.test(value)
-        ? value
-        : null;
-    }
+    if (preferred && query.has(preferred))
+      return single(query.getAll(preferred));
     const present = PARAMS.filter((name) => query.has(name));
     const values = present.flatMap((name) => query.getAll(name));
-    if (
-      values.length !== present.length ||
-      !values.length ||
-      new Set(values).size !== 1
-    )
+    if (values.length !== present.length) return null;
+    return single([...new Set(values)]);
+  };
+
+  /** A cookie's decoded value, or null. */
+  const cookieValue = (name) => {
+    const prefix = `${name}=`;
+    const found = document.cookie
+      .split("; ")
+      .find((cookie) => cookie.startsWith(prefix));
+    if (!found) return null;
+    try {
+      return decodeURIComponent(found.slice(prefix.length));
+    } catch {
       return null;
-    const value = values[0];
-    return value && VALID_CODE.test(value) ? value : null;
+    }
+  };
+
+  /**
+   * The affiliate code an old platform's cookie still holds, once per code
+   * per browser (an unknown one isn't asked about again), or null.
+   */
+  const oldCookieCode = () => {
+    for (const [name, codeOf] of OLD_COOKIES) {
+      const value = cookieValue(name);
+      let code = null;
+      try {
+        code = value && codeOf(value);
+      } catch {
+        // Not the shape we know: nothing to recover from it.
+      }
+      if (typeof code !== "string" || !VALID_CODE.test(code)) continue;
+      try {
+        if (window.localStorage.getItem(OLD_COOKIE_TRIED) === code) return null;
+        window.localStorage.setItem(OLD_COOKIE_TRIED, code);
+      } catch {
+        return null;
+      }
+      return code;
+    }
+    return null;
   };
 
   const readCookie = () => {
@@ -350,6 +419,45 @@
       });
     });
 
+  // One lookup per referral per page; a failed one is asked again.
+  const offers = new Map();
+
+  const askOffer = (value) =>
+    fetch(`${apiOrigin}/v1/track/offer`, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify({ key: workspaceKey, referral: value }),
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((answer) =>
+        typeof answer?.program === "string"
+          ? { program: answer.program, coupon: answer.coupon ?? null }
+          : null,
+      );
+
+  /**
+   * What the referred visitor is offered: { program, coupon }, the slug of
+   * their affiliate's program and the Stripe coupon ID it gives (or null),
+   * or null when no affiliate referred them. Resolves once the referral is
+   * known; never rejects. A checkout server should ask us itself (POST
+   * /v1/track/offer) rather than trust a coupon the browser sends.
+   */
+  const offer = () =>
+    new Promise((resolve) => {
+      ready((value) => {
+        if (
+          !(value && workspaceKey && apiOrigin && typeof fetch === "function")
+        )
+          return resolve(null);
+        if (!offers.has(value))
+          offers.set(
+            value,
+            askOffer(value).catch(() => offers.delete(value) && null),
+          );
+        resolve(offers.get(value));
+      });
+    });
+
   const pageLoaded =
     document.readyState === "loading"
       ? new Promise((resolve) =>
@@ -360,8 +468,9 @@
       : Promise.resolve();
 
   window.DayOnePartner = { referral, decorate, ready, signup, workspaceKey };
+  window.DayOnePartner.offer = offer;
 
-  const landingCode = readParam();
+  const landingCode = readParam() ?? (referral() ? null : oldCookieCode());
   const clickRecorded = landingCode
     ? recordClick(landingCode)
     : Promise.resolve();

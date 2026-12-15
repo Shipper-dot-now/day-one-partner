@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { createMiddleware } from "hono/factory";
@@ -11,6 +11,7 @@ import { rateLimit } from "../middleware/rate-limit.ts";
 import { recordClick } from "../tracking/record-click.ts";
 import { originHost, recordSighting } from "../tracking/record-sighting.ts";
 import { recordSignup } from "../tracking/record-signup.ts";
+import { referralOffer } from "../tracking/referral-offer.ts";
 import type { SightingGate } from "../tracking/sighting-gate.ts";
 
 const ClickRequest = z.object({
@@ -35,6 +36,11 @@ const SeenRequest = z.object({ key: z.string().min(1).max(100) });
 const SignupRequest = z.object({
   key: z.string().min(1).max(100),
   email: z.email().max(254),
+  referral: z.string().min(1).max(64),
+});
+
+const OfferRequest = z.object({
+  key: z.string().min(1).max(100),
   referral: z.string().min(1).max(64),
 });
 
@@ -122,6 +128,34 @@ function rememberedSite(gate: SightingGate | null) {
     }
     await next();
   });
+}
+
+/**
+ * What a referred visitor is offered, for the company's pricing page (the
+ * script's DayOnePartner.offer()) and checkout server: the referral's
+ * program and the coupon it gives, or nulls. Neither is a secret (a
+ * program's slug is its public sign-up page; a coupon is meant to be
+ * applied), so anyone may ask.
+ */
+function answerOffer(db: AppDeps["db"]) {
+  return async (c: Context<AppEnv>) => {
+    const parsed = parseBody(await c.req.text(), OfferRequest);
+    if (!parsed.ok) {
+      return c.json(
+        { error: parsed.error },
+        parsed.error === "too_large" ? 413 : 400,
+      );
+    }
+    const offer = await referralOffer(db, {
+      workspaceKey: parsed.data.key,
+      referral: parsed.data.referral,
+      now: new Date(),
+    });
+    return c.json({
+      program: offer?.program ?? null,
+      coupon: offer?.coupon ?? null,
+    });
+  };
 }
 
 /**
@@ -241,5 +275,6 @@ export function trackingRoutes(deps: AppDeps) {
         }
         return c.body(null, 204);
       })
+      .post("/v1/track/offer", answerOffer(db))
   );
 }

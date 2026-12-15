@@ -104,7 +104,10 @@ method. Tolt's API has none. Bank details are never copied.
 
 **The referred customer's discount.** A program can name a Stripe coupon
 referred customers get (`customerCouponId`); the company's checkout applies it
-when there's a referral, and the Tracking page shows how. A Rewardful
+when there's a referral, and the Tracking page shows how (with several
+programs, `POST /v1/track/offer` says which coupon a referral gets, and its
+program, as `Rewardful.coupon` and `Rewardful.campaign` did; see
+`docs/tracking.md`). A Rewardful
 campaign's `stripe_coupon_id` carries over to the program it creates. Dub sets
 discounts per reward group and FirstPromoter's API doesn't say what its
 referral coupon refers to, so those are set by hand.

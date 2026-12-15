@@ -18,8 +18,8 @@ describe("capturing the referral", () => {
       browser("https://example.com/?ref=%3Cscript%3E").tracker.referral(),
     ).toBeNull();
   });
-  it.each(["fpr", "fp_ref", "deal", "ref", "_from", "_by", "_go"])(
-    "remembers FirstPromoter's %s parameter",
+  it.each(TRACKING_PARAMETERS.filter((parameter) => parameter !== "via"))(
+    "remembers the old platforms' %s parameter",
     (parameter) => {
       expect(
         browser(`https://example.com/?${parameter}=ada_42`).tracker.referral(),
@@ -51,11 +51,12 @@ describe("capturing the referral", () => {
       },
     );
     expect(page.tracker.referral()).toBe("actual-partner");
+    // Without the configured parameter, any old format still counts.
     expect(
-      browser("https://example.com/?ref=unrelated", {
+      browser("https://example.com/?ref=other-partner", {
         dataReferralParam: "deal",
       }).tracker.referral(),
-    ).toBeNull();
+    ).toBe("other-partner");
     expect(
       browser("https://example.com/?via=new-partner", {
         dataReferralParam: "deal",
@@ -323,5 +324,7 @@ describe("recording the click", () => {
 it("reads the link parameters imports rely on", () => {
   const source = readFileSync(new URL("./tracker.js", import.meta.url), "utf8");
   const params = source.match(/const PARAMS = (\[[^\]]*\]);/)?.[1];
-  expect(JSON.parse(params ?? "null")).toEqual([...TRACKING_PARAMETERS]);
+  // Formatted over several lines, with a trailing comma JSON doesn't allow.
+  const list = params?.replace(/,\s*\]$/, "]") ?? "null";
+  expect(JSON.parse(list)).toEqual([...TRACKING_PARAMETERS]);
 });

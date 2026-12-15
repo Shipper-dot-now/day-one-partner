@@ -150,6 +150,14 @@
       "linter": { "enabled": false }
     },
     {
+      // The tracking script is served verbatim as one classic script (no
+      // modules, no build step), so it can't be split into files.
+      "includes": ["apps/api/src/tracking/tracker.js"],
+      "linter": {
+        "rules": { "style": { "noExcessiveLinesPerFile": "off" } }
+      }
+    },
+    {
       // Generated from the auth config by `pnpm --filter @dop/api
       // auth:generate`; the OAuth provider's tables put it over the size limit.
       "includes": ["packages/db/src/schema/auth.ts"],

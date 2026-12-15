@@ -57,6 +57,29 @@ await stripe.checkout.sessions.create({
 For customers or subscriptions created without Checkout, set
 `metadata: { dop_referral: referral }` on the customer or the subscription.
 
+### The referred customer's discount and program
+
+A program can give referred customers a Stripe coupon. With one program,
+apply its coupon whenever there's a referral (the Tracking page's snippet
+does). With several, each affiliate's program decides, so ask us which:
+
+```js
+// On your server, before creating the Checkout Session:
+const { program, coupon } = await fetch("https://<api-domain>/v1/track/offer", {
+  method: "POST",
+  body: JSON.stringify({ key: "<workspace id>", referral }),
+}).then((response) => response.json());
+// ...(coupon && { discounts: [{ coupon }] }),
+```
+
+`program` is the slug of the referring affiliate's program (its sign-up
+page's address), for a pricing page that shows some programs a special
+offer; both are null when the referral credits nobody (unknown, not an
+approved affiliate, or a click past the cookie window). In the browser,
+`await window.DayOnePartner.offer()` gives the same `{ program, coupon }`,
+or null for a visitor no affiliate referred. Ask from your server when you
+apply the coupon: a coupon the browser sends could be any coupon.
+
 ### Paddle or Polar
 
 If your customers pay through Paddle or Polar (connected on the Payments

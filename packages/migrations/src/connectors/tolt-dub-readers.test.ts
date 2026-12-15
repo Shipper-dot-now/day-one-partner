@@ -91,9 +91,9 @@ describe("Tolt links", () => {
     const custom = await read(
       toltAdapter,
       "links",
-      toltPage([link({ param: "aff" })]),
+      toltPage([link({ param: "partner" })]),
     );
-    expect(custom.records[0]?.issues[0]).toContain("?aff=");
+    expect(custom.records[0]?.issues[0]).toContain("?partner=");
   });
 });
 
