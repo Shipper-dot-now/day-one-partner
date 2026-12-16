@@ -358,6 +358,13 @@
       "when": 1796409936983,
       "tag": "0050_provider_events_per_workspace",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1797395882802,
+      "tag": "0051_migration_affiliates_told",
+      "breakpoints": true
     }
   ]
 }

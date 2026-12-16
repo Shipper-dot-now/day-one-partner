@@ -13,6 +13,7 @@ import { SourcePayoutStep } from "./source-payout-step";
 import { monthlySaving, sources } from "./sources";
 import { SwitchEvidence } from "./switch-evidence";
 import { Step } from "./switch-step";
+import { TellAffiliatesStep } from "./tell-affiliates-step";
 
 type Connector = Schemas["MigrationConnectorStatus"];
 
@@ -142,6 +143,7 @@ function LastSteps({
         <HandoffReadiness check={handoff} source={info.name} />
       </Step>
       <SourcePayoutStep workspaceId={workspaceId} connector={connector} />
+      <TellAffiliatesStep workspaceId={workspaceId} connector={connector} />
       <p className="text-sm text-muted-foreground">
         Verify tracking and any records awaiting review before cancelling your{" "}
         {info.name} plan.

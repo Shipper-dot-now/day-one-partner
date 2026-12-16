@@ -11,6 +11,7 @@ import {
   restartConnector,
   retryConnector,
   switchConnector,
+  tellAffiliates,
 } from "@dop/migrations/connectors";
 import type { AppDeps } from "../context.ts";
 import { migrationApp } from "../migrations/http.ts";
@@ -27,6 +28,7 @@ import {
   retryConnectorRoute,
   sourceStoppedConnectorRoute,
   switchConnectorRoute,
+  tellAffiliatesConnectorRoute,
   termsConnectorRoute,
 } from "./migration-connector-contracts.ts";
 export function migrationConnectorRoutes(deps: AppDeps) {
@@ -75,6 +77,16 @@ export function migrationConnectorRoutes(deps: AppDeps) {
     .openapi(sourceStoppedConnectorRoute, async (c) =>
       c.json(
         await confirmConnectorSourceStopped(deps, {
+          workspaceId: c.get("workspace").id,
+          userId: c.get("session").user.id,
+          id: c.req.valid("param").connectorId,
+        }),
+        200,
+      ),
+    )
+    .openapi(tellAffiliatesConnectorRoute, async (c) =>
+      c.json(
+        await tellAffiliates(deps, {
           workspaceId: c.get("workspace").id,
           userId: c.get("session").user.id,
           id: c.req.valid("param").connectorId,

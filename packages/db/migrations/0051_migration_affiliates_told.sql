@@ -1,0 +1,3 @@
+ALTER TABLE "migration_connectors" ADD COLUMN "affiliates_told_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "migration_connectors" ADD COLUMN "affiliates_told_by_user_id" text;--> statement-breakpoint
+ALTER TABLE "migration_connectors" ADD CONSTRAINT "migration_connectors_affiliates_told_by_user_id_user_id_fk" FOREIGN KEY ("affiliates_told_by_user_id") REFERENCES "public"."user"("id") ON DELETE restrict ON UPDATE no action;

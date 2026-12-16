@@ -6,6 +6,7 @@ import {
   type PromotionCodeLookup,
   processConnector,
   type StripeCustomerPage,
+  tellAffiliatesStep,
 } from "@dop/migrations/connectors";
 import { type JobQueue, type JobRegistry, jobs } from "@dop/queue";
 import {
@@ -68,6 +69,16 @@ export function registerConnectorJobs(runner: JobRegistry, deps: Dependencies) {
       }
     },
   );
+  // "Tell your affiliates": a page of emails at a time (tell-affiliates.ts).
+  // A failed page is retried whole: its emails and the next page were
+  // queued in one transaction, so nobody is emailed twice.
+  runner.work(jobs.migrationTellAffiliates.name, {}, async (batch) => {
+    for (const job of batch)
+      await tellAffiliatesStep(
+        deps,
+        jobs.migrationTellAffiliates.payload.parse(job.data),
+      );
+  });
 }
 /** The active promotion code customers type as `code`, if Stripe has one. */
 async function findPromotionCode(

@@ -7,6 +7,7 @@ import {
 import type { JobQueue } from "@dop/queue";
 import { and, asc, count, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { connectorAffiliateStream } from "./affiliate-stream.ts";
+import { affiliatesToTell } from "./affiliates-to-tell.ts";
 import { ConnectorStatus } from "./contracts.ts";
 import { connectorProgress } from "./progress.ts";
 import { connectorRecordGroups } from "./record-counts.ts";
@@ -85,6 +86,8 @@ export async function connectorStatus(
     ),
     cutoverAt: item.cutoverAt?.toISOString() ?? null,
     sourceStoppedAt: item.sourceStoppedAt?.toISOString() ?? null,
+    affiliatesToldAt: item.affiliatesToldAt?.toISOString() ?? null,
+    affiliatesToTell: item.cutoverAt ? await affiliatesToTell(db, item) : 0,
     createdAt: item.createdAt.toISOString(),
     dismissedAt: item.dismissedAt?.toISOString() ?? null,
   });

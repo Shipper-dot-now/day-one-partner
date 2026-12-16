@@ -134,6 +134,10 @@ export const ConnectorStatus = z
       .nullable(),
     cutoverAt: z.iso.datetime().nullable(),
     sourceStoppedAt: z.iso.datetime().nullable(),
+    /** When its affiliates were emailed their new dashboard link. */
+    affiliatesToldAt: z.iso.datetime().nullable(),
+    /** How many people that email goes to: approved affiliates it brought in. */
+    affiliatesToTell: z.number().int(),
     error: z.string().nullable(),
     createdAt: z.iso.datetime(),
     dismissedAt: z.iso.datetime().nullable(),
@@ -159,6 +163,9 @@ export const ConnectorSwitch = z
 export const ConnectorSourceStopped = z
   .object({ confirmed: z.literal(true) })
   .openapi("MigrationConnectorSourceStopped");
+export const ConnectorTellAffiliates = z
+  .object({ confirmed: z.literal(true) })
+  .openapi("MigrationConnectorTellAffiliates");
 export const ConnectorProgramMapping = z
   .object({
     sourceProgramId: z.string().min(1).max(200),

@@ -66,6 +66,13 @@ export const emailSchema = z.object({
       programName: z.string(),
       actionUrl,
     }),
+    /** A company moved its affiliate program here from another platform. */
+    z.object({
+      kind: z.literal("program-moved"),
+      name: z.string(),
+      companyName: z.string(),
+      actionUrl,
+    }),
     z.object({
       kind: z.literal("password-reset"),
       name: z.string(),

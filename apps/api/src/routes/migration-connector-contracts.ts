@@ -6,6 +6,7 @@ import {
   ConnectorSourceStopped,
   ConnectorStatus,
   ConnectorSwitch,
+  ConnectorTellAffiliates,
   ConnectorTerms,
   ConnectorVisibility,
 } from "@dop/migrations/connectors";
@@ -121,6 +122,21 @@ export const sourceStoppedConnectorRoute = createRoute({
     body: {
       required: true,
       content: { "application/json": { schema: ConnectorSourceStopped } },
+    },
+  },
+  responses: { 200: response, ...errors },
+});
+export const tellAffiliatesConnectorRoute = createRoute({
+  method: "post",
+  path: `${base}/{connectorId}/tell-affiliates`,
+  summary: "Email the import's affiliates their new dashboard link",
+  description:
+    "Once the import has finished, emails each approved affiliate it brought in, once, from the company: the program has moved here, their links keep working, and where their dashboard is. Sent once per source account.",
+  request: {
+    params,
+    body: {
+      required: true,
+      content: { "application/json": { schema: ConnectorTellAffiliates } },
     },
   },
   responses: { 200: response, ...errors },

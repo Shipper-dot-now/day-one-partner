@@ -77,6 +77,24 @@ describe("template boundary", () => {
   });
 });
 
+it("tells an affiliate their program moved, with a one-line subject and no expiry", () => {
+  const email = renderEmail({
+    ...base,
+    template: {
+      kind: "program-moved",
+      name: "Ada",
+      companyName: "Acme\r\nInc <b>",
+      actionUrl: "https://partners.acme.test/dashboard",
+    },
+  });
+  expect(email.subject).toBe("Acme  Inc <b>'s affiliate program has moved");
+  expect(email.html).toContain("Acme");
+  expect(email.html).not.toContain("<b>");
+  expect(email.text).toContain("Your referral links keep working");
+  expect(email.text).toContain("https://partners.acme.test/dashboard");
+  expect(email.text).not.toContain("This link expires");
+});
+
 it("renders approval without suggesting its portal link expires", () => {
   const email = renderEmail({
     ...base,

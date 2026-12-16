@@ -97,6 +97,19 @@ export const jobs = {
     }),
     migration,
   ),
+  /**
+   * Emails an import's affiliates their new dashboard link, a page at a
+   * time: each page queues its emails and the next page together.
+   */
+  migrationTellAffiliates: job(
+    "migration-tell-affiliates",
+    z.object({
+      connectorId: z.uuid(),
+      /** The last person emailed (a user id); null for the first page. */
+      after: z.string().nullable(),
+    }),
+    migration,
+  ),
   migrationCustomerActivation: job(
     "migration-customer-activation",
     z.object({

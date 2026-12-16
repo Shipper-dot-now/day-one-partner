@@ -25,6 +25,7 @@ export {
   ConnectorSourceStopped,
   ConnectorStatus,
   ConnectorSwitch,
+  ConnectorTellAffiliates,
   ConnectorTerms,
   ConnectorVisibility,
 } from "./contracts.ts";
@@ -38,4 +39,5 @@ export type {
   CustomerByEmail,
   CustomerEmailFinder,
 } from "./stripe-identity.ts";
+export { tellAffiliates, tellAffiliatesStep } from "./tell-affiliates.ts";
 export { SourceUnavailable, sourceRequest } from "./transport.ts";

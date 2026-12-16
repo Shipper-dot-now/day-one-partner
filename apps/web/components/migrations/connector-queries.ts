@@ -171,6 +171,30 @@ export function useConnectorProgram(workspaceId: string, connectorId: string) {
   });
 }
 
+/** Emails the import's approved affiliates their new dashboard link, once. */
+export function useConnectorTellAffiliates(
+  workspaceId: string,
+  connectorId: string,
+) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      explain(
+        dataOrThrow(
+          api.POST(
+            "/v1/workspaces/{workspaceId}/migrations/connectors/{connectorId}/tell-affiliates",
+            {
+              params: { path: { workspaceId, connectorId } },
+              body: { confirmed: true },
+            },
+          ),
+        ),
+      ),
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: connectorKey(workspaceId) }),
+  });
+}
+
 export function useConnectorSourceStopped(
   workspaceId: string,
   connectorId: string,

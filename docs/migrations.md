@@ -477,6 +477,24 @@ of" then and nothing earned here since is counted twice. The choice about
 emailing affiliates is kept too. It is refused before the switch (start the
 import over instead) and once the old tool's payouts are confirmed off.
 
+## Tell your affiliates
+
+Once an import has finished, the finish screen's third step, **Tell your
+affiliates**, emails each approved affiliate it brought in that the program
+has moved: their links keep working, they keep earning on the customers
+they referred, and their dashboard is now the company's portal (its own
+domain once that serves). It shows how many people it goes to and the
+message first, and asks for a second click.
+
+It sends from the company, one email per person (someone in two of its
+programs gets one), and once per source account: the import is marked
+told and the first page of emails queued in one transaction, then the
+worker sends 50 at a time, each page's emails and the next page queued
+together, so a retried page emails nobody twice. Affiliates who aren't
+approved are left out; ones imported later, by reading the source again,
+aren't emailed. `POST …/connectors/{id}/tell-affiliates` with
+`{ "confirmed": true }` does the same.
+
 ## Confirm a held campaign after the switch
 
 A campaign whose terms needed a person (no supported reward rule, say) is
