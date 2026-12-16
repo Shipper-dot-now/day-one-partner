@@ -90,6 +90,14 @@ export const migrationConnectors = pgTable(
     sourceStoppedByUserId: text().references(() => user.id, {
       onDelete: "restrict",
     }),
+    /**
+     * When its affiliates were emailed their new dashboard link (one email
+     * per person, sent once per source account), and by whom.
+     */
+    affiliatesToldAt: timestamp({ withTimezone: true }),
+    affiliatesToldByUserId: text().references(() => user.id, {
+      onDelete: "restrict",
+    }),
     error: text(),
     dismissedAt: timestamp({ withTimezone: true }),
     notifiedAt: timestamp({ withTimezone: true }),

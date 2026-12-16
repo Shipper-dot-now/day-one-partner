@@ -11944,6 +11944,124 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/workspaces/{workspaceId}/migrations/connectors/{connectorId}/tell-affiliates": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Email the import's affiliates their new dashboard link
+     * @description Once the import has finished, emails each approved affiliate it brought in, once, from the company: the program has moved here, their links keep working, and where their dashboard is. Sent once per source account.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          workspaceId: string;
+          connectorId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["MigrationConnectorTellAffiliates"];
+        };
+      };
+      responses: {
+        /** @description Source migration progress */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["MigrationConnectorStatus"];
+          };
+        };
+        /** @description The request doesn't match the schema; `problems` says where (invalid_request) */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such workspace */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Source migration needs attention */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Request too large */
+        413: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Source migration unavailable */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/workspaces/{workspaceId}/migrations/connectors/{connectorId}/programs": {
     parameters: {
       query?: never;
@@ -13528,6 +13646,9 @@ export interface components {
       cutoverAt: string | null;
       /** Format: date-time */
       sourceStoppedAt: string | null;
+      /** Format: date-time */
+      affiliatesToldAt: string | null;
+      affiliatesToTell: number;
       error: string | null;
       /** Format: date-time */
       createdAt: string;
@@ -13629,6 +13750,10 @@ export interface components {
       confirmSourceStopped?: true;
     };
     MigrationConnectorSourceStopped: {
+      /** @enum {boolean} */
+      confirmed: true;
+    };
+    MigrationConnectorTellAffiliates: {
       /** @enum {boolean} */
       confirmed: true;
     };

@@ -4166,6 +4166,13 @@
             "type": ["string", "null"],
             "format": "date-time"
           },
+          "affiliatesToldAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "affiliatesToTell": {
+            "type": "integer"
+          },
           "error": {
             "type": ["string", "null"]
           },
@@ -4193,6 +4200,8 @@
           "progress",
           "cutoverAt",
           "sourceStoppedAt",
+          "affiliatesToldAt",
+          "affiliatesToTell",
           "error",
           "createdAt",
           "dismissedAt"
@@ -4467,6 +4476,16 @@
         "required": ["fingerprint"]
       },
       "MigrationConnectorSourceStopped": {
+        "type": "object",
+        "properties": {
+          "confirmed": {
+            "type": "boolean",
+            "enum": [true]
+          }
+        },
+        "required": ["confirmed"]
+      },
+      "MigrationConnectorTellAffiliates": {
         "type": "object",
         "properties": {
           "confirmed": {
@@ -17419,6 +17438,134 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/MigrationConnectorSourceStopped"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Source migration progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationConnectorStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Source migration needs attention",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Source migration unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/migrations/connectors/{connectorId}/tell-affiliates": {
+      "post": {
+        "summary": "Email the import's affiliates their new dashboard link",
+        "description": "Once the import has finished, emails each approved affiliate it brought in, once, from the company: the program has moved here, their links keep working, and where their dashboard is. Sent once per source account.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "connectorId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MigrationConnectorTellAffiliates"
               }
             }
           }
