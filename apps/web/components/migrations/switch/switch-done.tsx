@@ -67,7 +67,7 @@ export function SwitchDone({
               connectorId={connector.id}
             />
           )}
-          {connector.cutoverAt && !connector.sourceStoppedAt && (
+          {connector.cutoverAt && (
             <RefreshSource workspaceId={workspaceId} connector={connector} />
           )}
         </div>

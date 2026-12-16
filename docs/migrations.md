@@ -475,7 +475,13 @@ selects **Apply this update** (the switch action). Then:
 The cutover stays the moment of the original switch, so balances remain "as
 of" then and nothing earned here since is counted twice. The choice about
 emailing affiliates is kept too. It is refused before the switch (start the
-import over instead) and once the old tool's payouts are confirmed off.
+import over instead).
+
+Once the old tool's payouts are confirmed off, what it says is owed no
+longer decides anything here, but it can still be read again for people who
+joined it since (its sign-up page may have stayed up): affiliates, their
+codes and customers new there come across, while held balances aren't
+tried again, no opening balance is imported, and payouts stay confirmed off.
 
 ## Tell your affiliates
 

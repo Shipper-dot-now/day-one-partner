@@ -17,9 +17,10 @@ import {
 import { createTestApp, type TestApp } from "../test/harness.ts";
 import { asUser } from "../test/programs.ts";
 
-// An import that switched, then is read again while FirstPromoter still
-// runs: what was held back and now adds up comes across, as does an
-// affiliate new there, and nothing already imported is brought in twice.
+// An import that switched, then is read again: what was held back and now
+// adds up comes across, as does an affiliate new there, and nothing already
+// imported is brought in twice. Once the old tool's payouts are confirmed
+// off, only affiliates and their codes come across, never a balance.
 
 // Each test runs the whole import three times over: read, switch, read again.
 vi.setConfig({ testTimeout: 20_000 });
@@ -282,14 +283,37 @@ it("refuses another FirstPromoter account's key", async () => {
   expect(await other.text()).toContain("different FirstPromoter account");
 });
 
-it("refuses once the old tool's payouts are confirmed off", async () => {
+it("after payouts are confirmed off, brings in only new affiliates and codes, never a balance", async () => {
   const ctx = await switched();
   const stopped = await t.app.request(
     `${ctx.base}/connectors/${ctx.id}/source-stopped`,
     asUser(ctx.cookie, "POST", { confirmed: true }),
   );
   expect(stopped.status).toBeLessThan(300);
-  const response = await refresh(ctx);
-  expect(response.status).toBe(409);
-  expect(await response.text()).toContain("confirmed off");
+  expect(await openingBalances()).toEqual(["partner-1: 3580"]);
+
+  expect((await refresh(ctx)).status).toBe(202);
+  expect((await driveConnector(t, ctx.id, later)).status).toBe("ready");
+  const done = await switchNow(ctx, later);
+  expect(["completed", "attention"]).toContain(done.status);
+
+  // Partner 3 joined since, and comes in with their code...
+  const codes = await t.deps.db
+    .select({ email: user.email, code: referralCodes.code })
+    .from(referralCodes)
+    .innerJoin(affiliates, eq(affiliates.id, referralCodes.affiliateId))
+    .innerJoin(user, eq(user.id, affiliates.userId));
+  expect(codes.map((c) => c.code).sort()).toEqual([
+    "partner-1",
+    "partner-2",
+    "partner-3",
+  ]);
+  // ...but no balance moves: partner 2's stays held, partner 3's isn't
+  // imported, and payouts stay confirmed off.
+  expect(await openingBalances()).toEqual(["partner-1: 3580"]);
+  const [row] = await t.deps.db
+    .select({ stoppedAt: migrationConnectors.sourceStoppedAt })
+    .from(migrationConnectors)
+    .where(eq(migrationConnectors.id, ctx.id));
+  expect(row?.stoppedAt).not.toBeNull();
 });
