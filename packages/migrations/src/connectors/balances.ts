@@ -29,6 +29,15 @@ export async function commitConnectorBalances(
     const current = await findConnector(tx, item);
     if (current.step !== item.step) return;
     await checkAuthority(tx, current);
+    // Once the old tool's payouts are confirmed off, what it says is owed
+    // no longer decides anything here: a later read imports no balance.
+    if (current.sourceStoppedAt) {
+      await enqueueConnector({ tx, boss: deps.boss }, current, {
+        phase: "billing",
+        cursor: null,
+      });
+      return;
+    }
     for (let n = 0; n < GROUPS_PER_STEP; n++) {
       if (!(await commitNextGroup(tx, item))) {
         await enqueueConnector({ tx, boss: deps.boss }, current, {

@@ -29,8 +29,10 @@ import {
  * A read that stops (the key was rejected, say) leaves the import as it
  * was, to be read again with the right key.
  *
- * Only while the old tool is still running: once its payouts are confirmed
- * off, what it says is owed no longer decides anything here.
+ * Once the old tool's payouts are confirmed off, what it says is owed no
+ * longer decides anything here: a read then brings in only affiliates,
+ * their codes and customers new there. Held balances aren't tried again
+ * and no balance is imported (balances.ts), and payouts stay confirmed off.
  */
 export async function refreshConnector(
   deps: ConnectorDeps & { encrypt: (value: string) => string },
@@ -50,10 +52,6 @@ export async function refreshConnector(
     )
       throw new MigrationConflict(
         "Only an import that has finished its switch can be read again.",
-      );
-    if (item.sourceStoppedAt)
-      throw new MigrationConflict(
-        "This source's payouts are confirmed off, so it can't be read again.",
       );
     if (
       item.source === "firstpromoter" &&
@@ -77,18 +75,20 @@ export async function refreshConnector(
       .set({ seen: false })
       .where(and(mine, reReadAtSwitch));
     // A balance held back for reconciliation left its commissions marked
-    // done, with the reason on them. Under today's reading they may add up.
-    await tx
-      .update(records)
-      .set({ processed: false })
-      .where(
-        and(
-          mine,
-          eq(records.kind, "commission"),
-          eq(records.processed, true),
-          sql`cardinality(${records.issues}) > 0`,
-        ),
-      );
+    // done, with the reason on them. Under today's reading they may add up,
+    // unless the old tool's payouts are off: then no balance comes across.
+    if (!item.sourceStoppedAt)
+      await tx
+        .update(records)
+        .set({ processed: false })
+        .where(
+          and(
+            mine,
+            eq(records.kind, "commission"),
+            eq(records.processed, true),
+            sql`cardinality(${records.issues}) > 0`,
+          ),
+        );
     await enqueueConnector({ tx, boss: deps.boss }, item, {
       status: "discovering",
       phase: "discover",

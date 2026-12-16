@@ -24,10 +24,11 @@ const values = z
   });
 
 /**
- * Reads the old platform again after the switch, while it still runs: new
- * affiliates and customers come in, and balances held back are tried
- * again. The key is asked for again because it was deleted when the import
- * finished. Nothing moves until the updated totals are reviewed and applied.
+ * Reads the old platform again after the switch: new affiliates and
+ * customers come in, and balances held back are tried again, unless its
+ * payouts are confirmed off (then balances stay as they are). The key is
+ * asked for again because it was deleted when the import finished.
+ * Nothing moves until the updated totals are reviewed and applied.
  */
 export function RefreshSource({
   workspaceId,
@@ -54,9 +55,11 @@ export function RefreshSource({
     <div className="space-y-3 rounded-xl border bg-card p-5">
       <h3 className="font-semibold">Read {info.name} again</h3>
       <p className="text-sm text-muted-foreground">
-        Bring in affiliates and customers who joined since the import, and try
-        the balances that were held back again. Your switch date stays the same,
-        and nothing changes until you review the new totals.
+        {connector.sourceStoppedAt
+          ? `Bring in affiliates and customers who joined since the import, and codes they've added. Payouts are off in ${info.name}, so balances stay as they are.`
+          : "Bring in affiliates and customers who joined since the import, and try the balances that were held back again."}{" "}
+        Your switch date stays the same, and nothing changes until you review
+        the new totals.
       </p>
       {open ? (
         <form.AppForm>

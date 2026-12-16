@@ -117,8 +117,11 @@ export async function switchConnector(
       phase: "discover",
       // Applying a refresh (refresh.ts) keeps the cutover the switch set.
       cutoverAt: item.cutoverAt ?? new Date(),
-      sourceStoppedAt: null,
-      sourceStoppedByUserId: null,
+      // Applying a read after the old tool's payouts were confirmed off
+      // keeps that confirmation: it brought in no balances.
+      ...(item.cutoverAt
+        ? {}
+        : { sourceStoppedAt: null, sourceStoppedByUserId: null }),
       approvedByUserId: scope.userId,
       approvedFingerprint: expected,
       // Applying a refresh keeps the choice made at the switch.
