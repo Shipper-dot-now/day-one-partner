@@ -8,6 +8,10 @@ import { and, eq } from "drizzle-orm";
 import type { ImportContext } from "../records.ts";
 import { MigrationConflict } from "../records.ts";
 import { destinationFingerprint } from "./destination.ts";
+/** Why a record of a campaign with no program can't be imported yet. */
+export const NO_PROGRAM =
+  "Source program and cutover must be confirmed before importing.";
+
 export function membershipId(programId: string, promoterId: string) {
   return `${programId}:${promoterId}`;
 }
@@ -37,9 +41,7 @@ export async function importContext(
       ),
     );
   if (!program?.id || !item.sourceAccount || !item.cutoverAt)
-    throw new MigrationConflict(
-      "Source program and cutover must be confirmed before importing.",
-    );
+    throw new MigrationConflict(NO_PROGRAM);
   const [destination] = await tx
     .select()
     .from(programs)

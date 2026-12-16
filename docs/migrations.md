@@ -477,6 +477,21 @@ of" then and nothing earned here since is counted twice. The choice about
 emailing affiliates is kept too. It is refused before the switch (start the
 import over instead) and once the old tool's payouts are confirmed off.
 
+## Confirm a held campaign after the switch
+
+A campaign whose terms needed a person (no supported reward rule, say) is
+held at the switch: its program, affiliates, customers and unpaid
+commissions are saved but not imported. Its terms can still be confirmed
+afterwards, on the finish screen or under Import details: choose the
+program with matching terms (create one first if none matches), as before
+the switch. This needs no access to the source, which may be cancelled by
+then: the import runs its steps again over what it saved, so the
+campaign's affiliates (with their codes), customers and the commissions set
+aside for want of a program come across; everything already imported is
+left as it is, and balances stay as of the cutover. It is refused once the
+source's payouts are confirmed off, as reading it again is, so confirm held
+campaigns before that.
+
 ## Correct an opening balance
 
 Import history lists opening balances. Enter a reason and select **Reverse

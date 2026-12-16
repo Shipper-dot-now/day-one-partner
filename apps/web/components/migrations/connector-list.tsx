@@ -15,6 +15,7 @@ import {
   useConnectorCompletion,
   useConnectors,
 } from "./connector-queries";
+import { canConfirmProgramTerms } from "./connector-state";
 import { ConnectorSwitch } from "./connector-switch";
 import { DeleteConnector } from "./delete-connector";
 import { ImportProgress } from "./import-progress";
@@ -102,22 +103,20 @@ function ConnectorCard({
       </div>
       <ConnectorSummary item={item} />
       <FormError error={item.error} />
-      {item.status === "ready" && (
-        <>
-          <ConnectorPrograms
-            workspaceId={workspaceId}
-            connector={item}
-            programs={programs}
-          />
-          {item.fingerprint && (
-            <ConnectorSwitch
-              key={item.fingerprint}
-              workspaceId={workspaceId}
-              connectorId={item.id}
-              fingerprint={item.fingerprint}
-            />
-          )}
-        </>
+      {canConfirmProgramTerms(item) && (
+        <ConnectorPrograms
+          workspaceId={workspaceId}
+          connector={item}
+          programs={programs}
+        />
+      )}
+      {item.status === "ready" && item.fingerprint && (
+        <ConnectorSwitch
+          key={item.fingerprint}
+          workspaceId={workspaceId}
+          connectorId={item.id}
+          fingerprint={item.fingerprint}
+        />
       )}
       {item.issueCount > 0 && (
         <details>
