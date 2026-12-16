@@ -1,8 +1,11 @@
 "use client";
 import type { Schemas } from "@dop/api-client";
 import { useEffect, useState } from "react";
+import { usePrograms } from "@/components/program/queries";
 import { Button } from "@/components/ui/button";
 import { BalanceUpdate, canUpdateBalances } from "../balance-update";
+import { ConnectorPrograms } from "../connector-programs";
+import { canConfirmProgramTerms } from "../connector-state";
 import { HandoffReadiness, useHandoffCheck } from "./handoff-readiness";
 import { SwitchReceipt } from "./receipt";
 import { RefreshSource } from "./refresh-source";
@@ -24,6 +27,7 @@ export function SwitchDone({
   overLimit: boolean;
 }) {
   const year = monthlySaving(connector.source, overLimit) * 12;
+  const programs = usePrograms(workspaceId);
   return (
     <section className="space-y-5" aria-labelledby="switch-done-title">
       <div>
@@ -49,6 +53,13 @@ export function SwitchDone({
             year={year}
           />
           <SwitchEvidence connector={connector} />
+          {canConfirmProgramTerms(connector) && programs.data && (
+            <ConnectorPrograms
+              workspaceId={workspaceId}
+              connector={connector}
+              programs={programs.data}
+            />
+          )}
           {canUpdateBalances(connector) && (
             <BalanceUpdate
               workspaceId={workspaceId}

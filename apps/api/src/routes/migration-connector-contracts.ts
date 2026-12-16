@@ -129,6 +129,8 @@ export const mapConnectorRoute = createRoute({
   method: "post",
   path: `${base}/{connectorId}/programs`,
   summary: "Confirm matching destination reward terms",
+  description:
+    "Before the switch, or after it for a campaign the switch held back. Then its saved affiliates, customers and unpaid commissions come across without reading the source again, until the source's payouts are confirmed off.",
   request: {
     params,
     body: {

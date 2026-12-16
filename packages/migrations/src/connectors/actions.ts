@@ -10,6 +10,7 @@ import type { z } from "zod";
 import { MigrationConflict } from "../records.ts";
 import type { ConnectorCreate, ConnectorProgramMapping } from "./contracts.ts";
 import { destinationFingerprint } from "./destination.ts";
+import { finishedSwitch, mapHeldProgram } from "./held-program.ts";
 import { requireSupportedPrograms } from "./program-support.ts";
 import { reReadAtSwitch } from "./record-counts.ts";
 import { sourceAdapter } from "./registry.ts";
@@ -138,6 +139,13 @@ export async function mapConnectorProgram(
 ) {
   await deps.db.transaction(async (tx) => {
     const item = await findConnector(tx, scope);
+    if (finishedSwitch(item)) {
+      await mapHeldProgram(
+        { tx, boss: deps.boss },
+        { item, userId: scope.userId, mapping: input },
+      );
+      return;
+    }
     if (item.status !== "ready")
       throw new MigrationConflict(
         "Wait for source discovery to finish before confirming terms.",
