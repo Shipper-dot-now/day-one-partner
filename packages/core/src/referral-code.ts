@@ -30,11 +30,41 @@ export function suggestReferralCode(name: string): string {
 }
 
 /**
- * Puts the affiliate's code on a URL as ?via=. The tracker reads ?ref=
- * first, so any ref already there goes, or it would credit someone else.
+ * The link parameters the tracking script reads an affiliate's code from
+ * (apps/api/src/tracking/tracker.js keeps the same list; a test checks):
+ * every one FirstPromoter, Tolt and Rewardful read, so an affiliate's link
+ * from any of them keeps working.
+ */
+export const TRACKING_PARAMETERS = [
+  "fpr",
+  "via",
+  "fp_ref",
+  "deal",
+  "ref",
+  "_from",
+  "_by",
+  "_go",
+  "_get",
+  "a",
+  "tolt",
+  "aff",
+  "lmref",
+  "tap_s",
+  "afmc",
+  "f2f-ref",
+  "join",
+  "ali",
+] as const;
+
+/**
+ * Puts the affiliate's code on a URL as ?via=. Every other parameter the
+ * tracker reads a code from goes: one left there would credit someone else
+ * (a site can name any of them in data-referral-param), or nobody, since
+ * the tracker ignores links whose parameters disagree.
  */
 function withCode(url: URL, code: string): string {
-  url.searchParams.delete("ref");
+  for (const parameter of TRACKING_PARAMETERS)
+    url.searchParams.delete(parameter);
   url.searchParams.set("via", code);
   return url.toString();
 }

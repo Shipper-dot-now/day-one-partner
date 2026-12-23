@@ -8,82 +8,63 @@ import {
 import type { Stripe } from "@dop/stripe";
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
-import { promotionCodeIds } from "../attribution/promotion-code.ts";
+import type { SaleInput } from "../attribution/attribute-sale.ts";
 import { workspaceUsesInitialRates } from "./affiliate-rule.ts";
 import { fetchInitialPaymentHistory } from "./fetch-initial-history.ts";
 import type { InitialPaymentHistory } from "./initial-history.ts";
 import { initialRateTarget } from "./initial-program.ts";
 
-const ObjectJson = z.object({
-  id: z.string(),
-  customer: z.union([z.string(), z.object({ id: z.string() })]).nullish(),
-  payment_intent: z.union([z.string(), z.object({ id: z.string() })]).nullish(),
-  client_reference_id: z.string().nullish(),
-  metadata: z.record(z.string(), z.string()).nullish(),
-  discounts: z.array(z.json()).nullish(),
-  discount: z.json().nullish(),
-});
 const EventJson = z.object({
-  created: z.number().int().optional(),
-  data: z.object({ object: ObjectJson }),
+  data: z.object({
+    object: z.object({
+      id: z.string(),
+      customer: z.union([z.string(), z.object({ id: z.string() })]).nullish(),
+      payment_intent: z
+        .union([z.string(), z.object({ id: z.string() })])
+        .nullish(),
+    }),
+  }),
 });
-const relevant = new Set([
-  "invoice.paid",
-  "checkout.session.completed",
-  "checkout.session.async_payment_succeeded",
-  "customer.created",
-  "customer.updated",
-  "customer.subscription.created",
-]);
 const idOf = (value: string | { id: string } | null | undefined) =>
   typeof value === "string" ? value : (value?.id ?? null);
+
+/**
+ * A billing tool's payment (see billing-tool-payment.ts) earns for whoever
+ * its customer is already credited to; it credits nobody itself.
+ */
+function billingToolSale(event: ProviderEvent, workspaceId: string): SaleInput {
+  const { object } = EventJson.parse(event.payload).data;
+  return {
+    workspaceId,
+    livemode: event.livemode,
+    referral: null,
+    stripeCustomerId: idOf(object.customer),
+    stripePaymentIntentId: idOf(object.payment_intent),
+    source: "checkout",
+    providerEventId: event.id,
+    at: event.receivedAt,
+  };
+}
 
 /** Resolve source facts before any commission or attribution transaction. */
 export async function resolveInitialPaymentHistory(input: {
   db: Database;
   event: ProviderEvent;
   stripeFor?: ((connectionId: string) => Promise<Stripe>) | undefined;
-  resolvedPromotionCodeIds: string[];
+  /** What the event says about who referred its customer, if anything. */
+  sale: SaleInput | null;
   /** A billing tool's payment, which earns itself (see billing-tool-payment). */
-  billingToolPayment?: boolean;
+  billingToolPayment: boolean;
 }): Promise<InitialPaymentHistory | undefined> {
   const { db, event, stripeFor } = input;
-  if (
-    !event.providerAccountId ||
-    !(relevant.has(event.type) || input.billingToolPayment)
-  )
+  if (!event.providerAccountId || !(input.sale || input.billingToolPayment))
     return undefined;
   const owner = await scheduledWorkspace(db, event);
   if (!owner) return undefined;
-  const parsed = EventJson.parse(event.payload);
-  const object = parsed.data.object;
-  const customerId =
-    event.type.startsWith("customer.") &&
-    !event.type.startsWith("customer.subscription.")
-      ? object.id
-      : idOf(object.customer);
-  const paymentIntentId = idOf(object.payment_intent);
-  if (!customerId && !paymentIntentId) return undefined;
-  const target = await initialRateTarget({
-    db,
-    workspaceId: owner.workspaceId,
-    customerId,
-    paymentIntentId,
-    referral:
-      object.client_reference_id ?? object.metadata?.dop_referral ?? null,
-    promotion: {
-      stripeAccountId: event.providerAccountId,
-      livemode: event.livemode,
-      promotionCodeIds: [
-        ...promotionCodeIds(object),
-        ...input.resolvedPromotionCodeIds,
-      ],
-      eventCreatedAt:
-        parsed.created === undefined
-          ? event.receivedAt
-          : new Date(parsed.created * 1000),
-    },
-  });
+  const sale = input.sale ?? billingToolSale(event, owner.workspaceId);
+  const { stripeCustomerId: customerId } = sale;
+  if (!customerId && !sale.stripePaymentIntentId) return undefined;
+  const target = await initialRateTarget(db, sale);
   if (!target) return undefined;
   if (!stripeFor)
     throw new Error(
@@ -93,7 +74,8 @@ export async function resolveInitialPaymentHistory(input: {
     !target.existing && customerId
       ? await pendingInvoiceIds(db, event, customerId)
       : [];
-  if (event.type === "invoice.paid") invoiceIds.push(object.id);
+  if (event.type === "invoice.paid")
+    invoiceIds.push(EventJson.parse(event.payload).data.object.id);
   return fetchInitialPaymentHistory({
     stripe: await stripeFor(owner.connectionId),
     customerId,

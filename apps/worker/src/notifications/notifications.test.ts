@@ -3,12 +3,11 @@ import {
   createDb,
   ledgerEntries,
   payoutBatches,
-  payoutProfiles,
   payouts,
   programs,
   referrals,
 } from "@dop/db";
-import { resetDatabase } from "@dop/db/testing";
+import { resetDatabase, seedPayoutDetails } from "@dop/db/testing";
 import type { Email } from "@dop/email";
 import { createJobQueue, jobs } from "@dop/queue";
 import { eq } from "drizzle-orm";
@@ -194,12 +193,7 @@ describe("payout reminders", () => {
   async function readyToPay() {
     const seeded = await seedProgram(db);
     await commission(seeded, { amount: 12_000n });
-    await db.insert(payoutProfiles).values({
-      userId: seeded.userId,
-      method: "paypal",
-      email: "ada@pay.test",
-      accountName: "Ada",
-    });
+    await seedPayoutDetails(db, seeded);
     return seeded;
   }
 

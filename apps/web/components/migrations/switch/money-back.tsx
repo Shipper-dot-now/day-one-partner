@@ -1,6 +1,7 @@
 "use client";
 import { cn } from "cn";
 import type { Ref } from "react";
+import { SELF_HOSTED } from "@/lib/self-hosted";
 import { KillList } from "./kill-list";
 import {
   monthlySaving,
@@ -181,6 +182,7 @@ function Why({
   perMonth: number;
 }) {
   const info = sources[source];
+  if (SELF_HOSTED) return <>$0: it runs on your own server.</>;
   if (!overLimit) return <>$0 until you make $10k/mo.</>;
   if (perMonth > 0)
     return (
@@ -192,7 +194,7 @@ function Why({
   return (
     <>
       Same as {info.name}&apos;s entry plan, and your first $10k of affiliate
-      revenue is free.
+      revenue, or 30 days, is on us.
     </>
   );
 }

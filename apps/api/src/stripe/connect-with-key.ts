@@ -1,5 +1,5 @@
 import type { StripeConnection } from "@dop/db";
-import { jobs } from "@dop/queue";
+import { jobs, queueUsageRecount } from "@dop/queue";
 import { checkRestrictedKey, StripeAccountInUseError } from "@dop/stripe";
 import type { AppDeps } from "../context.ts";
 
@@ -45,6 +45,8 @@ export async function connectWithKey(
       { connectionId: connection.id },
       { singletonKey: connection.id },
     );
+    // Its MRR shows on Billing from the start.
+    await queueUsageRecount(boss, input.workspaceId);
     return { ok: true, connection };
   } catch (error) {
     if (error instanceof StripeAccountInUseError) {

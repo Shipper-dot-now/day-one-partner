@@ -1,10 +1,12 @@
 import {
+  billingCharges,
   commissions,
   type Database,
   ledgerEntries,
   providerEvents,
   referrals,
 } from "@dop/db";
+import { isNull } from "drizzle-orm";
 import type { seedProgram } from "./fixtures.ts";
 
 type Seeded = Awaited<ReturnType<typeof seedProgram>>;
@@ -85,6 +87,15 @@ export async function saleCommission(
     });
   }
   return row;
+}
+
+/** As if every recorded fee's email went out and its day has come. */
+export async function ownersTold(db: Database) {
+  const then = new Date(0);
+  await db
+    .update(billingCharges)
+    .set({ noticedAt: then, chargeFrom: then })
+    .where(isNull(billingCharges.noticedAt));
 }
 
 /** A processed Stripe event from a connected account, owned by the workspace. */

@@ -14,7 +14,8 @@ export type WebhookEventType = (typeof WEBHOOK_EVENT_TYPES)[number];
 /**
  * Why a `commission.updated` event was sent, as its `data.change`: the
  * company reviewed or adjusted it, Stripe refunded or disputed the payment
- * (or undid that), or an imported customer's catch-up finished.
+ * (or undid that), an earlier payment by the customer turned out to be the
+ * one that earns, or an imported customer's catch-up finished.
  */
 export const COMMISSION_CHANGES = [
   "reviewed_approved",
@@ -24,6 +25,7 @@ export const COMMISSION_CHANGES = [
   "disputed",
   "refund_reversed",
   "dispute_reinstated",
+  "superseded",
   "catchup_cleared",
 ] as const;
 

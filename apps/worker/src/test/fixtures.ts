@@ -23,6 +23,7 @@ export async function seedProgram(
     clickIpHash?: string | null;
     /** Where the click landed, with its query, e.g. an ad's gclid. */
     clickLandingUrl?: string | null;
+    clickedDaysAgo?: number;
   } = {},
 ) {
   const { status = "approved", clickIpHash = null } = options;
@@ -66,6 +67,9 @@ export async function seedProgram(
       referralCodeId: code.id,
       ipHash: clickIpHash,
       landingUrl: options.clickLandingUrl ?? null,
+      createdAt: new Date(
+        Date.now() - (options.clickedDaysAgo ?? 0) * 86_400_000,
+      ),
     })
     .returning();
   if (!click) throw new Error("no click");
@@ -75,7 +79,16 @@ export async function seedProgram(
 /** Stores a Stripe event from ACCOUNT as the webhook or fetcher would. */
 export async function storeEvent(
   db: Database,
-  { type, object }: { type: string; object: Record<string, unknown> },
+  {
+    type,
+    object,
+    created = object.created,
+  }: {
+    type: string;
+    object: Record<string, unknown>;
+    /** When Stripe recorded the event, in seconds, if not the object's age. */
+    created?: unknown;
+  },
 ) {
   const [row] = await db
     .insert(providerEvents)
@@ -85,10 +98,10 @@ export async function storeEvent(
       providerAccountId: ACCOUNT,
       livemode: false,
       type,
-      // Like Stripe's, the event is as old as the object it reports.
+      // Like most of Stripe's, the event is as old as the object it reports.
       payload: {
         type,
-        ...(typeof object.created === "number" && { created: object.created }),
+        ...(typeof created === "number" && { created }),
         data: { object },
       },
     })

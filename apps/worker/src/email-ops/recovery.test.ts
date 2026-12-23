@@ -123,6 +123,7 @@ it("retries one failed job, once, without changing its payload or deadline", asy
     logger: createLogger("test", "silent"),
   });
   registerEmailJob(runner, {
+    db,
     logger: createLogger("test", "silent"),
     emailTransport: { send },
   });

@@ -11,6 +11,7 @@ import {
   type Executor,
   type Program,
   referralCodes,
+  sharePayoutDetails,
 } from "@dop/db";
 import { emitAffiliateEvent } from "@dop/queue";
 import { and, eq } from "drizzle-orm";
@@ -30,7 +31,8 @@ export type MembershipDeps = ApprovalEmailDeps & {
  * Enrolls a user in a program, or returns their existing membership if
  * they already applied. Programs on auto-approval approve at once. The
  * affiliate's referral code is reserved now so their link never changes,
- * but it only earns once they're approved.
+ * but it only earns once they're approved. Only for someone applying
+ * themselves, their email proven: it shares their payout details.
  */
 export function applyToProgram(
   db: Database,
@@ -45,6 +47,11 @@ export function applyToProgram(
   const { program, user, note, now } = input;
   const approved = program.approval === "auto";
   return db.transaction(async (tx) => {
+    await sharePayoutDetails(tx, {
+      workspaceId: program.workspaceId,
+      userId: user.id,
+      now,
+    });
     const [created] = await tx
       .insert(affiliates)
       .values({

@@ -4,24 +4,25 @@ Run all of Day 1 Partner on your own machine or server with Docker: the
 dashboard, the API, the background worker and Postgres. Migrations apply
 themselves on every start, and a self-hosted install never bills anyone.
 
+Day 1 Partner is open source under FSL ([Functional Source License, Version
+1.1, ALv2 Future License](../LICENSE), FSL-1.1-ALv2): free to use, self-host
+and modify; you can't offer it as a competing hosted service. Two years after
+each release, that release also becomes available under the Apache License 2.0.
+
 ## Quick start
 
 You need Docker with Compose v2.24 or newer (Docker Desktop, OrbStack,
-Colima or Docker Engine), about 4 GB of memory and 10 GB of free disk for
-the first build. The finished image is under 500 MB; the build's
-dependencies and cache are what need the room (`docker builder prune`
-frees them afterwards).
+Colima or Docker Engine) and about 2 GB of memory.
 
 ```bash
 git clone https://github.com/Shipper-dot-now/day-one-partner.git
 cd day-one-partner
-cp .env.example .env
-docker compose up
+cp .env.example .env && docker compose up -d
 ```
 
-The first start builds the image from source, which takes a few minutes.
-To skip the build, use a prebuilt image instead (below). When the logs show
-`api listening` and `worker started`:
+This pulls the published image (under 500 MB) for amd64 or arm64. Nothing in
+`.env` needs editing, and no Stripe key is needed to start. Once
+`docker compose ps` shows `web` as healthy:
 
 1. Open http://localhost:3000 and click **Sign up**.
 2. Day 1 Partner emails a 6-digit code. Until you set up real email, every
@@ -42,31 +43,30 @@ ssh -L 8025:localhost:8025 user@your-server
 Or set `SMTP_URL` to a real mail server (see [Email](#email)) before the
 first sign-up, so the code goes straight to your inbox.
 
-### Prebuilt image or building from source
+### Choosing a release, or building from source
 
-Every release tag (`v1.2.3`) publishes a ready-made image for amd64 and
-arm64 to `ghcr.io/shipper-dot-now/day-one-partner` (built by
-`.github/workflows/self-host.yml`). To use it instead of building, set
-`DOP_IMAGE` in `.env` to a release:
-
-```bash
-DOP_IMAGE=ghcr.io/shipper-dot-now/day-one-partner:1.2.3
-```
-
-Then pull it and start without building:
+`compose.yaml` names the release it was written for. Every release tag
+publishes its image to `ghcr.io/shipper-dot-now/day-one-partner` (built by
+`.github/workflows/self-host.yml`) as `0.2.0`, `0.2` for the latest patch of
+that minor version, and `latest`. To run another one, set it in `.env`:
 
 ```bash
-docker compose pull
-docker compose up -d --no-build
+DOP_IMAGE=ghcr.io/shipper-dot-now/day-one-partner:0.2.0
 ```
 
-Tags follow the release: `1.2.3`, `1.2` for the latest patch of a minor
-version, and `latest`. Pin a full version in production. Leave `DOP_IMAGE`
-unset to build from your checkout, which is what you want when you change
-the code.
+To build your own checkout instead, which is what you want when you change
+the code, add `compose.build.yaml`. The first build takes a few minutes and
+needs about 4 GB of memory and 10 GB of free disk (`docker builder prune`
+frees the cache afterwards):
 
-Run it in the background with `docker compose up -d`, follow the logs with
-`docker compose logs -f`, and stop it with `docker compose down` (your data
+```bash
+docker compose -f compose.yaml -f compose.build.yaml up -d --build
+```
+
+Set `COMPOSE_FILE=compose.yaml:compose.build.yaml` in `.env` to make every
+plain `docker compose` command do that.
+
+Follow the logs with `docker compose logs -f`, and stop it with `docker compose down` (your data
 stays in Docker volumes; `docker compose down --volumes` deletes it).
 
 ## What runs
@@ -106,6 +106,21 @@ fills in the rest:
 
 After changing `.env`, run `docker compose up -d`. Containers restart with
 the new values; nothing is rebuilt.
+
+### Who can create a workspace
+
+A workspace is one company. By default the first person to sign up creates
+the only one, so a stranger who finds your install can't start their own on
+it. `WORKSPACE_CREATION` changes that:
+
+- `first-only` (default): one workspace, then no more.
+- `allowlist`: only the emails in `WORKSPACE_CREATION_ALLOWLIST`
+  (comma-separated).
+- `open`: anyone who confirms an email address.
+
+Inviting teammates and affiliates signing up to your program work in every
+mode. Create your workspace before you share the address. An install that
+already has workspaces keeps them all.
 
 ### Self-hosted mode
 
@@ -148,19 +163,21 @@ pasting a read-only restricted key; the dashboard walks them through making
 one. The worker fetches their events every minute while sales are coming in.
 No Stripe App, webhook or public URL is needed for this.
 
-The install's own `STRIPE_SECRET_KEY` decides test or live mode:
+The install itself needs no Stripe key. `STRIPE_MODE` decides which accounts
+it accepts:
 
-- **Testing.** Keep the placeholder (`sk_test_replace_me`), or use a test
-  secret key from your Stripe account. Paste a test-mode restricted key
-  (`rk_test_...`) in the dashboard, make a test payment through a
+- **Testing** (`STRIPE_MODE=test`, the default). Paste a test-mode restricted
+  key (`rk_test_...`) in the dashboard, make a test payment through a
   referral link, and watch the commission appear.
-- **Real money.** Set `STRIPE_SECRET_KEY` to a live secret key of your own
-  Stripe account (`sk_live_...`). Companies then paste live restricted keys.
-  Test and live money are always kept apart.
+- **Real money** (`STRIPE_MODE=live`). Companies then paste live restricted
+  keys. Test and live money are always kept apart.
 
-`STRIPE_WEBHOOK_SECRET` and `STRIPE_APP_INSTALL_URL` are only for publishing
-a Stripe App of your own (`docs/stripe-app.md`); the placeholders are fine
-otherwise.
+If you set `STRIPE_SECRET_KEY`, its mode is used when `STRIPE_MODE` is unset,
+and the app refuses to start when the two disagree.
+
+`STRIPE_APP_ENABLED=true` is only for publishing a Stripe App of your own
+(`docs/stripe-app.md`). It then needs `STRIPE_SECRET_KEY`,
+`STRIPE_WEBHOOK_SECRET` and `STRIPE_APP_INSTALL_URL`.
 
 Paddle and Polar connect the same way, with a key pasted on the Payments
 page. They deliver events by webhook to `WEBHOOK_BASE_URL` (defaults to
@@ -188,12 +205,12 @@ page. They deliver events by webhook to `WEBHOOK_BASE_URL` (defaults to
    write any address into that header.
 2. **Your own secrets** in `.env`, backed up (above).
 3. **Real email** through SMTP (above).
-4. **A live Stripe key** when you're ready for real money (above).
+4. **`STRIPE_MODE=live`** when you're ready for real money (above).
 5. **Backups** of the `postgres` volume, for example a nightly
    `docker compose exec -T postgres pg_dump -U dop dop | gzip > backup.sql.gz`.
 
-Optional features (Google sign-in, Turnstile bot checks, PayPal payouts,
-companies' own domains) are described in `.env.example` and their docs.
+Optional features (Google sign-in, Turnstile bot checks, companies' own
+domains) are described in `.env.example` and their docs.
 
 ### Using your own Postgres
 
@@ -220,11 +237,18 @@ holds nothing; leave it or remove it from your override's `depends_on`.
 
 ```bash
 git pull
-docker compose up -d --build
+docker compose pull && docker compose up -d
 ```
 
-With a prebuilt image, change `DOP_IMAGE` to the new release instead, then
-`docker compose pull && docker compose up -d --no-build`.
+If you pinned `DOP_IMAGE` in `.env`, change it to the new release first. If
+you build from source, run
+`docker compose -f compose.yaml -f compose.build.yaml up -d --build` instead.
+
+**From 0.1.0:** the plain command now pulls the image instead of building
+it. Installs no longer need the Stripe placeholders; delete those 3 lines
+from `.env`. Only installs with no workspace yet can create one, unless you
+set `WORKSPACE_CREATION`. If you run a Stripe App of your own, set
+`STRIPE_APP_ENABLED=true`, or it's off after the upgrade.
 
 `setup` applies any new migrations before the API and worker start. Read the
 release notes before upgrading across a major version.

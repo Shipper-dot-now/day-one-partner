@@ -5,6 +5,7 @@ import { authTables } from "@dop/db";
 import type { Mailer } from "@dop/email";
 import type { Logger } from "@dop/logger";
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { captcha, emailOTP, organization } from "better-auth/plugins";
 import { agentOAuthPlugins } from "./agent-oauth.ts";
 import { authLogger } from "./auth-logger.ts";
@@ -19,6 +20,11 @@ import {
 } from "./emails.ts";
 import { validateProfileUpdate } from "./profile-update.ts";
 import { requiredEmailDelivery } from "./required-email.ts";
+import {
+  firstWorkspaceId,
+  type WorkspaceCreation,
+  workspaceCreationRefusal,
+} from "./workspace-creation.ts";
 
 export type AuthDeps = {
   db: Database;
@@ -45,6 +51,8 @@ export type AuthDeps = {
   enforceRateLimits?: boolean | undefined;
   /** Turns on Cloudflare Turnstile for sign-up, sign-in and password reset. */
   turnstileSecretKey?: string | undefined;
+  /** Who may create a workspace; anyone with a confirmed email when unset. */
+  workspaceCreation?: WorkspaceCreation | undefined;
   /** Where Better Auth's own log lines go; the console when unset. */
   logger?: Logger | undefined;
   /**
@@ -80,6 +88,7 @@ export function createAuth({
   rateLimiter,
   enforceRateLimits,
   turnstileSecretKey,
+  workspaceCreation,
   logger,
   fetchClientMetadata,
 }: AuthDeps) {
@@ -176,9 +185,7 @@ export function createAuth({
       }),
       organization({
         creatorRole: "owner",
-        // Workspace owners get billing and payout emails: only a confirmed
-        // address can create one.
-        allowUserToCreateOrganization: (user) => user.emailVerified,
+        ...workspaceCreationOptions(db, secret, workspaceCreation),
         // A workspace holds money records that must outlive it; deleting one
         // would half-fail on them and orphan the rest. Not offered.
         disableOrganizationDeletion: true,
@@ -198,6 +205,49 @@ export function createAuth({
         : []),
     ],
   });
+}
+
+const INVITABLE_ROLES = new Set(["owner", "admin", "member"]);
+
+/** Who may create a workspace, the only way one is ever made. */
+function workspaceCreationOptions(
+  db: Database,
+  secret: string,
+  rule: WorkspaceCreation = { mode: "open" },
+) {
+  return {
+    // Workspace owners get billing and payout emails: only a confirmed
+    // address can create one.
+    allowUserToCreateOrganization: async (user: {
+      email: string;
+      emailVerified: boolean;
+    }) => {
+      if (!user.emailVerified) return false;
+      const refusal = await workspaceCreationRefusal(db, rule, user.email);
+      if (refusal) throw new APIError("FORBIDDEN", { message: refusal });
+      return true;
+    },
+    organizationHooks: {
+      beforeCreateOrganization: () =>
+        Promise.resolve(
+          rule.mode === "first-only"
+            ? { data: { id: firstWorkspaceId(secret) } }
+            : undefined,
+        ),
+      // Better Auth also takes lists and stray spaces ("admin, owner"),
+      // which slip past its check that only owners invite owners.
+      beforeCreateInvitation: ({
+        invitation,
+      }: {
+        invitation: { role: string };
+      }) =>
+        INVITABLE_ROLES.has(invitation.role)
+          ? Promise.resolve()
+          : Promise.reject(
+              new APIError("BAD_REQUEST", { message: "Pick one role." }),
+            ),
+    },
+  };
 }
 
 export type Auth = ReturnType<typeof createAuth>;

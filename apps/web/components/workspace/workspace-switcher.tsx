@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronsUpDownIcon, PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { planLabel } from "@/components/billing/plan-line";
 import { useBilling } from "@/components/billing/queries";
 import {
   DropdownMenu,
@@ -22,10 +23,11 @@ import {
 } from "@/components/ui/sidebar";
 import { api } from "@/lib/api";
 import { SELF_HOSTED } from "@/lib/self-hosted";
-import { useWorkspaces, type WorkspaceList } from "./queries";
-
-/** Subscription states we're paid in; anything else is the free plan. */
-const PAYING = new Set(["active", "past_due", "trialing"]);
+import {
+  useWorkspaceCreation,
+  useWorkspaces,
+  type WorkspaceList,
+} from "./queries";
 
 /** Each workspace's site from the last visit, so icons show before the API answers. */
 const ICONS_KEY = "dop:workspace-icons";
@@ -194,8 +196,9 @@ export function WorkspaceSwitcher({ workspaceId }: { workspaceId: string }) {
   usePreloadedIcons(workspaces.map((workspace) => iconFor(workspace, icons)));
   const current = workspaces.find((w) => w.id === workspaceId);
   const name = current?.name ?? "Workspace";
-  const status = useBilling(workspaceId).data?.subscription?.status;
-  const plan = status && PAYING.has(status) ? "Paid plan" : "Free plan";
+  const plan = planLabel(useBilling(workspaceId).data);
+  // Shown unless the API says no: only some self-hosted installs refuse.
+  const canCreate = useWorkspaceCreation().data?.allowed ?? true;
 
   return (
     <SidebarMenu>
@@ -230,11 +233,15 @@ export function WorkspaceSwitcher({ workspaceId }: { workspaceId: string }) {
                 </DropdownMenuItem>
               ))}
             </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem render={<Link href="/onboarding" />}>
-              <PlusIcon />
-              Create workspace
-            </DropdownMenuItem>
+            {canCreate && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem render={<Link href="/onboarding" />}>
+                  <PlusIcon />
+                  Create workspace
+                </DropdownMenuItem>
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>

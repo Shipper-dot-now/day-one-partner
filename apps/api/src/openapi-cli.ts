@@ -59,6 +59,7 @@ const app = createApp({
   stripe: {
     client: createStripeClient("sk_test_openapi_generation_only"),
     livemode: false,
+    appEnabled: true,
     webhookSecret: "whsec_openapi_generation_only",
     clientFor: createStripeClient,
     oauth,
@@ -78,6 +79,7 @@ const app = createApp({
   staffEmails: new Set(),
   proxySecret: null,
   turnstileSiteKey: null,
+  workspaceCreation: { mode: "open" },
   rateLimiter: { consume: async () => ({ allowed: true, retryAfter: null }) },
   trackerSource: "",
   sightingGate: null,

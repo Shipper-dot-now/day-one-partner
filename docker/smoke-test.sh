@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Checks a running self-hosted stack end to end, as a new company would use
 # it: health, migrations, sign-up with the emailed code, a workspace, the
-# dashboard. Run after `docker compose up -d`; needs curl and jq.
+# dashboard, and that a second person can't create a workspace. Run on a fresh
+# stack after `docker compose up -d` (by default an install takes 1 workspace,
+# so a second run needs `docker compose down --volumes` first); needs curl
+# and jq.
 #
 #   docker/smoke-test.sh
 #
@@ -53,34 +56,38 @@ applied="$(docker compose exec -T postgres \
 echo "applied ${applied} of ${expected}"
 [ "$applied" = "$expected" ] || fail "migrations: ${applied} applied, ${expected} expected"
 
+# Signs a new person up with the emailed code; $jar then holds their session.
+sign_up() {
+  local email password code="" id
+  email="smoke-$(date +%s)-$RANDOM@example.com"
+  password="smoke-test-password-$RANDOM"
+  : >"$jar"
+  curl -sf -c "$jar" -b "$jar" -H "Origin: $WEB_URL" -H 'Content-Type: application/json' \
+    -d "$(jq -n --arg email "$email" --arg password "$password" \
+      '{name: "Smoke Test", email: $email, password: $password}')" \
+    "$WEB_URL/api/auth/sign-up/email" >/dev/null || fail "sign-up refused"
+  echo "signed up $email"
+
+  for _ in $(seq 1 60); do
+    id="$(curl -sf "$MAILPIT_URL/api/v1/search?query=to:%22$email%22" |
+      jq -r '.messages[0].ID // empty')"
+    if [ -n "$id" ]; then
+      code="$(curl -sf "$MAILPIT_URL/api/v1/message/$id" |
+        jq -r '.Text' | grep -oE '\b[0-9]{6}\b' | head -n 1)"
+      break
+    fi
+    sleep 2
+  done
+  [ -n "$code" ] || fail "no verification email reached Mailpit"
+
+  curl -sf -c "$jar" -b "$jar" -H "Origin: $WEB_URL" -H 'Content-Type: application/json' \
+    -d "$(jq -n --arg email "$email" --arg otp "$code" '{email: $email, otp: $otp}')" \
+    "$WEB_URL/api/auth/email-otp/verify-email" >/dev/null || fail "code refused"
+  echo "code received by email and accepted, signed in"
+}
+
 step "Sign up"
-email="smoke-$(date +%s)-$RANDOM@example.com"
-password="smoke-test-password-$RANDOM"
-curl -sf -c "$jar" -b "$jar" -H "Origin: $WEB_URL" -H 'Content-Type: application/json' \
-  -d "$(jq -n --arg email "$email" --arg password "$password" \
-    '{name: "Smoke Test", email: $email, password: $password}')" \
-  "$WEB_URL/api/auth/sign-up/email" >/dev/null || fail "sign-up refused"
-echo "signed up $email"
-
-step "Verification code by email (Mailpit)"
-code=""
-for _ in $(seq 1 60); do
-  id="$(curl -sf "$MAILPIT_URL/api/v1/search?query=to:%22$email%22" |
-    jq -r '.messages[0].ID // empty')"
-  if [ -n "$id" ]; then
-    code="$(curl -sf "$MAILPIT_URL/api/v1/message/$id" |
-      jq -r '.Text' | grep -oE '\b[0-9]{6}\b' | head -n 1)"
-    break
-  fi
-  sleep 2
-done
-[ -n "$code" ] || fail "no verification email reached Mailpit"
-echo "code received"
-
-curl -sf -c "$jar" -b "$jar" -H "Origin: $WEB_URL" -H 'Content-Type: application/json' \
-  -d "$(jq -n --arg email "$email" --arg otp "$code" '{email: $email, otp: $otp}')" \
-  "$WEB_URL/api/auth/email-otp/verify-email" >/dev/null || fail "code refused"
-echo "email confirmed, signed in"
+sign_up
 
 step "Create a workspace"
 workspace="$(curl -sf -c "$jar" -b "$jar" -H "Origin: $WEB_URL" \
@@ -97,5 +104,14 @@ echo "ok: dashboard page"
 billing="$(curl -sf -b "$jar" "$WEB_URL/v1/workspaces/$workspace/billing" | jq -r '.enabled')"
 [ "$billing" = "false" ] || fail "billing should be off on a self-hosted install, got $billing"
 echo "ok: billing is off"
+
+step "A second person can't create a workspace"
+sign_up
+status="$(curl -s -o /dev/null -w '%{http_code}' -b "$jar" -H "Origin: $WEB_URL" \
+  -H 'Content-Type: application/json' \
+  -d "{\"name\":\"Stranger Co\",\"slug\":\"stranger-$RANDOM-$RANDOM\"}" \
+  "$WEB_URL/api/auth/organization/create")"
+[ "$status" = "403" ] || fail "a second workspace should be refused with 403, got $status"
+echo "ok: refused"
 
 printf '\nSmoke test passed.\n'

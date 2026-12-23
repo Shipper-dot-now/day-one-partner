@@ -8,17 +8,36 @@ import type { Stripe } from "./client.ts";
 /** Our customer for a workspace; the key makes a retry return the same one. */
 export async function createBillingCustomer(
   stripe: Stripe,
-  input: { workspaceId: string; name: string; email: string },
+  input: {
+    workspaceId: string;
+    name: string;
+    email: string;
+    /** The billing country given: Checkout starts on it. */
+    country: string;
+  },
 ): Promise<string> {
   const customer = await stripe.customers.create(
     {
       name: input.name,
       email: input.email,
+      address: { country: input.country },
       metadata: { workspaceId: input.workspaceId },
     },
-    { idempotencyKey: `billing-customer:${input.workspaceId}` },
+    {
+      idempotencyKey: `billing-customer:${input.workspaceId}:${input.country}`,
+    },
   );
   return customer.id;
+}
+
+/** Moves our customer to the billing country it just gave. */
+export async function setBillingCountry(
+  stripe: Stripe,
+  input: { customerId: string; country: string },
+): Promise<void> {
+  await stripe.customers.update(input.customerId, {
+    address: { country: input.country },
+  });
 }
 
 /**

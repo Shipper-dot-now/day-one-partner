@@ -42,6 +42,7 @@ export async function checkBillingToolPayments(scope: Scope, tally: Tally) {
           providerEventId: null,
           hashIp: scope.hashIp,
           initialPaymentHistory: history,
+          recheck: true,
         }),
       );
       if (outcome === "earned") bump(tally.fixed, "commissions");

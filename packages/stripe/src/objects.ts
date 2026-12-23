@@ -92,8 +92,14 @@ const CheckoutSession = z.object({
 /**
  * A paid one-off Checkout payment that created no invoice. Subscriptions and
  * invoiced payments are left to their invoices, so nothing counts twice.
+ *
+ * A session only says when it was made, and a bank debit or voucher pays
+ * days later: pass when Stripe recorded the event reporting it paid.
  */
-export function readOneOffCheckout(object: unknown): OneOffPayment | null {
+export function readOneOffCheckout(
+  object: unknown,
+  reportedPaidAt?: Date | null,
+): OneOffPayment | null {
   const session = CheckoutSession.parse(object);
   if (
     session.mode !== "payment" ||
@@ -113,7 +119,7 @@ export function readOneOffCheckout(object: unknown): OneOffPayment | null {
     paid: total,
     total,
     totalExcludingTax: total - BigInt(session.total_details?.amount_tax ?? 0),
-    paidAt: toDate(session.created),
+    paidAt: reportedPaidAt ?? toDate(session.created),
   };
 }
 

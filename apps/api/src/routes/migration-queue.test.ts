@@ -146,7 +146,7 @@ it("reads the native FirstPromoter campaign parameter and blocks unchanged inval
     links: expect.arrayContaining([
       {
         original: extra,
-        destination: "https://acme.example/pricing?deal=ada&via=ada",
+        destination: "https://acme.example/pricing?via=ada",
       },
     ]),
   });

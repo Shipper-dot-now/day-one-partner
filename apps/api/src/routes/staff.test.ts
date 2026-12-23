@@ -277,6 +277,13 @@ describe("billing terms", () => {
     expect(await attempt(fixedFee(nextMonth, null))).toBe("fee_missing");
     expect(await attempt(fixedFee(nextMonth, "0"))).toBe("fee_missing");
     expect(
+      await attempt({
+        ...fixedFee(nextMonth, null),
+        model: "flat",
+        basis: "mrr",
+      }),
+    ).toBe("mrr_needs_monthly_fee");
+    expect(
       await attempt({ ...fixedFee(nextMonth), priceId: "price_flat" }),
     ).toBe("price_not_zero");
     expect(await attempt(flat("2020-01"))).toBe("month_passed");

@@ -7,32 +7,28 @@ import {
 import {
   affiliateRevenue,
   billingTermsFor,
-  billingUsage,
-  type Database,
   type Executor,
   stripeConnections,
 } from "@dop/db";
-import type { BillingConfig, Stripe } from "@dop/stripe";
 import { eq } from "drizzle-orm";
+import { recordMrr } from "./mrr.ts";
 import { totalRevenue } from "./total-revenue.ts";
+import {
+  type BillingDeps,
+  billsOnMrr,
+  type Measured,
+  saveUsage,
+  type Usage,
+  usageOf,
+} from "./usage-store.ts";
 
-export type BillingDeps = {
-  db: Database;
-  livemode: boolean;
-  /**
-   * The install's default terms from its env, null when it sets no price.
-   * Terms our staff saved win from the month they start.
-   */
-  billing: BillingConfig | null;
-  /** Our own Stripe account, which bills workspaces. */
-  billingStripe: Stripe;
-};
+export type { BillingDeps } from "./usage-store.ts";
 
-/** Usage is billed in US dollars; other currencies are shown, not counted. */
-export type Usage = { usd: bigint; other: Record<string, string> };
+/** Revenue added up from what we store; MRR is read from Stripe (mrr.ts). */
+export type RevenueBasis = Exclude<UsageBasis, "mrr">;
 
 const measures: Record<
-  UsageBasis,
+  RevenueBasis,
   typeof affiliateRevenue | typeof totalRevenue
 > = {
   affiliate_revenue: affiliateRevenue,
@@ -46,51 +42,19 @@ export async function measureUsage(
     workspaceId: string;
     livemode: boolean;
     month: BillingMonth;
-    basis: UsageBasis;
+    basis: RevenueBasis;
   },
 ): Promise<Usage> {
-  const revenue = await measures[input.basis](db, input);
-  const other: Record<string, string> = {};
-  for (const [currency, amount] of revenue) {
-    if (currency !== "USD" && amount > 0n) other[currency] = amount.toString();
-  }
-  return { usd: revenue.get("USD") ?? 0n, other };
+  return usageOf(await measures[input.basis](db, input));
 }
 
 /** Measures a month and stores it for the dashboard and the month's fee. */
 export async function storeUsage(
   db: Executor,
-  input: {
-    workspaceId: string;
-    livemode: boolean;
-    month: BillingMonth;
-    basis: UsageBasis;
-    now: Date;
-  },
+  input: Measured & { basis: RevenueBasis },
 ): Promise<Usage> {
   const usage = await measureUsage(db, input);
-  const values = {
-    basis: input.basis,
-    amount: usage.usd,
-    otherCurrencies: usage.other,
-    computedAt: input.now,
-  };
-  await db
-    .insert(billingUsage)
-    .values({
-      workspaceId: input.workspaceId,
-      livemode: input.livemode,
-      month: input.month,
-      ...values,
-    })
-    .onConflictDoUpdate({
-      target: [
-        billingUsage.workspaceId,
-        billingUsage.livemode,
-        billingUsage.month,
-      ],
-      set: values,
-    });
+  await saveUsage(db, { ...input, usage });
   return usage;
 }
 
@@ -104,11 +68,11 @@ export async function storeUsage(
 async function openMonths(
   deps: BillingDeps,
   now: Date,
-): Promise<{ month: BillingMonth; basis: UsageBasis }[]> {
+): Promise<{ month: BillingMonth; basis: RevenueBasis }[]> {
   const thisMonth = billingMonth(now);
   const candidates =
     now.getUTCDate() <= 3 ? [previousMonth(thisMonth), thisMonth] : [thisMonth];
-  const months: { month: BillingMonth; basis: UsageBasis }[] = [];
+  const months: { month: BillingMonth; basis: RevenueBasis }[] = [];
   for (const month of candidates) {
     const terms = await billingTermsFor(deps.db, {
       livemode: deps.livemode,
@@ -126,10 +90,11 @@ async function measureWorkspace(
   deps: BillingDeps,
   input: {
     workspaceId: string;
-    months: { month: BillingMonth; basis: UsageBasis }[];
+    months: { month: BillingMonth; basis: RevenueBasis }[];
     now: Date;
   },
 ): Promise<void> {
+  await recordMrr(deps, input);
   for (const { month, basis } of input.months) {
     await storeUsage(deps.db, {
       workspaceId: input.workspaceId,
@@ -165,7 +130,9 @@ export async function refreshUsage(
   now: Date,
 ): Promise<{ workspaces: number }> {
   const months = await openMonths(deps, now);
-  if (months.length === 0) return { workspaces: 0 };
+  if (months.length === 0 && !(await billsOnMrr(deps, now))) {
+    return { workspaces: 0 };
+  }
   const workspaces = await deps.db
     .selectDistinct({ id: stripeConnections.workspaceId })
     .from(stripeConnections)

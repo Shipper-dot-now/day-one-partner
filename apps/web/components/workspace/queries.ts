@@ -8,6 +8,7 @@ import { SALE_PROVIDERS, type SaleProvider } from "@/lib/payment-providers";
 
 export const queryKeys = {
   workspaces: ["workspaces"] as const,
+  workspaceCreation: ["workspace-creation"] as const,
   workspace: (id: string) => ["workspace", id] as const,
   stripe: (id: string) => ["stripe", id] as const,
   provider: (id: string, provider: PaymentProvider) =>
@@ -20,6 +21,16 @@ export function useWorkspaces() {
     queryKey: queryKeys.workspaces,
     queryFn: ({ signal }) =>
       unwrap(authClient.organization.list({ fetchOptions: { signal } })),
+  });
+}
+
+/** Whether this person can create a workspace here, and why not. */
+export function useWorkspaceCreation() {
+  return useQuery({
+    queryKey: queryKeys.workspaceCreation,
+    queryFn: ({ signal }) =>
+      dataOrThrow(api.GET("/v1/me/workspace-creation", { signal })),
+    staleTime: 60_000,
   });
 }
 

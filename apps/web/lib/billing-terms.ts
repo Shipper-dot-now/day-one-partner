@@ -25,14 +25,19 @@ export function monthName(month: string): string {
 const basisText: Record<Terms["basis"], string> = {
   affiliate_revenue: "referred revenue",
   total_revenue: "all revenue",
+  mrr: "MRR",
 };
 
 /**
  * The terms in a sentence: "Free up to $10,000 of referred revenue a
  * month, then 1.50% of the rest", "…, then $49.00 for each month over it"
- * or "…, then the flat subscription price".
+ * or "…, then the flat subscription price". MRR terms bill a month on how
+ * the one before closed.
  */
 export function describeTerms(terms: Terms): string {
+  if (terms.basis === "mrr" && terms.monthlyFee) {
+    return `Free up to ${formatMoney(terms.freeUpTo)} MRR, then ${formatMoney(terms.monthlyFee)} a month from the month after it closes above that`;
+  }
   const free = `Free up to ${formatMoney(terms.freeUpTo)} of ${basisText[terms.basis]} a month`;
   if (terms.model === "percentage") {
     return `${free}, then ${terms.ratePercent}% of the rest`;

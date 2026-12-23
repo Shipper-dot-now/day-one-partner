@@ -128,12 +128,11 @@ it("matches each legacy URL to its own code and preserves landing pages and UTMs
   expect(history.links).toEqual([
     {
       original: "https://acme.example/pricing?via=launch&utm_campaign=fall",
-      destination: "https://acme.example/pricing?via=launch&utm_campaign=fall",
+      destination: "https://acme.example/pricing?utm_campaign=fall&via=launch",
     },
     {
       original: "https://app.acme.example/register?deal=Ada&fp_sid=signup",
-      destination:
-        "https://app.acme.example/register?deal=Ada&fp_sid=signup&via=ada",
+      destination: "https://app.acme.example/register?fp_sid=signup&via=ada",
     },
   ]);
 });

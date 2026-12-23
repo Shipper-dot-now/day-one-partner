@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useBilling } from "@/components/billing/queries";
 import { useSetupSteps } from "./setup-steps";
 
 /**
@@ -9,6 +10,9 @@ import { useSetupSteps } from "./setup-steps";
  */
 export function FinishSetup({ workspaceId }: { workspaceId: string }) {
   const setup = useSetupSteps(workspaceId);
+  const standing = useBilling(workspaceId).data?.standing;
+  // The page asks for the card first; the steps open after it.
+  if (standing?.problem === "card_required") return null;
   if (setup.loading || setup.complete) return null;
   const { done, steps } = setup;
   const next = steps.find((step) => !step.done && !step.skipped);

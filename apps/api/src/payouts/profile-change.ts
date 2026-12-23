@@ -2,6 +2,7 @@ import { type Database, payoutProfileChanges, user } from "@dop/db";
 import { enqueueEmail, type JobQueue, transactionDb } from "@dop/queue";
 import type { z } from "@hono/zod-openapi";
 import { and, eq, gt, lt, type SQL, sql } from "drizzle-orm";
+import { hasImportedDetails } from "./companies.ts";
 import type { PayoutProfileJson } from "./json.ts";
 import { payoutProfileOf, savePayoutProfile } from "./profile.ts";
 
@@ -36,12 +37,13 @@ const sameDetails = (a: Profile, b: Profile) =>
 
 export type SaveResult =
   | { status: "saved"; profile: Profile }
-  | { status: "confirm"; profile: Profile; pending: Profile };
+  | { status: "confirm"; profile: Profile | null; pending: Profile };
 
 /**
  * Saves where the affiliate is paid. The first details are saved at once;
  * changing them waits for a code emailed to the affiliate, so someone who
- * gets into their account can't quietly send their money elsewhere.
+ * gets into their account can't quietly send their money elsewhere. So
+ * does the first time when a company already pays them somewhere it imported.
  */
 export async function requestPayoutProfile(
   deps: Deps,
@@ -49,7 +51,10 @@ export async function requestPayoutProfile(
 ): Promise<SaveResult> {
   const { db } = deps;
   const current = await payoutProfileOf(db, input.userId);
-  if (!current || sameDetails(current, input.profile)) {
+  const free = current
+    ? sameDetails(current, input.profile)
+    : !(await hasImportedDetails(db, input.userId));
+  if (free) {
     const profile = await savePayoutProfile(db, input.userId, input.profile);
     return { status: "saved", profile };
   }

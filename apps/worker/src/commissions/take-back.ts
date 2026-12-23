@@ -16,6 +16,7 @@ import { emitCommissionEvent } from "@dop/queue";
 import type { MoneyTakenBack } from "@dop/stripe";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { addEntry, commissionTotals, findEntry } from "./ledger.ts";
+import { supersededKey } from "./payment-order.ts";
 
 export type TakeBackInput = {
   workspaceId: string;
@@ -180,8 +181,8 @@ export async function takeBack(
 
 /**
  * Undoes a reversal when the money came back: a refund failed or was
- * canceled, or the company won the dispute. A rejected commission stays
- * at zero.
+ * canceled, or the company won the dispute. A commission rejected, or
+ * superseded by an earlier payment, stays at zero.
  */
 export async function reinstate(
   db: Executor,
@@ -195,7 +196,11 @@ export async function reinstate(
     input.workspaceId,
     keyOf(input, input.kind),
   );
-  if (!original || commission.review === "rejected") {
+  if (
+    !original ||
+    commission.review === "rejected" ||
+    (await findEntry(db, input.workspaceId, supersededKey(commission.id)))
+  ) {
     return "nothing_to_reinstate";
   }
   const added = await addEntry(db, {

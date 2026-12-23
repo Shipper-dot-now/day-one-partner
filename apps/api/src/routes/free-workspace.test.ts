@@ -1,5 +1,5 @@
 import { money } from "@dop/core";
-import { billingCharges, freeWorkspaces } from "@dop/db";
+import { billingCharges, earlierWorkspaces, freeWorkspaces } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -33,6 +33,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 describe("a free workspace", () => {
   it("answers normally while it owes a fee, and shows as free", async () => {
     const c = await commissionCompany(t);
+    // From before a card was asked for: only owing locks it.
+    await t.deps.db
+      .insert(earlierWorkspaces)
+      .values({ workspaceId: c.workspaceId });
+    const due = new Date(Date.now() - 8 * DAY_MS);
     // October's fee, owed for 8 days with no card: locked.
     await t.deps.db.insert(billingCharges).values({
       workspaceId: c.workspaceId,
@@ -41,7 +46,8 @@ describe("a free workspace", () => {
       usage: 1_200_000n,
       amount: 4_900n,
       standalone: true,
-      createdAt: new Date(Date.now() - 8 * DAY_MS),
+      noticedAt: due,
+      chargeFrom: due,
     });
     const get = (path: string) =>
       t.app.request(`${c.base}${path}`, asUser(c.cookie, "GET"));

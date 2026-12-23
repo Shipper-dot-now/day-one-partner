@@ -44,6 +44,13 @@ one-off Checkout payments.
   of the sale credits nobody, as the browser would have forgotten it.
 - Payments that arrived before their referral are earned in the order they
   were paid, so a first-payment-only program pays on the real first one.
+- When a payment arrives after a later one already earned, and that puts
+  the later one past the program's duration, the earlier payment earns and
+  the later commission is taken back with a `superseded` ledger entry. The
+  duration checked is the one in the later commission's own rule snapshot,
+  so a commission earned for life stays. The daily check does the same only
+  for a payment we never heard of: what a payment's own event settled isn't
+  rewritten.
 
 An event that keeps failing is retried for about a day. After that the
 worker's daily `stuck-events` job queues it again, every day for 30 days,
@@ -135,6 +142,10 @@ Worked out from the facts, never moved along by a job:
 | rejected | the company rejected it |
 | reversed | refunds or disputes took it all back (or it was adjusted to zero) |
 
+The hold period runs from when the customer's money arrived. An invoice
+says so itself; a Checkout payment is dated by the event that reported it
+paid, since a bank debit or voucher can pay days after its session was made.
+
 Totals add a **paid** figure, and **due** there is what's owed now: the
 ledger after payouts, refunds and opening balances, not just the sum of due
 commissions.
@@ -153,6 +164,8 @@ entries:
 - `refund_reversed`, `dispute_reinstated`: money put back when a refund
   fails or the company wins a dispute.
 - `rejected`: what was left of a commission the company rejected.
+- `superseded`: what was left of a commission that only earned because an
+  earlier payment by the customer hadn't arrived yet (see Earning).
 - `adjustment`: a company's hand correction to one commission, up or
   down (see below).
 - `payout`: money the company marked as paid (see `docs/payouts.md`).
@@ -225,7 +238,8 @@ A commission is **held** for review when:
 - the customer was credited through a sign-up a browser reported (no
   referral on the payment, no API key on the report) from another internet
   connection than the click, which is how an affiliate reporting someone
-  else's email shows up (see
+  else's email shows up, or when the customer had first paid over an hour
+  before that report, or paid as a guest (see
   [tracking.md](tracking.md#3-record-sign-ups-recommended)); or
 - the referral click came from a paid ad, which is how an affiliate bidding
   on the company's brand name shows up. The click's landing address carries

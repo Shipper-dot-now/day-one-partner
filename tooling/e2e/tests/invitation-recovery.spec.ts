@@ -156,7 +156,10 @@ test("expired invitation gets a renewed link, preserves admin access and removes
   }
 });
 
-test("members cannot resend while an admin can", async ({ page, browser }) => {
+test("members cannot see or resend invitations while an admin can", async ({
+  page,
+  browser,
+}) => {
   const id = await signUpWithWorkspace(page, {
     email: uniqueEmail("role-owner"),
     company: "Role Co",
@@ -166,8 +169,13 @@ test("members cannot resend while an admin can", async ({ page, browser }) => {
   try {
     await teammate.page.goto(`/workspaces/${id}/team`);
     const row = invitationRow(teammate.page, invitation.email);
-    await expect(row.getByText("Pending", { exact: true })).toBeVisible();
-    await expect(row.getByRole("button", { name: "Resend" })).toBeHidden();
+    // Better Auth gives invitations only to those who may manage them.
+    await expect(
+      teammate.page.getByText(teammate.email, { exact: true }).last(),
+    ).toBeVisible();
+    await expect(
+      teammate.page.getByText(invitation.email, { exact: true }),
+    ).toHaveCount(0);
     await page.goto(`/workspaces/${id}/team`);
     await changeRole(page, { email: teammate.email, role: "admin" });
     await teammate.page.reload();

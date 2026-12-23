@@ -1,5 +1,5 @@
 import { money } from "@dop/core";
-import { type BillingCharge, billingCharges } from "@dop/db";
+import { type BillingCharge, billingCharges, type Database } from "@dop/db";
 import type { Logger } from "@dop/logger";
 import type { JobQueue } from "@dop/queue";
 import { type FeeInvoice, feeInvoiceNow } from "@dop/stripe";
@@ -9,16 +9,34 @@ import type { BillingDeps } from "./usage.ts";
 
 export type FeeDeps = BillingDeps & {
   logger?: Logger;
-  /** Where the fee's receipt is emailed from; without it, none is sent. */
+  /**
+   * Where the emails about a fee are sent from. Without it none are, so
+   * nothing not announced yet is charged.
+   */
   notify?: { boss: JobQueue; webUrl: string };
 };
 
-const chargeKey = (charge: BillingCharge) =>
+/** One month's fee of one workspace. */
+export const chargeKey = (
+  charge: Pick<BillingCharge, "workspaceId" | "livemode" | "month">,
+) =>
   and(
     eq(billingCharges.workspaceId, charge.workspaceId),
     eq(billingCharges.livemode, charge.livemode),
     eq(billingCharges.month, charge.month),
   );
+
+/** Marks a fee announced, as the email about it is delivered. */
+export async function confirmFeeNotice(
+  db: Database,
+  fee: Pick<BillingCharge, "workspaceId" | "livemode" | "month">,
+  now: Date,
+): Promise<void> {
+  await db
+    .update(billingCharges)
+    .set({ noticedAt: now })
+    .where(and(chargeKey(fee), isNull(billingCharges.noticedAt)));
+}
 
 /**
  * Records where a fee's invoice stands: settled once Stripe says it's paid

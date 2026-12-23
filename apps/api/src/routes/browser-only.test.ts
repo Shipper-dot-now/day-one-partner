@@ -193,3 +193,14 @@ describe("routes that move money", () => {
     expect((await call("/payout-batches")).status).toBe(200);
   });
 });
+
+it("lets an agent do what its consent page says: export, webhooks, marking paid", async () => {
+  const c = await company();
+  const agent = (path: string, method?: string, body?: unknown) =>
+    c.asBearer(c.credentials["agent token"], path, method, body);
+  expect((await agent("/exports/affiliates.csv")).status).toBe(200);
+  const webhook = { url: "https://hooks.example.com/dop" };
+  expect((await agent("/webhooks", "POST", webhook)).status).toBe(201);
+  const paid = await agent(`/payout-batches/${c.batch.id}/paid`, "POST", {});
+  expect(paid.status).toBe(200);
+});

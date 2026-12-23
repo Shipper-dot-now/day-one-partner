@@ -11,6 +11,7 @@ import type {
 } from "@dop/stripe";
 import type { RequestIdVariables } from "hono/request-id";
 import type { Auth, AuthSession } from "./auth/auth.ts";
+import type { WorkspaceCreation } from "./auth/workspace-creation.ts";
 import type { CustomHostnames } from "./custom-domains/cloudflare.ts";
 import type { StateSigner } from "./lib/signed-state.ts";
 import type { SightingGate } from "./tracking/sighting-gate.ts";
@@ -31,9 +32,12 @@ export type AppDeps = {
   urls: { web: string };
   stripe: {
     client: Stripe;
-    /** Whether STRIPE_SECRET_KEY is a live key; connections must match. */
+    /** The install's mode (STRIPE_MODE, or its key's); connections must match. */
     livemode: boolean;
-    webhookSecret: string;
+    /** Whether companies can connect through our Stripe App. */
+    appEnabled: boolean;
+    /** Null on a self-hosted install without a Stripe App. */
+    webhookSecret: string | null;
     /** A client for a company's restricted key; tests swap in a fake. */
     clientFor: (apiKey: string) => Stripe;
     oauth: StripeAppOAuth;
@@ -80,6 +84,8 @@ export type AppDeps = {
    * the check; null when Turnstile is off.
    */
   turnstileSiteKey: string | null;
+  /** Who may create a workspace on this install (auth/workspace-creation.ts). */
+  workspaceCreation: WorkspaceCreation;
   /** Counts requests for the public endpoints' rate limits. */
   rateLimiter: RateLimiter;
   /**
@@ -114,6 +120,8 @@ export type AppEnv = {
     bearer: { id: string; workspaceId: string } | null;
     /** The visitor's IP when the dashboard vouched for it; see client-ip.ts. */
     clientIp: string | null;
+    /** The country of the visitor's IP, as Cloudflare says; see client-ip.ts. */
+    visitorCountry: string | null;
   };
 };
 

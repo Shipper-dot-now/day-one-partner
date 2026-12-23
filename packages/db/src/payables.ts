@@ -1,13 +1,13 @@
 import { and, eq, inArray } from "drizzle-orm";
 import type { Executor } from "./client.ts";
+import {
+  type PayoutDetails,
+  payoutDetailsFor,
+} from "./company-payout-details.ts";
 import { type Balance, ledgerBalances } from "./ledger-balances.ts";
 import { affiliates, programs } from "./schema/affiliates.ts";
 import { user } from "./schema/auth.ts";
-import {
-  type PayoutProfile,
-  payoutProfiles,
-  payouts,
-} from "./schema/payouts.ts";
+import { payouts } from "./schema/payouts.ts";
 import { sharedPayoutAccounts } from "./shared-payout-accounts.ts";
 
 export type Payable = {
@@ -27,7 +27,8 @@ export type Payable = {
    * account, by name: worth a look before paying. Null when there's none.
    */
   sharesAccountWith: string | null;
-  profile: PayoutProfile | null;
+  /** Where this company may pay them; null when it doesn't know yet. */
+  profile: PayoutDetails | null;
 };
 
 const key = (affiliateId: string, currency: string) =>
@@ -45,7 +46,7 @@ export async function payables(
   const owed = (await ledgerBalances(db, input)).filter((b) => b.due > 0n);
   if (owed.length === 0) return [];
   const ids = [...new Set(owed.map((b) => b.affiliateId))];
-  const [people, open, shared] = await Promise.all([
+  const [people, open, { profiles, shared }] = await Promise.all([
     db
       .select({
         id: affiliates.id,
@@ -56,12 +57,10 @@ export async function payables(
         programName: programs.name,
         minimumAmount: programs.minimumPayoutAmount,
         minimumCurrency: programs.minimumPayoutCurrency,
-        profile: payoutProfiles,
       })
       .from(affiliates)
       .innerJoin(user, eq(user.id, affiliates.userId))
       .innerJoin(programs, eq(programs.id, affiliates.programId))
-      .leftJoin(payoutProfiles, eq(payoutProfiles.userId, affiliates.userId))
       .where(inArray(affiliates.id, ids)),
     db
       .select({
@@ -78,9 +77,13 @@ export async function payables(
           inArray(payouts.affiliateId, ids),
         ),
       ),
-    owedUsers(db, ids).then((userIds) =>
-      sharedPayoutAccounts(db, { workspaceId: input.workspaceId, userIds }),
-    ),
+    owedUsers(db, ids).then(async (userIds) => {
+      const scope = { workspaceId: input.workspaceId, userIds };
+      return {
+        profiles: await payoutDetailsFor(db, scope),
+        shared: await sharedPayoutAccounts(db, scope),
+      };
+    }),
   ]);
   const byId = new Map(people.map((person) => [person.id, person]));
   const reserved = new Map(
@@ -90,7 +93,6 @@ export async function payables(
     const person = byId.get(balance.affiliateId);
     if (!person) return [];
     const {
-      profile,
       programId,
       programName,
       minimumAmount,
@@ -110,7 +112,7 @@ export async function payables(
           reserved.get(key(balance.affiliateId, balance.currency)) ?? null,
         belowMinimum: below ? minimumAmount : null,
         sharesAccountWith: shared.get(affiliate.userId) ?? null,
-        profile,
+        profile: profiles.get(affiliate.userId) ?? null,
       },
     ];
   });

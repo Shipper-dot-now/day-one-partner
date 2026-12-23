@@ -1,5 +1,5 @@
 import { createIpHasher, signupEmailHash } from "@dop/core";
-import { createDb, referrals, signups } from "@dop/db";
+import { commissions, createDb, referrals, signups } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { createLogger } from "@dop/logger";
 import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
@@ -115,6 +115,32 @@ describe("crediting a payment to a sign-up with the same email", () => {
     });
     await process("checkout.session.completed", checkout());
     expect(await db.select().from(referrals)).toEqual([]);
+  });
+
+  it("credits nobody for a sale made before the click", async () => {
+    // Their old payment's event arrives late, after they clicked and signed up.
+    await signedUp("grace@example.com");
+    const oneOff = {
+      mode: "payment",
+      invoice: null,
+      payment_intent: "pi_1",
+      amount_total: 5_880,
+    };
+    await process(
+      "checkout.session.completed",
+      checkout({ ...oneOff, created: NOW - 10 * 86_400 }),
+    );
+    expect(await db.select().from(referrals)).toEqual([]);
+    expect(await db.select().from(commissions)).toEqual([]);
+  });
+
+  it("credits a sale the clocks put a few minutes before the click", async () => {
+    await signedUp("grace@example.com");
+    await process(
+      "checkout.session.completed",
+      checkout({ created: NOW - 10 * 60 }),
+    );
+    expect(await db.select().from(referrals)).toHaveLength(1);
   });
 
   it("credits nobody through an affiliate who isn't approved", async () => {

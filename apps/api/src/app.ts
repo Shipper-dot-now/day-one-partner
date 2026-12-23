@@ -46,6 +46,7 @@ import { migrationRoutes } from "./routes/migrations.ts";
 import { paymentProviderRoutes } from "./routes/payment-providers.ts";
 import { payoutAccountRoutes } from "./routes/payout-accounts.ts";
 import { payoutBatchRoutes } from "./routes/payout-batches.ts";
+import { payoutCompanyRoutes } from "./routes/payout-companies.ts";
 import { payoutProfileRoutes } from "./routes/payout-profile.ts";
 import { payoutSendRoutes } from "./routes/payout-send.ts";
 import { payoutRoutes } from "./routes/payouts.ts";
@@ -65,6 +66,7 @@ import { stripeKeyRoutes } from "./routes/stripe-key.ts";
 import { stripeWebhookRoutes } from "./routes/stripe-webhook.ts";
 import { trackingRoutes } from "./routes/tracking.ts";
 import { webhookRoutes } from "./routes/webhooks.ts";
+import { workspaceCreationRoutes } from "./routes/workspace-creation.ts";
 import { workspaceIconRoutes } from "./routes/workspace-icons.ts";
 
 /**
@@ -80,10 +82,11 @@ export function createApp(deps: AppDeps) {
   // caller can quote it when reporting a problem.
   app.use(requestId());
   app.use(requestLogger(logger));
+  // Before anything that rewraps the request.
+  app.use(clientIp(deps.proxySecret, deps.onCloudflare ?? false));
   // Nothing we accept is near this; it stops one huge request from using up
   // the server's memory. Routes that expect less set their own, lower limit.
   app.use(bodyLimit({ maxSize: 2_000_000 }));
-  app.use(clientIp(deps.proxySecret, deps.onCloudflare ?? false));
   // The tracking endpoints, open to any website, limit themselves
   // (routes/tracking.ts): a report from a site already on file is answered
   // before the limiter, which counts in the database.
@@ -173,6 +176,7 @@ function registerRoutes(app: OpenAPIHono<AppEnv>, deps: AppDeps) {
   app.route("/", payoutRoutes(deps));
   app.route("/", payoutBatchRoutes(deps));
   app.route("/", payoutProfileRoutes(deps));
+  app.route("/", payoutCompanyRoutes(deps));
   app.route("/", payoutAccountRoutes(deps));
   app.route("/", payoutSendRoutes(deps));
   app.route("/", billingRoutes(deps));
@@ -180,6 +184,7 @@ function registerRoutes(app: OpenAPIHono<AppEnv>, deps: AppDeps) {
   app.route("/", staffRoutes(deps));
   app.route("/", joinRoutes(deps));
   app.route("/", workspaceIconRoutes(deps));
+  app.route("/", workspaceCreationRoutes(deps));
   app.route("/", customDomainRoutes(deps));
   app.route("/", brandRoutes(deps));
   app.route("/", siteSignInRoutes(deps));

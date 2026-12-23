@@ -1,5 +1,5 @@
 import { money } from "@dop/core";
-import { billingCharges, workspaceBilling } from "@dop/db";
+import { billingCharges, earlierWorkspaces, workspaceBilling } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { fakeStripe } from "@dop/stripe/testing";
 import { eq } from "drizzle-orm";
@@ -14,7 +14,7 @@ import {
 } from "../test/harness.ts";
 import { asUser, newProgram, parsed } from "../test/programs.ts";
 
-/** The Checkout session Stripe has, as the owner comes back from it. */
+// The Checkout session Stripe has, as the owner comes back.
 let finished: Record<string, unknown> = {};
 const ourStripe = fakeStripe(({ method, path }) => {
   if (path === "/v1/customers")
@@ -52,9 +52,12 @@ beforeAll(async () => {
 beforeEach(() => resetDatabase(t.databaseUrl));
 afterAll(() => t.close());
 
-/** A workspace fresh from onboarding: its first program, no card yet. */
+/** A workspace from before a card was asked for: a program, no card yet. */
 async function company() {
   const c = await commissionCompany(t);
+  await t.deps.db
+    .insert(earlierWorkspaces)
+    .values({ workspaceId: c.workspaceId });
   const get = (path: string, cookie = c.cookie) =>
     t.app.request(`${c.base}${path}`, asUser(cookie, "GET"));
   const status = async () => parsed(get("/billing"), BillingJson);
@@ -69,10 +72,9 @@ async function company() {
   return { ...c, get, status, subscribe };
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS);
+const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
 
-/** October's fee, owed since the month went over `days` ago, with no invoice. */
+/** October's fee, due for `days` as its owner was told, with no invoice. */
 const owe = (workspaceId: string, days: number) =>
   t.deps.db.insert(billingCharges).values({
     workspaceId,
@@ -81,7 +83,8 @@ const owe = (workspaceId: string, days: number) =>
     usage: 1_200_000n,
     amount: 4_900n,
     standalone: true,
-    createdAt: daysAgo(days),
+    noticedAt: daysAgo(days + 7),
+    chargeFrom: daysAgo(days),
   });
 
 describe("a workspace's billing problems", () => {
@@ -91,7 +94,7 @@ describe("a workspace's billing problems", () => {
     expect((await c.status()).standing).toBeNull();
   });
 
-  it("warns once a fee is owed with no card, and locks a week after the month went over", async () => {
+  it("warns once a fee is owed with no card, and locks a week after it was due", async () => {
     const c = await company();
     await owe(c.workspaceId, 1);
     expect((await c.get("/programs")).status).toBe(200);
@@ -105,7 +108,7 @@ describe("a workspace's billing problems", () => {
 
     await t.deps.db
       .update(billingCharges)
-      .set({ createdAt: daysAgo(8) })
+      .set({ chargeFrom: daysAgo(8) })
       .where(eq(billingCharges.workspaceId, c.workspaceId));
     const programs = await c.get("/programs");
     expect(programs.status).toBe(402);
@@ -115,9 +118,29 @@ describe("a workspace's billing problems", () => {
     });
     const checkout = await t.app.request(
       `${c.base}/billing/checkout?returnTo=workspace`,
-      asUser(c.cookie, "POST"),
+      asUser(c.cookie, "POST", { country: "FR" }),
     );
     expect(checkout.status).toBe(200);
+  });
+
+  it("doesn't warn about a fee its owner hasn't been told about, or before its day", async () => {
+    const c = await company();
+    await owe(c.workspaceId, -3);
+    expect(await c.status()).toMatchObject({
+      standing: null,
+      upcomingFee: {
+        month: "2026-10",
+        amount: { amount: "4900", currency: "USD" },
+      },
+    });
+    await t.deps.db
+      .update(billingCharges)
+      .set({ noticedAt: null, chargeFrom: null })
+      .where(eq(billingCharges.workspaceId, c.workspaceId));
+    expect(await c.status()).toMatchObject({
+      standing: null,
+      upcomingFee: null,
+    });
   });
 
   it("warns for a week when a payment fails, then locks", async () => {
@@ -215,6 +238,11 @@ describe("unlocking", () => {
       `${c.base}/billing/checkout/confirm`,
       asUser(c.cookie, "POST", { sessionId: "cs_test_1" }),
     );
+  const start = (c: { base: string; cookie: string }) =>
+    t.app.request(
+      `${c.base}/billing/checkout`,
+      asUser(c.cookie, "POST", { country: "FR" }),
+    );
   const session = (workspaceId: string) => ({
     id: "cs_test_1",
     object: "checkout.session",
@@ -227,7 +255,7 @@ describe("unlocking", () => {
 
   it("opens the moment the owner comes back from Checkout", async () => {
     const c = await company();
-    await t.app.request(`${c.base}/billing/checkout`, asUser(c.cookie, "POST"));
+    await start(c);
     finished = session(c.workspaceId);
     const confirmed = await parsed(confirm(c), BillingJson);
     expect(confirmed.standing).toBeNull();
@@ -236,7 +264,7 @@ describe("unlocking", () => {
 
   it("never takes another workspace's Checkout, or an unfinished one", async () => {
     const c = await company();
-    await t.app.request(`${c.base}/billing/checkout`, asUser(c.cookie, "POST"));
+    await start(c);
     finished = session("someone-else");
     expect((await confirm(c)).status).toBe(409);
     finished = { ...session(c.workspaceId), status: "open" };
@@ -248,7 +276,7 @@ describe("unlocking", () => {
 
   it("never lets an old Checkout swap out the live subscription", async () => {
     const c = await company();
-    await t.app.request(`${c.base}/billing/checkout`, asUser(c.cookie, "POST"));
+    await start(c);
     await t.deps.db
       .update(workspaceBilling)
       .set({ stripeSubscriptionId: "sub_live", subscriptionStatus: "active" })

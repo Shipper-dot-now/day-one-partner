@@ -14,9 +14,11 @@ import {
   type WorkspaceBilling,
   workspaceBilling,
 } from "@dop/db";
-import { chargeFeeNow } from "@dop/stripe";
+import { chargeFeeNow, refuseBlockedCountry } from "@dop/stripe";
 import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { announceFees, mayCharge } from "./fee-notice.ts";
 import { type FeeDeps, recheckOpen, record } from "./fee-records.ts";
+import { chargeableMrr } from "./mrr.ts";
 import { type BillingDeps, storeUsage } from "./usage.ts";
 
 /** Subscriptions with a card being charged: only these are sent a fee. */
@@ -62,6 +64,34 @@ async function feeMonths(deps: BillingDeps, candidates: BillingMonth[]) {
   return months;
 }
 
+/** The usage a month is charged on, and its fee; null while it's free. */
+async function feeFor(
+  deps: BillingDeps,
+  input: {
+    workspaceId: string;
+    month: BillingMonth;
+    terms: BillingTerms;
+    now: Date;
+  },
+): Promise<{ usage: bigint; amount: bigint } | null> {
+  const { basis, plan } = input.terms;
+  const usage =
+    basis === "mrr"
+      ? await chargeableMrr(deps, input)
+      : (
+          await storeUsage(deps.db, {
+            workspaceId: input.workspaceId,
+            livemode: deps.livemode,
+            month: input.month,
+            basis,
+            now: input.now,
+          })
+        ).usd;
+  if (usage === null) return null;
+  const { amount } = monthlyFee(plan, money(usage, "USD"));
+  return amount > 0n ? { usage, amount } : null;
+}
+
 /**
  * Records the month's fee once its usage is over the limit, whatever state
  * the workspace's card is in: a month spent without a card, tracking
@@ -94,16 +124,11 @@ async function claimFee(
       ),
     );
   if (claimed) return;
-  const usage = await storeUsage(deps.db, {
-    ...scope,
-    basis: input.terms.basis,
-    now: input.now,
-  });
-  const amount = monthlyFee(input.terms.plan, money(usage.usd, "USD")).amount;
-  if (amount <= 0n) return;
+  const fee = await feeFor(deps, input);
+  if (!fee) return;
   await deps.db
     .insert(billingCharges)
-    .values({ ...scope, usage: usage.usd, amount, standalone: true })
+    .values({ ...scope, ...fee, standalone: true })
     .onConflictDoNothing();
 }
 
@@ -175,11 +200,18 @@ async function subscribers(
   );
 }
 
+const countryRefused = (deps: FeeDeps, workspaceId: string, now: Date) =>
+  refuseBlockedCountry(deps.db, deps.billingStripe, {
+    workspaceId,
+    livemode: deps.livemode,
+    now,
+  });
+
 /**
  * Charges a paying subscriber's recorded fees that Stripe hasn't been asked
- * for yet, whatever their month. A fee already invoiced is left to
- * Stripe's own retries and the owner's pay page, so a failing card isn't
- * tried again on every sale.
+ * for yet, whatever their month, once their owner was told (mayCharge). A
+ * fee already invoiced is left to Stripe's own retries and the owner's pay
+ * page, so a failing card isn't tried again on every sale.
  */
 async function chargeAll(
   deps: FeeDeps,
@@ -201,6 +233,11 @@ async function chargeAll(
       );
     for (const charge of unsent) {
       try {
+        if (!(await mayCharge(deps, charge, input.now))) continue;
+        // Changed to a country we can't bill since: the card is gone.
+        if (await countryRefused(deps, subscriber.workspaceId, input.now)) {
+          break;
+        }
         const invoice = await chargeFeeNow(deps.billingStripe, {
           customerId: subscriber.stripeCustomerId,
           subscriptionId: subscriber.stripeSubscriptionId,
@@ -223,18 +260,20 @@ async function chargeAll(
 }
 
 /**
- * Monthly-fee plans: records a month's fee as soon as its usage passes the
- * limit, and charges it on its own invoice, paid by the card on file, once
- * the workspace has a paying card. Runs a few minutes after anything
- * changes a workspace's revenue or it adds a card (one workspace), and
- * daily for all of them, when unpaid invoices are read back from Stripe
- * too. One fee failing doesn't hold up the others.
+ * Monthly-fee plans: records a month's fee as soon as it's due (see
+ * chargeableMrr for MRR terms), emails the owner a week ahead, then charges
+ * it on its own invoice, paid by the card on file, once the workspace has a
+ * paying card. Runs a few minutes after anything changes a workspace's
+ * revenue or it adds a card (one workspace), and daily for all of them,
+ * when unpaid invoices are read back from Stripe too. One fee failing
+ * doesn't hold up the others.
  */
 export async function collectMonthlyFees(
   deps: FeeDeps,
   input: { now: Date; workspaceId?: string; from?: BillingMonth },
 ): Promise<Tally> {
   const claimFailures = await claimAll(deps, input);
+  await announceFees(deps, input);
   const tally = await chargeAll(deps, input);
   const recheckFailures = input.workspaceId
     ? 0

@@ -1,3 +1,4 @@
+import type { Database } from "@dop/db";
 import {
   createEnchargeTransport,
   type Email,
@@ -7,10 +8,15 @@ import {
 } from "@dop/email";
 import type { Logger } from "@dop/logger";
 import { type JobRegistry, jobs } from "@dop/queue";
+import { confirmFeeNotice } from "./billing/fee-records.ts";
 import type { Env } from "./env.ts";
 import { createPreviewTransport } from "./preview-email.ts";
 
-type EmailJobDeps = { logger: Logger; emailTransport: EmailTransport };
+type EmailJobDeps = {
+  logger: Logger;
+  emailTransport: EmailTransport;
+  db: Database;
+};
 type EmailMetadata = {
   jobId: string;
   template: Email["template"]["kind"];
@@ -74,6 +80,9 @@ export function registerEmailJob(
         continue;
       }
       await deliver(deps, { email, metadata });
+      if (email.announcesFee) {
+        await confirmFeeNotice(deps.db, email.announcesFee, new Date());
+      }
       deps.logger.info({ ...metadata, outcome: "processed" }, "email job");
     }
   });

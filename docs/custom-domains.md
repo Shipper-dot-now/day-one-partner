@@ -27,7 +27,8 @@ company they promote. So the domain never holds a Day One Partner session,
 and no password is ever typed there:
 
 - **Codes, not passwords.** `POST /v1/sites/{hostname}/code` emails a
-  6-digit code (15 minutes, 5 tries, one use; a keyed hash is kept in
+  6-digit code (15 minutes, 5 tries counted before each check and across
+  new codes, after which none is sent until the last one expires, one use; a keyed hash is kept in
   `site_sign_in_codes`). It answers the same whether or not a code went
   out, so it can't reveal who promotes the company: codes go only to the
   company's affiliates, or to someone applying from a program's page.
@@ -37,8 +38,8 @@ and no password is ever typed there:
   opens only `GET /v1/sites/{hostname}/portal` and that company's stats; it
   is never a session on the dashboard, and removing the domain ends every
   pass issued on it.
-- **Read-only.** Payout details apply to every company an affiliate
-  promotes, so they're only set on the dashboard's address; the portal
+- **Read-only.** Payout details serve every company an affiliate
+  shares them with, so they're only set on the dashboard's address; the portal
   links there.
 - **Applying proves the address first.** A new account is created only
   after its code is entered, with the email marked verified and no

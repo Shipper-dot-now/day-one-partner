@@ -26,7 +26,7 @@ const isReady = (row: Payable) =>
 function Destination({ row }: { row: Payable }) {
   if (!row.profile) {
     return (
-      <p className="text-destructive">Hasn&apos;t added payout details yet</p>
+      <p className="text-destructive">Hasn&apos;t shared payout details yet</p>
     );
   }
   return (

@@ -7,9 +7,10 @@ import {
   readOneOffCheckout,
   readPaidInvoice,
 } from "@dop/stripe";
-import { and, asc, eq, isNotNull, like, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, like, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { EventContext } from "../stripe-events/context.ts";
+import { eventTime } from "../stripe-events/event-time.ts";
 import { chargePayment, earnCommission, type Payment } from "./earn.ts";
 import { reinstate, takeBack } from "./take-back.ts";
 
@@ -75,8 +76,19 @@ export async function onInvoicePaymentPaid(
 /** A paid one-off Checkout payment that created no invoice. */
 export async function onCheckoutPaid(context: EventContext): Promise<void> {
   const { workspaceId } = context;
-  const payment = readOneOffCheckout(objectOf(context));
-  if (!workspaceId || !payment) return;
+  if (!workspaceId) return;
+  await earnOneOff(context, workspaceId, context.event.payload);
+}
+
+/** Earns on a one-off Checkout payment, from the event reporting it paid. */
+async function earnOneOff(
+  context: EventContext,
+  workspaceId: string,
+  payload: unknown,
+): Promise<void> {
+  const { object } = Event.parse(payload).data;
+  const payment = readOneOffCheckout(object, eventTime(payload));
+  if (!payment) return;
   await earn(context, workspaceId, { ...payment, invoiceId: null });
   await applyEarlierTakeBacks(context, workspaceId, payment.paymentIntentId);
 }
@@ -101,38 +113,65 @@ export async function onBillingToolPayment(
   await applyEarlierTakeBacks(context, workspaceId, paymentIntentId);
 }
 
+/** The events a customer's own payments earn from, one-off ones included. */
+const PAYMENT_TYPES = [
+  "invoice.paid",
+  "checkout.session.completed",
+  "checkout.session.async_payment_succeeded",
+];
+
+/** When an event's payment was made; null if it reports none that earns. */
+function paidAtOf(event: { type: string; payload: unknown }): Date | null {
+  const { object } = Event.parse(event.payload).data;
+  const payment =
+    event.type === "invoice.paid"
+      ? readPaidInvoice(object)
+      : readOneOffCheckout(object, eventTime(event.payload));
+  return payment?.paidAt ?? null;
+}
+
 /**
- * Invoices paid before the customer's referral was recorded (Stripe doesn't
- * promise event order, so an invoice can arrive before its checkout). Called
- * when a referral is created, so those payments still earn.
+ * Payments made before the customer's referral was recorded (Stripe doesn't
+ * promise event order, so an invoice or a one-off Checkout payment can
+ * arrive before the event that says who referred its customer). Called when
+ * a referral is created, so those payments still earn.
  */
-export async function earnPastInvoices(
+export async function earnPastPayments(
   context: EventContext,
   stripeCustomerId: string,
 ): Promise<void> {
   const { workspaceId } = context;
   if (!workspaceId) return;
   const earlier = await context.db
-    .select({ payload: providerEvents.payload })
+    .select({ type: providerEvents.type, payload: providerEvents.payload })
     .from(providerEvents)
     .where(
       and(
         eq(providerEvents.workspaceId, workspaceId),
         eq(providerEvents.livemode, context.event.livemode),
-        eq(providerEvents.type, "invoice.paid"),
+        inArray(providerEvents.type, PAYMENT_TYPES),
         isNotNull(providerEvents.processedAt),
         sql`${providerEvents.payload} -> 'data' -> 'object' ->> 'customer' = ${stripeCustomerId}`,
       ),
     )
     .orderBy(asc(providerEvents.receivedAt));
+  // The event being handled may be a payment too: it takes its own place.
+  if (PAYMENT_TYPES.includes(context.event.type)) earlier.push(context.event);
   // In the order they were paid, not received: a program paying on the
   // first payment only must pay on the real first one.
-  const invoices = earlier
-    .map(({ payload }) => readPaidInvoice(Event.parse(payload).data.object))
-    .filter((invoice) => invoice !== null)
+  const payments = earlier
+    .flatMap((event) => {
+      const paidAt = paidAtOf(event);
+      return paidAt ? [{ ...event, paidAt }] : [];
+    })
     .sort((a, b) => a.paidAt.getTime() - b.paidAt.getTime());
-  for (const invoice of invoices) {
-    await earnInvoice(context, workspaceId, invoice);
+  for (const { type, payload } of payments) {
+    if (type === "invoice.paid") {
+      const invoice = readPaidInvoice(Event.parse(payload).data.object);
+      if (invoice) await earnInvoice(context, workspaceId, invoice);
+    } else {
+      await earnOneOff(context, workspaceId, payload);
+    }
   }
 }
 

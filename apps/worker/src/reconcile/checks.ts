@@ -96,6 +96,7 @@ export function referredCustomers(scope: Scope) {
     );
 }
 
+/** Oldest first, so a first-payment rule pays on the real first one. */
 async function paidInvoices(scope: Scope, customer: string) {
   const invoices: PaidInvoice[] = [];
   for await (const raw of scope.stripe.invoices.list({
@@ -107,7 +108,7 @@ async function paidInvoices(scope: Scope, customer: string) {
     const invoice = readPaidInvoice(raw);
     if (invoice) invoices.push(invoice);
   }
-  return invoices;
+  return invoices.sort((a, b) => a.paidAt.getTime() - b.paidAt.getTime());
 }
 
 /** Paid invoices of referred customers that should have earned. */
@@ -134,6 +135,7 @@ export async function checkInvoices(scope: Scope, tally: Tally) {
           providerEventId: null,
           hashIp: scope.hashIp,
           initialPaymentHistory: history,
+          recheck: true,
         }),
       );
       if (outcome === "earned") bump(tally.fixed, "commissions");

@@ -1,6 +1,8 @@
+import { countryCode } from "@dop/core";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { requireWorkspace } from "../auth/middleware.ts";
 import { openPortal, startCheckout } from "../billing/checkout.ts";
+import { refusesCheckout } from "../billing/country.ts";
 import { BillingJson } from "../billing/json.ts";
 import { billingStatus, termsNow } from "../billing/status.ts";
 import type { AppDeps, AppEnv } from "../context.ts";
@@ -13,11 +15,46 @@ const json = <T extends z.ZodType>(schema: T) => ({
 const Redirect = z.object({ url: z.url() });
 const CheckoutQuery = z.object({
   /**
-   * Where Stripe sends the owner back: Billing settings (default), or the
-   * workspace, after adding a card from its lock screen.
+   * Where Stripe sends the owner back: Billing settings (default), or,
+   * after adding a card from its lock screen, the workspace or its
+   * migrations page.
    */
-  returnTo: z.enum(["billing", "workspace"]).optional(),
+  returnTo: z.enum(["billing", "workspace", "migrations"]).optional(),
 });
+
+const CheckoutBody = z.object({
+  country: z
+    .string()
+    .length(2)
+    .refine((code) => countryCode(code) === code, "A two-letter country code")
+    .openapi({
+      description: "The country of the billing address, such as FR",
+      example: "FR",
+    }),
+});
+
+const checkoutRoute = (owners: ReturnType<typeof requireWorkspace>) =>
+  createRoute({
+    method: "post",
+    path: "/v1/workspaces/{workspaceId}/billing/checkout",
+    summary: "Start subscribing the workspace; returns Stripe Checkout",
+    middleware: [owners] as const,
+    request: {
+      params: WorkspaceParams,
+      query: CheckoutQuery,
+      body: { content: json(CheckoutBody), required: true },
+    },
+    responses: {
+      200: { description: "Where to send the owner", content: json(Redirect) },
+      ...workspaceErrors,
+      403: errorResponse(
+        "Role not allowed, or the visitor or billing address is in a country we can't bill (country_unavailable)",
+      ),
+      409: errorResponse(
+        "Billing is off on this install, or the workspace is already subscribed",
+      ),
+    },
+  });
 
 /** The workspace's plan with us: usage, subscribing and managing it. */
 export function billingRoutes(deps: AppDeps) {
@@ -37,21 +74,7 @@ export function billingRoutes(deps: AppDeps) {
     },
   });
 
-  const checkout = createRoute({
-    method: "post",
-    path: "/v1/workspaces/{workspaceId}/billing/checkout",
-    summary: "Start subscribing the workspace; returns Stripe Checkout",
-    middleware: [owners] as const,
-    request: { params: WorkspaceParams, query: CheckoutQuery },
-    responses: {
-      200: { description: "Where to send the owner", content: json(Redirect) },
-      ...workspaceErrors,
-      409: errorResponse(
-        "Billing is off on this install, or the workspace is already subscribed",
-      ),
-    },
-  });
-
+  const checkout = checkoutRoute(owners);
   const portal = createRoute({
     method: "post",
     path: "/v1/workspaces/{workspaceId}/billing/portal",
@@ -65,13 +88,13 @@ export function billingRoutes(deps: AppDeps) {
     },
   });
 
-  const returnUrl = (workspaceId: string, to = "billing") =>
-    new URL(
-      to === "workspace"
-        ? `/workspaces/${workspaceId}`
-        : `/workspaces/${workspaceId}/settings/billing`,
-      deps.urls.web,
-    ).href;
+  const pages = {
+    billing: "/settings/billing",
+    workspace: "",
+    migrations: "/migrations",
+  };
+  const returnUrl = (workspaceId: string, to: keyof typeof pages = "billing") =>
+    new URL(`/workspaces/${workspaceId}${pages[to]}`, deps.urls.web).href;
 
   return new OpenAPIHono<AppEnv>()
     .openapi(status, async (c) => {
@@ -81,6 +104,7 @@ export function billingRoutes(deps: AppDeps) {
         livemode: stripe.livemode,
         now: new Date(),
         isOwner: workspace.roles.includes("owner"),
+        visitorCountry: c.get("visitorCountry"),
       });
       return c.json(result, 200);
     })
@@ -91,9 +115,17 @@ export function billingRoutes(deps: AppDeps) {
       });
       if (!terms) return c.json({ error: "billing_off" }, 409);
       const workspaceId = c.get("workspace").id;
+      const scope = { workspaceId, livemode: stripe.livemode };
+      const { country } = c.req.valid("json");
+      const refused = await refusesCheckout(db, {
+        ...scope,
+        ipCountry: c.get("visitorCountry"),
+        billingCountry: country,
+      });
+      if (refused) return c.json({ error: "country_unavailable" }, 403);
       const url = await startCheckout(db, stripe.client, {
-        workspaceId,
-        livemode: stripe.livemode,
+        ...scope,
+        country,
         email: c.get("session").user.email,
         priceId: terms.priceId,
         returnUrl: returnUrl(workspaceId, c.req.valid("query").returnTo),

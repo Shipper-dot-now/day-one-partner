@@ -10,10 +10,15 @@ const routeOf = (path: string) => path.split("/").slice(4).join("/");
 const isBilling = (route: string) =>
   route === "billing" || route.startsWith("billing/");
 
+/** Sign-up makes the first program before the card is asked for. */
+const isFirstProgram = (method: string, route: string) =>
+  method === "POST" && route === "programs";
+
 /**
  * Refuses a locked workspace's routes with 402 until the owner adds a card
  * or pays: a week after a payment problem starts, such as a month's fee
- * owed with no card to charge (see billingStanding). Only members learn a
+ * owed with no card to charge (see billingStanding), and from the start in
+ * a new workspace that hasn't added its card. Only members learn a
  * workspace is locked; anyone else gets the route's own 404.
  */
 export const refuseLocked = (deps: AppDeps) =>
@@ -33,5 +38,11 @@ export const refuseLocked = (deps: AppDeps) =>
     });
     // A new problem only warns: the lock comes after the grace.
     if (!standing || standing.stage === "warning") return next();
+    if (
+      standing.problem === "card_required" &&
+      isFirstProgram(c.req.method, route)
+    ) {
+      return next();
+    }
     return c.json({ error: "workspace_locked", reason: standing.problem }, 402);
   });

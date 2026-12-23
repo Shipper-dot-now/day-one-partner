@@ -1,8 +1,9 @@
 name: Self-host image
 
-# Builds the self-host image and proves `cp .env.example .env && docker
-# compose up` gives a working install: health, migrations, sign-up with the
-# emailed code, a workspace and the dashboard (docker/smoke-test.sh).
+# Builds the self-host image from this checkout (compose.build.yaml) and proves
+# an unedited .env.example gives a working install with no Stripe keys: health,
+# migrations, sign-up with the emailed code, a workspace and the dashboard
+# (docker/smoke-test.sh).
 #
 # On a version tag (v1.2.3) it also publishes the image to
 # ghcr.io/shipper-dot-now/day-one-partner for amd64 and arm64. Nothing is
@@ -26,6 +27,8 @@ permissions:
 
 env:
   IMAGE: ghcr.io/shipper-dot-now/day-one-partner
+  # Tests this checkout, not the published image compose.yaml names.
+  COMPOSE_FILE: compose.yaml:compose.build.yaml
 
 jobs:
   smoke:
@@ -49,7 +52,7 @@ jobs:
         run: docker compose build
 
       - name: Start the stack
-        run: docker compose up -d
+        run: docker compose up -d --no-build --pull missing
 
       - name: Smoke test
         run: docker/smoke-test.sh

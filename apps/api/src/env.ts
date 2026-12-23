@@ -1,4 +1,9 @@
-import { billingEnv } from "@dop/stripe";
+import {
+  billingEnv,
+  checkStripeInstall,
+  stripeAppEnv,
+  stripeInstallEnv,
+} from "@dop/stripe";
 import { z } from "zod";
 
 /** Optional, where an empty value (as hosts store a cleared one) means unset. */
@@ -12,6 +17,20 @@ const flag = z
   .enum(["true", "false"])
   .default("false")
   .transform((value) => value === "true");
+
+/** Comma-separated emails, as a set of lower-case addresses. */
+const emailList = (name: string) =>
+  z
+    .string()
+    .default("")
+    .transform((value) =>
+      value
+        .split(",")
+        .map((email) => email.trim().toLowerCase())
+        .filter(Boolean),
+    )
+    .pipe(z.array(z.email(`${name} lists email addresses`)))
+    .transform((emails) => new Set(emails));
 
 const CUSTOM_DOMAIN_SETTINGS = [
   "CUSTOM_DOMAINS_ZONE_ID",
@@ -56,12 +75,9 @@ const envSchema = z
     /** 32 random bytes, base64: encrypts Stripe tokens at rest. */
     TOKEN_ENCRYPTION_KEY: z.string().min(1),
 
-    /** Our Stripe App developer account; its mode decides live or test. */
-    STRIPE_SECRET_KEY: z.string().regex(/^(sk|rk)_(test|live)_/),
-    /** Signing secret of the Connect webhook endpoint for installed accounts. */
-    STRIPE_WEBHOOK_SECRET: z.string().startsWith("whsec_"),
-    /** The Stripe App's OAuth install link, as shown in its Stripe dashboard. */
-    STRIPE_APP_INSTALL_URL: z.url(),
+    /** Our Stripe account and app; optional when self-hosted. */
+    ...stripeInstallEnv,
+    ...stripeAppEnv,
 
     /**
      * Google sign-in, from a Google Cloud OAuth client (see
@@ -131,18 +147,29 @@ const envSchema = z
      * Day One Partner staff, comma-separated emails: they can change the
      * billing terms. Their accounts must have a verified email.
      */
-    STAFF_EMAILS: z
-      .string()
-      .default("")
-      .transform((value) =>
-        value
-          .split(",")
-          .map((email) => email.trim().toLowerCase())
-          .filter(Boolean),
-      )
-      .pipe(z.array(z.email("STAFF_EMAILS lists email addresses")))
-      .transform((emails) => new Set(emails)),
+    STAFF_EMAILS: emailList("STAFF_EMAILS"),
+    /**
+     * Who may create a workspace. first-only: whoever does so first, then
+     * nobody. allowlist: the emails in WORKSPACE_CREATION_ALLOWLIST. open:
+     * anyone who signs up. Unset means first-only on a self-hosted install
+     * and open otherwise (auth/workspace-creation.ts).
+     */
+    WORKSPACE_CREATION: z.preprocess(
+      (value) => (value === "" ? undefined : value),
+      z.enum(["first-only", "allowlist", "open"]).optional(),
+    ),
+    WORKSPACE_CREATION_ALLOWLIST: emailList("WORKSPACE_CREATION_ALLOWLIST"),
   })
+  .refine(
+    (env) =>
+      env.WORKSPACE_CREATION !== "allowlist" ||
+      env.WORKSPACE_CREATION_ALLOWLIST.size > 0,
+    {
+      message:
+        "List at least one email in WORKSPACE_CREATION_ALLOWLIST when WORKSPACE_CREATION is allowlist",
+      path: ["WORKSPACE_CREATION_ALLOWLIST"],
+    },
+  )
   .refine(
     (env) =>
       env.NODE_ENV !== "production" ||
@@ -187,6 +214,13 @@ const envSchema = z
       message: "Set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither",
       path: ["GOOGLE_CLIENT_SECRET"],
     },
+  )
+  .superRefine(
+    checkStripeInstall([
+      "STRIPE_SECRET_KEY",
+      "STRIPE_WEBHOOK_SECRET",
+      "STRIPE_APP_INSTALL_URL",
+    ]),
   );
 
 export type Env = z.infer<typeof envSchema>;

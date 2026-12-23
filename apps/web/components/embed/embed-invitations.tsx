@@ -3,6 +3,7 @@
 import { dataOrThrow } from "@dop/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { portalPayoutKeys } from "@/components/payouts/portal-queries";
 import { programKeys } from "@/components/program/queries";
 import { Button } from "@/components/ui/button";
 import {
@@ -41,6 +42,7 @@ export function EmbedInvitations() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: invitationsKey }),
         queryClient.invalidateQueries({ queryKey: programKeys.memberships }),
+        queryClient.invalidateQueries({ queryKey: portalPayoutKeys.companies }),
       ]);
     },
     onError: () => toast.error("Couldn't accept. Try again."),
@@ -56,7 +58,8 @@ export function EmbedInvitations() {
             <CardDescription>
               You're an affiliate in {invitation.programName}, through{" "}
               {invitation.companyName}'s app. Add it here to see your links and
-              earnings in one place.
+              earnings in one place, and to let {invitation.companyName} see
+              your payout details.
             </CardDescription>
             <CardAction>
               <Button

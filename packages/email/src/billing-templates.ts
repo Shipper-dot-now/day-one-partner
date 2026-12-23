@@ -21,7 +21,7 @@ function problemOf(template: Billing): { what: string; action: string } {
   }
   if (template.amount && template.month) {
     return {
-      what: `Your affiliates brought in over the free limit in ${template.month}, so ${template.amount} is due, and there's no card on file to charge`,
+      what: `${template.amount} is due for ${template.month}, and there's no card on file to charge`,
       action: "Add a card",
     };
   }
@@ -39,11 +39,31 @@ export function billingCopy(template: Billing): EmailCopy {
   const name = oneLine(workspace);
   const problem = problemOf(template);
   switch (template.notice) {
+    case "upcoming": {
+      const why = template.closedMonth
+        ? `Your MRR closed ${template.closedMonth} above the free limit, so ${workspace} is on the paid plan from ${template.month}.`
+        : `${workspace} went over the free limit in ${template.month}.`;
+      const card =
+        template.problem === "card_needed"
+          ? `We'll charge ${template.amount} on ${template.chargedOn}. There's no card on file yet, so please add one by then.`
+          : `We'll charge ${template.amount} to your card on file on ${template.chargedOn}.`;
+      const back = template.closedMonth
+        ? "If your MRR drops back under, you're back to $0."
+        : "Months under the limit stay free.";
+      return {
+        subject: `We'll charge ${template.amount} on ${template.chargedOn}`,
+        title: "You've passed the free limit",
+        introduction: `${why} ${card} ${back}`,
+        action:
+          template.problem === "card_needed" ? "Add a card" : "View billing",
+        note: NOTE,
+      };
+    }
     case "charged":
       return {
         subject: `We charged ${template.amount} for ${template.month}`,
-        title: `${template.month} went over your free limit`,
-        introduction: `Your affiliates brought in more than your free limit in ${template.month} for ${workspace}, so we charged ${template.amount} to your card on file. Months under the limit stay free.`,
+        title: "Your payment went through",
+        introduction: `We charged ${template.amount} to your card on file for ${workspace}, for ${template.month}. Drop back under the free limit and you're back to $0.`,
         action: "View billing",
         note: NOTE,
       };

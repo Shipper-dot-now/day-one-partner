@@ -15,7 +15,7 @@ type StoredPass = { pass: string; expiresAt: string };
 function explained(error: Error | null): Error | string | null {
   if (!(error instanceof ApiError)) return error;
   if (error.message === "wrong_code") {
-    return "That code is wrong or has expired. Check the latest email, or ask for a new code.";
+    return "That code is wrong or has expired. Check the latest email, or ask for a new code. After 5 wrong codes, wait 15 minutes first.";
   }
   if (error.status === 429) {
     return "Too many tries. Wait a minute and try again.";

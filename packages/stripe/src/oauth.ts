@@ -43,8 +43,11 @@ export class StripeOAuthError extends Error {
  * Connect platform.
  */
 export function createStripeAppOAuth(config: {
-  /** Our app developer account's secret key, in the same mode as the install link. */
-  secretKey: string;
+  /**
+   * Our app developer account's secret key, in the same mode as the install
+   * link. A self-hosted install without its own Stripe App has none.
+   */
+  secretKey: string | undefined;
   /**
    * The install link from the app's settings (or External test tab). Only
    * starting an install needs it; refreshing tokens (the worker) doesn't.
@@ -59,15 +62,20 @@ export function createStripeAppOAuth(config: {
     fetchFn = fetch,
     now = () => new Date(),
   } = config;
-  const authorization = `Basic ${Buffer.from(`${secretKey}:`).toString("base64")}`;
 
   async function requestToken(
     params: Record<string, string>,
   ): Promise<StripeAppToken> {
+    if (!secretKey) {
+      throw new StripeOAuthError(
+        "not_configured",
+        "set STRIPE_SECRET_KEY to use a Stripe App",
+      );
+    }
     const response = await fetchFn(TOKEN_URL, {
       method: "POST",
       headers: {
-        Authorization: authorization,
+        Authorization: `Basic ${Buffer.from(`${secretKey}:`).toString("base64")}`,
         "Content-Type": "application/x-www-form-urlencoded",
       },
       body: new URLSearchParams(params),

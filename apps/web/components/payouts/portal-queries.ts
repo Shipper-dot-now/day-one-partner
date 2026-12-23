@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 export const portalPayoutKeys = {
   profile: ["me", "payout-profile"] as const,
   received: ["me", "payouts"] as const,
+  companies: ["me", "payout-companies"] as const,
 };
 
 export function usePayoutProfile() {
@@ -44,6 +45,36 @@ export function useConfirmPayoutProfile(onConfirmed: () => void) {
       toast.success("Payout details changed");
       onConfirmed();
     },
+  });
+}
+
+/** The companies the affiliate promotes, and which see their details. */
+export function usePayoutCompanies() {
+  return useQuery({
+    queryKey: portalPayoutKeys.companies,
+    queryFn: async ({ signal }) =>
+      (await dataOrThrow(api.GET("/v1/me/payout-companies", { signal })))
+        .companies,
+  });
+}
+
+/** Lets a company that added the affiliate pay them at their own details. */
+export function useSharePayoutDetails() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ workspaceId }: Schemas["PayoutCompany"]) =>
+      dataOrThrow(
+        api.POST("/v1/me/payout-companies/{workspaceId}/share", {
+          params: { path: { workspaceId } },
+        }),
+      ),
+    onSuccess: async (_, { companyName }) => {
+      toast.success(`Shared with ${companyName}`);
+      await queryClient.invalidateQueries({
+        queryKey: portalPayoutKeys.companies,
+      });
+    },
+    onError: () => toast.error("Couldn't share. Try again."),
   });
 }
 

@@ -58,9 +58,11 @@ function explained(error: Error | null): Error | string | null {
 
 /** The code we emailed, to confirm a change to where they're paid. */
 function ConfirmChange({
+  current,
   pending,
   onDone,
 }: {
+  current: Schemas["PayoutProfile"] | null;
   pending: Schemas["PayoutProfile"];
   onDone: () => void;
 }) {
@@ -94,7 +96,7 @@ function ConfirmChange({
             Confirm change
           </form.SubmitButton>
           <Button type="button" variant="ghost" onClick={onDone}>
-            Keep my current details
+            {current ? "Keep my current details" : "Not now"}
           </Button>
         </div>
       </form.Form>
@@ -120,7 +122,13 @@ function DetailsForm({
     onSubmit: ({ value }) => submitWith(save, Details.parse(value)),
   });
   if (pending)
-    return <ConfirmChange pending={pending} onDone={() => save.reset()} />;
+    return (
+      <ConfirmChange
+        current={profile}
+        pending={pending}
+        onDone={() => save.reset()}
+      />
+    );
   return (
     <form.AppForm>
       <form.Form className="flex flex-col gap-4">
@@ -174,7 +182,7 @@ function ProfileBody({
   return <DetailsForm profile={profile.data ?? null} />;
 }
 
-/** Where the affiliate wants every company to pay them. */
+/** Where the affiliate wants the companies they work with to pay them. */
 export function PayoutDetailsCard() {
   const profile = usePayoutProfile();
   return (
@@ -184,9 +192,9 @@ export function PayoutDetailsCard() {
           <h2>Where to pay you</h2>
         </CardTitle>
         <CardDescription>
-          No rush: add these any time before your first payout. Every company
-          you promote pays you here, and payouts already on their way keep the
-          details they were made with.
+          No rush: add these any time before your first payout. Companies you
+          join or share with pay you here, and payouts already on their way keep
+          the details they were made with.
         </CardDescription>
       </CardHeader>
       <CardContent>

@@ -1,5 +1,6 @@
 import type { Schemas } from "@dop/api-client";
 import { cn } from "cn";
+import { SELF_HOSTED } from "@/lib/self-hosted";
 import { ImportProgress } from "../import-progress";
 import { monthlySaving, ourMonthlyPrice, sources, usdFrom } from "./sources";
 import { SwitchEvidence } from "./switch-evidence";
@@ -18,6 +19,10 @@ const phases = [
   ["activate", "Verifying customer activation"],
   ["finish", "Preparing the result"],
 ] as const;
+
+const freePrice = SELF_HOSTED
+  ? "$0 here: it runs on your own server."
+  : "$0 here until you pass $10k MRR.";
 
 export function SwitchMoving({
   connector,
@@ -92,7 +97,7 @@ export function SwitchMoving({
             price and{" "}
             {overLimit
               ? `$${ourMonthlyPrice}/mo here. Our price may change.`
-              : "$0 here below $10k/mo in affiliate revenue."}
+              : freePrice}
           </p>
         </div>
       </div>

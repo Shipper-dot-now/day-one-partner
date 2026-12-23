@@ -8,13 +8,12 @@ import type { Logger } from "@dop/logger";
 import { type JobQueue, queueUsageRecount, transactionDb } from "@dop/queue";
 import type { Stripe } from "@dop/stripe";
 import { eq } from "drizzle-orm";
-import { resolveEventDiscounts } from "../attribution/resolve-discounts.ts";
-import { resolveInitialPaymentHistory } from "../commissions/resolve-initial-history.ts";
-import { resolveBillingToolPayment } from "./billing-tool-payment.ts";
+import type { ProviderPayments } from "../provider-events/payment-history.ts";
+import { resolveEventFacts } from "./facts.ts";
 import { type EventHandler, handlersFor } from "./handlers.ts";
 import { holdIfPaused, type IsPaused } from "./hold.ts";
 import { eventOwner } from "./owner.ts";
-import { type PaddleEmail, resolvePaddleEmail } from "./paddle-email.ts";
+import type { PaddleEmail } from "./paddle-email.ts";
 
 export type ProcessOutcome =
   | "processed"
@@ -40,6 +39,8 @@ export async function processStripeEvent(
     stripeFor?: ((connectionId: string) => Promise<Stripe>) | undefined;
     /** Looks up a Paddle customer's email, which its events leave out. */
     paddleEmail?: PaddleEmail | undefined;
+    /** Lists a Paddle or Polar customer's payments, from its API. */
+    providerPayments?: ProviderPayments | undefined;
     /** Queues a usage recount for billing; without it, none is queued. */
     boss?: JobQueue;
     /**
@@ -63,6 +64,7 @@ export async function processStripeEvent(
       resolvedPromotionCodeIds,
       billingToolPayment,
       initialPaymentHistory,
+      firstPayment,
       customerEmail,
     } = await resolveEventFacts(db, eventId, deps);
     return await db.transaction(async (tx) => {
@@ -95,6 +97,7 @@ export async function processStripeEvent(
         hashIp: deps.hashIp,
         resolvedPromotionCodeIds,
         initialPaymentHistory,
+        firstPayment,
         billingToolPayment,
         customerEmail,
         // A disconnected account's events are kept, but credit nothing.
@@ -132,63 +135,6 @@ export async function processStripeEvent(
     logger.error({ err: error, eventId }, "provider event processing failed");
     throw error;
   }
-}
-
-const NO_FACTS = {
-  resolvedPromotionCodeIds: [],
-  billingToolPayment: false,
-  initialPaymentHistory: undefined,
-  customerEmail: undefined,
-};
-
-/**
- * What an unprocessed event's handlers need from its provider's API, asked
- * before the event's transaction so no API call holds it open.
- */
-async function resolveEventFacts(
-  db: Database,
-  eventId: string,
-  deps: {
-    stripeFor?: ((connectionId: string) => Promise<Stripe>) | undefined;
-    paddleEmail?: PaddleEmail | undefined;
-  },
-) {
-  const [event] = await db
-    .select()
-    .from(providerEvents)
-    .where(eq(providerEvents.id, eventId));
-  if (!event || event.processedAt) return NO_FACTS;
-  if (event.provider === "paddle") {
-    return {
-      ...NO_FACTS,
-      customerEmail: await resolvePaddleEmail(db, event, deps.paddleEmail),
-    };
-  }
-  if (event.provider !== "stripe") return NO_FACTS;
-  const { stripeFor } = deps;
-  const resolvedPromotionCodeIds = await resolveEventDiscounts({
-    db,
-    event,
-    stripeFor,
-  });
-  const billingToolPayment = await resolveBillingToolPayment({
-    db,
-    event,
-    stripeFor,
-  });
-  const initialPaymentHistory = await resolveInitialPaymentHistory({
-    db,
-    event,
-    stripeFor,
-    resolvedPromotionCodeIds,
-    billingToolPayment,
-  });
-  return {
-    resolvedPromotionCodeIds,
-    billingToolPayment,
-    initialPaymentHistory,
-    customerEmail: undefined,
-  };
 }
 
 /** The workspace whose account sent an event, if we know it. */

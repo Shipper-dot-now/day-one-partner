@@ -8,7 +8,11 @@ export type SuccessfulSale = {
   createdAt: Date;
 };
 
-/** Complete successful charge history, fetched before the money transaction. */
+/**
+ * Complete successful payment history (Stripe charges, by their ids, or
+ * Paddle transactions or Polar orders by theirs), fetched
+ * before the money transaction.
+ */
 export type InitialPaymentHistory = {
   customerId: string | null;
   sales: SuccessfulSale[];
@@ -32,11 +36,12 @@ export function initialPaymentProgression(input: {
   if (payment.invoiceId && !ids) {
     throw new Error("Verified invoice payment history is unavailable");
   }
-  const current = history.sales.filter((candidate) =>
-    ids
+  const current = history.sales.filter((candidate) => {
+    if (payment.provider) return candidate.id === payment.providerPaymentId;
+    return ids
       ? ids.includes(candidate.id)
-      : candidate.paymentIntentId === payment.paymentIntentId,
-  );
+      : candidate.paymentIntentId === payment.paymentIntentId;
+  });
   if (current.length !== 1) {
     throw new Error(
       "Initial rates require one verified successful sale per payment",

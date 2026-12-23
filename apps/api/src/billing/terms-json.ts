@@ -17,7 +17,7 @@ export const BillingTermsJson = z
     ratePercent: z.string().nullable(),
     /** Monthly-fee plans: the fee for each month over the limit. */
     monthlyFee: z.union([MoneyJson, z.null()]),
-    basis: z.enum(["affiliate_revenue", "total_revenue"]),
+    basis: z.enum(["affiliate_revenue", "total_revenue", "mrr"]),
     priceId: z.string(),
     savedAt: z.iso.datetime().nullable(),
     /** The staff member's email; null for the defaults. */
@@ -85,7 +85,7 @@ export const SaveBillingTermsJson = z
       .string()
       .regex(/^\d{1,7}(\.\d{1,2})?$/)
       .nullish(),
-    basis: z.enum(["affiliate_revenue", "total_revenue"]),
+    basis: z.enum(["affiliate_revenue", "total_revenue", "mrr"]),
     priceId: z.string().regex(/^price_\w+$/, "A Stripe price id, price_…"),
   })
   .openapi("SaveBillingTerms");

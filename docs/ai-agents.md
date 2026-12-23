@@ -12,8 +12,7 @@ An agent acts as that person, with their role in the workspace at the time
 of each call: a member's agent can read everything a member sees but
 change nothing; an owner's or admin's can run the program as they would
 in the dashboard, except what moves money or changes where it's sent
-from: sending payouts through PayPal, settling them by hand, PayPal's
-credentials, the payout schedule and adjusting commissions are for a
+from: settling payouts by hand and adjusting commissions are for a
 person in the dashboard only (see [api.md](api.md#base-url-and-authentication)),
 so a leaked key or token can't pay anyone. The API's own role checks
 decide, not the tools.
@@ -188,8 +187,8 @@ There's no tool to adjust a commission: that's for the owner in the
 dashboard, and the server's instructions tell the agent so.
 
 **Payouts** (`payout-tools.ts`). These tools never send money; they
-record what the company did. Sending through PayPal, settling by hand,
-PayPal's credentials and the schedule are dashboard only.
+record what the company did. Day 1 Partner doesn't send payouts itself in
+this version; the company pays from a file.
 
 | Tool | Does |
 | --- | --- |

@@ -1,4 +1,5 @@
 import type { Executor, ProviderEvent } from "@dop/db";
+import type { FirstPayment } from "../attribution/signup-credit.ts";
 import type { InitialPaymentHistory } from "../commissions/initial-history.ts";
 
 export type EventContext = {
@@ -13,6 +14,8 @@ export type EventContext = {
   now: Date;
   resolvedPromotionCodeIds?: string[];
   initialPaymentHistory?: InitialPaymentHistory | undefined;
+  /** When the customer first paid, looked up before the transaction. */
+  firstPayment?: FirstPayment | undefined;
   /**
    * The event's payment was made by a billing tool charging through Stripe
    * for a referred customer, outside Stripe's invoices and Checkout.

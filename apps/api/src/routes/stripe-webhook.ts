@@ -13,6 +13,11 @@ import type { AppDeps, AppEnv } from "../context.ts";
  */
 export function stripeWebhookRoutes({ db, boss, logger, stripe }: AppDeps) {
   return new Hono<AppEnv>().post("/v1/webhooks/stripe", async (c) => {
+    // Only our Stripe App sends events here; restricted keys are polled.
+    const { appEnabled, webhookSecret } = stripe;
+    if (!appEnabled || !webhookSecret)
+      return c.json({ error: "stripe_app_disabled" }, 404);
+
     const signature = c.req.header("stripe-signature");
     if (!signature) return c.json({ error: "missing_signature" }, 400);
 
@@ -23,7 +28,7 @@ export function stripeWebhookRoutes({ db, boss, logger, stripe }: AppDeps) {
       event = await stripe.client.webhooks.constructEventAsync(
         payload,
         signature,
-        stripe.webhookSecret,
+        webhookSecret,
       );
     } catch {
       logger.warn(

@@ -6,8 +6,10 @@ import postgres from "postgres";
 // augmentation at the bottom resolves, without loading vitest at runtime.
 import type {} from "vitest";
 import type { Database } from "./client.ts";
+import { sharePayoutDetails } from "./company-payout-details.ts";
 import { runMigrations } from "./migrate.ts";
 import { member, organization, user } from "./schema/auth.ts";
+import { payoutProfiles } from "./schema/payouts.ts";
 
 /**
  * The URL of the database dedicated to one test suite:
@@ -137,6 +139,28 @@ export async function seedWorkspace(
     createdAt: now,
   });
   return { userId, workspaceId };
+}
+
+/** Payout details an affiliate entered and shares with a workspace. */
+export async function seedPayoutDetails(
+  db: Database,
+  input: {
+    workspaceId: string;
+    userId: string;
+    email?: string;
+    accountName?: string;
+  },
+): Promise<void> {
+  const { workspaceId, userId } = input;
+  const now = new Date();
+  await db.insert(payoutProfiles).values({
+    userId,
+    method: "paypal",
+    email: input.email ?? "ada@pay.test",
+    accountName: input.accountName ?? "Ada",
+    confirmedAt: now,
+  });
+  await sharePayoutDetails(db, { workspaceId, userId, now });
 }
 
 declare module "vitest" {

@@ -107,11 +107,13 @@ describe("Paddle", () => {
       clickId: click.id,
       emailHash: signupEmailHash(workspaceId, "buyer@example.com"),
     });
+    const data = paddleTransaction();
     await deliverProvider(db, {
       provider: "paddle",
       type: "transaction.completed",
-      data: paddleTransaction(),
+      data,
       customerEmail: "buyer@example.com",
+      history: [data],
     });
     const [referral] = await db.select().from(referrals);
     expect(referral?.source).toBe("signup");

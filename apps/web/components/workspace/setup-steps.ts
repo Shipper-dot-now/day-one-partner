@@ -2,11 +2,11 @@
 
 import { dataOrThrow, type Schemas } from "@dop/api-client";
 import { useQuery } from "@tanstack/react-query";
+import { shortMoney } from "@/components/billing/plan-line";
 import { useBilling } from "@/components/billing/queries";
 import { useCommissionTotals } from "@/components/commissions/queries";
 import { programKeys, usePrograms } from "@/components/program/queries";
 import { api } from "@/lib/api";
-import { formatMoney } from "@/lib/money";
 import { useConnectedProviders, useLivemode, useSetupCheck } from "./queries";
 import { useSkippedSteps } from "./skipped-steps";
 
@@ -84,12 +84,20 @@ function useHasPromoters(workspaceId: string, programId: string | undefined) {
   });
 }
 
+/** When the card would be charged. */
+function cardLine(plan: NonNullable<Schemas["Billing"]["plan"]>): string {
+  const limit = shortMoney(plan.freeUpTo);
+  return plan.basis === "mrr"
+    ? `Not charged before you pass ${limit} MRR, and we email you first.`
+    : `Only charged in months over ${limit}, and we email you first.`;
+}
+
 /** Subscriptions with a card on file being charged. */
 const PAYING = new Set(["active", "trialing"]);
 
 /**
- * Adding a card, while billing is on: optional, since a workspace only
- * pays in months its affiliates bring in more than the free limit.
+ * Adding a card, while billing is on. New workspaces did it to get here;
+ * earlier ones can skip it, since they owe nothing until told.
  */
 function useCardStep(
   workspaceId: string,
@@ -99,7 +107,7 @@ function useCardStep(
   return {
     id: "card",
     title: "Add a card",
-    description: `Only charged in months your affiliates bring in over ${formatMoney(billing.plan.freeUpTo)}.`,
+    description: cardLine(billing.plan),
     href: `/workspaces/${workspaceId}/settings/billing`,
     done: PAYING.has(billing.subscription?.status ?? ""),
   };

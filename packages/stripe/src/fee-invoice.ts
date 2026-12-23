@@ -49,7 +49,7 @@ async function invoiceFor(stripe: Stripe, input: FeeInput): Promise<Invoice> {
       // must never finalize empty and count as paid.
       auto_advance: false,
       pending_invoice_items_behavior: "exclude",
-      description: `Day One Partner: ${input.month} went over the free limit`,
+      description: `Day One Partner for ${input.month}`,
       metadata: {
         kind: "usage_fee",
         month: input.month,

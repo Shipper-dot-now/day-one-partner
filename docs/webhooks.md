@@ -41,12 +41,13 @@ Money is a string of minor units with its currency, never a float:
 | `disputed` | The customer's dispute took the money back |
 | `refund_reversed` | A refund failed or was canceled, so the money came back |
 | `dispute_reinstated` | The company won the dispute |
+| `superseded` | An earlier payment by the customer arrived late and earned instead (`net` is now zero) |
 | `catchup_cleared` | An imported customer's catch-up finished, so the commissions it held are clear |
 
 Values may be added; treat one you don't know as a plain update. The
 change is decided by whoever wrote it: `packages/queue`'s
 `emitCommissionEvent` takes it from the review, adjustment, refund,
-dispute and catch-up code.
+dispute, earning and catch-up code.
 
 ## The request
 

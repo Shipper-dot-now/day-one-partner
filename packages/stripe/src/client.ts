@@ -14,6 +14,14 @@ export function createStripeClient(secretKey: string): Stripe {
   });
 }
 
+/**
+ * A client for the install's own Stripe account. Without a key (a
+ * self-hosted install) nothing calls it, as billing is off there; if
+ * something did, Stripe would refuse the request.
+ */
+export const createOwnStripeClient = (secretKey: string | undefined): Stripe =>
+  createStripeClient(secretKey ?? "sk_test_not_configured");
+
 /** Live keys start sk_live_ / rk_live_; everything else is test or sandbox. */
 export const isLiveKey = (secretKey: string) =>
   /^(sk|rk)_live_/.test(secretKey);

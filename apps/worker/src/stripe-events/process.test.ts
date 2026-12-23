@@ -43,7 +43,7 @@ async function storeEvent(type: string, account: string | null = "acct_1") {
       providerAccountId: account,
       livemode: false,
       type,
-      payload: { type },
+      payload: { type, data: { object: { id: "obj_1", customer: "cus_1" } } },
     })
     .returning();
   if (!row) throw new Error("no event row");

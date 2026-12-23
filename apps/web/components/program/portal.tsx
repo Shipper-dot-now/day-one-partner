@@ -6,6 +6,7 @@ import { EmbedInvitations } from "@/components/embed/embed-invitations";
 import { PageHeader } from "@/components/page-header";
 import { PayoutDetailsCard } from "@/components/payouts/payout-details-card";
 import { ReceivedPayouts } from "@/components/payouts/received-payouts";
+import { SharePayoutDetailsCard } from "@/components/payouts/share-payout-details-card";
 import { QueryReadError } from "@/components/query-read-error";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -67,6 +68,7 @@ export function Portal() {
           {memberships.some((m) => m.status === "approved") && (
             <>
               <PayoutDetailsCard />
+              <SharePayoutDetailsCard />
               <ReceivedPayouts />
             </>
           )}

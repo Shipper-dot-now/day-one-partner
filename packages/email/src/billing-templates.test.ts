@@ -22,6 +22,25 @@ describe("billingCopy", () => {
     expect(copy.action).toBe("Pay now");
   });
 
+  it("says why, how much and when before the first charge", () => {
+    const upcoming = {
+      ...base,
+      notice: "upcoming" as const,
+      problem: null,
+      month: "April 2027",
+      closedMonth: "March 2027",
+      chargedOn: "8 April 2027",
+    };
+    const copy = billingCopy(upcoming);
+    expect(copy.subject).toBe("We'll charge $49.00 on 8 April 2027");
+    expect(copy.introduction).toContain("Your MRR closed March 2027 above");
+    expect(copy.introduction).toContain("to your card on file on 8 April 2027");
+    expect(copy.action).toBe("View billing");
+    const noCard = billingCopy({ ...upcoming, problem: "card_needed" });
+    expect(noCard.introduction).toContain("no card on file yet");
+    expect(noCard.action).toBe("Add a card");
+  });
+
   it("says held sales are kept once tracking pauses", () => {
     const copy = billingCopy({
       ...base,

@@ -19,8 +19,9 @@ import {
 } from "./notifications/commission-emails.ts";
 import { sendPayoutReminders } from "./notifications/payout-reminders.ts";
 import { runPayoutSchedules } from "./payout-sending/schedule.ts";
-import { sendPayoutBatch } from "./payout-sending/send.ts";
+import { handBackBatch, sendPayoutBatch } from "./payout-sending/send.ts";
 import { syncSentPayouts } from "./payout-sending/sync.ts";
+import { createProviderPayments } from "./provider-events/payment-history.ts";
 import {
   type ProviderSyncDeps,
   providerConnectionsToSync,
@@ -56,6 +57,8 @@ export type JobDeps = SyncDeps &
     logger: Logger;
     emailTransport: EmailTransport;
     hashIp: (ip: string) => string;
+    /** Whether payouts may be sent through PayPal (see @dop/payouts). */
+    automaticPayouts: boolean;
     /**
      * Told when no restricted-key connection needs fetching before a time,
      * so a host that pays to wake the database each minute can skip the
@@ -109,6 +112,11 @@ const eventDeps = (deps: JobDeps) => ({
   hashIp: deps.hashIp,
   stripeFor: deps.stripeFor,
   paddleEmail: createPaddleEmail({
+    db: deps.db,
+    cipher: deps.cipher,
+    clients: deps.providerClients,
+  }),
+  providerPayments: createProviderPayments({
     db: deps.db,
     cipher: deps.cipher,
     clients: deps.providerClients,
@@ -258,7 +266,9 @@ function registerPayoutSendingJobs(runner: JobRegistry, deps: JobDeps) {
   runner.work(jobs.payoutSend.name, {}, async (batch) => {
     for (const job of batch) {
       const input = jobs.payoutSend.payload.parse(job.data);
-      const outcome = await sendPayoutBatch(deps, input);
+      const outcome = deps.automaticPayouts
+        ? await sendPayoutBatch(deps, input)
+        : await handBackBatch(deps, input);
       deps.logger.info({ ...input, outcome }, "payout send");
     }
   });
@@ -266,6 +276,7 @@ function registerPayoutSendingJobs(runner: JobRegistry, deps: JobDeps) {
     deps.logger.info(await syncSentPayouts(deps), "payout status check");
   });
   runner.work(jobs.payoutScheduleDue.name, {}, async () => {
+    if (!deps.automaticPayouts) return;
     deps.logger.info(await runPayoutSchedules(deps), "payout schedules");
   });
   runner.schedule(schedule(jobs.payoutSync.name, PAYOUT_SYNC_CRON));
