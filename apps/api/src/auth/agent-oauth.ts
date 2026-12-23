@@ -1,4 +1,6 @@
+import { cimd } from "@better-auth/cimd";
 import { mcp } from "@better-auth/mcp";
+import type { ClientMetadataResourceFetch } from "@better-auth/oauth-provider";
 import { jwt } from "better-auth/plugins";
 
 /** The access token claim naming the workspace the person picked. */
@@ -17,8 +19,16 @@ export const mcpResource = (webUrl: string) => `${webUrl}/v1/mcp`;
  *
  * The dashboard's pages do the person's part: /sign-in, then
  * /oauth/workspace and /oauth/consent.
+ *
+ * Newer MCP clients skip registration and name themselves by the address
+ * of a metadata document they host (Client ID Metadata Documents, `cimd`).
+ * `fetchClientMetadata` reads it: each host passes a transport fit for its
+ * network (client-metadata-fetch.ts).
  */
-export function agentOAuthPlugins(webUrl: string) {
+export function agentOAuthPlugins(
+  webUrl: string,
+  fetchClientMetadata: ClientMetadataResourceFetch,
+) {
   return [
     // Signs the access tokens; its keys live in `jwks`, encrypted with the
     // auth secret.
@@ -44,6 +54,13 @@ export function agentOAuthPlugins(webUrl: string) {
       },
       customAccessTokenClaims: ({ referenceId }) =>
         referenceId ? { [WORKSPACE_CLAIM]: referenceId } : {},
+    }),
+    // MCP's profile: the document must name the client and its redirects,
+    // which the consent page shows. Registration stays open alongside it
+    // for clients that don't do CIMD yet.
+    cimd({
+      fetchClientMetadataResource: fetchClientMetadata,
+      metadataProfile: "mcp-2026-07-28",
     }),
   ];
 }

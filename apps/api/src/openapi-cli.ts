@@ -47,6 +47,9 @@ const app = createApp({
     secret: UNUSED_SECRET,
     webUrl: "http://localhost:3000",
     mailer: { send: () => Promise.resolve() },
+    // Generating the document never signs anyone in.
+    fetchClientMetadata: () =>
+      Promise.reject(new Error("no network while generating")),
   }),
   stateSigner: createStateSigner(UNUSED_SECRET),
   cipher,

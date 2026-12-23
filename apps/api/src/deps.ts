@@ -9,7 +9,7 @@ import {
   createTokenCipher,
   isLiveKey,
 } from "@dop/stripe";
-import { createAuth } from "./auth/auth.ts";
+import { type AuthDeps, createAuth } from "./auth/auth.ts";
 import type { AppDeps } from "./context.ts";
 import { createCustomHostnames } from "./custom-domains/cloudflare.ts";
 import type { Env } from "./env.ts";
@@ -20,7 +20,10 @@ import { createMailer } from "./mailer.ts";
 export type HostDeps = Pick<
   AppDeps,
   "logger" | "db" | "boss" | "checkDatabase" | "trackerSource" | "sightingGate"
->;
+> & {
+  /** How this host reads MCP clients' metadata documents (CIMD). */
+  fetchClientMetadata: AuthDeps["fetchClientMetadata"];
+};
 
 /** The app's dependencies from its settings, the same on every host. */
 export function appDeps(env: Env, host: HostDeps): AppDeps {
@@ -30,8 +33,9 @@ export function appDeps(env: Env, host: HostDeps): AppDeps {
   });
   const cipher = createTokenCipher(env.TOKEN_ENCRYPTION_KEY);
   const rateLimiter = databaseRateLimiter(host.db);
+  const { fetchClientMetadata: _transport, ...hostDeps } = host;
   return {
-    ...host,
+    ...hostDeps,
     auth: createAuth({
       db: host.db,
       secret: env.BETTER_AUTH_SECRET,
@@ -49,6 +53,7 @@ export function appDeps(env: Env, host: HostDeps): AppDeps {
       enforceRateLimits: env.NODE_ENV !== "test",
       logger: host.logger,
       turnstileSecretKey: env.TURNSTILE_SECRET_KEY,
+      fetchClientMetadata: host.fetchClientMetadata,
     }),
     stateSigner: createStateSigner(env.BETTER_AUTH_SECRET),
     cipher,

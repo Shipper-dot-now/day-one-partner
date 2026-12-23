@@ -1,3 +1,4 @@
+import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { createDatabaseProbe, createDb } from "@dop/db";
 import { createLogger } from "@dop/logger";
 import { exitOnFatalErrors } from "@dop/logger/node";
@@ -25,6 +26,8 @@ const app = createApp(
     checkDatabase: createDatabaseProbe(env.DATABASE_URL),
     trackerSource: readTrackerSource(),
     sightingGate: null,
+    // Resolves DNS once and pins the connection to a public address.
+    fetchClientMetadata: fetchClientMetadataResource,
   }),
 );
 

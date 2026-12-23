@@ -44,6 +44,24 @@ pick the workspace and allow it; no key is involved.
 Source platforms' keys never go through the agent: the owner connects the
 source on the Import page, and the agent reviews and finishes the switch.
 
+**Any agent with a terminal** (Claude Code, Codex, Cursor's agent, CI) can
+use the CLI instead of an MCP setup ([packages/cli](../packages/cli)):
+
+```bash
+npx @dayonepartner/cli login   # opens the browser once; new accounts too
+npx @dayonepartner/cli setup   # the setup guide and what's left
+npx @dayonepartner/cli list_programs
+```
+
+`login` is the same OAuth sign-in as Claude.ai's, from a loopback address:
+the CLI registers itself, opens the browser with PKCE and catches the
+redirect on `127.0.0.1`. Someone with no workspace yet creates it on the
+workspace step (`/oauth/workspace`) and the sign-in carries on with it, so
+an agent can take a company from no account to set up without a restart.
+`DOP_API_KEY` or `dop login dop_api_…` uses a key instead. The CLI is a thin
+MCP client: every command is a call to `/v1/mcp`, and the tool list comes
+from the server.
+
 ## Signing in with OAuth
 
 `auth/agent-oauth.ts` makes Better Auth an OAuth 2.1 authorization server
@@ -267,8 +285,27 @@ can't be undone with `destructive`, and say in the description when the
 agent must ask the owner first. Add the name to the list in
 `route.test.ts`.
 
-## Not yet
+## Client ID Metadata Documents
 
-- **Client ID Metadata Documents**, which newer MCP clients prefer over
-  registration. On Workers they need a fetch transport that pins DNS
-  (`@better-auth/cimd`); registration covers today's clients.
+Newer MCP clients skip registration: their `client_id` is the HTTPS
+address of a metadata document they host, with their name and redirect
+addresses (`@better-auth/cimd`, MCP's profile, so `client_name` and
+`redirect_uris` are required). The authorization server's metadata says
+`client_id_metadata_document_supported: true`. Registration stays open for
+clients that don't do this yet.
+
+The address comes from whoever is signing in, so fetching it is an SSRF
+boundary, and each host brings its own transport (`HostDeps.fetchClientMetadata`):
+
+- **Node** (local development, Docker): `@better-auth/cimd/node` resolves
+  DNS once, refuses any answer outside public address space and pins the
+  connection to the answer it checked.
+- **Workers**: `auth/client-metadata-fetch.ts`. A Worker can't control DNS
+  or sockets, and doesn't need to: its requests leave from Cloudflare's
+  network, which can't reach private, loopback or link-local addresses and
+  has no cloud metadata service. The transport still takes HTTPS only,
+  GET or HEAD only, follows no redirects and refuses special-use IP
+  literals.
+
+The plugin caches documents (honouring `Cache-Control`, 5 KB at most) and
+limits how often it fetches per origin.

@@ -1,0 +1,13 @@
+{
+  // Published to npm as JavaScript, so `npx @dayonepartner/cli` runs on any
+  // Node 20+ without type stripping.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "dist",
+    "rootDir": "src",
+    "declaration": false,
+    "sourceMap": false
+  },
+  "include": ["src"]
+}
