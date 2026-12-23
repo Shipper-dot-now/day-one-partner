@@ -6,6 +6,15 @@
 
 import { type HandoffFacts, handoffCheck } from "./setup-check-handoff.ts";
 import {
+  hostList,
+  latestSightings,
+  siteHost,
+  uniqueWebsites,
+} from "./setup-check-hosts.ts";
+
+export { siteHost };
+
+import {
   type ProviderFacts,
   paysElsewhere,
   providerChecks,
@@ -81,28 +90,6 @@ const STALE_SCRIPT_MS = 7 * DAY_MS;
 /** The worker fetches restricted-key events every minute. */
 const STALE_SYNC_MS = 15 * MINUTE_MS;
 
-/** "example.com" for "https://www.example.com/pricing"; null if unparseable. */
-export function siteHost(url: string): string | null {
-  try {
-    return normalizeHost(new URL(url).hostname);
-  } catch {
-    return null;
-  }
-}
-
-function normalizeHost(host: string): string {
-  return host.toLowerCase().replace(/^www\./, "");
-}
-
-/** Anyone can report a sighting, so never echo an unbounded host list. */
-const MAX_LISTED_HOSTS = 3;
-
-function hostList(hosts: string[]): string {
-  const shown = hosts.slice(0, MAX_LISTED_HOSTS).join(", ");
-  const more = hosts.length - MAX_LISTED_HOSTS;
-  return more > 0 ? `${shown} and ${more} more` : shown;
-}
-
 /** "just now", "5 minutes ago", "3 hours ago", "2 days ago". */
 export function timeAgo(now: Date, then: Date): string {
   const ms = Math.max(0, now.getTime() - then.getTime());
@@ -132,13 +119,21 @@ function programCheck({ websites }: SetupFacts): SetupCheck {
   }
   return check("program", "pass", {
     title: "Affiliate program is set up",
-    detail: `Referral links point to ${websites.join(", ")}.`,
+    detail: `Referral links point to ${uniqueWebsites(websites).join(", ")}.`,
   });
 }
 
 function trackingCheck(facts: SetupFacts): SetupCheck {
-  const { now, sightings } = facts;
-  if (sightings.length === 0) {
+  const { now } = facts;
+  const expected = [
+    ...new Set(
+      facts.websites
+        .map(siteHost)
+        .filter((host): host is string => host !== null),
+    ),
+  ];
+  const seen = latestSightings(facts.sightings, expected);
+  if (seen.size === 0) {
     return check("tracking_script", "fail", {
       title: "Tracking script not found",
       detail:
@@ -146,12 +141,6 @@ function trackingCheck(facts: SetupFacts): SetupCheck {
       fix: "add_script",
     });
   }
-  const expected = facts.websites
-    .map(siteHost)
-    .filter((host): host is string => host !== null);
-  const seen = new Map(
-    sightings.map((s) => [normalizeHost(s.host), s.lastSeenAt]),
-  );
   const missing = expected.filter((host) => !seen.has(host));
   if (missing.length > 0) {
     return check("tracking_script", "fail", {

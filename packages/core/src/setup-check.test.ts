@@ -1,39 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { healthy, minutesAgo, NOW, result } from "./setup-check.facts.ts";
 import {
   runSetupChecks,
   type SetupFacts,
   siteHost,
   timeAgo,
 } from "./setup-check.ts";
-
-const NOW = new Date("2026-10-19T12:00:00Z");
-const minutesAgo = (n: number) => new Date(NOW.getTime() - n * 60_000);
-
-/** A workspace where everything works. */
-function healthy(overrides: Partial<SetupFacts> = {}): SetupFacts {
-  return {
-    now: NOW,
-    websites: ["https://www.acme.example/"],
-    sightings: [{ host: "acme.example", lastSeenAt: minutesAgo(5) }],
-    stripe: {
-      status: "active",
-      method: "app",
-      revocationReason: null,
-      connectedAt: minutesAgo(60 * 24),
-      eventsSyncedAt: null,
-    },
-    providers: [],
-    events: { received: 3, failed: 0, lastReceivedAt: minutesAgo(10) },
-    clicks: { total: 2, lastAt: minutesAgo(30) },
-    handoff: {
-      clicks: 25,
-      credited: 2,
-      lastCreditedAt: minutesAgo(60 * 24),
-      oldPlatformKeys: [],
-    },
-    ...overrides,
-  };
-}
 
 /** A Paddle or Polar connection, working unless overridden. */
 function provider(
@@ -49,9 +21,6 @@ function provider(
     ...overrides,
   };
 }
-
-const result = (facts: SetupFacts, id: string) =>
-  runSetupChecks(facts).find((c) => c.id === id);
 
 describe("runSetupChecks", () => {
   it("passes everything for a working setup", () => {
