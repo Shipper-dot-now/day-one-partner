@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import type { ClientMetadataResourceFetch } from "@better-auth/oauth-provider";
 import { createIpHasher } from "@dop/core";
 import {
   createDatabaseProbe,
@@ -67,6 +68,8 @@ export async function createTestApp(
     providerFetch?: Fetch;
     /** Turns on Cloudflare Turnstile with these keys. */
     turnstile?: { siteKey: string; secretKey: string };
+    /** Serves MCP clients' metadata documents (CIMD) to the auth server. */
+    fetchClientMetadata?: ClientMetadataResourceFetch;
   } = {},
 ) {
   const url = inject("databaseUrl");
@@ -107,6 +110,10 @@ export async function createTestApp(
       webUrl: WEB_URL,
       google: options.google,
       turnstileSecretKey: options.turnstile?.secretKey,
+      // Tests serve metadata documents themselves; nothing leaves the process.
+      fetchClientMetadata:
+        options.fetchClientMetadata ??
+        (() => Promise.reject(new Error("no client metadata in this test"))),
       mailer: options.queueEmails
         ? createMailer(boss)
         : {

@@ -14,6 +14,7 @@
     "build:cloudflare": "wrangler deploy --dry-run --outdir dist"
   },
   "dependencies": {
+    "@better-auth/cimd": "1.7.10",
     "@better-auth/drizzle-adapter": "^1.7.10",
     "@better-auth/mcp": "1.7.10",
     "@better-auth/oauth-provider": "1.7.10",

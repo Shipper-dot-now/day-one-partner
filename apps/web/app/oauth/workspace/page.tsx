@@ -1,10 +1,10 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import Link from "next/link";
 import { Suspense } from "react";
 import { FormError } from "@/components/form/form-parts";
 import { AgentRequestPage } from "@/components/oauth/agent-request";
+import { CreateWorkspaceForm } from "@/components/onboarding/create-workspace-form";
 import { Button } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -29,14 +29,25 @@ function Workspaces() {
   if (workspaces.error) return <FormError error={workspaces.error} />;
   if (!workspaces.data) return <Skeleton className="h-24 w-full" />;
   if (workspaces.data.length === 0) {
+    // A new account signing in from its agent makes its workspace here, and
+    // the agent's sign-in carries on with it rather than starting over.
     return (
-      <p className="text-sm">
-        You don&apos;t have a workspace yet.{" "}
-        <Link href="/onboarding" className="underline underline-offset-2">
-          Create one
-        </Link>
-        , then start again from your AI tool.
-      </p>
+      <div className="flex flex-col gap-4">
+        <p className="text-muted-foreground text-sm">
+          You don&apos;t have a workspace yet. Create it now and your agent
+          takes it from there.
+        </p>
+        <CreateWorkspaceForm
+          onCreated={async ({ workspaceId }) => {
+            await unwrap(
+              authClient.organization.setActive({
+                organizationId: workspaceId,
+              }),
+            );
+            window.location.assign(await continueAfterLogin());
+          }}
+        />
+      </div>
     );
   }
   return (

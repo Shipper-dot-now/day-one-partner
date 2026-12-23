@@ -17,6 +17,7 @@ const authWith = (enforceRateLimits: boolean | undefined) =>
     mailer: createMailer(t.deps.boss),
     rateLimiter: t.deps.rateLimiter,
     enforceRateLimits,
+    fetchClientMetadata: () => Promise.reject(new Error("no network")),
   });
 
 it("turns sign-in limits on when asked, whatever NODE_ENV is", () => {

@@ -10,4 +10,6 @@ export const auth = createAuth({
   secret: "schema-generation-only-secret-not-used-at-runtime",
   webUrl: "http://localhost:3000",
   mailer: { send: () => Promise.resolve() },
+  fetchClientMetadata: () =>
+    Promise.reject(new Error("no network while generating")),
 });

@@ -35,20 +35,31 @@ const NewWorkspace = z.object({
   switching: z.enum(["none", ...SWITCH_SOURCES.map((s) => s.value)]),
 });
 
-/** Company name, website and current tool: everything else has a default. */
-export function CreateWorkspaceForm() {
+type CreatedWorkspace = Awaited<ReturnType<typeof createWorkspace>>;
+
+/**
+ * Company name, website and current tool: everything else has a default.
+ * By default it then opens the new workspace; `onCreated` replaces that,
+ * as when an AI agent's sign-in carries on instead.
+ */
+export function CreateWorkspaceForm({
+  onCreated,
+}: {
+  onCreated?: (created: CreatedWorkspace) => Promise<void> | void;
+} = {}) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const create = useMutation({
     mutationFn: (values: NewWorkspaceValues) => createWorkspace(values),
-    onSuccess: async ({ next, programCreated }) => {
-      if (programCreated === false) {
+    onSuccess: async (created) => {
+      if (created.programCreated === false) {
         toast.error(
           "Your workspace is ready, but we couldn't create your program. Set it up from the checklist.",
         );
       }
       await queryClient.invalidateQueries({ queryKey: queryKeys.workspaces });
-      router.replace(next);
+      if (onCreated) await onCreated(created);
+      else router.replace(created.next);
     },
   });
   const form = useAppForm({

@@ -1,0 +1,41 @@
+{
+  "name": "@dayonepartner/cli",
+  "version": "0.1.0",
+  "description": "Day 1 Partner from the terminal: sign in once, then run every Day 1 Partner tool. Built for AI agents, scripts and CI.",
+  "license": "FSL-1.1-ALv2",
+  "type": "module",
+  "bin": {
+    "dop": "dist/bin.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "homepage": "https://github.com/Shipper-dot-now/day-one-partner/tree/main/packages/cli",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Shipper-dot-now/day-one-partner.git",
+    "directory": "packages/cli"
+  },
+  "keywords": [
+    "affiliate",
+    "cli",
+    "mcp",
+    "ai-agents",
+    "day-one-partner"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^5.0.0"
+  }
+}

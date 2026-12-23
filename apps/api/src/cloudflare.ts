@@ -9,6 +9,7 @@ import {
 import { sql } from "drizzle-orm";
 import type { ExecutionContext } from "hono";
 import { createApp } from "./app.ts";
+import { workersClientMetadataFetch } from "./auth/client-metadata-fetch.ts";
 import { appDeps } from "./deps.ts";
 import { loadEnv } from "./env.ts";
 import { kvSightingGate, type SightingKv } from "./tracking/sighting-gate.ts";
@@ -61,6 +62,7 @@ function appFor(bindings: Bindings) {
       },
       trackerSource: null,
       sightingGate: kvSightingGate(bindings.STATE),
+      fetchClientMetadata: workersClientMetadataFetch,
     }),
   );
   built = { app, logger };

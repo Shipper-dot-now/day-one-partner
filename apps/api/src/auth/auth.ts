@@ -1,4 +1,5 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
+import type { ClientMetadataResourceFetch } from "@better-auth/oauth-provider";
 import type { Database, RateLimiter } from "@dop/db";
 import { authTables } from "@dop/db";
 import type { Mailer } from "@dop/email";
@@ -45,6 +46,11 @@ export type AuthDeps = {
   turnstileSecretKey?: string | undefined;
   /** Where Better Auth's own log lines go; the console when unset. */
   logger?: Logger | undefined;
+  /**
+   * Reads an MCP client's metadata document when it signs in by URL
+   * (client-metadata-fetch.ts): each host passes one fit for its network.
+   */
+  fetchClientMetadata: ClientMetadataResourceFetch;
 };
 
 export type GoogleClient = { clientId: string; clientSecret: string };
@@ -72,6 +78,7 @@ export function createAuth({
   enforceRateLimits,
   turnstileSecretKey,
   logger,
+  fetchClientMetadata,
 }: AuthDeps) {
   return betterAuth({
     appName: "Day One Partner",
@@ -167,7 +174,7 @@ export function createAuth({
         invitationExpiresIn: INVITATION_SECONDS,
         sendInvitationEmail: invitationEmail(mailer, webUrl),
       }),
-      ...agentOAuthPlugins(webUrl),
+      ...agentOAuthPlugins(webUrl, fetchClientMetadata),
       // Checks the token the dashboard's Turnstile widget sends with
       // sign-up, sign-in and password-reset requests (Better Auth's defaults).
       ...(turnstileSecretKey
