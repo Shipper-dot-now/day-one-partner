@@ -8,6 +8,7 @@ import { betterAuth } from "better-auth";
 import { captcha, emailOTP, organization } from "better-auth/plugins";
 import { agentOAuthPlugins } from "./agent-oauth.ts";
 import { authLogger } from "./auth-logger.ts";
+import { claimUnconfirmedAccount } from "./claim-unconfirmed.ts";
 import {
   AUTH_LINK_SECONDS,
   INVITATION_SECONDS,
@@ -60,9 +61,11 @@ export type SocialProvider = "google";
 
 /**
  * Users sign in with email and password, or with Google when it's
- * configured. A Google sign-in joins an existing account only when both
- * sides have verified the email (Better Auth's default), so nobody can
- * pre-register someone else's address and inherit their Google login.
+ * configured. A Google sign-in joins an existing account with the same
+ * email once Google has verified it. When our side never confirmed the
+ * email (a promoter imported from another platform, say), any password on
+ * the account is removed first (claim-unconfirmed.ts), so nobody can
+ * pre-register someone else's address and keep a way into their account.
  *
  * Every company is a Better Auth
  * organization, which this codebase calls a workspace: members hold the
@@ -106,7 +109,15 @@ export function createAuth({
     socialProviders: google
       ? { google: { ...google, prompt: "select_account" } }
       : {},
-    account: { encryptOAuthTokens: true },
+    account: {
+      encryptOAuthTokens: true,
+      // Google proves the address, so an account we never confirmed can be
+      // claimed; claimUnconfirmedAccount clears its unproven password first.
+      accountLinking: { requireLocalEmailVerified: false },
+    },
+    databaseHooks: {
+      account: { create: { before: claimUnconfirmedAccount(db) } },
+    },
     ...(rateLimiter
       ? {
           rateLimit: {

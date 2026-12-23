@@ -5,7 +5,7 @@
 const messages: Record<string, string> = {
   access_denied: "Google sign-in was cancelled.",
   account_not_linked:
-    "There's already an account with this email. Sign in with your password instead.",
+    "There's already an account with this email, and Google couldn't confirm it's yours. Sign in with your email instead, or reset your password.",
   email_not_verified:
     "Google hasn't verified that email address, so we can't use it to sign in.",
   signup_disabled: "Sign-ups are closed right now.",
