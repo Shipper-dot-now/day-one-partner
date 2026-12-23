@@ -14,11 +14,11 @@
     "build:cloudflare": "wrangler deploy --dry-run --outdir dist"
   },
   "dependencies": {
-    "@better-auth/cimd": "1.7.10",
-    "@better-auth/drizzle-adapter": "^1.7.10",
-    "@better-auth/mcp": "1.7.10",
-    "@better-auth/oauth-provider": "1.7.10",
-    "@cfworker/json-schema": "4.1.1",
+    "@better-auth/cimd": "1.7.31",
+    "@better-auth/drizzle-adapter": "^1.7.31",
+    "@better-auth/mcp": "1.7.31",
+    "@better-auth/oauth-provider": "1.7.31",
+    "@cfworker/json-schema": "4.1.9",
     "@dop/api-client": "workspace:*",
     "@dop/core": "workspace:*",
     "@dop/db": "workspace:*",
@@ -29,23 +29,23 @@
     "@dop/providers": "workspace:*",
     "@dop/queue": "workspace:*",
     "@dop/stripe": "workspace:*",
-    "@hono/node-server": "^2.1.0",
-    "@hono/zod-openapi": "^1.6.0",
-    "@modelcontextprotocol/sdk": "1.32.1",
-    "better-auth": "^1.7.10",
+    "@hono/node-server": "^2.1.13",
+    "@hono/zod-openapi": "^1.6.4",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "better-auth": "^1.7.31",
     "csv-parse": "^7.0.3",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.0",
-    "jose": "6.2.12",
-    "stripe": "^23.0.0",
+    "jose": "6.3.1",
+    "stripe": "^23.4.0",
     "zod": "^4.6.0"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "1.4.7",
-    "auth": "1.7.10",
+    "@cloudflare/vitest-plugin": "1.13.0",
+    "auth": "1.7.31",
     "pino-pretty": "^13.2.0",
     "postgres": "^3.4.9",
-    "vitest": "^5.0.0",
-    "wrangler": "4.152.0"
+    "vitest": "^5.1.2",
+    "wrangler": "4.176.0"
   }
 }
