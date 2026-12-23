@@ -222,6 +222,14 @@ PayPal's credentials and the schedule are dashboard only.
 | `send_test_webhook` | Queues a `webhook.test` event to one endpoint |
 | `delete_webhook` | Deletes an endpoint and its log (destructive) |
 
+**Announcements** (`announcement-tools.ts`); see [email.md](email.md#announcements)
+
+| Tool | Does |
+| --- | --- |
+| `list_announcements` | What the company emailed its affiliates, newest first |
+| `count_announcement_audience` | How many people an announcement would reach, for every program or one |
+| `send_announcement` | Emails approved affiliates in the company's name; `test: true` sends it to the caller alone. Ask the owner first: emails can't be taken back |
+
 **Promotion** (`promo-tools.ts`)
 
 | Tool | Does |

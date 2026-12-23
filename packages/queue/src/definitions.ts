@@ -265,6 +265,15 @@ export const jobs = {
       deleteAfterSeconds: HOUR,
     },
   ),
+  /**
+   * Emails a company's announcement to its affiliates, a page at a time:
+   * each page queues its emails and the next page together.
+   */
+  announcementSend: job(
+    "announcement-send",
+    z.object({ announcementId: z.uuid(), after: z.string().nullable() }),
+    migration,
+  ),
   /** Send one event to one webhook endpoint (see webhook_deliveries). */
   webhookDelivery: job(
     "webhook-delivery",
