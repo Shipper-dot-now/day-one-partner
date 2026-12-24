@@ -58,9 +58,15 @@ export function CreateWorkspaceForm({
         );
       }
       await queryClient.invalidateQueries({ queryKey: queryKeys.workspaces });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.workspaceCreation,
+      });
       if (onCreated) await onCreated(created);
       else router.replace(created.next);
     },
+    // Someone else may have just made this install's only workspace.
+    onError: () =>
+      queryClient.invalidateQueries({ queryKey: queryKeys.workspaceCreation }),
   });
   const form = useAppForm({
     defaultValues: {

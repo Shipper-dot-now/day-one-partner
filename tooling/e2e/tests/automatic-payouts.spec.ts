@@ -8,7 +8,9 @@ import { seedCommissions } from "./seed.ts";
 /** The API's TOKEN_ENCRYPTION_KEY in playwright.config.ts. */
 const cipher = createTokenCipher(Buffer.alloc(32, 1).toString("base64"));
 
-test("a company connects PayPal, sends a batch with it, and the payout waits for PayPal", async ({
+// Off in this version (AUTOMATIC_PAYOUTS_RELEASED in @dop/payouts), even
+// with AUTOMATIC_PAYOUTS=on as here. Run it again once that's true.
+test.skip("a company connects PayPal, sends a batch with it, and the payout waits for PayPal", async ({
   page,
   browser,
 }, info) => {

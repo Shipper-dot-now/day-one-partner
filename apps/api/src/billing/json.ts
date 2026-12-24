@@ -4,10 +4,17 @@ import { MoneyJson } from "../lib/money-json.ts";
 /** What's wrong with the workspace's billing, and how far it's gone. */
 export const BillingStandingJson = z
   .object({
-    problem: z.enum(["card_needed", "payment_failed", "fee_unpaid"]),
+    problem: z.enum([
+      "card_required",
+      "card_needed",
+      "payment_failed",
+      "fee_unpaid",
+    ]),
     /**
      * warning: everything works for now; locked: only billing works;
      * paused: also, new affiliate sales are held until the workspace pays.
+     * card_required is locked from the start: nothing is owed, the owner
+     * only has to add a card.
      */
     stage: z.enum(["warning", "locked", "paused"]),
     /** When the workspace locks, and tracking pauses. */
@@ -37,7 +44,7 @@ export const BillingJson = z
         ratePercent: z.string().nullable(),
         /** Monthly-fee plans: the fee for each month over the limit. */
         monthlyFee: z.union([MoneyJson, z.null()]),
-        basis: z.enum(["affiliate_revenue", "total_revenue"]),
+        basis: z.enum(["affiliate_revenue", "total_revenue", "mrr"]),
       }),
       z.null(),
     ]),
@@ -53,8 +60,27 @@ export const BillingJson = z
       z.null(),
     ]),
     overLimit: z.boolean(),
-    /** Plans we charge after the month: this month's fee so far. */
+    /** Plans billed on the month's own usage: this month's fee so far. */
     estimatedFee: z.union([MoneyJson, z.null()]),
+    /** The next fee, once the owner was emailed about it. */
+    upcomingFee: z.union([
+      z.object({
+        month: z.string(),
+        amount: MoneyJson,
+        chargeFrom: z.iso.datetime(),
+      }),
+      z.null(),
+    ]),
+    /**
+     * MRR plans, for a company over the limit when it joined: it pays
+     * nothing until then, or its first free amount of affiliate revenue.
+     */
+    freeStartEndsAt: z.iso.datetime().nullable(),
+    /**
+     * From before MRR billing: a month also stays free while affiliates
+     * bring in no more than the limit, and a card is optional.
+     */
+    keepsEarlierTerms: z.boolean(),
     subscription: z.union([
       z.object({
         status: z.string(),
@@ -62,6 +88,11 @@ export const BillingJson = z
       }),
       z.null(),
     ]),
+    /**
+     * The country you're calling from, by IP, to start the billing country
+     * on; null when it isn't known.
+     */
+    visitorCountry: z.string().nullable(),
     /** Set while something's wrong with the workspace's billing. */
     standing: z.union([BillingStandingJson, z.null()]),
   })

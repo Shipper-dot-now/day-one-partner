@@ -14,6 +14,7 @@ export const CommissionEntryJson = z
       "dispute",
       "dispute_reinstated",
       "rejected",
+      "superseded",
       "opening_balance",
       "payout",
       "payout_returned",

@@ -16,7 +16,8 @@ const ProfileBody = z.object({
   profile: z.union([PayoutProfileJson, z.null()]),
 });
 const SavedBody = z.object({
-  profile: PayoutProfileJson,
+  /** Null while their first details wait for the code. */
+  profile: z.union([PayoutProfileJson, z.null()]),
   /**
    * New details waiting for the code emailed to the affiliate; null when
    * they were saved at once (the first details, or no change).
@@ -44,7 +45,7 @@ export function payoutProfileRoutes(deps: AppDeps) {
     path: "/v1/me/payout-profile",
     summary: "Set where the signed-in promoter wants to be paid",
     description:
-      "The first details are saved at once. Changing them emails the promoter a code; the change applies once it's confirmed.",
+      "The first details are saved at once, unless a company already pays the promoter at details it imported. Changing them emails the promoter a code; the change applies once it's confirmed.",
     middleware: [requireUser] as const,
     request: {
       body: { required: true, content: json(PayoutProfileJson) },

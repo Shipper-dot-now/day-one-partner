@@ -1,7 +1,12 @@
 "use client";
 
 import type { Schemas } from "@dop/api-client";
-import { LoaderCircleIcon, LockIcon, TriangleAlertIcon } from "lucide-react";
+import {
+  CreditCardIcon,
+  LoaderCircleIcon,
+  LockIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useRef } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -17,27 +22,16 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useIsOwner } from "@/components/workspace/queries";
 import { formatMoney } from "@/lib/money";
-import { planLine } from "./billing-card";
-import { useBilling, useConfirmCheckout, useStripeRedirect } from "./queries";
+import { AddCard } from "./add-card";
+import { dateOf, firstCardLine, monthOf } from "./plan-line";
+import { useBilling, useBillingPortal, useConfirmCheckout } from "./queries";
 
 type Billing = Schemas["Billing"];
 type Standing = NonNullable<Billing["standing"]>;
 
-const monthName = new Intl.DateTimeFormat(undefined, {
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
-const monthOf = (month: string) => monthName.format(new Date(`${month}-01`));
-const dateName = new Intl.DateTimeFormat(undefined, {
-  day: "numeric",
-  month: "long",
-});
-const dateOf = (iso: string | null) =>
-  iso ? dateName.format(new Date(iso)) : "";
-
 /** What's wrong, as a heading. */
 function problemTitle(standing: Standing): string {
+  if (standing.problem === "card_required") return "Add your card to start";
   const due =
     standing.fee && standing.month
       ? `${formatMoney(standing.fee)} for ${monthOf(standing.month)}`
@@ -55,13 +49,9 @@ function problemTitle(standing: Standing): string {
 
 /** What happens next, by how far the problem has gone. */
 function nextSteps(standing: Standing, billing: Billing): string {
+  if (standing.problem === "card_required") return firstCardLine(billing.plan);
   if (standing.stage === "warning") {
     return `Everything works until ${dateOf(standing.locksAt)}. After that, the dashboard locks until it's sorted.`;
-  }
-  if (!standing.locksAt) {
-    return billing.plan
-      ? planLine(billing.plan)
-      : "Add a card to use your workspace.";
   }
   if (standing.stage === "locked") {
     return `The dashboard is locked. Your affiliate links keep tracking until ${dateOf(standing.pausesAt)}; after that, new sales are held until you pay.`;
@@ -76,14 +66,16 @@ function OwnerActions({
   workspaceId: string;
   standing: Standing;
 }) {
-  const addCard = useStripeRedirect(workspaceId, "checkout", "workspace");
-  const manage = useStripeRedirect(workspaceId, "portal");
-  if (standing.problem === "card_needed") {
-    return (
-      <Button disabled={addCard.isPending} onClick={() => addCard.mutate()}>
-        {addCard.isPending ? "Opening Stripe…" : "Add card"}
-      </Button>
-    );
+  // Someone switching tools comes back to the page they were on.
+  const page = usePathname().endsWith("/migrations")
+    ? "migrations"
+    : "workspace";
+  const manage = useBillingPortal(workspaceId);
+  if (
+    standing.problem === "card_needed" ||
+    standing.problem === "card_required"
+  ) {
+    return <AddCard workspaceId={workspaceId} returnTo={page} />;
   }
   return (
     <>
@@ -156,11 +148,12 @@ function LockScreen({
   standing: Standing;
   confirming: boolean;
 }) {
+  const Icon = standing.problem === "card_required" ? CreditCardIcon : LockIcon;
   return (
     <Card className="mx-auto w-full max-w-lg">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <LockIcon className="size-5 text-muted-foreground" />
+          <Icon className="size-5 text-muted-foreground" />
           {confirming
             ? "Confirming your card with Stripe…"
             : problemTitle(standing)}
@@ -201,8 +194,9 @@ function useCheckoutReturn(workspaceId: string): boolean {
 }
 
 /**
- * Shows the workspace while its billing is in order. No card is fine until
- * a month's fee is owed. During the week's grace after a payment problem, a
+ * Shows the workspace while its billing is in order. A new one asks for its
+ * card first; workspaces from before that don't need one until a month's
+ * fee is owed. During the week's grace after a payment problem, a
  * banner says so on every page; once the workspace locks, every page but
  * Billing and account settings is the lock screen. The API refuses a locked
  * workspace's other routes too.
@@ -223,6 +217,8 @@ export function BillingGate({
   );
   if (billing.isPending) return <Skeleton className="h-48 w-full" />;
   if (!billing.data || !standing) return children;
+  // The Billing page already offers to add the first card.
+  if (standing.problem === "card_required" && open) return children;
   if (standing.stage === "warning" || open) {
     return (
       <>

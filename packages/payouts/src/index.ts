@@ -9,6 +9,10 @@ export {
 export { type CreateResult, createPayoutBatch } from "./create-batch.ts";
 export { type PayoutEmailDeps, queuePayoutSentEmails } from "./payout-email.ts";
 export {
+  AUTOMATIC_PAYOUTS_RELEASED,
+  automaticPayoutsOffered,
+} from "./released.ts";
+export {
   markSubmitted,
   queuePayoutSend,
   releaseUnsent,

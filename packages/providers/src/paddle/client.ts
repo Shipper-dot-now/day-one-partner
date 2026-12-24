@@ -13,13 +13,16 @@ export const PADDLE_EVENTS = [
 
 /**
  * What a key needs: our webhook (notification_setting.write), catching up
- * on missed events (notification.read), and a customer's email for
- * sign-up matching and the self-referral check (customer.read).
+ * on missed events (notification.read), a customer's email for sign-up
+ * matching and the self-referral check (customer.read), and their earlier
+ * payments, for rates on first payments and to tell a new customer from an
+ * existing one (transaction.read).
  */
 export const PADDLE_PERMISSIONS = [
   "notification_setting.write",
   "notification.read",
   "customer.read",
+  "transaction.read",
 ] as const;
 
 const KEY = /^pdl_(live|sdbx)_apikey_[a-z\d]{26}_[a-zA-Z\d]{22}_[a-zA-Z\d]{3}$/;
@@ -67,6 +70,11 @@ const EventPage = z.object({
   meta: z.object({
     pagination: z.object({ has_more: z.boolean() }),
   }),
+});
+
+const TransactionPage = z.object({
+  data: z.array(z.looseObject({ id: z.string() })),
+  meta: z.object({ pagination: z.object({ has_more: z.boolean() }) }),
 });
 
 export type PaddleClient = ReturnType<typeof createPaddleClient>;
@@ -128,6 +136,29 @@ export function createPaddleClient(input: { apiKey: string; fetch?: Fetch }) {
         await call(`/customers/${encodeURIComponent(customerId)}`),
       );
       return data.email ?? null;
+    },
+    /**
+     * One page of a customer's completed transactions, oldest first; pass
+     * the last one's id as `after` for the next page.
+     */
+    async customerTransactions(page: {
+      customerId: string;
+      after?: string | undefined;
+    }) {
+      const query = new URLSearchParams({
+        customer_id: page.customerId,
+        status: "completed",
+        order_by: "id[ASC]",
+        per_page: "30",
+      });
+      if (page.after) query.set("after", page.after);
+      const parsed = TransactionPage.parse(
+        await call(`/transactions?${query}`),
+      );
+      return {
+        transactions: parsed.data,
+        hasMore: parsed.meta.pagination.has_more,
+      };
     },
     /**
      * One page of the events we act on that happened from `from`, oldest

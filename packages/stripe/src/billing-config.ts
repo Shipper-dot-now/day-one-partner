@@ -45,7 +45,7 @@ export const billingEnv = {
       .regex(/^\d+(\.\d{1,2})?$/, "Dollars, like 49 or 49.99")
       .optional(),
   ),
-  /** What usage is measured on. */
+  /** What usage is measured on; mrr is for monthly_fee plans. */
   BILLING_USAGE_BASIS: z.enum(USAGE_BASES).default("total_revenue"),
 };
 
@@ -88,6 +88,12 @@ function planOf(env: BillingEnv): BillingPlan {
 /** The default terms from the env, or null when the env sets no price. */
 export function billingConfig(env: BillingEnv): BillingConfig | null {
   if (!env.BILLING_PRICE_ID) return null;
+  if (
+    env.BILLING_USAGE_BASIS === "mrr" &&
+    env.BILLING_MODEL !== "monthly_fee"
+  ) {
+    throw new Error("BILLING_USAGE_BASIS=mrr needs BILLING_MODEL=monthly_fee");
+  }
   return {
     priceId: env.BILLING_PRICE_ID,
     plan: planOf(env),

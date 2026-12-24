@@ -92,7 +92,7 @@ describe("billing status", () => {
     expect(status).toMatchObject({ enabled: false, overLimit: false });
     const checkout = await off.app.request(
       `${w.base}/checkout`,
-      asUser(w.owner, "POST"),
+      asUser(w.owner, "POST", { country: "FR" }),
     );
     expect(checkout.status).toBe(409);
   });
@@ -143,7 +143,10 @@ describe("subscribing", () => {
   it("sends the owner to Checkout with one customer, however often they click", async () => {
     const w = await workspace(on);
     const start = () =>
-      on.app.request(`${w.base}/checkout`, asUser(w.owner, "POST"));
+      on.app.request(
+        `${w.base}/checkout`,
+        asUser(w.owner, "POST", { country: "FR" }),
+      );
     expect(await (await start()).json()).toEqual({
       url: "https://checkout.stripe.test/cs_1",
     });
@@ -158,7 +161,10 @@ describe("subscribing", () => {
 
   it("starts the subscription's cycle on the 1st of next month", async () => {
     const w = await workspace(on);
-    await on.app.request(`${w.base}/checkout`, asUser(w.owner, "POST"));
+    await on.app.request(
+      `${w.base}/checkout`,
+      asUser(w.owner, "POST", { country: "FR" }),
+    );
     const created = requests.find((r) => r.path === "/v1/checkout/sessions");
     const now = new Date();
     expect(
@@ -169,7 +175,10 @@ describe("subscribing", () => {
   it("won't start a second subscription while one is live", async () => {
     const w = await workspace(on);
     const start = () =>
-      on.app.request(`${w.base}/checkout`, asUser(w.owner, "POST"));
+      on.app.request(
+        `${w.base}/checkout`,
+        asUser(w.owner, "POST", { country: "FR" }),
+      );
     await start();
     await on.deps.db
       .update(workspaceBilling)
@@ -194,8 +203,12 @@ describe("subscribing", () => {
       role: "admin",
     });
     expect(
-      (await on.app.request(`${w.base}/checkout`, asUser(admin, "POST")))
-        .status,
+      (
+        await on.app.request(
+          `${w.base}/checkout`,
+          asUser(admin, "POST", { country: "FR" }),
+        )
+      ).status,
     ).toBe(403);
     expect((await on.app.request(w.base, asUser(admin, "GET"))).status).toBe(
       200,
@@ -207,7 +220,10 @@ describe("subscribing", () => {
     const portal = () =>
       on.app.request(`${w.base}/portal`, asUser(w.owner, "POST"));
     expect((await portal()).status).toBe(409);
-    await on.app.request(`${w.base}/checkout`, asUser(w.owner, "POST"));
+    await on.app.request(
+      `${w.base}/checkout`,
+      asUser(w.owner, "POST", { country: "FR" }),
+    );
     expect(await (await portal()).json()).toEqual({
       url: "https://billing.stripe.test/bps_1",
     });

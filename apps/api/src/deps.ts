@@ -1,15 +1,18 @@
 import { createIpHasher } from "@dop/core";
 import { databaseRateLimiter } from "@dop/db";
+import { automaticPayoutsOffered } from "@dop/payouts";
 import { providerClients } from "@dop/providers";
 import {
   billingConfig,
   createConnectionStore,
+  createOwnStripeClient,
   createStripeAppOAuth,
   createStripeClient,
   createTokenCipher,
-  isLiveKey,
+  stripeInstall,
 } from "@dop/stripe";
 import { type AuthDeps, createAuth } from "./auth/auth.ts";
+import { workspaceCreationOf } from "./auth/workspace-creation.ts";
 import type { AppDeps } from "./context.ts";
 import { createCustomHostnames } from "./custom-domains/cloudflare.ts";
 import type { Env } from "./env.ts";
@@ -27,12 +30,11 @@ export type HostDeps = Pick<
 
 /** The app's dependencies from its settings, the same on every host. */
 export function appDeps(env: Env, host: HostDeps): AppDeps {
-  const oauth = createStripeAppOAuth({
-    secretKey: env.STRIPE_SECRET_KEY,
-    installUrl: env.STRIPE_APP_INSTALL_URL,
-  });
+  const install = stripeInstall(env);
+  const oauth = createStripeAppOAuth(install);
   const cipher = createTokenCipher(env.TOKEN_ENCRYPTION_KEY);
   const rateLimiter = databaseRateLimiter(host.db);
+  const workspaceCreation = workspaceCreationOf(env);
   const { fetchClientMetadata: _transport, ...hostDeps } = host;
   return {
     ...hostDeps,
@@ -53,6 +55,7 @@ export function appDeps(env: Env, host: HostDeps): AppDeps {
       enforceRateLimits: env.NODE_ENV !== "test",
       logger: host.logger,
       turnstileSecretKey: env.TURNSTILE_SECRET_KEY,
+      workspaceCreation,
       fetchClientMetadata: host.fetchClientMetadata,
     }),
     stateSigner: createStateSigner(env.BETTER_AUTH_SECRET),
@@ -61,9 +64,10 @@ export function appDeps(env: Env, host: HostDeps): AppDeps {
     credentialCipher: createTokenCipher(env.TOKEN_ENCRYPTION_KEY),
     urls: { web: env.WEB_URL },
     stripe: {
-      client: createStripeClient(env.STRIPE_SECRET_KEY),
-      livemode: isLiveKey(env.STRIPE_SECRET_KEY),
-      webhookSecret: env.STRIPE_WEBHOOK_SECRET,
+      client: createOwnStripeClient(install.secretKey),
+      livemode: install.livemode,
+      appEnabled: install.appEnabled,
+      webhookSecret: install.webhookSecret ?? null,
       clientFor: createStripeClient,
       oauth,
       connections: createConnectionStore({ db: host.db, cipher, oauth }),
@@ -72,7 +76,7 @@ export function appDeps(env: Env, host: HostDeps): AppDeps {
       clients: providerClients(),
       webhookBaseUrl: env.WEBHOOK_BASE_URL ?? env.WEB_URL,
     },
-    automaticPayouts: env.AUTOMATIC_PAYOUTS === "on",
+    automaticPayouts: automaticPayoutsOffered(env.AUTOMATIC_PAYOUTS),
     customDomains: customDomainsOf(env),
     // A self-hosted install bills nobody and has no staff of ours.
     billing: env.SELF_HOSTED ? null : billingOf(env),
@@ -80,6 +84,7 @@ export function appDeps(env: Env, host: HostDeps): AppDeps {
     proxySecret: env.PROXY_SECRET ?? null,
     onCloudflare: env.CLIENT_IP_SOURCE === "cloudflare",
     turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? null,
+    workspaceCreation,
     rateLimiter,
   };
 }

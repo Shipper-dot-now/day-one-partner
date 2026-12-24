@@ -1,6 +1,13 @@
-import { type PaymentProvider, providerEvents } from "@dop/db";
+import {
+  type PaymentProvider,
+  type ProviderEvent,
+  providerEvents,
+} from "@dop/db";
 import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
-import { attributeSale } from "../attribution/attribute-sale.ts";
+import {
+  attributeSale,
+  type SaleInput,
+} from "../attribution/attribute-sale.ts";
 import { earnCommission } from "../commissions/earn.ts";
 import { reinstate, takeBack } from "../commissions/take-back.ts";
 import type { EventContext } from "../stripe-events/context.ts";
@@ -128,6 +135,7 @@ async function earnSale(
       paidAt: sale.paidAt,
     },
     providerEventId: context.event.id,
+    initialPaymentHistory: context.initialPaymentHistory,
     hashIp: context.hashIp,
   });
   await applyEarlierTakeBacks(context, readers, sale);
@@ -159,9 +167,9 @@ async function earnPastSales(
       ),
     );
   // The same customer, so the same email, for the self-referral check
-  // (Paddle's stored events don't carry it).
-  const sales = earlier
-    .map((event) => readers.sale(event))
+  // (Paddle's stored events don't carry it). The sale being handled takes
+  // its own place among them.
+  const sales = [...earlier.map((event) => readers.sale(event)), sale]
     .filter((past) => past !== null)
     .map((past) => ({
       ...past,
@@ -169,6 +177,28 @@ async function earnPastSales(
     }))
     .sort((a, b) => a.paidAt.getTime() - b.paidAt.getTime());
   for (const past of sales) await earnSale(context, readers, past);
+}
+
+/** Who a Paddle or Polar payment may credit, as attribution reads it. */
+export function saleInputOf(
+  sale: ProviderSale,
+  from: {
+    workspaceId: string;
+    event: Pick<ProviderEvent, "id" | "livemode">;
+  },
+): SaleInput {
+  return {
+    workspaceId: from.workspaceId,
+    livemode: from.event.livemode,
+    referral: sale.referral,
+    stripeCustomerId: null,
+    stripePaymentIntentId: null,
+    providerCustomer: { provider: sale.provider, customerId: sale.customerId },
+    source: "checkout",
+    providerEventId: from.event.id,
+    at: sale.paidAt,
+    email: sale.customerEmail,
+  };
 }
 
 /**
@@ -183,16 +213,8 @@ export async function onProviderSale(
   const { workspaceId } = context;
   if (!workspaceId) return;
   const credited = await attributeSale(context.db, {
-    workspaceId,
-    livemode: context.event.livemode,
-    referral: sale.referral,
-    stripeCustomerId: null,
-    stripePaymentIntentId: null,
-    providerCustomer: { provider: sale.provider, customerId: sale.customerId },
-    source: "checkout",
-    providerEventId: context.event.id,
-    at: sale.paidAt,
-    email: sale.customerEmail,
+    ...saleInputOf(sale, { workspaceId, event: context.event }),
+    firstPayment: context.firstPayment,
   });
   if (credited === "attributed") await earnPastSales(context, readers, sale);
   await earnSale(context, readers, sale);

@@ -45,6 +45,7 @@ const deps: JobDeps = {
   webUrl: "http://localhost:3000",
   livemode: false,
   billing: null,
+  automaticPayouts: false,
   billingStripe: createStripeClient("sk_test_unused"),
   providerClients: providerClients(() =>
     Promise.reject(new Error("not used in this test")),

@@ -4,8 +4,10 @@ import * as aiCredentials from "./ai-credentials.ts";
 import { apiKeys } from "./api-keys.ts";
 import * as auth from "./auth.ts";
 import * as billing from "./billing.ts";
+import * as billingCheckouts from "./billing-checkouts.ts";
 import { commissionAdjustments } from "./commission-adjustments.ts";
 import * as commissions from "./commissions.ts";
+import { companyPayoutDetails } from "./company-payout-details.ts";
 import { customDomains } from "./custom-domains.ts";
 import { customerCards } from "./customer-cards.ts";
 import * as embed from "./embed.ts";
@@ -48,8 +50,10 @@ export const schema = {
   apiKeys,
   ...auth,
   ...billing,
+  ...billingCheckouts,
   ...commissions,
   commissionAdjustments,
+  companyPayoutDetails,
   customerCards,
   customDomains,
   ...embed,

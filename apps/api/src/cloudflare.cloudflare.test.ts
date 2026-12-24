@@ -102,6 +102,27 @@ async function workspaceWithKey() {
   return { id, key };
 }
 
+it("reads the visitor's country from Cloudflare, never from a header", async () => {
+  const { id, key } = await workspaceWithKey();
+  const country = async (init: RequestInit) => {
+    const response = await api(`/v1/workspaces/${id}/billing`, init);
+    expect(response.status).toBe(200);
+    const billing = (await response.json()) as {
+      visitorCountry: string | null;
+    };
+    return billing.visitorCountry;
+  };
+  const headers = {
+    authorization: `Bearer ${key}`,
+    "cf-ipcountry": "FR",
+    cf: '{"country":"FR"}',
+  };
+  expect(await country({ headers, cf: { country: "AE" } } as RequestInit)).toBe(
+    "AE",
+  );
+  expect(await country({ headers })).not.toBe("FR");
+});
+
 it("answers an AI agent's MCP call with the API's own data", async () => {
   const { id, key } = await workspaceWithKey();
 

@@ -1,6 +1,9 @@
 import {
   affiliates,
+  companyPayoutDetails,
   ledgerBalances,
+  migrationConnectorRecords,
+  migrationConnectors,
   payoutProfiles,
   referralCodes,
   user,
@@ -78,17 +81,39 @@ it("keeps a capitalised link code working and the PayPal email the affiliate con
     .from(referralCodes)
     .where(eq(referralCodes.affiliateId, affiliate.id));
   expect(codes.map((c) => c.code)).toEqual(["adapartner"]);
-  expect(await t.deps.db.select().from(payoutProfiles)).toEqual([
+  expect(await t.deps.db.select().from(companyPayoutDetails)).toEqual([
     expect.objectContaining({
+      workspaceId: affiliate.workspaceId,
       userId: affiliate.userId,
-      method: "paypal",
-      email: "ada@pay.example",
-      accountName: "Ada Partner",
+      importedMethod: "paypal",
+      importedEmail: "ada@pay.example",
+      importedAccountName: "Ada Partner",
+      sharedAt: null,
     }),
+  ]);
+  // Theirs only once they've entered it themselves.
+  expect(await t.deps.db.select().from(payoutProfiles)).toEqual([]);
+});
+
+it("brings back payout details the company is missing when it imports again", async () => {
+  const source = rewardfulSource({ paypalEmail: "ada@pay.example" });
+  const ctx = await importAccount(source);
+  await t.deps.db.delete(companyPayoutDetails);
+  await t.deps.db
+    .update(migrationConnectorRecords)
+    .set({ processed: false })
+    .where(eq(migrationConnectorRecords.kind, "promoter"));
+  await t.deps.db
+    .update(migrationConnectors)
+    .set({ status: "switching", phase: "promoters", cursor: null });
+  await driveConnector(t, ctx.id, source);
+  expect(await t.deps.db.select().from(affiliates)).toHaveLength(1);
+  expect(await t.deps.db.select().from(companyPayoutDetails)).toEqual([
+    expect.objectContaining({ importedEmail: "ada@pay.example" }),
   ]);
 });
 
-it("never sets payout details for someone already on Day One Partner", async () => {
+it("never sets someone's own payout details, already on Day One Partner or not", async () => {
   await t.deps.db.insert(user).values({
     id: crypto.randomUUID(),
     email: "ada@connector.example",

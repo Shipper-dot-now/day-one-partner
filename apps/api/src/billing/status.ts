@@ -2,6 +2,7 @@ import {
   type BillingStanding,
   type BillingTerms,
   billingMonth,
+  CARD_REQUIRED,
   isOverLimit,
   money,
   monthlyFee,
@@ -12,6 +13,7 @@ import {
   billingUsage,
   type Database,
   isFreeWorkspace,
+  keepsEarlierTerms,
   type WorkspaceBilling,
   workspaceBilling,
   workspaceStanding,
@@ -19,6 +21,7 @@ import {
 import { z } from "@hono/zod-openapi";
 import { and, eq } from "drizzle-orm";
 import type { AppDeps } from "../context.ts";
+import { freeStartEndsAt, upcomingFee } from "./fees-ahead.ts";
 import type { BillingJson, BillingStandingJson } from "./json.ts";
 import { percent } from "./terms-json.ts";
 
@@ -60,6 +63,26 @@ export async function billingRowOf(
   return row ?? null;
 }
 
+/**
+ * Whether the workspace still has to add its first card: billing is on, it
+ * joined after a card became part of signing up, and it never had one. A
+ * flat plan charges as soon as it's subscribed to, so it asks for no card
+ * ahead.
+ */
+async function needsFirstCard(
+  db: Database,
+  billing: Billing,
+  input: { workspaceId: string; livemode: boolean; now: Date },
+): Promise<boolean> {
+  const terms = await termsNow(db, billing, input);
+  if (!terms || terms.plan.model === "flat") return false;
+  const row = await billingRowOf(db, input);
+  // A card turned away for its billing country is no card.
+  if (row?.stripeSubscriptionId && !row.countryRefusedAt) return false;
+  if (await isFreeWorkspace(db, input.workspaceId)) return false;
+  return !(await keepsEarlierTerms(db, input.workspaceId));
+}
+
 /** Where the workspace's billing stands; null when all is well or it's off. */
 export async function standingOf(
   db: Database,
@@ -67,6 +90,7 @@ export async function standingOf(
   input: { workspaceId: string; livemode: boolean; now: Date },
 ): Promise<BillingStanding | null> {
   if (!billing) return null;
+  if (await needsFirstCard(db, billing, input)) return CARD_REQUIRED;
   return await workspaceStanding(db, { ...input, defaults: billing.defaults });
 }
 
@@ -113,7 +137,11 @@ const OFF: z.infer<typeof BillingJson> = {
   usage: null,
   overLimit: false,
   estimatedFee: null,
+  upcomingFee: null,
+  freeStartEndsAt: null,
+  keepsEarlierTerms: false,
   subscription: null,
+  visitorCountry: null,
   standing: null,
 };
 
@@ -127,8 +155,9 @@ type MonthUsage = {
 /**
  * This month's usage. Referred revenue is added up from what's recorded,
  * right now, so a sale shows as soon as it's saved. All revenue reads weeks
- * of raw Stripe events, too heavy for every page view, so it comes from the
- * worker's last count (refreshed after each change).
+ * of raw Stripe events, and MRR the company's subscriptions, both too heavy
+ * for every page view, so they come from the worker's last count (refreshed
+ * after each change, MRR at most hourly).
  */
 async function usageNow(
   db: Database,
@@ -159,6 +188,7 @@ async function usageNow(
         eq(billingUsage.workspaceId, input.workspaceId),
         eq(billingUsage.livemode, input.livemode),
         eq(billingUsage.month, month),
+        eq(billingUsage.basis, input.basis),
       ),
     );
   if (!stored) return null;
@@ -181,6 +211,7 @@ export async function billingStatus(
     livemode: boolean;
     now: Date;
     isOwner: boolean;
+    visitorCountry: string | null;
   },
 ): Promise<z.infer<typeof BillingJson>> {
   const terms = await termsNow(db, billing, input);
@@ -216,13 +247,21 @@ export async function billingStatus(
         }
       : null,
     overLimit: isOverLimit(plan, used),
-    estimatedFee: plan.model === "flat" ? null : json(monthlyFee(plan, used)),
+    // On MRR terms, this month's reading decides next month's fee.
+    estimatedFee:
+      plan.model === "flat" || basis === "mrr"
+        ? null
+        : json(monthlyFee(plan, used)),
+    upcomingFee: await upcomingFee(db, input),
+    freeStartEndsAt: await freeStartEndsAt(db, { ...input, terms }),
+    keepsEarlierTerms: await keepsEarlierTerms(db, input.workspaceId),
     subscription: row?.subscriptionStatus
       ? {
           status: row.subscriptionStatus,
           currentPeriodEnd: row.currentPeriodEnd?.toISOString() ?? null,
         }
       : null,
+    visitorCountry: input.visitorCountry,
     standing: standingJson(await standingOf(db, billing, input), input.isOwner),
   };
 }

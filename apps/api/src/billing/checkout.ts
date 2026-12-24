@@ -10,7 +10,9 @@ import {
   createBillingCustomer,
   createBillingPortal,
   finishedBillingCheckout,
+  refuseBlockedCountry,
   type Stripe,
+  setBillingCountry,
   stripeErrorKind,
 } from "@dop/stripe";
 import { and, eq, isNull, lte, or } from "drizzle-orm";
@@ -26,10 +28,18 @@ type Scope = { workspaceId: string; livemode: boolean };
 async function customerFor(
   db: Database,
   stripe: Stripe,
-  input: Scope & { email: string },
+  input: Scope & { email: string; country: string },
 ): Promise<string> {
   const existing = await billingRowOf(db, input);
-  if (existing) return existing.stripeCustomerId;
+  if (existing) {
+    const customerId = existing.stripeCustomerId;
+    await setBillingCountry(stripe, { customerId, country: input.country });
+    await db
+      .update(workspaceBilling)
+      .set({ billingCountry: input.country })
+      .where(eq(workspaceBilling.stripeCustomerId, customerId));
+    return customerId;
+  }
   const [workspace] = await db
     .select({ name: organization.name })
     .from(organization)
@@ -39,6 +49,7 @@ async function customerFor(
     workspaceId: input.workspaceId,
     name: workspace.name,
     email: input.email,
+    country: input.country,
   });
   await db
     .insert(workspaceBilling)
@@ -46,6 +57,7 @@ async function customerFor(
       workspaceId: input.workspaceId,
       livemode: input.livemode,
       stripeCustomerId: customerId,
+      billingCountry: input.country,
     })
     .onConflictDoNothing();
   const saved = await billingRowOf(db, input);
@@ -65,7 +77,13 @@ const PAYING = new Set(["active", "trialing"]);
 export async function startCheckout(
   db: Database,
   stripe: Stripe,
-  input: Scope & { email: string; priceId: string; returnUrl: string },
+  input: Scope & {
+    email: string;
+    /** The billing country, one we can bill. */
+    country: string;
+    priceId: string;
+    returnUrl: string;
+  },
 ): Promise<string | null> {
   const existing = await billingRowOf(db, input);
   if (
@@ -108,15 +126,16 @@ export async function openPortal(
  * customer counts, and only for the subscription it already follows, or
  * one that's paying in place of one that ended: an old Checkout opened
  * again never swaps out a live subscription. The webhook's later events
- * still apply on top, and an older one never undoes this.
+ * still apply on top, and an older one never undoes this. A billing
+ * country changed on Stripe's page to one we can't bill is refused.
  */
 export async function confirmCheckout(
   db: Database,
   stripe: Stripe,
   input: Scope & { sessionId: string; boss: JobQueue },
-): Promise<boolean> {
+): Promise<"recorded" | "not_finished" | "refused"> {
   const row = await billingRowOf(db, input);
-  if (!row) return false;
+  if (!row) return "not_finished";
   // Whole seconds, like Stripe's event times: an event from the same
   // second, which may be newer than this read, still applies on top.
   const readAt = new Date(Math.floor(Date.now() / 1000) * 1000);
@@ -130,15 +149,25 @@ export async function confirmCheckout(
     finished?.workspaceId !== input.workspaceId ||
     finished.customerId !== row.stripeCustomerId
   ) {
-    return false;
+    return "not_finished";
   }
   const { subscription } = finished;
+  if (
+    await refuseBlockedCountry(db, stripe, {
+      workspaceId: input.workspaceId,
+      livemode: input.livemode,
+      subscriptionId: subscription.subscriptionId,
+      now: new Date(),
+    })
+  ) {
+    return "refused";
+  }
   const follows =
     !row.stripeSubscriptionId ||
     row.stripeSubscriptionId === subscription.subscriptionId ||
     (ENDED.has(row.subscriptionStatus ?? "") &&
       PAYING.has(subscription.status));
-  if (!follows) return false;
+  if (!follows) return "not_finished";
   await db.transaction(async (tx) => {
     await tx
       .update(workspaceBilling)
@@ -169,5 +198,5 @@ export async function confirmCheckout(
       });
     }
   });
-  return true;
+  return "recorded";
 }

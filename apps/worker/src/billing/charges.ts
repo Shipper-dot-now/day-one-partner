@@ -14,10 +14,11 @@ import {
   type WorkspaceBilling,
   workspaceBilling,
 } from "@dop/db";
-import type { Logger } from "@dop/logger";
-import { addUsageFee } from "@dop/stripe";
+import { addUsageFee, refuseBlockedCountry } from "@dop/stripe";
 import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
-import { type BillingDeps, storeUsage } from "./usage.ts";
+import { mayCharge } from "./fee-notice.ts";
+import type { FeeDeps } from "./fee-records.ts";
+import { storeUsage } from "./usage.ts";
 
 /** Subscriptions still billed; a fee isn't added to a cancelled one. */
 export const BILLED = ["active", "past_due", "trialing"];
@@ -25,7 +26,7 @@ export const BILLED = ["active", "past_due", "trialing"];
 const FINAL_FROM_DAY = 4;
 
 type Charge = {
-  deps: BillingDeps;
+  deps: FeeDeps;
   subscriber: WorkspaceBilling;
   month: BillingMonth;
   terms: BillingTerms;
@@ -50,6 +51,8 @@ async function chargeOne({ deps, subscriber, month, terms, now }: Charge) {
   );
   let [charge] = await deps.db.select().from(billingCharges).where(key);
   if (!charge) {
+    // MRR terms are always a monthly fee.
+    if (terms.basis === "mrr") return false;
     const usage = await storeUsage(deps.db, {
       ...scope,
       basis: terms.basis,
@@ -64,6 +67,12 @@ async function chargeOne({ deps, subscriber, month, terms, now }: Charge) {
     [charge] = await deps.db.select().from(billingCharges).where(key);
   }
   if (!charge || charge.stripeInvoiceItemId) return false;
+  if (!(await mayCharge(deps, charge, now))) return false;
+  if (
+    await refuseBlockedCountry(deps.db, deps.billingStripe, { ...scope, now })
+  ) {
+    return false;
+  }
   const itemId = await addUsageFee(deps.billingStripe, {
     customerId: subscriber.stripeCustomerId,
     workspaceId: subscriber.workspaceId,
@@ -79,14 +88,14 @@ async function chargeOne({ deps, subscriber, month, terms, now }: Charge) {
 
 /**
  * Adds last month's percentage fee to each subscribed workspace's next
- * invoice, on the terms in force last month. Stripe charges flat plans by
+ * invoice, a week after emailing its owner about it, on the terms in force last month. Stripe charges flat plans by
  * itself, and monthly fees are charged as the month goes over (fees.ts). Each charge is claimed before
  * Stripe is asked, so a crash part-way finishes the same charge on the next
  * run instead of making a second one. One workspace failing doesn't hold up the others;
  * it's tried again on the next daily run. Free workspaces are skipped.
  */
 export async function chargeUsageFees(
-  deps: BillingDeps & { logger?: Logger },
+  deps: FeeDeps,
   now: Date,
 ): Promise<{ charged: number; failed: number }> {
   if (now.getUTCDate() < FINAL_FROM_DAY) return { charged: 0, failed: 0 };

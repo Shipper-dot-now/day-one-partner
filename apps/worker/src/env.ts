@@ -1,4 +1,4 @@
-import { billingEnv } from "@dop/stripe";
+import { billingEnv, checkStripeInstall, stripeInstallEnv } from "@dop/stripe";
 import { z } from "zod";
 
 const optionalValue = z.preprocess(
@@ -23,8 +23,11 @@ const envSchema = z
     DATABASE_URL: z.url(),
     /** Decrypts restricted keys to fetch their accounts' events; same as the API's. */
     TOKEN_ENCRYPTION_KEY: z.string().min(1),
-    /** Refreshes Stripe App tokens for the daily check; the API's value. */
-    STRIPE_SECRET_KEY: z.string().regex(/^(sk|rk)_(test|live)_/),
+    /**
+     * The API's values. The key refreshes Stripe App tokens for the daily
+     * check; optional when self-hosted.
+     */
+    ...stripeInstallEnv,
     /** The dashboard's origin, for links in notification emails; the API's value. */
     WEB_URL: z.url(),
     /**
@@ -55,6 +58,7 @@ const envSchema = z
      */
     SELF_HOSTED: flag,
   })
+  .superRefine(checkStripeInstall(["STRIPE_SECRET_KEY"]))
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "production" && env.EMAIL_TRANSPORT === "preview") {
       ctx.addIssue({

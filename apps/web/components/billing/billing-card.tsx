@@ -19,29 +19,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useIsOwner } from "@/components/workspace/queries";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
-import { useBilling, useStripeRedirect } from "./queries";
+import { AddCard } from "./add-card";
+import { dateOf, monthOf, planLine, shortMoney } from "./plan-line";
+import { useBilling, useBillingPortal } from "./queries";
 
 type Billing = Schemas["Billing"];
-type Plan = NonNullable<Billing["plan"]>;
-
-const basisLabels: Record<Plan["basis"], string> = {
-  affiliate_revenue: "revenue your affiliates bring in",
-  total_revenue: "your revenue",
-};
 
 /** Subscriptions that are being paid for, so no "Subscribe" button. */
 const SUBSCRIBED = new Set(["active", "trialing", "past_due"]);
-
-export function planLine(plan: Plan): string {
-  const free = `Free for the first ${formatMoney(plan.freeUpTo)} of ${basisLabels[plan.basis]} each month`;
-  if (plan.model === "percentage") {
-    return `${free}, then ${plan.ratePercent}% of the rest.`;
-  }
-  if (plan.model === "monthly_fee" && plan.monthlyFee) {
-    return `${free}. A month over that costs ${formatMoney(plan.monthlyFee)}; a month under it costs nothing.`;
-  }
-  return `${free}, then a flat monthly plan.`;
-}
 
 /** The plan in a sentence, or why there's none. */
 function planSummary(billing: Billing): string {
@@ -81,7 +66,9 @@ function Usage({ billing }: { billing: Billing }) {
           {formatMoney(usage?.amount ?? { amount: "0", currency: "USD" })}
         </span>{" "}
         <span className="text-muted-foreground">
-          of {formatMoney(plan.freeUpTo)} free this month
+          {plan.basis === "mrr"
+            ? `MRR, free up to ${shortMoney(plan.freeUpTo)}`
+            : `of ${formatMoney(plan.freeUpTo)} free this month`}
         </span>
       </p>
       <div
@@ -90,11 +77,14 @@ function Usage({ billing }: { billing: Billing }) {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.min(percent, 100)}
-        aria-label="Free usage this month"
+        aria-label={plan.basis === "mrr" ? "MRR" : "Free usage this month"}
       >
         <div
           className={
-            billing.overLimit ? "h-full bg-destructive" : "h-full bg-primary"
+            // Growing past the MRR limit is no fault to show in red.
+            billing.overLimit && plan.basis !== "mrr"
+              ? "h-full bg-destructive"
+              : "h-full bg-primary"
           }
           style={{ width: `${Math.min(percent, 100)}%` }}
         />
@@ -129,18 +119,14 @@ function Actions({
   workspaceId: string;
   billing: Billing;
 }) {
-  const subscribe = useStripeRedirect(workspaceId, "checkout");
-  const manage = useStripeRedirect(workspaceId, "portal");
+  const manage = useBillingPortal(workspaceId);
   const subscribed = SUBSCRIBED.has(billing.subscription?.status ?? "");
+  // Only a flat plan charges as it's subscribed to; the rest save a card.
+  const label = billing.plan?.model === "flat" ? "Subscribe" : "Add card";
   return (
     <CardFooter className="flex flex-wrap gap-3">
       {!subscribed && (
-        <Button
-          disabled={subscribe.isPending}
-          onClick={() => subscribe.mutate()}
-        >
-          {subscribe.isPending ? "Opening Stripe…" : "Subscribe"}
-        </Button>
+        <AddCard workspaceId={workspaceId} returnTo="billing" label={label} />
       )}
       {billing.subscription && (
         <Button
@@ -152,6 +138,48 @@ function Actions({
         </Button>
       )}
     </CardFooter>
+  );
+}
+
+/** What's coming: a fee, a free start, or terms kept from before. */
+function Ahead({
+  billing,
+  subscribed,
+}: {
+  billing: Billing;
+  subscribed: boolean;
+}) {
+  const { plan, upcomingFee, freeStartEndsAt } = billing;
+  if (!plan) return null;
+  const limit = shortMoney(plan.freeUpTo);
+  return (
+    <>
+      {upcomingFee && (
+        <Alert>
+          <TriangleAlertIcon />
+          <AlertTitle>
+            We&apos;ll charge {shortMoney(upcomingFee.amount)} on{" "}
+            {dateOf(upcomingFee.chargeFrom)}
+          </AlertTitle>
+          <AlertDescription>
+            For {monthOf(upcomingFee.month)}.
+            {!subscribed && " Please add a card before then."}
+          </AlertDescription>
+        </Alert>
+      )}
+      {freeStartEndsAt && (
+        <p className="text-sm">
+          Your start is on us: until {dateOf(freeStartEndsAt)}, or your first{" "}
+          {limit} of affiliate revenue, whichever comes first.
+        </p>
+      )}
+      {billing.keepsEarlierTerms && plan.basis === "mrr" && (
+        <p className="text-muted-foreground text-sm">
+          You joined early, so a month is also free when your affiliates bring
+          in {limit} or less. A card is optional until then.
+        </p>
+      )}
+    </>
   );
 }
 
@@ -194,7 +222,8 @@ export function BillingCard({ workspaceId }: { workspaceId: string }) {
       </CardHeader>
       {data.enabled && (
         <CardContent className="space-y-4">
-          {data.overLimit && !subscribed && (
+          <Ahead billing={data} subscribed={subscribed} />
+          {data.plan?.model === "flat" && data.overLimit && !subscribed && (
             <Alert>
               <TriangleAlertIcon />
               <AlertTitle>You&apos;ve passed the free limit</AlertTitle>

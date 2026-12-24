@@ -1,41 +1,42 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Executor } from "./client.ts";
+import { visiblePayoutDetails } from "./company-payout-details.ts";
 import { affiliates } from "./schema/affiliates.ts";
 import { user } from "./schema/auth.ts";
-import { payoutProfiles } from "./schema/payouts.ts";
-
-const sameAccount = sql`lower(${payoutProfiles.email})`;
 
 /**
  * Of these people, those whose payout account (PayPal or Wise, by its
  * email) another affiliate of the workspace is also paid to, and the name
  * of one such affiliate. Two accounts paid to one place are usually one
- * person, as when someone signs up twice to refer themselves.
+ * person, as when someone signs up twice to refer themselves. Compares only
+ * details this company may see, so the answer can't give away others.
  */
 export async function sharedPayoutAccounts(
   db: Executor,
   input: { workspaceId: string; userIds: string[] },
 ): Promise<Map<string, string>> {
   if (input.userIds.length === 0) return new Map();
+  const visible = visiblePayoutDetails(db, input.workspaceId);
+  const sameAccount = sql<string>`lower(${visible.email})`;
   const mine = await db
     .select({
-      userId: payoutProfiles.userId,
-      method: payoutProfiles.method,
-      account: sql<string>`${sameAccount}`,
+      userId: visible.userId,
+      method: visible.method,
+      account: sameAccount,
     })
-    .from(payoutProfiles)
-    .where(inArray(payoutProfiles.userId, input.userIds));
+    .from(visible)
+    .where(inArray(visible.userId, input.userIds));
   if (mine.length === 0) return new Map();
   const others = await db
     .selectDistinct({
-      userId: payoutProfiles.userId,
+      userId: visible.userId,
       name: user.name,
-      method: payoutProfiles.method,
-      account: sql<string>`${sameAccount}`,
+      method: visible.method,
+      account: sameAccount,
     })
-    .from(payoutProfiles)
-    .innerJoin(affiliates, eq(affiliates.userId, payoutProfiles.userId))
-    .innerJoin(user, eq(user.id, payoutProfiles.userId))
+    .from(visible)
+    .innerJoin(affiliates, eq(affiliates.userId, visible.userId))
+    .innerJoin(user, eq(user.id, visible.userId))
     .where(
       and(
         eq(affiliates.workspaceId, input.workspaceId),

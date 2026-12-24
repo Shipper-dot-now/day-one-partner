@@ -1,5 +1,4 @@
 import { money } from "@dop/core";
-import { billingCharges } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { fakeStripe } from "@dop/stripe/testing";
 import { z } from "@hono/zod-openapi";
@@ -96,15 +95,7 @@ describe("GET /v1/me/workspace-icons", () => {
   it("still names a workspace that's locked over billing", async () => {
     const c = await company(`${crypto.randomUUID()}@owner.example`);
     await addProgram(c, "https://locked.example");
-    await t.deps.db.insert(billingCharges).values({
-      workspaceId: c.workspaceId,
-      livemode: false,
-      month: "2026-10",
-      usage: 1_200_000n,
-      amount: 4_900n,
-      standalone: true,
-      createdAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000),
-    });
+    // Its card is still to be added.
     const programs = await t.app.request(
       `/v1/workspaces/${c.workspaceId}/programs`,
       asUser(c.cookie, "GET"),

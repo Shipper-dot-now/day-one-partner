@@ -1,7 +1,7 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { requireWorkspace } from "../auth/middleware.ts";
 import type { AppDeps, AppEnv } from "../context.ts";
-import { workspaceErrors } from "../lib/openapi.ts";
+import { errorResponse, workspaceErrors } from "../lib/openapi.ts";
 import { completeStripeConnection } from "../stripe/complete-connection.ts";
 import {
   ConnectionJson,
@@ -34,6 +34,8 @@ export function stripeConnectRoutes(deps: AppDeps) {
               // StripeConnection schema itself as nullable.
               connection: z.union([ConnectionJson, z.null()]),
               keySetup: KeySetupJson,
+              /** Whether this install also offers its Stripe App. */
+              appEnabled: z.boolean(),
             }),
           },
         },
@@ -54,6 +56,7 @@ export function stripeConnectRoutes(deps: AppDeps) {
         content: { "application/json": { schema: z.object({ url: z.url() }) } },
       },
       ...workspaceErrors,
+      409: errorResponse("No Stripe App here (stripe_app_disabled)"),
     },
   });
 
@@ -83,11 +86,14 @@ export function stripeConnectRoutes(deps: AppDeps) {
         {
           connection: connection ? connectionToJson(connection) : null,
           keySetup: keySetup(stripe.livemode),
+          appEnabled: stripe.appEnabled,
         },
         200,
       );
     })
     .openapi(startConnect, (c) => {
+      if (!stripe.appEnabled)
+        return c.json({ error: "stripe_app_disabled" }, 409);
       const state = stateSigner.sign(
         {
           purpose: "stripe-connect",

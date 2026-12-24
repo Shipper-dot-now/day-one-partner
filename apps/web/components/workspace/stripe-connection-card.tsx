@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
+import { SELF_HOSTED } from "@/lib/self-hosted";
 import { DisconnectStripe } from "./disconnect-stripe";
 import { useCanManage, useStripeConnection } from "./queries";
 import { StripeKeyForm } from "./stripe-key-form";
@@ -37,6 +38,9 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
  * time: NEXT_PUBLIC_STRIPE_APP_LISTED=true offers it to everyone, and
  * NEXT_PUBLIC_STRIPE_APP_REVIEW_WORKSPACES (comma-separated workspace ids)
  * offers it to the workspaces Stripe's app reviewers sign in to.
+ *
+ * A self-hosted install runs a prebuilt dashboard, so there its API decides
+ * alone (STRIPE_APP_ENABLED).
  */
 const STRIPE_APP_LISTED = process.env.NEXT_PUBLIC_STRIPE_APP_LISTED === "true";
 
@@ -47,8 +51,15 @@ const STRIPE_APP_REVIEW_WORKSPACES = new Set(
     .filter(Boolean),
 );
 
-export const offersStripeApp = (workspaceId: string) =>
-  STRIPE_APP_LISTED || STRIPE_APP_REVIEW_WORKSPACES.has(workspaceId);
+export function useOffersStripeApp(workspaceId: string): boolean {
+  const { data } = useStripeConnection(workspaceId);
+  if (!data?.appEnabled) return false;
+  return (
+    SELF_HOSTED ||
+    STRIPE_APP_LISTED ||
+    STRIPE_APP_REVIEW_WORKSPACES.has(workspaceId)
+  );
+}
 
 const methodLabels: Record<StripeConnection["method"], string> = {
   app: "Stripe App",
@@ -161,7 +172,8 @@ function ConnectOptions({
   workspaceId: string;
   setup: Schemas["StripeKeySetup"];
 }) {
-  if (!offersStripeApp(workspaceId)) {
+  const offersStripeApp = useOffersStripeApp(workspaceId);
+  if (!offersStripeApp) {
     return (
       <section className="space-y-2 border-t pt-6">
         <h3 className="font-medium text-sm">Paste a restricted key</h3>

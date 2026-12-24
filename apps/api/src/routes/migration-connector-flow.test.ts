@@ -5,9 +5,8 @@ import {
   migrationConnectorRecords,
   migrationConnectors,
   migrationPayoutHold,
-  payoutProfiles,
 } from "@dop/db";
-import { resetDatabase } from "@dop/db/testing";
+import { resetDatabase, seedPayoutDetails } from "@dop/db/testing";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import {
@@ -58,11 +57,9 @@ it("imports with one click and holds payouts until a persisted source-stop confi
   ).toBe(false);
   const [affiliate] = await t.deps.db.select().from(affiliates);
   if (!affiliate) throw new Error("Expected imported affiliate");
-  await t.deps.db.insert(payoutProfiles).values({
+  await seedPayoutDetails(t.deps.db, {
+    workspaceId: ctx.workspaceId,
     userId: affiliate.userId,
-    method: "paypal",
-    email: "pay@example.test",
-    accountName: "Partner",
   });
   const base = `/v1/workspaces/${ctx.workspaceId}/payout-batches`;
   const held = await t.app.request(base, asUser(ctx.cookie, "POST"));

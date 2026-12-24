@@ -13,6 +13,18 @@ export const PayoutProfileJson = z
   })
   .openapi("PayoutProfile");
 
+/** A company the affiliate promotes, and what it can use to pay them. */
+export const PayoutCompanyJson = z
+  .object({
+    workspaceId: z.string(),
+    companyName: z.string(),
+    /** Whether it can see the payout details the affiliate entered. */
+    shared: z.boolean(),
+    /** Where its old affiliate platform paid them, used until they share. */
+    imported: z.union([PayoutProfileJson, z.null()]),
+  })
+  .openapi("PayoutCompany");
+
 const AffiliateRef = z.object({
   id: z.uuid(),
   name: z.string(),

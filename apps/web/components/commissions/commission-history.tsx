@@ -10,6 +10,7 @@ const entryLabels: Record<Schemas["CommissionEntry"]["kind"], string> = {
   dispute: "Dispute",
   dispute_reinstated: "Disputed funds reinstated",
   rejected: "Commission rejected",
+  superseded: "Replaced by an earlier payment",
   opening_balance: "Opening balance",
   payout: "Payout",
   payout_returned: "Payout returned",

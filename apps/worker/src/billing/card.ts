@@ -1,5 +1,9 @@
 import { billingCharges, isFreeWorkspace, workspaceBilling } from "@dop/db";
-import { adoptSavedCard, retryFeeInvoice } from "@dop/stripe";
+import {
+  adoptSavedCard,
+  refuseBlockedCountry,
+  retryFeeInvoice,
+} from "@dop/stripe";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { type FeeDeps, record } from "./fee-records.ts";
 
@@ -25,6 +29,15 @@ export async function chargeSavedCard(
       ),
     );
   if (!billing?.stripeSubscriptionId) return { paid: 0 };
+  // The portal lets the billing country change along with the card.
+  if (
+    await refuseBlockedCountry(deps.db, deps.billingStripe, {
+      ...input,
+      livemode: deps.livemode,
+    })
+  ) {
+    return { paid: 0 };
+  }
   const card = await adoptSavedCard(deps.billingStripe, {
     customerId: billing.stripeCustomerId,
     subscriptionId: billing.stripeSubscriptionId,

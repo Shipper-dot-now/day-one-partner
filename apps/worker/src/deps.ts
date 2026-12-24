@@ -1,12 +1,14 @@
 import { createIpHasher } from "@dop/core";
+import { AUTOMATIC_PAYOUTS_RELEASED } from "@dop/payouts";
 import { providerClients } from "@dop/providers";
 import {
   billingConfig,
   createConnectionStore,
+  createOwnStripeClient,
   createStripeAppOAuth,
   createStripeClient,
   createTokenCipher,
-  isLiveKey,
+  stripeInstall,
 } from "@dop/stripe";
 import { createEmailTransport } from "./email.ts";
 import type { Env } from "./env.ts";
@@ -19,11 +21,12 @@ export type HostDeps = Pick<JobDeps, "db" | "logger" | "boss"> &
 /** The jobs' dependencies from the worker's settings, on every host. */
 export function jobDeps(env: Env, host: HostDeps): JobDeps {
   const cipher = createTokenCipher(env.TOKEN_ENCRYPTION_KEY);
+  const install = stripeInstall(env);
   // Only token refresh is needed here, so no install link.
   const connections = createConnectionStore({
     db: host.db,
     cipher,
-    oauth: createStripeAppOAuth({ secretKey: env.STRIPE_SECRET_KEY }),
+    oauth: createStripeAppOAuth({ secretKey: install.secretKey }),
   });
   return {
     ...host,
@@ -32,10 +35,11 @@ export function jobDeps(env: Env, host: HostDeps): JobDeps {
     cipher,
     hashIp: createIpHasher(env.TOKEN_ENCRYPTION_KEY),
     webUrl: env.WEB_URL,
-    livemode: isLiveKey(env.STRIPE_SECRET_KEY),
+    livemode: install.livemode,
     // A self-hosted install never bills its workspaces.
     billing: env.SELF_HOSTED ? null : billingConfig(env),
-    billingStripe: createStripeClient(env.STRIPE_SECRET_KEY),
+    billingStripe: createOwnStripeClient(install.secretKey),
+    automaticPayouts: AUTOMATIC_PAYOUTS_RELEASED,
     providerClients: providerClients(),
     stripeFor: async (connectionId) =>
       createStripeClient(await connections.credential(connectionId)),

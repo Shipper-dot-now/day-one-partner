@@ -1,10 +1,5 @@
 import { revokeConnection } from "@dop/stripe";
-import {
-  attributeCheckout,
-  attributeCustomer,
-  attributeInvoice,
-  attributeSubscription,
-} from "../attribution/handlers.ts";
+import { attributeStripeSale } from "../attribution/handlers.ts";
 import {
   onBillingToolPayment,
   onCheckoutPaid,
@@ -32,17 +27,17 @@ export const stripeEventHandlers: Readonly<Record<string, EventHandler>> = {
   // Who referred a customer: a checkout carrying a click id, or a customer
   // or subscription the company created with our referral in its metadata.
   // A checkout both credits its customer and, for one-off payments, earns.
-  "checkout.session.completed": all(attributeCheckout, onCheckoutPaid),
+  "checkout.session.completed": all(attributeStripeSale, onCheckoutPaid),
   "checkout.session.async_payment_succeeded": all(
-    attributeCheckout,
+    attributeStripeSale,
     onCheckoutPaid,
   ),
-  "customer.created": attributeCustomer,
-  "customer.updated": attributeCustomer,
-  "customer.subscription.created": attributeSubscription,
+  "customer.created": attributeStripeSale,
+  "customer.updated": attributeStripeSale,
+  "customer.subscription.created": attributeStripeSale,
 
   // What referred payments earn, and what refunds and disputes take back.
-  "invoice.paid": all(attributeInvoice, onInvoicePaid),
+  "invoice.paid": all(attributeStripeSale, onInvoicePaid),
   "invoice_payment.paid": onInvoicePaymentPaid,
   "refund.created": onTakeBack,
   "refund.updated": onTakeBack,

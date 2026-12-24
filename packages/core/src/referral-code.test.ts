@@ -72,6 +72,11 @@ describe("pageReferralLink", () => {
     ["https://app.acme.com/signup", "https://app.acme.com/signup?via=ada"],
     ["acme.com:8080/docs", "https://acme.com:8080/docs?via=ada"],
     ["https://acme.com/?ref=jane&via=sam", "https://acme.com/?via=ada"],
+    [
+      "https://acme.com/plans?deal=Frank&utm_source=social",
+      "https://acme.com/plans?utm_source=social&via=ada",
+    ],
+    ["https://acme.com/?fpr=x&fp_ref=y&aff=z", "https://acme.com/?via=ada"],
   ])("links %s", (target, expected) => {
     expect(link(target)).toEqual({ ok: true, url: expected });
   });

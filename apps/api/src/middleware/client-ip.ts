@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import { normalizeIp } from "@dop/core";
+import { countryCode, normalizeIp } from "@dop/core";
 import { createMiddleware } from "hono/factory";
 import type { AppEnv } from "../context.ts";
 
@@ -44,6 +44,17 @@ export function cloudflareClientIp(headers: Headers): string | null {
 }
 
 /**
+ * The country of the visitor's IP, as Cloudflare worked it out. It comes
+ * from `request.cf`, which Cloudflare attaches outside the HTTP request and
+ * the dashboard Worker's service binding hands on, never from a header:
+ * those a caller could write. Null off Cloudflare and when it's unknown.
+ */
+export function visitorCountry(request: Request): string | null {
+  const { cf } = request as Request & { cf?: { country?: unknown } };
+  return countryCode(cf?.country);
+}
+
+/**
  * The request Better Auth sees: the proxy's headers removed, and the
  * trusted IP alone in the one header it reads (see auth.ts). Its rate
  * limits and sessions' IPs then follow real visitors.
@@ -59,6 +70,7 @@ export function withTrustedIp(request: Request, ip: string | null): Request {
 /**
  * Makes the trusted visitor IP (or null) available as `clientIp`: from
  * Cloudflare when the API runs there, else from the dashboard's proxy.
+ * Also its country (`visitorCountry`), before anything rewraps the request.
  */
 export const clientIp = (proxySecret: string | null, onCloudflare: boolean) =>
   createMiddleware<AppEnv>(async (c, next) => {
@@ -69,5 +81,6 @@ export const clientIp = (proxySecret: string | null, onCloudflare: boolean) =>
         ? cloudflareClientIp(headers)
         : trustedClientIp(headers, proxySecret),
     );
+    c.set("visitorCountry", visitorCountry(c.req.raw));
     await next();
   });

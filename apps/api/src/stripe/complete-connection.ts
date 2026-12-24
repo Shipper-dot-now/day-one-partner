@@ -1,3 +1,4 @@
+import { queueUsageRecount } from "@dop/queue";
 import { StripeAccountInUseError, StripeOAuthError } from "@dop/stripe";
 import { z } from "zod";
 import { workspaceRoles } from "../auth/middleware.ts";
@@ -22,7 +23,8 @@ export type ConnectFailure =
   | "denied"
   | "mode_mismatch"
   | "account_in_use"
-  | "oauth_failed";
+  | "oauth_failed"
+  | "app_disabled";
 
 /**
  * Finishes a Stripe App install: proves the redirect belongs to a connect
@@ -30,7 +32,7 @@ export type ConnectFailure =
  * the one-time code and stores the connection.
  */
 export async function completeStripeConnection(
-  deps: Pick<AppDeps, "db" | "logger" | "stateSigner" | "stripe">,
+  deps: Pick<AppDeps, "boss" | "db" | "logger" | "stateSigner" | "stripe">,
   input: {
     query: {
       code?: string | undefined;
@@ -42,6 +44,8 @@ export async function completeStripeConnection(
   },
 ): Promise<ConnectOutcome> {
   const { db, logger, stateSigner, stripe } = deps;
+  if (!stripe.appEnabled)
+    return { ok: false, workspaceId: null, reason: "app_disabled" };
   const state = input.query.state
     ? stateSigner.verify(input.query.state, ConnectState)
     : null;
@@ -81,6 +85,8 @@ export async function completeStripeConnection(
     throw error;
   }
 
+  // Its MRR shows on Billing from the start.
+  await queueUsageRecount(deps.boss, state.workspaceId);
   logger.info(
     { requestId: input.requestId, workspaceId: state.workspaceId },
     "stripe connected",

@@ -1,4 +1,4 @@
-import { customDomains } from "@dop/db";
+import { customDomains, siteSignInCodes } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import type { Email } from "@dop/email";
 import { jobs } from "@dop/queue";
@@ -143,6 +143,62 @@ describe("signing in on a company's own domain", () => {
       slug: c.slug,
     });
     expect(locked.status).toBe(422);
+  });
+
+  it("counts guesses made at the same time", async () => {
+    const c = await company("partners.acme.test", "auto");
+    await askCode(c, { email: "ada@example.com", slug: c.slug });
+    const [code = ""] = await codesSentTo("ada@example.com");
+    const wrong = code === "000000" ? "111111" : "000000";
+    // The right code comes last, after far more than five wrong ones.
+    const guesses = await Promise.all(
+      [...Array.from({ length: 40 }, () => wrong), code].map((guess) =>
+        signIn(c, { email: "ada@example.com", code: guess, slug: c.slug }),
+      ),
+    );
+    expect(guesses.map((res) => res.status)).not.toContain(200);
+    const [row] = await t.deps.db.select().from(siteSignInCodes);
+    expect(row?.attempts).toBe(5);
+  });
+
+  it("gives no more tries for asking again after wrong ones", async () => {
+    const c = await company("partners.acme.test", "auto");
+    const email = "ada@example.com";
+    const ask = () => askCode(c, { email, slug: c.slug });
+    /** Past the pause between codes. */
+    const wait = () =>
+      t.deps.db
+        .update(siteSignInCodes)
+        .set({ createdAt: new Date(Date.now() - 60_000) });
+    await ask();
+    await signIn(c, { email, code: "000000" });
+    await wait();
+    // The new code gets its own 15 minutes, but not its own five tries.
+    await t.deps.db
+      .update(siteSignInCodes)
+      .set({ expiresAt: new Date(Date.now() + 30_000) });
+    await ask();
+    const [row] = await t.deps.db.select().from(siteSignInCodes);
+    expect(row?.attempts).toBe(1);
+    expect(row?.expiresAt.getTime()).toBeGreaterThan(Date.now() + 14 * 60_000);
+    for (let n = 0; n < 4; n++) await signIn(c, { email, code: "000000" });
+    await wait();
+    // Used up: no code that couldn't work is sent, and the last one is dead.
+    expect((await ask()).status).toBe(204);
+    const codes = await codesSentTo(email);
+    expect(codes).toHaveLength(2);
+    const locked = await signIn(c, { email, code: codes[1], slug: c.slug });
+    expect(locked.status).toBe(422);
+
+    // Once that window is over, a new code starts afresh.
+    await wait();
+    await t.deps.db
+      .update(siteSignInCodes)
+      .set({ expiresAt: new Date(Date.now() - 1000) });
+    await ask();
+    const fresh = (await codesSentTo(email)).at(-1);
+    const back = await signIn(c, { email, code: fresh, slug: c.slug });
+    expect(back.status).toBe(200);
   });
 
   it("refuses another company's program and a domain that doesn't serve", async () => {

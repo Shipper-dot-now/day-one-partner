@@ -57,7 +57,7 @@ function programMovedCopy(template: Template<"program-moved">): EmailCopy {
     title: "Your affiliate dashboard has moved",
     introduction: `Hi ${template.name}, ${template.companyName} now runs its affiliate program on Day One Partner. Your referral links keep working as they are, and you keep earning on the customers you've already referred.`,
     action: "Open your dashboard",
-    note: "Sign in with this email address to see your links, earnings and payouts.",
+    note: "Sign in with this email address to see your links and earnings, and to say where you're paid.",
   };
 }
 

@@ -1,5 +1,6 @@
 import type { Logger } from "@dop/logger";
 import { type JobQueue, type JobRegistry, jobs, schedule } from "@dop/queue";
+import { refuseBlockedCountry } from "@dop/stripe";
 import type { IsPaused } from "../stripe-events/hold.ts";
 import type { ProcessOutcome } from "../stripe-events/process.ts";
 import { chargeSavedCard } from "./card.ts";
@@ -31,7 +32,7 @@ export const BILLING_NOTICES_CRON = "35 * * * *";
  */
 export const BILLING_RESUME_CRON = "30 4 * * *";
 
-/** Fees charged from these jobs email the owner a receipt. */
+/** Fees from these jobs are announced and receipted by email. */
 const withReceipts = (deps: Deps) => ({ ...deps, notify: deps });
 
 type Deps = BillingDeps & {
@@ -71,7 +72,7 @@ export function registerBillingJobs(runner: JobRegistry, deps: Deps): void {
   });
   runner.work(jobs.billingCharges.name, {}, async () => {
     const now = new Date();
-    const charged = await chargeUsageFees(deps, now);
+    const charged = await chargeUsageFees(withReceipts(deps), now);
     const fees = await collectMonthlyFees(withReceipts(deps), { now });
     deps.logger.info({ ...charged, monthlyFees: fees }, "billing charges");
   });
@@ -84,6 +85,13 @@ export function registerBillingJobs(runner: JobRegistry, deps: Deps): void {
   runner.schedule(schedule(jobs.billingPrices.name, BILLING_PRICES_CRON));
   registerGraceJobs(runner, deps);
 }
+
+const refused = (deps: Deps, workspaceId: string, now: Date) =>
+  refuseBlockedCountry(deps.db, deps.billingStripe, {
+    workspaceId,
+    livemode: deps.livemode,
+    now,
+  });
 
 /**
  * The grace after a payment problem: owners' emails, unpaid fees tried on
@@ -98,6 +106,9 @@ function registerGraceJobs(runner: JobRegistry, deps: Deps): void {
     for (const job of batch) {
       const { workspaceId } = jobs.billingResume.payload.parse(job.data);
       const now = new Date();
+      // Queued as a card arrives, Checkout's included: an owner who never
+      // comes back to the dashboard has their billing country checked here.
+      if (workspaceId && (await refused(deps, workspaceId, now))) continue;
       const outcome = await resumeHeldEvents(
         {
           ...deps,

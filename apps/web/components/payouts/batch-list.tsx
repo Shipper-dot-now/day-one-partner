@@ -12,7 +12,9 @@ export function PayoutBatches({ workspaceId }: { workspaceId: string }) {
   const batches = usePayoutBatches(workspaceId);
   const canManage = useCanManage(workspaceId);
   const automatic = useAutomaticPayouts(workspaceId);
-  const paypalConnected = automatic.data?.paypal.account?.status === "active";
+  const paypalConnected =
+    automatic.data?.available === true &&
+    automatic.data.paypal.account?.status === "active";
   if (batches.isError && !batches.data) {
     return (
       <QueryReadError

@@ -32,6 +32,7 @@ const runner = createJobRunner({ db, logger });
 
 beforeAll(() => {
   registerEmailJob(runner, {
+    db,
     logger,
     emailTransport: createEnchargeTransport({
       apiKey: "private-provider-key",

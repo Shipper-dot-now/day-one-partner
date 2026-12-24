@@ -1,13 +1,16 @@
 import { CheckIcon } from "lucide-react";
 import { SELF_HOSTED } from "@/lib/self-hosted";
 
-/** The hosted service's pricing; a self-hosted install charges nothing. */
+/** The hosted service's pricing, as on dayonepartner.com. */
 const pricing = [
-  "Free until your affiliates bring in $10,000 a month. No card needed.",
+  "Free until your business makes $10,000 a month. Then it's $49 a month.",
+  "Card required. We don't charge it before you pass $10k MRR, and we email you first.",
 ];
 
+const selfHosted = ["Free on your own server. No card, no limit."];
+
 const reasons = [
-  ...(SELF_HOSTED ? [] : pricing),
+  ...(SELF_HOSTED ? selfHosted : pricing),
   "Works with Stripe, Paddle and Polar: connect in a few clicks and see one sale work end to end.",
   "Set it up yourself, with your developer, or with your AI tool.",
   "Switching? Your affiliates, their links and unpaid balances come with you.",
@@ -30,13 +33,13 @@ export function WelcomePanel() {
         {reasons.map((reason) => (
           <li key={reason} className="flex gap-3 text-sm">
             <CheckIcon className="mt-0.5 size-4 shrink-0 text-primary" />
-            <span>{reason}</span>
+            <span className="text-pretty">{reason}</span>
           </li>
         ))}
       </ul>
       {!SELF_HOSTED && (
-        <p className="text-muted-foreground text-xs">
-          At that size, Rewardful and FirstPromoter cost $99 a month (October
+        <p className="text-pretty text-muted-foreground text-xs">
+          Rewardful and FirstPromoter start at $49 a month from day one (October
           2026).
         </p>
       )}

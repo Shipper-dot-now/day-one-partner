@@ -86,6 +86,7 @@ export type SaveProblem =
   | "rate_missing"
   | "rate_out_of_range"
   | "fee_missing"
+  | "mrr_needs_monthly_fee"
   | NonNullable<ReturnType<typeof termsChangeProblem>>
   | NonNullable<Awaited<ReturnType<typeof checkBillingPrice>>>;
 
@@ -121,6 +122,9 @@ export async function saveTerms(
 ): Promise<SaveProblem | null> {
   const plan = planFrom(input.terms);
   if (typeof plan === "string") return plan;
+  if (input.terms.basis === "mrr" && plan.model !== "monthly_fee") {
+    return "mrr_needs_monthly_fee";
+  }
   const next: BillingTerms = {
     plan,
     basis: input.terms.basis,
@@ -159,6 +163,7 @@ export const saveProblemText: Record<SaveProblem, string> = {
   rate_missing: "Enter the percentage for a percentage plan.",
   rate_out_of_range: "The percentage must be between 0.01 and 100.",
   fee_missing: "Enter the fee for each month over the limit, more than $0.",
+  mrr_needs_monthly_fee: "MRR needs a fixed fee for each month over the limit.",
   month_passed: "Terms can't start in a month that has already passed.",
   model_switch_this_month:
     "Switching to another kind of plan starts next month at the earliest, so nobody pays two kinds for one month.",

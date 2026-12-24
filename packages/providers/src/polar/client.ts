@@ -34,6 +34,9 @@ const Endpoint = z.object({
   uses_standard_webhook_signature: z.boolean(),
 });
 
+/** An order that was paid, whether or not it was refunded since. */
+const PAID = ["paid", "partially_refunded", "refunded"];
+
 const Page = z.object({
   items: z.array(z.record(z.string(), z.unknown())),
   pagination: z.object({ max_page: z.number().int() }),
@@ -124,8 +127,18 @@ export function createPolarClient(input: {
         limit: "100",
         page: String(page.page),
       });
-      for (const status of ["paid", "partially_refunded", "refunded"])
-        query.append("status", status);
+      for (const status of PAID) query.append("status", status);
+      return list("/v1/orders/", query);
+    },
+    /** A customer's paid orders, refunded ones too, one page at a time. */
+    customerOrders(page: { customerId: string; page: number }) {
+      const query = new URLSearchParams({
+        customer_id: page.customerId,
+        sorting: "created_at",
+        limit: "100",
+        page: String(page.page),
+      });
+      for (const status of PAID) query.append("status", status);
       return list("/v1/orders/", query);
     },
     /** Every refund, newest first: Polar can't filter them by date. */
