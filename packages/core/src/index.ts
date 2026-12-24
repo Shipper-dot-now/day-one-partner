@@ -113,6 +113,18 @@ export {
   paypalApiAmount,
 } from "./payout-files.ts";
 export {
+  bannerHtml,
+  cleanFileName,
+  imageSizeOf,
+  isImageType,
+  MAX_FILES_PER_PROGRAM,
+  MAX_PROGRAM_FILE_BYTES,
+  MAX_WORKSPACE_FILE_BYTES,
+  PROGRAM_FILE_TYPES,
+  type ProgramFileType,
+  programFileTypeOf,
+} from "./program-files.ts";
+export {
   fillPost,
   LINK_PLACEHOLDER,
   POST_BODY_MAX,

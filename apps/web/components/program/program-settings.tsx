@@ -3,6 +3,7 @@
 import type { Schemas } from "@dop/api-client";
 import { Plus } from "lucide-react";
 import { useState } from "react";
+import { FilesPanel } from "@/components/files/files-panel";
 import { PostsPanel } from "@/components/promo/posts-panel";
 import { QueryReadError } from "@/components/query-read-error";
 import { Button } from "@/components/ui/button";
@@ -48,13 +49,20 @@ export function ProgramSettings({ workspaceId }: { workspaceId: string }) {
   const picker = (
     <ProgramPicker programs={programs} program={program} select={select} />
   );
-  const posts = program && (
-    <PostsPanel
-      workspaceId={workspaceId}
-      programId={program.id}
-      websiteUrl={program.websiteUrl}
-      canManage={canManage}
-    />
+  const sharing = program && (
+    <>
+      <PostsPanel
+        workspaceId={workspaceId}
+        programId={program.id}
+        websiteUrl={program.websiteUrl}
+        canManage={canManage}
+      />
+      <FilesPanel
+        workspaceId={workspaceId}
+        programId={program.id}
+        canManage={canManage}
+      />
+    </>
   );
   if (canManage && adding) {
     return (
@@ -94,7 +102,7 @@ export function ProgramSettings({ workspaceId }: { workspaceId: string }) {
           workspaceId={workspaceId}
           program={program}
         />
-        {posts}
+        {sharing}
       </div>
     );
   }
@@ -102,7 +110,7 @@ export function ProgramSettings({ workspaceId }: { workspaceId: string }) {
     <div className="flex flex-col gap-6">
       {picker}
       <ProgramSummary program={program} />
-      {posts}
+      {sharing}
     </div>
   );
 }

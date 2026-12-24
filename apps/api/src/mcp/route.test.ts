@@ -57,6 +57,7 @@ describe("MCP server", () => {
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       "activate_imported_customer",
+      "add_program_file",
       "apply_balance_update",
       "assign_promotion_code",
       "cancel_payout",
@@ -70,6 +71,7 @@ describe("MCP server", () => {
       "credit_customer",
       "decide_affiliate",
       "delete_migration_connector",
+      "delete_program_file",
       "delete_promo_post",
       "delete_webhook",
       "export_affiliates",
@@ -95,6 +97,7 @@ describe("MCP server", () => {
       "list_opening_balances",
       "list_payable",
       "list_payout_batches",
+      "list_program_files",
       "list_programs",
       "list_promo_posts",
       "list_promotion_codes",
@@ -107,6 +110,7 @@ describe("MCP server", () => {
       "release_opening_balance",
       "remove_affiliate_rate",
       "remove_promotion_code",
+      "rename_program_file",
       "restart_migration_connector",
       "retry_migration_connector",
       "reverse_opening_balance",

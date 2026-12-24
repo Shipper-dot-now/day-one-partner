@@ -31,6 +31,7 @@ import { embedInvitationRoutes } from "./routes/embed-invitations.ts";
 import { embedSettingsRoutes } from "./routes/embed-settings.ts";
 import { embedStatsRoutes } from "./routes/embed-stats.ts";
 import { exportRoutes } from "./routes/exports.ts";
+import { fileRoutes } from "./routes/files.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { joinRoutes } from "./routes/join.ts";
 import { migrationAiProviderRoutes } from "./routes/migration-ai-providers.ts";
@@ -70,6 +71,9 @@ import { webhookRoutes } from "./routes/webhooks.ts";
 import { workspaceCreationRoutes } from "./routes/workspace-creation.ts";
 import { workspaceIconRoutes } from "./routes/workspace-icons.ts";
 
+/** Where a company uploads a banner or file for its affiliates. */
+const UPLOAD_PATH = /^\/v1\/workspaces\/[^/]+\/programs\/[^/]+\/files$/;
+
 /**
  * Builds the HTTP app from its dependencies without binding a port, so tests
  * drive it through `app.request()` against a real database.
@@ -87,7 +91,15 @@ export function createApp(deps: AppDeps) {
   app.use(clientIp(deps.proxySecret, deps.onCloudflare ?? false));
   // Nothing we accept is near this; it stops one huge request from using up
   // the server's memory. Routes that expect less set their own, lower limit.
-  app.use(bodyLimit({ maxSize: 2_000_000 }));
+  // A banner or file for affiliates is the one exception: up to 5 MB, sent
+  // as base64.
+  const fileUpload = bodyLimit({ maxSize: 7_000_000 });
+  const anyRequest = bodyLimit({ maxSize: 2_000_000 });
+  app.use((c, next) =>
+    c.req.method === "POST" && UPLOAD_PATH.test(c.req.path)
+      ? fileUpload(c, next)
+      : anyRequest(c, next),
+  );
   // The tracking endpoints, open to any website, limit themselves
   // (routes/tracking.ts): a report from a site already on file is answered
   // before the limiter, which counts in the database.
@@ -168,6 +180,7 @@ function registerRoutes(app: OpenAPIHono<AppEnv>, deps: AppDeps) {
   app.route("/", embedStatsRoutes(deps));
   app.route("/", promotionCodeRoutes(deps));
   app.route("/", postRoutes(deps));
+  app.route("/", fileRoutes(deps));
   app.route("/", statsRoutes(deps));
   app.route("/", setupCheckRoutes(deps));
   app.route("/", commissionRoutes(deps));

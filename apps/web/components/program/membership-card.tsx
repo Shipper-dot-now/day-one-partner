@@ -1,5 +1,6 @@
 import type { Schemas } from "@dop/api-client";
 import type { ReactNode } from "react";
+import { AffiliateFiles } from "@/components/files/affiliate-files";
 import { PromoterPosts } from "@/components/promo/promoter-posts";
 import { MembershipStats } from "@/components/stats/membership-stats";
 import { Badge } from "@/components/ui/badge";
@@ -113,6 +114,11 @@ export function MembershipCard({
             codes={[firstLink.code, ...otherLinks.map((link) => link.code)]}
           />
           <PromoterPosts posts={membership.posts} link={firstLink.url} />
+          <AffiliateFiles
+            files={membership.files}
+            link={firstLink.url}
+            companyName={program.companyName}
+          />
         </CardContent>
       )}
       {status === "approved" && (
