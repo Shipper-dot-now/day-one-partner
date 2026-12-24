@@ -145,13 +145,20 @@ function lineOf(event: SlackEvent): Line {
   return { text: `*${mrkdwn(type)}*`, page: "" };
 }
 
+/** `url` without slashes at its end; a loop, not a regular expression. */
+function withoutTrailingSlashes(url: string) {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === "/") end--;
+  return url.slice(0, end);
+}
+
 /** The Slack message for one event: a line, its program and a link. */
 export function slackMessage(
   event: SlackEvent,
   context: SlackContext,
 ): SlackMessage {
   const line = lineOf(event);
-  const base = context.webUrl.replace(/\/+$/, "");
+  const base = withoutTrailingSlashes(context.webUrl);
   const link = `${base}/workspaces/${encodeURIComponent(context.workspaceId)}/${line.page}`;
   const program = context.programName
     ? `${mrkdwn(context.programName)} · `
