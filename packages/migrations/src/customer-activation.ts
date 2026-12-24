@@ -5,13 +5,12 @@ import {
   type ImportedCustomer,
   importedCustomers,
   lockWorkspaceMoney,
-  programs,
   referrals,
   stripeConnections,
 } from "@dop/db";
 import { type JobQueue, jobs, transactionDb } from "@dop/queue";
 import { and, eq } from "drizzle-orm";
-import { customerIssues } from "./customer-status.ts";
+import { customerIssues, customerRecord } from "./customer-status.ts";
 import { MigrationConflict } from "./records.ts";
 import { MigrationNotFound } from "./upload-store.ts";
 
@@ -97,15 +96,7 @@ export function activateCustomer(
 }
 
 async function activationIdentity(tx: Executor, row: ImportedCustomer) {
-  const [program] = await tx
-    .select()
-    .from(programs)
-    .where(
-      and(
-        eq(programs.id, row.programId),
-        eq(programs.workspaceId, row.workspaceId),
-      ),
-    );
+  const { duration } = await customerRecord(tx, row.workspaceId, row.id);
   const [affiliate] = await tx
     .select()
     .from(affiliates)
@@ -132,7 +123,7 @@ async function activationIdentity(tx: Executor, row: ImportedCustomer) {
     );
   const issues = customerIssues(
     row,
-    program?.commissionDuration ?? "once",
+    duration,
     affiliate?.status === "approved",
   );
   if (!connection)

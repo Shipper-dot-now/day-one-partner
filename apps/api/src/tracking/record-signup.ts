@@ -1,5 +1,13 @@
 import { isLikelyBot, parseReferralToken, signupEmailHash } from "@dop/core";
-import { affiliates, clicks, type Database, programs, signups } from "@dop/db";
+import {
+  affiliates,
+  clicks,
+  clickWindowStart,
+  type Database,
+  programs,
+  signups,
+} from "@dop/db";
+import { type JobQueue, jobs, transactionDb } from "@dop/queue";
 import { and, count, eq, gt } from "drizzle-orm";
 import { onCompanySite } from "./site-origin.ts";
 
@@ -35,7 +43,7 @@ async function clickOf(db: Database, workspaceKey: string, clickId: string) {
   const [click] = await db
     .select({
       affiliateId: clicks.affiliateId,
-      clickedAt: clicks.createdAt,
+      clickedAt: clickWindowStart,
       ipHash: clicks.ipHash,
       cookieDays: programs.cookieDays,
     })
@@ -105,7 +113,17 @@ async function signupsToday(
  */
 export async function recordSignup(
   db: Database,
-  { input, hashIp }: { input: SignupInput; hashIp: (ip: string) => string },
+  {
+    input,
+    hashIp,
+    boss,
+    livemode,
+  }: {
+    input: SignupInput;
+    hashIp: (ip: string) => string;
+    boss: JobQueue;
+    livemode: boolean;
+  },
 ): Promise<boolean> {
   const token = parseReferralToken(input.referral);
   if (token?.kind !== "click") return false;
@@ -130,17 +148,25 @@ export async function recordSignup(
     now: input.now,
   });
   if (today >= MAX_SIGNUPS_PER_AFFILIATE_PER_DAY) return false;
-  const inserted = await db
-    .insert(signups)
-    .values({
-      workspaceId: input.workspaceKey,
-      clickId: token.clickId,
-      emailHash: signupEmailHash(input.workspaceKey, input.email),
-      ipHash,
-      otherConnection: !input.fromServer && !sameConnection,
-      createdAt: input.now,
-    })
-    .onConflictDoNothing()
-    .returning({ id: signups.id });
-  return inserted.length > 0;
+  return db.transaction(async (tx) => {
+    const [inserted] = await tx
+      .insert(signups)
+      .values({
+        workspaceId: input.workspaceKey,
+        clickId: token.clickId,
+        emailHash: signupEmailHash(input.workspaceKey, input.email),
+        ipHash,
+        otherConnection: !input.fromServer && !sameConnection,
+        createdAt: input.now,
+      })
+      .onConflictDoNothing()
+      .returning({ id: signups.id });
+    if (!inserted) return false;
+    await boss.send(
+      jobs.signupMatch.name,
+      { signupId: inserted.id, livemode },
+      { db: transactionDb(tx) },
+    );
+    return true;
+  });
 }

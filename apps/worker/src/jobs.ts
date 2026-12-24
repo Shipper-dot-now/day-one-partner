@@ -7,6 +7,7 @@ import {
 import type { EmailTransport } from "@dop/email";
 import type { Logger } from "@dop/logger";
 import { announcementStep, type JobRegistry, jobs, schedule } from "@dop/queue";
+import { registerSignupMatch } from "./attribution/late-signup.ts";
 import { registerBillingJobs } from "./billing/jobs.ts";
 import type { BillingDeps } from "./billing/usage.ts";
 import { registerEmailJob } from "./email.ts";
@@ -128,6 +129,7 @@ const eventDeps = (deps: JobDeps) => ({
 /** Subscribes this process to every queue it handles and starts schedules. */
 export function registerJobs(runner: JobRegistry, deps: JobDeps): void {
   registerEmailJob(runner, deps);
+  registerSignupMatch(runner, eventDeps(deps));
   registerMigrationJobs(runner, deps);
   registerConnectorJobs(runner, deps);
   registerCustomerActivationJobs(runner, deps);

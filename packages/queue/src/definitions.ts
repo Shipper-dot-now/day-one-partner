@@ -142,6 +142,15 @@ export const jobs = {
     z.object({ eventId: z.uuid() }),
     providerEvent,
   ),
+  signupMatch: job(
+    "signup-match",
+    z.object({
+      signupId: z.uuid(),
+      livemode: z.boolean(),
+      after: z.uuid().optional(),
+    }),
+    providerEvent,
+  ),
   /** Daily: requeue provider events that ran out of retries. */
   stuckEvents: job("stuck-events", z.object({}), once),
   /**

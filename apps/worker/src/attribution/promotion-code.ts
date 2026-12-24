@@ -31,6 +31,7 @@ export type PromotionCreditInput = {
   livemode: boolean;
   promotionCodeIds: string[];
   eventCreatedAt: Date;
+  paidAt?: Date | null;
 };
 
 /** Multiple assigned codes are ambiguous and earn no new attribution. */
@@ -66,6 +67,9 @@ export async function promotionCredit(
         ),
         eq(affiliates.status, "approved"),
         lte(promotionCodeAssignments.assignedAt, input.eventCreatedAt),
+        input.paidAt
+          ? lte(promotionCodeAssignments.assignedAt, input.paidAt)
+          : undefined,
         or(
           isNull(promotionCodeAssignments.disabledAt),
           gt(promotionCodeAssignments.disabledAt, input.eventCreatedAt),

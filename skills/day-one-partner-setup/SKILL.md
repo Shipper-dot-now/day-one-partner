@@ -191,12 +191,9 @@ Preserve the application's existing request options, including its idempotency
 key. Omit `client_reference_id` when there is no referral; an empty string is
 invalid. Keep other metadata keys and existing success/cancel URLs intact.
 
-If an existing `client_reference_id` serves another purpose, keep it. Day One
-Partner reads a non-null `client_reference_id` before session metadata, so
-putting `dop_referral` only in session metadata will not fix that conflict.
-Attach `metadata.dop_referral` to the server-owned Stripe customer before
-Checkout instead, as described below. If the flow creates no customer,
-change the flow deliberately or report the unresolved reference conflict.
+If an existing `client_reference_id` serves another purpose, keep it and
+merge `dop_referral` into Checkout session metadata. An eligible referral
+in `client_reference_id` wins. Otherwise we try `metadata.dop_referral`.
 
 ## Direct customers or subscriptions
 

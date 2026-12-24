@@ -1,12 +1,17 @@
 import { money } from "@dop/core";
-import { billingCharges, createDb, workspaceBilling } from "@dop/db";
+import {
+  billingCharges,
+  createDb,
+  providerEvents,
+  workspaceBilling,
+} from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { createLogger } from "@dop/logger";
 import type { BillingConfig } from "@dop/stripe";
 import { type FakeRequest, fakeStripe, stripeList } from "@dop/stripe/testing";
 import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { billingEvent, ownersTold, saleCommission } from "../test/billing.ts";
-import { seedProgram } from "../test/fixtures.ts";
+import { ACCOUNT, seedProgram } from "../test/fixtures.ts";
 import { chargeUsageFees } from "./charges.ts";
 import { processBillingEvent } from "./events.ts";
 
@@ -229,3 +234,39 @@ describe("billing events", () => {
     expect((await state())?.subscriptionStatus).toBe("active");
   });
 });
+
+it.each([false, true])(
+  "defers a new percentage claim only for a matching held refund (live %s)",
+  async (livemode) => {
+    await subscriber();
+    await db.insert(providerEvents).values({
+      provider: "stripe",
+      providerAccountId: ACCOUNT,
+      livemode,
+      type: "refund.created",
+      providerEventId: "evt_adjust",
+      heldAt: nov(1),
+      payload: {
+        created: Date.parse("2026-10-25") / 1000,
+        data: {
+          object: {
+            id: "re_1",
+            payment_intent: "pi_1",
+            amount: 300000,
+            currency: "usd",
+          },
+        },
+      },
+    });
+    const { stripe, posts } = ourStripe();
+    const result = await chargeUsageFees(
+      { db, livemode: false, billing: percentage, billingStripe: stripe },
+      nov(4),
+    );
+    expect(await db.select().from(billingCharges)).toHaveLength(
+      livemode ? 1 : 0,
+    );
+    expect(result.failed).toBe(livemode ? 0 : 1);
+    expect(posts()).toBe(0);
+  },
+);

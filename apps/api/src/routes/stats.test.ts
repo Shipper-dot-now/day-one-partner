@@ -1,5 +1,11 @@
-import { referrals } from "@dop/db";
+import {
+  commissions,
+  ledgerEntries,
+  lockWorkspaceMoney,
+  referrals,
+} from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { seedCommission } from "../test/commissions.ts";
 import {
@@ -226,3 +232,39 @@ describe("GET /v1/me/memberships/{id}/stats", () => {
     expect(res.status).toBe(404);
   });
 });
+
+it.each([true, false])(
+  "omits superseded sales but counts refunded sales, reassignment %s",
+  async (reassigned) => {
+    const co = await company();
+    const sale = { workspaceId: co.workspaceId, amount: 980n, paidDaysAgo: 1 };
+    const row = await seedCommission(t, sale);
+    await t.deps.db.transaction(async (tx) => {
+      await lockWorkspaceMoney(tx, co.workspaceId);
+      if (reassigned)
+        await tx
+          .update(commissions)
+          .set({ reassignedAt: new Date() })
+          .where(eq(commissions.id, row.id));
+      await tx.insert(ledgerEntries).values({
+        workspaceId: co.workspaceId,
+        affiliateId: row.affiliateId,
+        commissionId: row.id,
+        livemode: false,
+        currency: row.currency,
+        kind: "superseded",
+        amount: -row.amount,
+        idempotencyKey: `superseded:${row.id}`,
+      });
+    });
+    await seedCommission(t, { ...sale, refunded: sale.amount });
+    const { body } = await get(
+      co.cookie,
+      `/v1/workspaces/${co.workspaceId}/stats?days=7`,
+    );
+    expect(body.money).toEqual({
+      sales: [{ currency: "USD", amount: "4900" }],
+      commissions: [],
+    });
+  },
+);

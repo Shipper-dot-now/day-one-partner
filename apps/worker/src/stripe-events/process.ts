@@ -7,12 +7,12 @@ import {
 import type { Logger } from "@dop/logger";
 import { type JobQueue, queueUsageRecount, transactionDb } from "@dop/queue";
 import type { Stripe } from "@dop/stripe";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { ProviderPayments } from "../provider-events/payment-history.ts";
 import { resolveEventFacts } from "./facts.ts";
 import { type EventHandler, handlersFor } from "./handlers.ts";
 import { holdIfPaused, type IsPaused } from "./hold.ts";
-import { eventOwner } from "./owner.ts";
+import { type EventOwner, eventOwner, processingOwner } from "./owner.ts";
 import type { PaddleEmail } from "./paddle-email.ts";
 
 export type ProcessOutcome =
@@ -66,29 +66,25 @@ export async function processStripeEvent(
       initialPaymentHistory,
       firstPayment,
       customerEmail,
+      pastCharges,
     } = await resolveEventFacts(db, eventId, deps);
     return await db.transaction(async (tx) => {
       const [event] = await tx
         .select()
         .from(providerEvents)
         .where(eq(providerEvents.id, eventId))
-        .for("update");
+        // Serialize processors without blocking a replay that already holds
+        // the money lock and needs a foreign key reference to this event.
+        .for("no key update");
       if (!event) return "missing";
       if (event.processedAt) return "already_processed";
 
       const at = now();
-      const owner = event.providerAccountId
-        ? await eventOwner(tx, {
-            eventId: event.id,
-            provider: event.provider,
-            accountId: event.providerAccountId,
-            livemode: event.livemode,
-            workspaceId: event.workspaceId,
-          })
-        : null;
+      const owner = await processingOwner(tx, event);
+      const active = owner?.status === "active";
       const handlers = deps.handlers ?? handlersFor(event.provider);
       // One workspace's money changes apply one at a time (see the lock).
-      if (owner?.status === "active") {
+      if (active) {
         await lockWorkspaceMoney(tx, owner.workspaceId);
       }
       await handlers[event.type]?.({
@@ -99,25 +95,22 @@ export async function processStripeEvent(
         initialPaymentHistory,
         firstPayment,
         billingToolPayment,
+        pastCharges,
         customerEmail,
         // A disconnected account's events are kept, but credit nothing.
-        workspaceId: owner?.status === "active" ? owner.workspaceId : null,
+        workspaceId: active ? owner.workspaceId : null,
         now: at,
       });
       // Payments, refunds and disputes change what the workspace is billed
       // on: measure it again soon, queued with the change itself.
-      if (owner?.status === "active" && handlers[event.type] && deps.boss) {
+      if (active && handlers[event.type] && deps.boss) {
         await queueUsageRecount(deps.boss, owner.workspaceId, {
           db: transactionDb(tx),
         });
       }
       await tx
         .update(providerEvents)
-        .set({
-          processedAt: at,
-          lastError: null,
-          workspaceId: owner?.workspaceId ?? null,
-        })
+        .set(completion(owner, event.heldAt, at))
         .where(eq(providerEvents.id, eventId));
       return "processed";
     });
@@ -131,7 +124,9 @@ export async function processStripeEvent(
         lastError: error instanceof Error ? error.message : String(error),
         ...(workspaceId && { workspaceId }),
       })
-      .where(eq(providerEvents.id, eventId));
+      .where(
+        and(eq(providerEvents.id, eventId), isNull(providerEvents.processedAt)),
+      );
     logger.error({ err: error, eventId }, "provider event processing failed");
     throw error;
   }
@@ -160,4 +155,14 @@ async function workspaceOfEvent(
     workspaceId: event.workspaceId,
   });
   return owner?.workspaceId ?? null;
+}
+
+function completion(owner: EventOwner | null, heldAt: Date | null, at: Date) {
+  return {
+    processedAt: at,
+    // Retain the billing month across retries until resume checks it.
+    resumeAttemptedAt: heldAt && owner?.status === "active" ? at : null,
+    lastError: null,
+    workspaceId: owner?.workspaceId ?? null,
+  };
 }

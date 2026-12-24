@@ -158,3 +158,33 @@ it("uses Rewardful's referred customer identity and source affiliate, preserving
   );
   expect(hidden.status).toBe(404);
 });
+
+it("retains an explicitly mapped billing ID in a profile uploaded for review", async () => {
+  const original = await backgroundContext(t, "firstpromoter");
+  const ctx = {
+    ...original,
+    configuration: {
+      ...original.configuration,
+      customerImportMode: "profiles" as const,
+      mapping: { customers: { stripeCustomerId: "billing_id" } },
+    },
+  };
+  const file = await uploadFile(t, ctx, {
+    kind: "customers",
+    content:
+      "id,state,uid,billing_id,created_at\nref1,active,cus_Handle,cus_Buyer,2025-03-04 10:00:00 UTC",
+  });
+  const item = await startImport(t, ctx, { customers: file.id });
+  await approve(t, ctx, await runPhase(t, ctx, item.id));
+  expect((await runPhase(t, ctx, item.id)).status).toBe("completed");
+  const list = await parsed(
+    t.app.request(`${ctx.base}/customers`, asUser(ctx.cookie, "GET")),
+    CustomerList,
+  );
+  expect(list.customers).toMatchObject([
+    {
+      stripeCustomerId: null,
+      profile: { uid: "cus_Handle", stripeCustomerId: "cus_Buyer" },
+    },
+  ]);
+});

@@ -1,6 +1,6 @@
 "use client";
 
-import type { Schemas } from "@dop/api-client";
+import { ApiError, type Schemas } from "@dop/api-client";
 import { DownloadIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -48,8 +48,12 @@ export function BatchDownloads({
     setBusy(`${format}:${currency}`);
     try {
       await downloadPayoutFile({ workspaceId, batch, format, currency });
-    } catch {
-      toast.error("Couldn't download the file. Try again.");
+    } catch (error) {
+      const problem =
+        error instanceof ApiError && error.message === "stale_payout"
+          ? error.problems[0]
+          : undefined;
+      toast.error(problem ?? "Couldn't download the file. Try again.");
     } finally {
       setBusy(null);
     }

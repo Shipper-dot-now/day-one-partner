@@ -62,8 +62,8 @@
     ["rewardful.referral", (value) => JSON.parse(value)?.affiliate?.token],
   ];
   const OLD_COOKIE_TRIED = "dop_old_cookie";
-  // Used only when the click can't be recorded; the program decides otherwise.
-  const FALLBACK_LIFETIME_MS = 60 * 24 * 60 * 60 * 1000;
+  const DAY_MS = 86400000;
+  const PENDING = "dop_pending";
   const CLICK_TIMEOUT_MS = 3000;
   // Also satisfies Stripe's client_reference_id rules (≤200 chars, [\w-]).
   const VALID_CODE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -85,16 +85,20 @@
       : null;
 
   /**
-   * The affiliate code in the page's link, if any. The site's own parameter
-   * (data-referral-param) wins; otherwise any parameter an old platform
-   * read, as long as all of them name the same code.
+   * The portal clears built-in parameters and writes via. Only this script
+   * knows a custom parameter, so a stale one on a pasted URL must not
+   * override via. Built-in campaign preferences still disambiguate imports.
    */
   const readParam = () => {
     const query = new URLSearchParams(window.location.search);
     const preferred = document.currentScript?.getAttribute(
       "data-referral-param",
     );
-    if (preferred && query.has(preferred))
+    if (
+      preferred &&
+      query.has(preferred) &&
+      (PARAMS.includes(preferred) || !query.has("via"))
+    )
       return single(query.getAll(preferred));
     const present = PARAMS.filter((name) => query.has(name));
     const values = present.flatMap((name) => query.getAll(name));
@@ -141,19 +145,14 @@
     return null;
   };
 
-  const readCookie = () => {
-    const match = document.cookie.match(/(?:^|; )dop_ref=([^;]*)/);
-    return match ? decodeURIComponent(match[1]) : null;
-  };
-
-  const writeCookie = (value, expiresAt) => {
+  const writeCookie = (key, value, expiresAt) => {
     const attributes = [
       `expires=${new Date(expiresAt).toUTCString()}`,
       "path=/",
       "SameSite=Lax",
       window.location.protocol === "https:" ? "Secure" : "",
     ].filter(Boolean);
-    const cookie = `${STORAGE_KEY}=${encodeURIComponent(value)}`;
+    const cookie = `${key}=${encodeURIComponent(value)}`;
 
     // Try the widest domain first; browsers refuse public suffixes like
     // co.uk, so the first one that sticks is the registrable domain.
@@ -162,91 +161,171 @@
       const domain = labels.slice(i).join(".");
       // biome-ignore lint/suspicious/noDocumentCookie: a first-party cookie the site's own pages read back is this script's whole job, and the Cookie Store API isn't available in every browser.
       document.cookie = [cookie, `domain=${domain}`, ...attributes].join("; ");
-      if (readCookie() === value) return;
+      if (cookieValue(key) === value) return;
     }
     // biome-ignore lint/suspicious/noDocumentCookie: see above.
     document.cookie = [cookie, ...attributes].join("; ");
   };
 
-  /** The remembered click id (or code), or null. */
-  const referral = () => {
-    const fromCookie = readCookie();
-    if (fromCookie) return fromCookie;
+  const stored = (key) => {
     try {
-      const stored = JSON.parse(
-        window.localStorage.getItem(STORAGE_KEY) || "null",
-      );
-      if (stored && stored.expiresAt > Date.now()) return stored.value;
+      return JSON.parse(window.localStorage.getItem(key) || "null");
     } catch {
-      // Corrupt or unavailable storage counts as no referral.
+      return null;
     }
-    return null;
   };
 
-  const remember = (value, expiresAt) => {
-    writeCookie(value, expiresAt);
+  const read = (key) => {
+    const cookie = cookieValue(key);
+    if (cookie) return cookie;
+    const saved = stored(key);
+    if (!(saved?.expiresAt > Date.now())) return null;
+    // Cookies cross subdomains. A completed checkout page can clear a
+    // visit that this host's localStorage still has pending.
+    if (key === PENDING && cookieValue(STORAGE_KEY)) {
+      try {
+        window.localStorage.removeItem(PENDING);
+      } catch {
+        // The shared cookie still takes precedence.
+      }
+      return null;
+    }
+    return saved.value;
+  };
+
+  const save = (key, value, expiresAt, visitedAt) => {
+    writeCookie(key, value, expiresAt);
     try {
-      window.localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({ value, expiresAt }),
-      );
+      if (value)
+        window.localStorage.setItem(
+          key,
+          JSON.stringify({ value, expiresAt, visitedAt }),
+        );
+      else window.localStorage.removeItem(key);
     } catch {
       // Storage can be disabled; the cookie still carries the referral.
     }
   };
+
+  const referral = () => read(STORAGE_KEY);
 
   const script = document.currentScript;
   const workspaceKey = script?.getAttribute("data-key") ?? null;
   // Clicks go to wherever this script was loaded from.
   const apiOrigin = script?.src ? new URL(script.src).origin : null;
 
-  /** Forgets a code held while its click was being recorded. */
-  const forget = () => {
-    writeCookie("", 0);
+  const CLICK_ID =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+  // Optional campaign details must fit the API even on long landing URLs.
+  const pageUrl = (value) => (value && value.length <= 2048 ? value : null);
+
+  const postClick = async ({ code, at }, current, signal) => {
+    const response = await fetch(`${apiOrigin}/v1/track/click`, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify({
+        key: workspaceKey,
+        code,
+        visitedAt: at,
+        url: at === undefined ? pageUrl(window.location.href) : null,
+        referrer: at === undefined ? pageUrl(document.referrer) : null,
+        current,
+      }),
+      signal,
+    });
+    if (!response.ok) throw new Error("Click unavailable");
+    return response.json();
+  };
+
+  // Keep the first visit and the most recent ones within cookie limits.
+  // The pending list never goes to checkout. Only the server can decide
+  // which of these visits is still eligible and which program wins.
+  const pending = () => {
     try {
-      window.localStorage.removeItem(STORAGE_KEY);
+      const data = JSON.parse(read(PENDING) || "null");
+      if (data?.key !== workspaceKey) return [];
+      return data.visits.filter(
+        ({ code, at }) =>
+          VALID_CODE.test(code) && Number.isSafeInteger(at) && at >= 0,
+      );
     } catch {
-      // Nothing was stored there either.
+      return [];
     }
   };
 
-  /**
-   * Records the click with us and remembers the click id we choose (the
-   * program's first- or last-click rule decides). Until we answer, a browser
-   * that remembers no one holds the code, which credits the affiliate too:
-   * a visitor who clicks Buy, or moves to another page, straight away isn't
-   * lost. An unknown code is then forgotten; no network, or no answer in
-   * time, keeps the code.
-   */
+  const queueVisit = (code, visits) => {
+    const at = Date.now();
+    if (visits.length >= 16) visits.splice(1, visits.length - 15);
+    const value = JSON.stringify({
+      key: workspaceKey,
+      visits: [...visits, { code, at }],
+    });
+    save(PENDING, value, at + 365 * DAY_MS);
+    // One day is the shortest possible program. Beyond that wait for
+    // confirmation, even when the pending list can still be recovered.
+    if (!referral()) save(STORAGE_KEY, code, at + DAY_MS, at);
+    visits.push({ code });
+  };
+
+  // The old tracker kept bare codes for 60 days. A cookie alone
+  // has no readable expiry, so it cannot prove when the visit happened.
+  const recoverLegacy = (current, visits) => {
+    if (!current || !VALID_CODE.test(current)) return;
+    const saved = stored(STORAGE_KEY);
+    const at = saved?.visitedAt ?? saved?.expiresAt - 60 * DAY_MS;
+    if (saved?.value === current && Number.isSafeInteger(at) && at >= 0)
+      visits.push({ code: current, at });
+    if (!visits.length || at + DAY_MS <= Date.now()) save(STORAGE_KEY, "", 0);
+  };
+
   const recordClick = async (code) => {
-    const fallback = () => remember(code, Date.now() + FALLBACK_LIFETIME_MS);
-    if (!workspaceKey || !apiOrigin || typeof fetch !== "function") {
-      fallback();
+    if (!workspaceKey || !apiOrigin) {
+      if (code) save(STORAGE_KEY, code, Date.now() + DAY_MS, Date.now());
       return;
     }
     const current = referral();
-    if (!current) fallback();
+    const visits = pending();
+    const id = CLICK_ID.test(current) ? current : null;
+    // The previous click can expire while tracking is paused. Use only
+    // the time left on a pending visit, never a new day from this retry.
+    if (!current && visits.length) {
+      const now = Date.now();
+      const visit = visits.find(({ at }) => at <= now && now < at + DAY_MS);
+      if (visit) save(STORAGE_KEY, visit.code, visit.at + DAY_MS, visit.at);
+    }
+    if (!id && !visits.length) recoverLegacy(current, visits);
+    if (code) queueVisit(code, visits);
+    if (!visits.length || typeof fetch !== "function") return;
+    await sendVisits(visits, id);
+  };
+
+  const sendVisits = async (visits, current) => {
+    let id = current;
+    const snapshot = read(PENDING);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), CLICK_TIMEOUT_MS);
     try {
-      const response = await fetch(`${apiOrigin}/v1/track/click`, {
-        method: "POST",
-        // text/plain avoids a CORS preflight round trip.
-        headers: { "Content-Type": "text/plain" },
-        body: JSON.stringify({
-          key: workspaceKey,
-          code,
-          url: window.location.href,
-          referrer: document.referrer || null,
-          current,
-        }),
-        signal: controller.signal,
-      });
-      const { clickId, expiresAt } = await response.json();
-      if (clickId) remember(clickId, Date.parse(expiresAt));
-      else if (!current) forget();
+      for (const visit of visits) {
+        // Legacy recoveries have no pending list. Another tab can start
+        // and finish a visit while we wait, leaving the list empty again.
+        const selected = referral();
+        const answer = await postClick(visit, id, controller.signal);
+        if (
+          answer.retry ||
+          read(PENDING) !== snapshot ||
+          referral() !== selected
+        )
+          return;
+        if (answer.clickId && answer.clickId !== id) {
+          id = answer.clickId;
+          save(STORAGE_KEY, id, Date.parse(answer.expiresAt));
+        }
+      }
+      if (!id) save(STORAGE_KEY, "", 0);
+      save(PENDING, "", 0);
     } catch {
-      fallback();
+      // Leave both the prior selection and pending visits for recovery.
     } finally {
       clearTimeout(timer);
     }
@@ -379,13 +458,23 @@
       .catch(() => {});
   };
 
+  let recovery;
+  const recover = () => {
+    recovery ??= recordClick(null).then(() => {
+      recovery = null;
+      decorate();
+    });
+    return recovery;
+  };
+
   const waiting = [];
   let isReady = false;
 
   /** Runs `callback(referral)` once the referral is known. */
   const ready = (callback) => {
-    if (isReady) callback(referral());
-    else waiting.push(callback);
+    if (!isReady) waiting.push(callback);
+    else if (pending().length) void recover().then(() => callback(referral()));
+    else callback(referral());
   };
 
   const sendSignup = (email, value) =>
@@ -471,15 +560,26 @@
   window.DayOnePartner.offer = offer;
 
   const landingCode = readParam() ?? (referral() ? null : oldCookieCode());
-  const clickRecorded = landingCode
-    ? recordClick(landingCode)
-    : Promise.resolve();
+  const clickRecorded = recordClick(landingCode);
+  let reconnected = false;
+  window.addEventListener?.("online", () => {
+    if (!isReady) reconnected = true;
+    else if (pending().length) void recover();
+  });
+
+  // Refresh open checkout controls after another tab selects a click.
+  // Subdomains share cookies but receive no localStorage event.
+  window.addEventListener?.("storage", (event) => {
+    if (event.key === STORAGE_KEY) decorate();
+  });
+  window.addEventListener?.("focus", decorate);
 
   // Capture phase, so the link is updated before the browser follows it.
   document.addEventListener("click", onClick, true);
   // Decorate as soon as the page is ready, then again with the click we chose.
   void pageLoaded.then(decorate);
-  void Promise.all([pageLoaded, clickRecorded]).then(() => {
+  void Promise.all([pageLoaded, clickRecorded]).then(async () => {
+    if (reconnected && pending().length) await recover();
     decorate();
     isReady = true;
     for (const callback of waiting.splice(0)) callback(referral());

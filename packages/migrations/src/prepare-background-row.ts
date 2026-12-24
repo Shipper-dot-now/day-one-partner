@@ -24,5 +24,8 @@ export async function prepareBackgroundRow(
     return { normalized: { kind: "customers" as const, data }, skipped };
   }
   const normalized = normalizeExportRow(raw);
+  // Old previews discarded holds. Persist an explicit decision even
+  // when the export omitted the optional flag.
+  if (normalized.kind === "balances") normalized.data.held ??= false;
   return { normalized, skipped: await preflightRow(ctx, normalized) };
 }

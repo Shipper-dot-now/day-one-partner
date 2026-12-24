@@ -1,3 +1,4 @@
+import { TRACKING_PARAMETERS } from "@dop/core";
 import {
   type Executor,
   type MigrationConnector,
@@ -262,7 +263,9 @@ function completeLink(
         "The source link needs a valid website destination.",
       ],
     };
-  const url = parsed;
-  url.searchParams.set(data.parameter ?? "ref", code);
-  return { ...data, programId: programKey, url: url.toString() };
+  // Only synthesized links reach here. The program website can still
+  // carry another partner's via or a conflicting campaign parameter.
+  for (const key of TRACKING_PARAMETERS) parsed.searchParams.delete(key);
+  parsed.searchParams.set(data.parameter ?? "ref", code);
+  return { ...data, programId: programKey, url: parsed.toString() };
 }

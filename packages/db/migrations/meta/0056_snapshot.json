@@ -1,5 +1,5 @@
 {
-  "id": "25cbe282-fb66-4c62-bcd5-d3ac483ab20d",
+  "id": "3366e5a3-ba89-4d5e-bdf8-318f98f2d1f2",
   "prevId": "b9149498-1af5-4230-868b-bc7979cc0489",
   "version": "7",
   "dialect": "postgresql",
@@ -4049,6 +4049,111 @@
       },
       "isRLSEnabled": false
     },
+    "public.commission_exclusions": {
+      "name": "commission_exclusions",
+      "schema": "",
+      "columns": {
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "livemode": {
+          "name": "livemode",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "referral_id": {
+          "name": "referral_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "affiliate_id": {
+          "name": "affiliate_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payment_key": {
+          "name": "payment_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "commission_exclusions_workspace_id_organization_id_fk": {
+          "name": "commission_exclusions_workspace_id_organization_id_fk",
+          "tableFrom": "commission_exclusions",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "commission_exclusions_referral_id_referrals_id_fk": {
+          "name": "commission_exclusions_referral_id_referrals_id_fk",
+          "tableFrom": "commission_exclusions",
+          "tableTo": "referrals",
+          "columnsFrom": [
+            "referral_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "commission_exclusions_affiliate_id_affiliates_id_fk": {
+          "name": "commission_exclusions_affiliate_id_affiliates_id_fk",
+          "tableFrom": "commission_exclusions",
+          "tableTo": "affiliates",
+          "columnsFrom": [
+            "affiliate_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "commission_exclusions_key": {
+          "name": "commission_exclusions_key",
+          "columns": [
+            "referral_id",
+            "affiliate_id",
+            "payment_key"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.commissions": {
       "name": "commissions",
       "schema": "",
@@ -4206,6 +4311,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "reassigned_at": {
+          "name": "reassigned_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "earned_notified_at": {
           "name": "earned_notified_at",
           "type": "timestamp with time zone",
@@ -4260,7 +4371,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"commissions\".\"stripe_invoice_id\" is not null",
+          "where": "\"commissions\".\"stripe_invoice_id\" is not null and \"commissions\".\"reassigned_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -4288,7 +4399,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"commissions\".\"stripe_invoice_id\" is null",
+          "where": "\"commissions\".\"stripe_invoice_id\" is null and \"commissions\".\"reassigned_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -4322,7 +4433,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"commissions\".\"provider_payment_id\" is not null",
+          "where": "\"commissions\".\"provider_payment_id\" is not null and \"commissions\".\"reassigned_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -5604,8 +5715,20 @@
           "primaryKey": false,
           "notNull": false
         },
+        "unmatched_email_hash": {
+          "name": "unmatched_email_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "held_at": {
           "name": "held_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "resume_attempted_at": {
+          "name": "resume_attempted_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -5678,6 +5801,40 @@
           "method": "btree",
           "with": {}
         },
+        "provider_events_unmatched_email_idx": {
+          "name": "provider_events_unmatched_email_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "livemode",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "unmatched_email_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "received_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"provider_events\".\"unmatched_email_hash\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "provider_events_workspace_idx": {
           "name": "provider_events_workspace_idx",
           "columns": [
@@ -5711,6 +5868,28 @@
           ],
           "isUnique": false,
           "where": "\"provider_events\".\"held_at\" is not null and \"provider_events\".\"processed_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "provider_events_resume_idx": {
+          "name": "provider_events_resume_idx",
+          "columns": [
+            {
+              "expression": "provider_account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "received_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"provider_events\".\"resume_attempted_at\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -9033,189 +9212,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.program_file_contents": {
-      "name": "program_file_contents",
-      "schema": "",
-      "columns": {
-        "file_id": {
-          "name": "file_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "base64": {
-          "name": "base64",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "program_file_contents_file_id_program_files_id_fk": {
-          "name": "program_file_contents_file_id_program_files_id_fk",
-          "tableFrom": "program_file_contents",
-          "tableTo": "program_files",
-          "columnsFrom": [
-            "file_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.program_files": {
-      "name": "program_files",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
-        },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "program_id": {
-          "name": "program_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "file_name": {
-          "name": "file_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "type": {
-          "name": "type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "size": {
-          "name": "size",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "width": {
-          "name": "width",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "height": {
-          "name": "height",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "program_files_program_idx": {
-          "name": "program_files_program_idx",
-          "columns": [
-            {
-              "expression": "program_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "program_files_workspace_idx": {
-          "name": "program_files_workspace_idx",
-          "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "program_files_workspace_id_organization_id_fk": {
-          "name": "program_files_workspace_id_organization_id_fk",
-          "tableFrom": "program_files",
-          "tableTo": "organization",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "program_files_program_id_programs_id_fk": {
-          "name": "program_files_program_id_programs_id_fk",
-          "tableFrom": "program_files",
-          "tableTo": "programs",
-          "columnsFrom": [
-            "program_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "program_files_shape_check": {
-          "name": "program_files_shape_check",
-          "value": "char_length(\"program_files\".\"name\") between 1 and 100 and char_length(\"program_files\".\"file_name\") between 1 and 120 and \"program_files\".\"size\" between 1 and 5000000"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.program_posts": {
       "name": "program_posts",
       "schema": "",
@@ -10101,6 +10097,12 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
+        },
+        "visited_at": {
+          "name": "visited_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "landing_url": {
           "name": "landing_url",

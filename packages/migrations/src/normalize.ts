@@ -118,10 +118,13 @@ export function normalizeExportRow(
         data: normalizePromoter(row, get, input.source),
       };
     if (input.kind === "customers")
-      return { kind: "customers", data: normalizeCustomer(get, input.source) };
+      return { kind: "customers", data: normalizeCustomer(get) };
     return {
       kind: "balances",
       data: ImportBalance.parse({
+        // The general getter treats null and blank as absent. Neither is
+        // evidence that money is safe to pay.
+        held: input.mapping.held ? (get("held", []) ?? null) : row.held,
         id: text(get("id", ["balance_id"])),
         promoterId: text(
           get("promoterId", ["promoter_id", "affiliate_id", "partner_id"]),
@@ -141,10 +144,7 @@ export function normalizeExportRow(
     );
   }
 }
-function normalizeCustomer(
-  get: Getter,
-  source: z.infer<typeof MigrationSource>,
-) {
+function normalizeCustomer(get: Getter) {
   const firstPaidAt = exportDate(get("firstPaidAt", ["first_paid_at"]));
   const count = text(get("commissionedPayments", ["commissioned_payments"]));
   return ImportCustomer.parse({
@@ -157,14 +157,7 @@ function normalizeCustomer(
         "partner_id",
       ]),
     ),
-    stripeCustomerId: text(
-      get(
-        "stripeCustomerId",
-        source === "firstpromoter"
-          ? ["stripe_customer_id", "uid"]
-          : ["stripe_customer_id"],
-      ),
-    ),
+    stripeCustomerId: text(get("stripeCustomerId", ["stripe_customer_id"])),
     referredAt: exportDate(get("referredAt", ["referred_at", "created_at"])),
     firstPaidAt: firstPaidAt ?? null,
     commissionedPayments:

@@ -30,6 +30,7 @@ const partner = z.object({
 const customer = z.object({
   id: z.string(),
   customer_id: text,
+  stripe_customer_id: text.optional(),
   email: text,
   name: text,
   status: text,
@@ -146,8 +147,8 @@ function customers(row: MigrationRawRow): SourceRecord[] {
         customerSince: r.active_at ?? null,
         cancelledAt: null,
         expiresAt: null,
-        stripeCustomerId: /^cus_[A-Za-z0-9]+$/.test(r.customer_id ?? "")
-          ? r.customer_id
+        stripeCustomerId: /^cus_[A-Za-z0-9]+$/.test(r.stripe_customer_id ?? "")
+          ? (r.stripe_customer_id ?? null)
           : null,
         stripeAccountId: null,
         requiresReview: false,

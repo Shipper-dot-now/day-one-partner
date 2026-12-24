@@ -1,6 +1,7 @@
 import { commissionableAmount, commissionFor, dueAt, money } from "@dop/core";
 import {
   affiliates,
+  type Commission,
   commissions,
   type Executor,
   lockWorkspaceMoney,
@@ -11,13 +12,19 @@ import {
 import { emitCommissionEvent } from "@dop/queue";
 import type { CapturedCharge } from "@dop/stripe";
 import { eq } from "drizzle-orm";
+import { correctDisplacedRates } from "./displaced-rate.ts";
 import { overLimit, reviewSale } from "./fraud.ts";
 import {
   type InitialPaymentHistory,
   initialPaymentProgression,
 } from "./initial-history.ts";
 import { addEntry } from "./ledger.ts";
-import { alreadySettled, orderOf, supersede } from "./payment-order.ts";
+import {
+  excludePayment,
+  orderOf,
+  settledDecision,
+  supersede,
+} from "./payment-order.ts";
 import {
   importReady,
   outsideReferral,
@@ -76,8 +83,7 @@ export type EarnInput = {
   initialPaymentHistory?: InitialPaymentHistory | undefined;
   /**
    * The daily check, looking at payments again: what a payment's own event
-   * already settled stands, and only a payment we never heard of may take
-   * the place of a later one.
+   * already settled stands. A capture before credit was never settled.
    */
   recheck?: boolean;
 };
@@ -170,45 +176,55 @@ export async function earnCommission(
   await lockWorkspaceMoney(db, input.workspaceId);
   const referral = await referralFor(db, input);
   if (!referral) return "no_referral";
-  const outside = outsideReferral(referral, input.payment);
+  const outside = outsideReferral(referral, input);
   if (outside) return outside;
+  const settled = await settledDecision(db, input, referral);
+  if (settled) return settled;
+  return earnEligiblePayment(db, input, referral);
+}
+
+async function earnEligiblePayment(
+  db: Executor,
+  input: EarnInput,
+  referral: Referral,
+): Promise<EarnOutcome> {
   const [owner] = await db
     .select({ affiliate: affiliates, program: programs })
     .from(affiliates)
     .innerJoin(programs, eq(programs.id, affiliates.programId))
     .where(eq(affiliates.id, referral.affiliateId));
   if (owner?.affiliate.status !== "approved") {
-    return "affiliate_inactive";
+    return excludePayment(db, referral, input.payment, "affiliate_inactive");
   }
 
   const { payment } = input;
   const earning = await earningRule(db, { owner, referral });
   const { rule } = earning;
-  if (!importReady(referral, input, rule)) return "not_commissionable";
+  if (!importReady(referral, rule, input.migrationReferralId))
+    return "not_commissionable";
   const base = commissionableAmount({
     paid: money(payment.paid, payment.currency),
     total: payment.total,
     totalExcludingTax: payment.totalExcludingTax,
   });
   const order = await orderOf(db, { referral, paidAt: payment.paidAt });
+  const progression =
+    rule.initialReward && base.amount > 0n
+      ? initialPaymentProgression({
+          payment,
+          referral,
+          initialPayments: rule.initialReward.payments,
+          history: input.initialPaymentHistory,
+        })
+      : undefined;
   const earned = commissionFor({
     rule,
     base,
     paidAt: payment.paidAt,
-    history: {
-      ...order.history,
-      ...(rule.initialReward && base.amount > 0n
-        ? initialPaymentProgression({
-            payment,
-            referral,
-            initialPayments: rule.initialReward.payments,
-            history: input.initialPaymentHistory,
-          })
-        : {}),
-    },
+    history: { ...order.history, ...progression },
   });
-  if (!earned || (await alreadySettled(db, input, order)))
-    return "not_commissionable";
+  if (!earned)
+    return excludePayment(db, referral, payment, "not_commissionable");
 
   const { firstPaidAt } = order.history;
   const sale = { input, owner, referral, earned, firstPaidAt };
@@ -229,7 +245,10 @@ export async function earnCommission(
       saleCurrency: payment.currency,
       amount: earned.amount,
       currency: earned.currency,
-      rule: ruleSnapshot(earning),
+      rule: {
+        ...ruleSnapshot(earning),
+        ...(progression && { saleId: progression.saleId }),
+      },
       paidAt: payment.paidAt,
       dueAt: dueAt(payment.paidAt, owner.program.holdDays),
       review: pendingCatchup ? "held" : review.review,
@@ -240,8 +259,24 @@ export async function earnCommission(
     .returning();
   if (!commission) return "already_earned";
 
+  await recordEarned(db, commission);
+  await supersede(db, {
+    commissions: order.superseded,
+    providerEventId: input.providerEventId,
+  });
+  if (input.initialPaymentHistory && progression)
+    await correctDisplacedRates(
+      db,
+      order.standing,
+      input.initialPaymentHistory,
+      input.providerEventId,
+    );
+  return "earned";
+}
+
+async function recordEarned(db: Executor, commission: Commission) {
   await addEntry(db, {
-    workspaceId: input.workspaceId,
+    workspaceId: commission.workspaceId,
     livemode: commission.livemode,
     affiliateId: commission.affiliateId,
     commissionId: commission.id,
@@ -249,12 +284,7 @@ export async function earnCommission(
     amount: commission.amount,
     currency: commission.currency,
     idempotencyKey: `earned:${commission.id}`,
-    providerEventId: input.providerEventId,
+    providerEventId: commission.providerEventId,
   });
   await emitCommissionEvent(db, { type: "commission.created", commission });
-  await supersede(db, {
-    commissions: order.superseded,
-    providerEventId: input.providerEventId,
-  });
-  return "earned";
 }

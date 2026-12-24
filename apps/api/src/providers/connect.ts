@@ -1,4 +1,9 @@
-import type { PaymentProvider, ProviderConnection } from "@dop/db";
+import {
+  type PaymentProvider,
+  type ProviderConnection,
+  providerEvents,
+  type Transaction,
+} from "@dop/db";
 import {
   type ConnectionScope,
   connectedElsewhere,
@@ -11,9 +16,14 @@ import {
   revokeProviderConnection,
   saveProviderConnection,
 } from "@dop/providers";
+import { type JobQueue, jobs, transactionDb } from "@dop/queue";
+import { and, eq, isNull } from "drizzle-orm";
 import type { AppDeps } from "../context.ts";
 
-type Deps = Pick<AppDeps, "db" | "cipher" | "providers" | "stripe" | "logger">;
+type Deps = Pick<
+  AppDeps,
+  "db" | "boss" | "cipher" | "providers" | "stripe" | "logger"
+>;
 
 export type ProviderConnectResult =
   | { ok: true; connection: ProviderConnection }
@@ -141,6 +151,29 @@ async function createWebhook(deps: Deps, client: Webhooks, url: string) {
   }
 }
 
+/** Duplicate imports are ignored, so wake stored jobs even beyond the retry window. */
+async function requeuePending(
+  tx: Transaction,
+  boss: JobQueue,
+  connection: ProviderConnection,
+) {
+  const events = await tx
+    .select({ eventId: providerEvents.id })
+    .from(providerEvents)
+    .where(
+      and(
+        eq(providerEvents.workspaceId, connection.workspaceId),
+        eq(providerEvents.provider, connection.provider),
+        eq(providerEvents.providerAccountId, connection.accountId),
+        eq(providerEvents.livemode, connection.livemode),
+        isNull(providerEvents.processedAt),
+        isNull(providerEvents.heldAt),
+      ),
+    );
+  for (const event of events)
+    await boss.send(jobs.stripeEvent.name, event, { db: transactionDb(tx) });
+}
+
 /**
  * Where catch-up resumes on reconnecting the same account after its key
  * stopped working (or while it still works): from where it got to, so
@@ -193,25 +226,31 @@ export async function connectProvider(
     })
   )
     return { ok: false, reason: "account_in_use" };
-  const previous = await findProviderConnection(deps.db, scope);
   const webhook = await createWebhook(
     deps,
     checked.client,
     `${deps.providers.webhookBaseUrl}/v1/webhooks/${input.provider}/${input.workspaceId}`,
   );
   if (!webhook) return { ok: false, reason: "webhook_failed" };
-  const sameAccount = previous?.accountId === checked.account.id;
   try {
-    const connection = await saveProviderConnection(deps.db, {
-      ...scope,
-      cipher: deps.cipher,
-      userId: input.userId,
-      account: checked.account,
-      apiKey,
-      webhook,
-      at: new Date(),
-      ...resumeFrom(previous, sameAccount),
+    const saved = await deps.db.transaction(async (tx) => {
+      const previous = await findProviderConnection(tx, scope, "update");
+      const sameAccount = previous?.accountId === checked.account.id;
+      const resume = resumeFrom(previous, sameAccount);
+      const connection = await saveProviderConnection(tx, {
+        ...scope,
+        cipher: deps.cipher,
+        userId: input.userId,
+        account: checked.account,
+        apiKey,
+        webhook,
+        at: new Date(),
+        ...resume,
+      });
+      if (resume.syncedThrough) await requeuePending(tx, deps.boss, connection);
+      return { connection, previous, sameAccount };
     });
+    const { connection, previous, sameAccount } = saved;
     // The old webhook, with the old key, or with the new one when the old
     // stopped working (it's the same account).
     const old =
@@ -240,12 +279,14 @@ export async function disconnectProvider(
     ...scope,
     livemode: deps.stripe.livemode,
   });
-  if (connection?.status !== "active") return false;
+  if (connection?.status !== "active" || !connection.apiKeyCiphertext)
+    return false;
   const client = webhooksFor(deps, connection);
   if (client && connection.webhookId)
     await deleteWebhookQuietly(deps, client, connection.webhookId);
   return revokeProviderConnection(deps.db, {
     connectionId: connection.id,
+    apiKeyCiphertext: connection.apiKeyCiphertext,
     reason: "disconnected",
     at: new Date(),
   });

@@ -22,6 +22,7 @@ export async function customerEarnHistory(input: {
   const items = await pendingCustomerPayments(db, row);
   if (items.length === 0) return undefined;
   return fetchInitialPaymentHistory({
+    scope: { db, workspaceId: row.workspaceId, livemode: row.livemode },
     stripe: await input.stripe(),
     customerId: row.stripeCustomerId,
     invoiceIds: items.flatMap((item) =>

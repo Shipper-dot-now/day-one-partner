@@ -1,9 +1,8 @@
+import { affiliates, type Executor, importedCustomers } from "@dop/db";
 import {
-  affiliates,
-  type Executor,
-  type ImportedCustomer,
-  importedCustomers,
-} from "@dop/db";
+  canWaitForPayment,
+  signupHistoryKnown,
+} from "@dop/migrations/customer-status";
 import { and, eq, isNotNull, isNull, or, type SQL, sql } from "drizzle-orm";
 
 type CreditInput = {
@@ -50,10 +49,20 @@ function signupsMatching(db: Executor, input: CreditInput, match: SQL) {
       affiliateId: importedCustomers.affiliateId,
       programId: importedCustomers.programId,
       cutoverAt: importedCustomers.cutoverAt,
-      profile: importedCustomers.profile,
+      eligible: canWaitForPayment,
+      historyKnown: signupHistoryKnown,
+      firstPaidAt: importedCustomers.firstPaidAt,
+      commissioned: importedCustomers.commissionedPayments,
     })
     .from(importedCustomers)
-    .innerJoin(affiliates, eq(affiliates.id, importedCustomers.affiliateId))
+    .innerJoin(
+      affiliates,
+      and(
+        eq(affiliates.id, importedCustomers.affiliateId),
+        eq(affiliates.workspaceId, importedCustomers.workspaceId),
+        eq(affiliates.programId, importedCustomers.programId),
+      ),
+    )
     .where(
       and(
         eq(importedCustomers.workspaceId, input.workspaceId),
@@ -78,18 +87,19 @@ function creditOf(
   input: CreditInput,
 ) {
   const [only] = found;
-  if (!only?.affiliateId) return null;
-  if (input.at < only.cutoverAt || expired(only.profile, input.at)) return null;
+  if (!only?.affiliateId || !only.eligible || input.at < only.cutoverAt)
+    return null;
   return {
     importedCustomerId: only.id,
+    importedCutoverAt: only.cutoverAt,
+    importedHistoryKnown: only.historyKnown,
+    importedCommissioned: only.commissioned ?? 0,
+    importedFirstPaidAt: only.firstPaidAt,
+    referredAt: null,
     affiliateId: only.affiliateId,
     programId: only.programId,
     clickId: null,
   };
-}
-
-function expired(profile: ImportedCustomer["profile"], at: Date) {
-  return profile.expiresAt !== null && new Date(profile.expiresAt) < at;
 }
 
 /** Links an imported sign-up to the referral their first payment made. */

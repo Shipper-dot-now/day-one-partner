@@ -1,7 +1,8 @@
-import { createDb, providerEvents } from "@dop/db";
+import { createDb, providerEvents, queueJobs } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { createLogger } from "@dop/logger";
-import type { JobQueue } from "@dop/queue";
+import { createJobQueue, type JobQueue, jobs } from "@dop/queue";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { requeueStuckEvents } from "./stuck.ts";
 
@@ -70,4 +71,33 @@ describe("requeueStuckEvents", () => {
       ]),
     );
   });
+});
+
+it("retries an exhausted signup check without reopening its processed payment", async () => {
+  const boss = createJobQueue(db);
+  const payment = await event({ receivedAt: hoursAgo(48), processed: true });
+  const name = jobs.signupMatch.name;
+  const data = {
+    signupId: crypto.randomUUID(),
+    livemode: true,
+    after: crypto.randomUUID(),
+  };
+  const id = await boss.send(name, data);
+  if (!id) throw new Error("Missing signup job");
+  await db
+    .update(queueJobs)
+    .set({
+      state: "failed",
+      retryCount: 150,
+      createdAt: hoursAgo(45),
+      completedAt: hoursAgo(18),
+    })
+    .where(eq(queueJobs.id, id));
+  await requeueStuckEvents({ db, boss, logger }, NOW);
+  await requeueStuckEvents({ db, boss, logger }, NOW);
+  expect(await boss.findJobs(name)).toMatchObject([
+    { id, data, state: "created" },
+  ]);
+  expect(await boss.findJobs(jobs.stripeEvent.name)).toEqual([]);
+  expect(await db.select().from(providerEvents)).toEqual([payment]);
 });

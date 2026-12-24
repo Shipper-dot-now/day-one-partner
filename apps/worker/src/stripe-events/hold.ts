@@ -1,12 +1,6 @@
 import { type Database, providerEvents } from "@dop/db";
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { eventOwner } from "./owner.ts";
-
-/** Events about the connection itself, never a sale: they're never held. */
-const NEVER_HELD = new Set([
-  "apps.install.deleted",
-  "account.application.deauthorized",
-]);
+import { connectionEvents, eventOwner } from "./owner.ts";
 
 /** Whether a workspace's tracking is paused for not paying, at a time. */
 export type IsPaused = (workspaceId: string, at: Date) => Promise<boolean>;
@@ -31,7 +25,11 @@ export async function holdIfPaused(
     })
     .from(providerEvents)
     .where(eq(providerEvents.id, input.eventId));
-  if (!event?.accountId || event.processedAt || NEVER_HELD.has(event.type)) {
+  if (
+    !event?.accountId ||
+    event.processedAt ||
+    connectionEvents.has(event.type)
+  ) {
     return false;
   }
   const connection = await eventOwner(db, {

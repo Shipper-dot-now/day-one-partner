@@ -5,6 +5,7 @@ import {
   type Referral,
   referrals,
 } from "@dop/db";
+import { MigrationConflict } from "@dop/migrations/records";
 import { and, eq } from "drizzle-orm";
 import type { EarnInput, EarnOutcome, Payment } from "./earn.ts";
 
@@ -73,8 +74,11 @@ export async function referralFor(
 /** Payments the referral doesn't cover: imported history, or pre-referral. */
 export function outsideReferral(
   referral: Referral,
-  payment: Payment,
+  { payment, migrationReferralId }: EarnInput,
 ): EarnOutcome | null {
+  // Only the activation worker may earn while its verified catch-up is pending.
+  if (!referral.importedActivationReady && migrationReferralId !== referral.id)
+    return "not_commissionable";
   if (
     referral.importedCutoverAt &&
     payment.paidAt <= referral.importedCutoverAt
@@ -96,14 +100,16 @@ export function outsideReferral(
 /** Imported customers earn only once activated and with enough history. */
 export function importReady(
   referral: Referral,
-  input: EarnInput,
   rule: CommissionRule,
+  migrationReferralId: string | undefined,
 ): boolean {
-  // Only the activation worker may earn while its verified catch-up is pending.
-  if (
-    !referral.importedActivationReady &&
-    input.migrationReferralId !== referral.id
-  )
-    return false;
-  return referral.importedHistoryKnown || rule.duration.type === "lifetime";
+  if (referral.importedHistoryKnown || rule.duration.type === "lifetime")
+    return true;
+  // A rule can change after the worker checked the profile. Roll back the
+  // batch so it cannot mark this payment processed without its history.
+  if (migrationReferralId === referral.id)
+    throw new MigrationConflict(
+      "The program needs verified commission history for its reward duration.",
+    );
+  return false;
 }

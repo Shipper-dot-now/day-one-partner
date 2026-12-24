@@ -19,6 +19,7 @@ import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { announceFees, mayCharge } from "./fee-notice.ts";
 import { type FeeDeps, recheckOpen, record } from "./fee-records.ts";
 import { chargeableMrr } from "./mrr.ts";
+import { requireProcessedAdjustments } from "./resume.ts";
 import { type BillingDeps, storeUsage } from "./usage.ts";
 
 /** Subscriptions with a card being charged: only these are sent a fee. */
@@ -124,6 +125,8 @@ async function claimFee(
       ),
     );
   if (claimed) return;
+  if (input.terms.basis !== "mrr")
+    await requireProcessedAdjustments(deps.db, scope);
   const fee = await feeFor(deps, input);
   if (!fee) return;
   await deps.db

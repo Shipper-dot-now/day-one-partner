@@ -16,6 +16,12 @@ describe("trackingPrompt", () => {
     expect(prompt).toContain("Webflow, Framer, WordPress");
   });
 
+  it("keeps an existing order reference when guiding Stripe setup", () => {
+    const prompt = trackingPrompt({ snippet });
+    expect(prompt).toContain("Keep any existing client_reference_id");
+    expect(prompt).toContain("dop_referral");
+  });
+
   it("gives the checkout step for the connected provider", () => {
     const paddle = trackingPrompt({ snippet, provider: "paddle" });
     expect(paddle).toContain("Make sure Paddle knows");

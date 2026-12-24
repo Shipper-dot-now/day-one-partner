@@ -5,6 +5,7 @@ import {
 } from "@dop/db";
 import type { JobQueue } from "@dop/queue";
 import { and, eq, sql } from "drizzle-orm";
+import { flagExcessClawbacks, readableMoney } from "./balance-plan.ts";
 import { checkFirstpromoterBalances } from "./firstpromoter-balances.ts";
 import { settleFirstpromoterCurrency } from "./firstpromoter-currency.ts";
 import { dateFirstpromoterCommissions } from "./firstpromoter-due.ts";
@@ -47,7 +48,7 @@ export async function reconcileSourceSnapshot(
         and(
           eq(migrationConnectorRecords.connectorId, item.id),
           eq(migrationConnectorRecords.kind, "commission"),
-          sql`${migrationConnectorRecords.data}->>'status' in ('payable','held') and (coalesce(${migrationConnectorRecords.data}->>'amount', '') !~ '^-?[0-9]+$' or coalesce(${migrationConnectorRecords.data}->>'currency', '') !~ '^[A-Z]{3}$' or coalesce(${migrationConnectorRecords.data}->>'createdAt', ${migrationConnectorRecords.data}->>'paidAt') is null)`,
+          sql`${migrationConnectorRecords.data}->>'status' in ('payable','held') and (not (${readableMoney}) or coalesce(${migrationConnectorRecords.data}->>'createdAt', ${migrationConnectorRecords.data}->>'paidAt') is null)`,
         ),
       );
     await tx.execute(
@@ -57,6 +58,7 @@ export async function reconcileSourceSnapshot(
     if (item.source === "firstpromoter")
       await dateFirstpromoterCommissions(tx, item);
     if (item.source === "rewardful") await dateRewardfulCommissions(tx, item);
+    await flagExcessClawbacks(tx, item);
     await enqueueConnector({ tx, boss: deps.boss }, current, {
       phase: "prepare",
       cursor: null,

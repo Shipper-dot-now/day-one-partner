@@ -29,7 +29,9 @@ one-off Checkout payments.
 - Upgrades and downgrades need no special handling: each invoice already
   reflects them.
 - Duration: once (first commissioned payment only), N calendar months from
-  the customer's first commissioned payment, or lifetime.
+  the customer's first commissioned payment, or lifetime. Earlier successful
+  purchases that earned no commission count toward the introductory rate
+  limit but never start this period.
 - The rule is copied onto the commission, so later program or custom rate
   changes don't rewrite past earnings.
 - Only payments made after the customer was referred earn: the click's
@@ -42,15 +44,33 @@ one-off Checkout payments.
   allowance.
 - A click older than its program's cookie window (plus a day) at the time
   of the sale credits nobody, as the browser would have forgotten it.
-- Payments that arrived before their referral are earned in the order they
-  were paid, so a first-payment-only program pays on the real first one.
+- Invoices, Checkout payments and verified standalone captures that arrived
+  before their referral are earned in payment order. A program that pays
+  once rewards the first eligible payment.
 - When a payment arrives after a later one already earned, and that puts
   the later one past the program's duration, the earlier payment earns and
   the later commission is taken back with a `superseded` ledger entry. The
   duration checked is the one in the later commission's own rule snapshot,
   so a commission earned for life stays. The daily check does the same only
-  for a payment we never heard of: what a payment's own event settled isn't
-  rewritten.
+  for a payment we never heard of or a standalone capture processed before
+  the referral existed. A payment skipped under the affiliate's terms or
+  while the affiliate was inactive stays excluded after a rule change or
+  reinstatement. The worker saves that decision in `commission_exclusions`
+  for the payment, referral and affiliate, even when daily repair saw it
+  first. A later change to an initial rate does not require verifying
+  old excluded payments again. A new sale still requires the full payment
+  history for its rate. Missing attribution and pending import activation
+  remain open.
+
+If an earlier sale arrives after a later sale was credited, the earliest
+eligible referral wins. If the affiliate changes, the worker records a
+`superseded` entry for the old balance, marks the original
+award as reassigned and replays payments and reversals for the new affiliate.
+The old award appears as reversed and stays available for audit. It leaves
+the review queue and cannot be adjusted. A new award uses the winning
+affiliate's current terms and checks. Hand adjustments stay with the original
+record and do not transfer. Rejected payments stay rejected. Manual and
+imported referrals keep their boundaries.
 
 An event that keeps failing is retried for about a day. After that the
 worker's daily `stuck-events` job queues it again, every day for 30 days,
@@ -140,11 +160,21 @@ Worked out from the facts, never moved along by a job:
 | due | the hold period has passed; ready to pay |
 | held | the fraud check flagged it; the company approves or rejects |
 | rejected | the company rejected it |
-| reversed | refunds or disputes took it all back (or it was adjusted to zero) |
+| reversed | taken back in full, adjusted to zero or replaced by an earlier sale |
 
 The hold period runs from when the customer's money arrived. An invoice
 says so itself; a Checkout payment is dated by the event that reported it
 paid, since a bank debit or voucher can pay days after its session was made.
+For a card authorized first and captured later, the capture event dates the
+payment, including during replay and daily repair. When the worker needs a
+manual capture date it cannot verify, it retries.
+
+An introductory percentage follows the order in which the customer paid.
+If a verified payment changes which sale received that rate, the worker
+uses the percentages saved with each commission and appends the difference
+to the ledger. It also corrects the share already reversed for refunds or
+disputes. If an increase exceeds the program's current review limit, the
+commission is held for review.
 
 Totals add a **paid** figure, and **due** there is what's owed now: the
 ledger after payouts, refunds and opening balances, not just the sum of due
@@ -162,12 +192,19 @@ entries:
   customer got back. The running total is exact: refunding everything
   reverses the commission to the cent, however many partial refunds it took.
 - `refund_reversed`, `dispute_reinstated`: money put back when a refund
-  fails or the company wins a dispute.
+  fails or the company wins a dispute. The balance still reflects every
+  other refund and withdrawal, even if an earlier withdrawal had already
+  reduced it to zero. Replaying a restoration can correct an old mismatch
+  with a new entry unless a subsequent adjustment needs review. When a
+  Stripe scan finds a failed refund or a won dispute on an award before
+  its debit arrives, a zero entry records that outcome. A delayed debit
+  then leaves the balance alone.
 - `rejected`: what was left of a commission the company rejected.
 - `superseded`: what was left of a commission that only earned because an
   earlier payment by the customer hadn't arrived yet (see Earning).
-- `adjustment`: a company's hand correction to one commission, up or
-  down (see below).
+- `adjustment` records a hand correction or an automatic rate correction.
+  Only hand corrections have a reason and author in `commission_adjustments`
+  and count toward the CSV hand adjustment total.
 - `payout`: money the company marked as paid (see `docs/payouts.md`).
 - `opening_balance`: what a promoter was owed before joining us. One the
   old platform hadn't made due yet carries its due date and counts as
@@ -194,7 +231,8 @@ Its net and status (and the totals, payables and stats) include it.
 
 - What's left of the commission (earned, refunds, disputes and earlier
   adjustments) can't go below zero; adjusting to exactly zero leaves it
-  reversed. A rejected commission can't be adjusted. Both refusals are 409.
+  reversed. Rejected and superseded commissions cannot be adjusted. These
+  refusals return 409.
 - `id` is a UUID the caller makes once per adjustment; the ledger key is
   `adjustment:<id>`. Retrying with the same id and body returns the same
   adjustment without a second entry; the same id with a different body is
@@ -262,8 +300,28 @@ Every day at 03:15 UTC, for each connected account, the worker:
 2. compares referred customers' paid invoices and billing-tool payments from
    the last 35 days with their commissions (this also earns a billing-tool
    payment whose event arrived before its customer was credited, or while an
-   imported customer was still being activated);
+   imported customer was still being activated). A recent manual capture
+   that already earned under an introductory rule also triggers a check of
+   that customer's saved rates, even if both awards already exist. This can
+   change a settled balance through new entries. It leaves existing hold
+   dates alone.
 3. compares refunds and disputes from the same window with the ledger.
+   The worker applies stored adjustments when it repairs a payment or
+   learns its invoice link, in the same transaction. This includes queued
+   links, refunds and withdrawals belonging to the account and workspace
+   at receipt. Payments that already earned also get this check, even
+   when no new rate calculation is needed. An open dispute
+   changes the balance only with evidence of a withdrawal or reinstatement.
+   This can correct an earlier award even if the dispute is still open.
+
+For introductory rates, every paid invoice payment must match verified
+charge history. A split invoice remains unresolved even when just one
+of its charges is visible.
+
+If one check fails, the worker continues independent payments, customers,
+refunds and disputes. It leaves unverified earnings unresolved and records
+the run as failed with the first error and the counts of completed repairs.
+The next run checks again without repeating a correction.
 
 Anything missing is filled in by the same code that handles events, so a fix
 is exactly what the event would have done. Each run is recorded, and the

@@ -7,7 +7,7 @@ const READ_REFERRAL =
 const CHECKOUT_STEPS: Record<SaleProvider, string[]> = {
   stripe: [
     "- Stripe Payment Links, Pricing Tables and Buy Buttons need nothing more; the script handles them.",
-    `- If my code creates Stripe Checkout Sessions, ${READ_REFERRAL}, send it to my server with the checkout request, and set client_reference_id: referral and metadata: { dop_referral: referral } when creating the session.`,
+    `- If my code creates Stripe Checkout Sessions, ${READ_REFERRAL}, send it to my server with the checkout request, and merge dop_referral into the session metadata when a referral exists. Keep any existing client_reference_id. If unused, also set client_reference_id: referral.`,
   ],
   paddle: [
     "- Paddle buttons (paddle_button) need nothing more; the script handles them.",

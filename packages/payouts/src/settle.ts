@@ -5,6 +5,7 @@ import {
   lockWorkspaceMoney,
   migrationPayoutHold,
   type Payout,
+  payoutGroups,
   payouts,
 } from "@dop/db";
 import { emitPayoutEvent, type JobQueue } from "@dop/queue";
@@ -72,11 +73,11 @@ export function markPayoutsPaid(
         ),
       )
       .returning();
-    if (paid.length > 0) {
+    for (const group of payoutGroups(paid)) {
       await tx
         .insert(ledgerEntries)
         .values(
-          paid.map((payout) => ({
+          group.map((payout) => ({
             workspaceId: payout.workspaceId,
             livemode: payout.livemode,
             affiliateId: payout.affiliateId,

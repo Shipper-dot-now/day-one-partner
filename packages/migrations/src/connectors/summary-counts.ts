@@ -5,6 +5,8 @@ import {
   migrationConnectorRecords,
 } from "@dop/db";
 import { and, count, eq, sql } from "drizzle-orm";
+import { canWaitForPayment } from "../customer-status.ts";
+import { readableMoney } from "./balance-plan.ts";
 
 /** Not linked to anyone in Stripe yet. */
 const unlinked = sql`${importedCustomers.activationStatus} not in ('active', 'queued')`;
@@ -27,13 +29,13 @@ export async function connectorReviewCounts(
         sql`case when ${importedCustomers.activationStatus} = 'queued' then 1 end`,
       ),
       pendingReviewCustomers: count(
-        sql`case when ${unlinked} and not ${importedCustomers.awaitingFirstPayment} and not ${importedCustomers.noLongerPaying} then 1 end`,
+        sql`case when ${unlinked} and not ((${importedCustomers.awaitingFirstPayment} or ${importedCustomers.noLongerPaying}) and ${canWaitForPayment}) then 1 end`,
       ),
       awaitingPaymentCustomers: count(
-        sql`case when ${unlinked} and ${importedCustomers.awaitingFirstPayment} then 1 end`,
+        sql`case when ${unlinked} and ${canWaitForPayment} and ${importedCustomers.awaitingFirstPayment} then 1 end`,
       ),
       cancelledCustomers: count(
-        sql`case when ${unlinked} and ${importedCustomers.noLongerPaying} then 1 end`,
+        sql`case when ${unlinked} and ${canWaitForPayment} and ${importedCustomers.noLongerPaying} then 1 end`,
       ),
     })
     .from(migrationConnectorRecords)
@@ -59,10 +61,7 @@ export async function connectorReviewCounts(
         scope,
         eq(migrationConnectorRecords.kind, "commission"),
         sql`(${migrationConnectorRecords.data}->>'status' = 'unknown' or (
-          ${migrationConnectorRecords.data}->>'status' in ('payable', 'held') and (
-            coalesce(${migrationConnectorRecords.data}->>'currency', '') !~ '^[A-Z]{3}$'
-            or coalesce(${migrationConnectorRecords.data}->>'amount', '') !~ '^[0-9]+$'
-          )
+          ${migrationConnectorRecords.data}->>'status' in ('payable', 'held') and not (${readableMoney})
         ))`,
       ),
     );

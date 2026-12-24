@@ -57,6 +57,9 @@ describe("successful sale history", () => {
     const manual = { payment_intent: { id: "pi_m", capture_method: "manual" } };
     const result = await fetchInitialPaymentHistory({
       stripe: historyStripe({
+        captures: [
+          { created: 400, data: { object: sale("ch_captured", 200, manual) } },
+        ],
         charges: [
           sale("ch_auto", 300),
           sale("ch_captured", 200, manual),
@@ -67,6 +70,7 @@ describe("successful sale history", () => {
       invoiceIds: [],
       livemode: false,
     });
+    expect(result.sales[1]?.createdAt).toEqual(new Date(400_000));
     expect(result.sales.map((row) => row.id)).toEqual([
       "ch_auto",
       "ch_captured",

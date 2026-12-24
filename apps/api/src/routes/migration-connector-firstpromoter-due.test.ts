@@ -1,5 +1,12 @@
-import { affiliates, ledgerEntries, programs, user } from "@dop/db";
+import {
+  affiliates,
+  ledgerEntries,
+  migrationConnectorRecords,
+  programs,
+  user,
+} from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
+import { BalanceUpdatePreview } from "@dop/migrations/connectors";
 import { z } from "@hono/zod-openapi";
 import { asc, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
@@ -92,4 +99,79 @@ it("owes nothing early when the commissions don't add up to FirstPromoter's due 
   expect(rows.filter((row) => row.held).map((row) => row.amount)).toEqual([
     4_950n,
   ]);
+});
+
+it.each([
+  { due: 1725, current: null, empty: true },
+  { due: 33901, current: 33900, empty: false },
+])(
+  "flags a campaign due amount of $due unsupported by the promoter's commissions",
+  async ({ due, current, empty }) => {
+    const ctx = await switchWith(
+      goldPromoterAccount(due, empty ? "empty" : undefined, current),
+    );
+    const result = await status(t, ctx);
+    expect(result.status).toBe("attention");
+    expect(result.issues).toContainEqual(
+      expect.objectContaining({
+        externalId: "balance:1",
+        message: expect.stringContaining("different unpaid balance"),
+      }),
+    );
+    expect(await entries()).toEqual([]);
+  },
+);
+
+it("requires a fresh review when an unsupported campaign figure changes again", async () => {
+  const ctx = await firstpromoterContext(t);
+  await driveConnector(t, ctx.id, goldPromoterAccount(1725, "empty", null));
+  const before = await status(t, ctx);
+  const response = await t.app.request(
+    `${ctx.base}/connectors/${ctx.id}/switch`,
+    asUser(ctx.cookie, "POST", { fingerprint: before.fingerprint }),
+  );
+  expect(response.status).toBe(202);
+  await driveConnector(t, ctx.id, goldPromoterAccount(1910, "empty", null));
+  const after = await status(t, ctx);
+  expect(after.status).toBe("ready");
+  expect(after.fingerprint).not.toBe(before.fingerprint);
+  expect(await entries()).toEqual([]);
+});
+
+it("protects an earlier opening when a saved paid-only snapshot predates balance warnings", async () => {
+  const ctx = await switchWith(goldPromoterAccount(30930));
+  const base = `${ctx.base}/connectors/${ctx.id}`;
+  expect(
+    (
+      await t.app.request(
+        `${base}/refresh`,
+        asUser(ctx.cookie, "POST", { apiKey: "local", accountId: "acct-fp" }),
+      )
+    ).status,
+  ).toBe(202);
+  const missing = goldPromoterAccount(30930, "paid");
+  await driveConnector(t, ctx.id, missing);
+  expect(
+    (
+      await t.app.request(
+        `${base}/switch`,
+        asUser(ctx.cookie, "POST", {
+          fingerprint: (await status(t, ctx)).fingerprint,
+        }),
+      )
+    ).status,
+  ).toBe(202);
+  await driveConnector(t, ctx.id, missing);
+  // A snapshot from the previous release has no warning on the balance.
+  await t.deps.db
+    .update(migrationConnectorRecords)
+    .set({ issues: [] })
+    .where(eq(migrationConnectorRecords.externalId, "balance:1"));
+  const preview = await parsed(
+    t.app.request(`${base}/balance-update`, asUser(ctx.cookie, "GET")),
+    BalanceUpdatePreview,
+  );
+  expect(preview.changes).toEqual([]);
+  expect(preview.skipped).toMatchObject([{ reason: "conflict" }]);
+  expect((await entries()).map((r) => r.amount)).toEqual([2970n, 30930n]);
 });

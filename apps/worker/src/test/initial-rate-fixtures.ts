@@ -1,3 +1,9 @@
+import {
+  commissions,
+  type Database,
+  ledgerEntries,
+  lockWorkspaceMoney,
+} from "@dop/db";
 import { fakeStripe, stripeList } from "@dop/stripe/testing";
 
 export function sale(
@@ -25,6 +31,7 @@ export function sale(
 
 export function historyStripe(input: {
   charges: ReturnType<typeof sale>[];
+  captures?: unknown[];
   invoices?: Record<string, string[]>;
   /** Each Stripe customer under the payer's email; only cus_1 otherwise. */
   customers?: string[];
@@ -32,6 +39,8 @@ export function historyStripe(input: {
 }) {
   return fakeStripe(({ path, query }) => {
     input.onRequest?.(path, query);
+    if (path === "/v1/events" && input.captures)
+      return { status: 200, body: stripeList(input.captures) };
     if (path === "/v1/charges") {
       const customer = query.get("customer");
       const charges = input.customers
@@ -61,4 +70,54 @@ export function historyStripe(input: {
     }
     throw new Error(`Unexpected Stripe request ${path}`);
   })("rk_test_initial_rates");
+}
+
+/** Seed an already settled duplicate from before history checks. Current
+ * processing refuses to create the second award from a partial list. */
+export async function seedDuplicateIntro(
+  db: Database,
+  payment: {
+    id: string;
+    invoice?: string;
+    intent?: string;
+    paidAt: number;
+    paid: bigint;
+    base: bigint;
+    amount: bigint;
+  },
+) {
+  const [original] = await db.select().from(commissions);
+  if (!original?.rule || typeof original.rule !== "object")
+    throw new Error("Missing first award");
+  const rule = original.rule;
+  await db.transaction(async (tx) => {
+    await lockWorkspaceMoney(tx, original.workspaceId);
+    const paidAt = new Date(payment.paidAt * 1000);
+    const id = crypto.randomUUID();
+    await tx.insert(commissions).values({
+      ...original,
+      id,
+      providerEventId: null,
+      stripeInvoiceId: payment.invoice ?? null,
+      stripePaymentIntentId: payment.intent ?? null,
+      paidAt,
+      dueAt: new Date(
+        paidAt.getTime() + original.dueAt.getTime() - original.paidAt.getTime(),
+      ),
+      paidAmount: payment.paid,
+      baseAmount: payment.base,
+      amount: payment.amount,
+      rule: { ...rule, saleId: payment.id },
+    });
+    await tx.insert(ledgerEntries).values({
+      workspaceId: original.workspaceId,
+      affiliateId: original.affiliateId,
+      commissionId: id,
+      livemode: original.livemode,
+      kind: "earned",
+      amount: payment.amount,
+      currency: original.currency,
+      idempotencyKey: `earned:${id}`,
+    });
+  });
 }

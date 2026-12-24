@@ -2,12 +2,13 @@ import { type BillingMonth, monthBounds } from "@dop/core";
 import { type Executor, providerEvents, type RevenueByCurrency } from "@dop/db";
 import {
   readCapturedCharge,
-  readMoneyTakenBack,
   readOneOffCheckout,
   readPaidInvoice,
 } from "@dop/stripe";
 import { and, eq, gte, inArray, lt } from "drizzle-orm";
 import { z } from "zod";
+import { stripeMovement } from "../commissions/stripe-take-back.ts";
+import { reinstate } from "../commissions/take-back.ts";
 import { providerRevenue } from "./provider-revenue.ts";
 
 const DAY = 86_400_000;
@@ -19,10 +20,11 @@ const PAYMENTS = [
   "checkout.session.completed",
   "checkout.session.async_payment_succeeded",
 ];
-const TAKEN_BACK = [
+export const TAKEN_BACK = [
   "refund.created",
   "refund.updated",
   "refund.failed",
+  "charge.dispute.closed",
   "charge.dispute.funds_withdrawn",
   "charge.dispute.funds_reinstated",
 ];
@@ -108,6 +110,17 @@ export async function totalRevenue(
   return totals;
 }
 
+/** How far back a late event can affect a monthly usage check. */
+export function stripeRevenueTime(type: string, payload: unknown) {
+  const event = Envelope.safeParse(payload).data;
+  if (!event) return null;
+  const created = new Date(event.created * 1000);
+  if (TAKEN_BACK.includes(type)) return created;
+  if (!CHARGES.includes(type) && !PAYMENTS.includes(type)) return null;
+  const payment = paymentOf({ type, created, object: event.data.object });
+  return payment?.paidAt ?? created;
+}
+
 /** What one payment event paid, tax included; null if it paid nothing. */
 function paymentOf(event: StoredEvent) {
   if (CHARGES.includes(event.type)) {
@@ -115,7 +128,7 @@ function paymentOf(event: StoredEvent) {
     if (!charge) return null;
     return {
       key: `charge:${charge.chargeId}`,
-      paidAt: charge.paidAt,
+      paidAt: event.type === "charge.captured" ? event.created : charge.paidAt,
       currency: charge.currency,
       amount: charge.amount,
     };
@@ -130,7 +143,7 @@ function paymentOf(event: StoredEvent) {
       amount: invoice.paid,
     };
   }
-  const checkout = readOneOffCheckout(event.object);
+  const checkout = readOneOffCheckout(event.object, event.created);
   if (!checkout) return null;
   return {
     key: `payment:${checkout.paymentIntentId}`,
@@ -140,29 +153,27 @@ function paymentOf(event: StoredEvent) {
   };
 }
 
-/**
- * What each refund or dispute finally took back, from its latest event in
- * the month: failed or cancelled refunds and won disputes take nothing.
- */
+/** A terminal outcome wins even when both events have the same second
+ * or a stale withdrawal is received after a win. */
 function takenBack(
   events: StoredEvent[],
   inMonth: (date: Date) => boolean,
 ): Map<string, { currency: string; amount: bigint }> {
-  const latest = new Map<string, StoredEvent>();
+  const result = new Map<string, { currency: string; amount: bigint }>();
+  const restored = new Set<string>();
   for (const event of events) {
     if (!TAKEN_BACK.includes(event.type) || !inMonth(event.created)) continue;
-    const { id } = readMoneyTakenBack(event.object);
-    const seen = latest.get(id);
-    if (!seen || seen.created <= event.created) latest.set(id, event);
-  }
-  const result = new Map<string, { currency: string; amount: bigint }>();
-  for (const [id, event] of latest) {
-    const back = readMoneyTakenBack(event.object);
-    const kept =
-      event.type === "refund.failed" ||
-      event.type === "charge.dispute.funds_reinstated" ||
-      ["failed", "canceled", "won"].includes(back.status);
-    if (!kept) result.set(id, { currency: back.currency, amount: back.amount });
+    const move = stripeMovement(
+      event.type.startsWith("refund.") ? "refund" : "dispute",
+      event.object,
+      event.type,
+    );
+    if (!move) continue;
+    const key = `${move.kind}:${move.object.id}`;
+    if (move.action === reinstate) {
+      restored.add(key);
+      result.delete(key);
+    } else if (!restored.has(key)) result.set(key, move.object);
   }
   return result;
 }

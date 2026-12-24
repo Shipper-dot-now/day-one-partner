@@ -66,6 +66,7 @@ export type {
 export { lockWorkspaceMoney } from "./money-lock.ts";
 export { isReady, type Payable, payables } from "./payables.ts";
 export { payingCustomerCounts } from "./paying-customers.ts";
+export { payoutGroups } from "./payout-groups.ts";
 export { createDatabaseProbe } from "./probe.ts";
 export {
   type CommissionColumns,
@@ -128,6 +129,7 @@ export {
   type CommissionAdjustment,
   commissionAdjustments,
 } from "./schema/commission-adjustments.ts";
+export { commissionExclusions } from "./schema/commission-exclusions.ts";
 export {
   type Commission,
   commissions,
@@ -221,6 +223,7 @@ export { type StripeConnection, stripeConnections } from "./schema/stripe.ts";
 export {
   type Click,
   clicks,
+  clickWindowStart,
   type Referral,
   referrals,
   scriptSightings,

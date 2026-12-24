@@ -47,6 +47,7 @@ const advice: Record<string, string> = {
     "first payment date with timezone, or empty when no payments were commissioned",
   commissionedPayments:
     "number of previously commissioned payments, including 0",
+  held: "JSON boolean true or false",
   amount: "positive integer minor units, for example 1250 for USD 12.50",
   currency: "three-letter uppercase currency code",
 };

@@ -215,3 +215,73 @@ it("asks the company to confirm a tier reward's terms instead of blocking it", a
   expect(tier).toMatchObject({ rule: null, blockingReasons: [] });
   expect(tier?.issues.join(" ")).toContain(`"${name}" reward is a tier reward`);
 });
+
+it.each([false, true])(
+  "flags an unsupported positive balance until reconciled, paid rows %s",
+  async (paid) => {
+    const ctx = await firstpromoterContext(t);
+    const promoters = [promoter(1, 10000), promoter(2, 0)];
+    const source = firstpromoterSource({
+      promoters,
+      commissions: paid ? [{ ...commission(11, 1, 10000), is_paid: true }] : [],
+    });
+    await driveConnector(t, ctx.id, source);
+    const warning = {
+      kind: "configuration",
+      externalId: "balance:1",
+      message: expect.stringContaining("different unpaid balance"),
+    };
+    expect((await status(t, ctx)).issues).toEqual([
+      expect.objectContaining(warning),
+    ]);
+    await switchNow(ctx);
+    await driveConnector(t, ctx.id, source);
+    expect(await status(t, ctx)).toMatchObject({
+      status: "attention",
+      issueCount: 1,
+      issues: [warning],
+      counts: { importedPromoters: 2 },
+    });
+    expect(await openingBalances()).toEqual({});
+
+    const fixed = firstpromoterSource({
+      promoters,
+      commissions: [commission(12, 1, 10000)],
+    });
+    const refresh = await t.app.request(
+      `${ctx.base}/connectors/${ctx.id}/refresh`,
+      asUser(ctx.cookie, "POST", { apiKey: "local", accountId: "acct-fp" }),
+    );
+    expect(refresh.status).toBe(202);
+    await driveConnector(t, ctx.id, fixed);
+    await switchNow(ctx);
+    await driveConnector(t, ctx.id, fixed);
+    expect(await status(t, ctx)).toMatchObject({
+      status: "completed",
+      issueCount: 0,
+    });
+    expect(await openingBalances()).toEqual({
+      "partner-1@firstpromoter.example": 10000n,
+    });
+  },
+);
+
+it("requires review when an unsupported balance first appears at the switch", async () => {
+  const ctx = await firstpromoterContext(t);
+  await driveConnector(
+    t,
+    ctx.id,
+    firstpromoterSource({ promoters: [promoter(1, 0)] }),
+  );
+  await switchNow(ctx);
+  await driveConnector(
+    t,
+    ctx.id,
+    firstpromoterSource({ promoters: [promoter(1, 10000)] }),
+  );
+  expect(await status(t, ctx)).toMatchObject({
+    status: "ready",
+    issueCount: 1,
+  });
+  expect(await openingBalances()).toEqual({});
+});
