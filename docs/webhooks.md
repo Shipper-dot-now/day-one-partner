@@ -1,6 +1,7 @@
 # Webhooks
 
-A company can send its program's events to its own systems (or Zapier):
+A company can send its program's events to its own systems (or Zapier,
+see [zapier.md](zapier.md)):
 each endpoint it adds under **Settings → Webhooks** gets a signed JSON
 `POST` for every event it subscribed to. Owners and admins manage
 endpoints, in the dashboard, through the API
@@ -133,6 +134,9 @@ workspace without endpoints costs one query per event.
   8 hours apart), about 19 hours in all. Then it's `failed`.
 - Any other answer (other 4xx, or a **3xx**: redirects are never followed)
   fails at once.
+- **410 Gone** fails at once and also turns the endpoint off: the receiver
+  is saying the address is finished (Zapier does this for a Zap that no
+  longer exists). Turn it back on to send there again.
 - Turning an endpoint off stops its pending retries; deleting it removes
   it and its log.
 

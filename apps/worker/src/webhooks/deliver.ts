@@ -43,9 +43,21 @@ export type Attempt =
 
 const RETRY_STATUSES = new Set([408, 429]);
 
+/**
+ * 410 Gone: the receiver says this address is finished for good, as
+ * Zapier does when a Zap is turned off or deleted (REST hooks). The
+ * endpoint is switched off so nothing more is sent there.
+ */
+const GONE = 410;
+export const GONE_ERROR =
+  "Answered 410 Gone: the receiver no longer wants events here, so the endpoint was turned off.";
+
 function outcomeOf(status: number): Attempt {
   if (status >= 200 && status < 300) return { ok: true, status };
   const retry = status >= 500 || RETRY_STATUSES.has(status);
+  if (status === GONE) {
+    return { ok: false, status, retry: false, error: GONE_ERROR };
+  }
   const error =
     status >= 300 && status < 400
       ? `Answered ${status}: redirects aren't followed. Use the final address.`
@@ -135,10 +147,19 @@ async function record(
     );
 }
 
+/** Turns an endpoint off, which also fails its pending retries. */
+async function switchOff(db: Database, endpointId: string) {
+  await db
+    .update(webhookEndpoints)
+    .set({ enabled: false })
+    .where(eq(webhookEndpoints.id, endpointId));
+}
+
 /**
  * Sends one delivery to its endpoint and records how it went: 2xx is
  * delivered; a timeout, network error, 408, 429 or 5xx is retried by the
- * queue until its tries run out; anything else fails at once. A deleted
+ * queue until its tries run out; anything else fails at once, and a 410
+ * also turns the endpoint off. A deleted
  * endpoint has nothing to send; a disabled one stops its events (but not
  * a test the company asked for).
  */
@@ -186,6 +207,7 @@ export async function deliverWebhook(
     });
     return "delivered";
   }
+  if (attempt.status === GONE) await switchOff(deps.db, endpoint.id);
   const retrying = attempt.retry && job.retryCount < job.retryLimit;
   await record(deps.db, delivery, {
     status: retrying ? "pending" : "failed",
