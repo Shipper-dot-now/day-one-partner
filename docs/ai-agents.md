@@ -238,6 +238,15 @@ this version; the company pays from a file.
 | `list_promo_posts`, `create_promo_post`, `update_promo_post` | Ready-made posts promoters share |
 | `delete_promo_post` | Removes a post (destructive) |
 
+**Banners and files** (`file-tools.ts`); see [banners-and-files.md](banners-and-files.md)
+
+| Tool | Does |
+| --- | --- |
+| `list_program_files` | A program's banners and files, with their addresses and image sizes |
+| `add_program_file` | Shares a PNG, JPEG, WebP, GIF, PDF or zip (base64) with approved affiliates; up to about 1.4 MB through MCP, 5 MB through the REST API |
+| `rename_program_file` | Changes the name affiliates see |
+| `delete_program_file` | Removes a file; banners already on affiliates' sites break (destructive) |
+
 **Integrations** (`integration-tools.ts`)
 
 | Tool | Does |

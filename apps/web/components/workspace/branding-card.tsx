@@ -13,6 +13,7 @@ import { useAppForm } from "@/components/form/use-app-form";
 import { CompanyMark } from "@/components/site/company-brand";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { readBase64 } from "@/lib/read-base64";
 import { useCanManage } from "./queries";
 
 type Brand = Schemas["Brand"];
@@ -42,16 +43,6 @@ function useSaveBrand(workspaceId: string) {
       ),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: brandKey(workspaceId) }),
-  });
-}
-
-/** A file's contents as base64, without the `data:` prefix. */
-function readBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Couldn't read that file."));
-    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
-    reader.readAsDataURL(file);
   });
 }
 

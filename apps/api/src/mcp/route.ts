@@ -11,6 +11,7 @@ import { registerBalanceUpdateTools } from "./balance-update-tools.ts";
 import { registerCommissionTools } from "./commission-tools.ts";
 import { discoveryRoutes, resourceMetadataUrl } from "./discovery.ts";
 import { registerExportTools } from "./export-tools.ts";
+import { registerFileTools } from "./file-tools.ts";
 import { registerImportReviewTools } from "./import-review-tools.ts";
 import { serverInstructions } from "./instructions.ts";
 import { registerIntegrationTools } from "./integration-tools.ts";
@@ -44,6 +45,7 @@ export function createMcpServer(context: McpContext) {
   registerBalanceUpdateTools(server, context);
   registerWebhookTools(server, context);
   registerPromoTools(server, context);
+  registerFileTools(server, context);
   registerIntegrationTools(server, context);
   registerImportReviewTools(server, context);
   registerExportTools(server, context);

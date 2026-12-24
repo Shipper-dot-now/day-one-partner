@@ -3,6 +3,7 @@ import { z } from "@hono/zod-openapi";
 import { BrandJson } from "../brands/store.ts";
 import { CommissionTotalsJson } from "../commissions/json.ts";
 import { MoneyJson } from "../lib/money-json.ts";
+import { ProgramFileJson } from "./file-json.ts";
 
 export const CommissionRuleJson = z
   .object({
@@ -213,5 +214,7 @@ export const MembershipJson = z
     earnings: z.array(CommissionTotalsJson),
     /** The company's ready-made posts; empty until approved. */
     posts: z.array(PromoPostJson),
+    /** The company's banners and other files; empty until approved. */
+    files: z.array(ProgramFileJson),
   })
   .openapi("Membership");

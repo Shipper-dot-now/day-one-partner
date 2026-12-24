@@ -194,6 +194,11 @@ export {
   payoutSchedules,
   payouts,
 } from "./schema/payouts.ts";
+export {
+  type ProgramFile,
+  programFileContents,
+  programFiles,
+} from "./schema/program-files.ts";
 export { type ProgramPost, programPosts } from "./schema/promo.ts";
 export {
   type PromotionCodeAssignment,

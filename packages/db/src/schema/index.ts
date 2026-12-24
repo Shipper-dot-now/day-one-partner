@@ -33,6 +33,7 @@ import * as migrations from "./migrations.ts";
 import { moneyLocks } from "./money-locks.ts";
 import { payoutProfileChanges } from "./payout-profile-changes.ts";
 import * as payouts from "./payouts.ts";
+import * as programFiles from "./program-files.ts";
 import * as promo from "./promo.ts";
 import * as promotionCodes from "./promotion-codes.ts";
 import { providerConnections } from "./provider-connections.ts";
@@ -77,6 +78,7 @@ export const schema = {
   migrationImportKeys,
   ...payouts,
   payoutProfileChanges,
+  ...programFiles,
   ...promo,
   ...promotionCodes,
   providerConnections,

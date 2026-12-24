@@ -14,6 +14,7 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { visibleToOwner } from "../embed/invitations.ts";
 import { totalsByCurrency } from "../ledger/totals.ts";
 import { ruleToJson } from "./convert.ts";
+import { filesByProgram, fileToJson } from "./files.ts";
 import type { MembershipJson } from "./json.ts";
 import { membershipTiers } from "./membership-tiers.ts";
 import { postsByProgram, postToJson } from "./posts.ts";
@@ -88,16 +89,15 @@ export async function listMemberships(
   );
   const approved = (row: (typeof rows)[number]) =>
     row.affiliate.status === "approved";
-  const [balances, posts, tiersOf] = await Promise.all([
+  const approvedPrograms = rows.filter(approved).map((row) => row.program.id);
+  const [balances, posts, files, tiersOf] = await Promise.all([
     ledgerBalances(db, {
       affiliateIds: rows.map((row) => row.affiliate.id),
       livemode: filter.livemode,
       now: filter.now,
     }),
-    postsByProgram(
-      db,
-      rows.filter(approved).map((row) => row.program.id),
-    ),
+    postsByProgram(db, approvedPrograms),
+    filesByProgram(db, approvedPrograms),
     membershipTiers(db, rows, filter.livemode),
   ]);
   return rows.map(({ affiliate, program, rate, companyName }) => ({
@@ -126,6 +126,10 @@ export async function listMemberships(
     posts:
       affiliate.status === "approved"
         ? (posts.get(program.id) ?? []).map(postToJson)
+        : [],
+    files:
+      affiliate.status === "approved"
+        ? (files.get(program.id) ?? []).map(fileToJson)
         : [],
   }));
 }
