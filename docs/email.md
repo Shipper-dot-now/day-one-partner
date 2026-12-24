@@ -61,8 +61,9 @@ To add a message, add a named variant to `emailSchema` in `message.ts`, implemen
 its copy in `templates.ts`, and add a rendering test. Call `enqueueEmail` from
 `@dop/queue`. When the caller also writes application data, enqueue inside that
 transaction with `{ db: transactionDb(tx) }`. Keep provider I/O in the worker.
-Marketing messages need a separate contract and consent policy; the current
-transport disables unsubscribe checks for these transactional messages.
+Messages a company writes itself (announcements, below) carry their own
+link to stop them; the transport still disables Encharge's unsubscribe
+checks, so that link is the only opt-out and must stay in that template.
 
 ## Affiliate approvals
 
@@ -85,6 +86,7 @@ delivery deadline. The portal link itself does not expire.
 | Commission earned | The promoter | Every 15 minutes, one email per promoter and program covering the sales since the last one. Not for a program whose **Commission emails** setting is off: its commissions are marked handled with no email, so turning it on later doesn't announce them |
 | Payout sent | The promoter, at their account email | When the company marks their payout paid |
 | Program moved | Each approved affiliate a switched import brought in, once per person | When the company clicks "Tell your affiliates" on the finished import (see `docs/migrations.md`): from the company, with its portal link |
+| Announcement | Each approved affiliate of every program, or of one, once per person | When an owner or admin sends one from **Announcements** (or an agent, with `send_announcement`): from the company, with its portal link and a link to stop them |
 | Payouts due | The workspace's owners and admins | Daily at 09:00 UTC, at most once a week, while promoters are ready to be paid |
 
 The API queues the first and third in the transaction that makes the
@@ -97,6 +99,30 @@ inboxes. These links don't expire, so the emails don't mention an expiry.
 
 The worker needs `WEB_URL`, the dashboard's origin (the API's value), for
 the links in these emails.
+
+## Announcements
+
+A company's owners and admins write a subject and plain-text message on
+the **Announcements** page and send it to the approved affiliates of every
+program, or of one. Someone in two programs gets one email. "Send me a
+test" emails the sender alone and records nothing. Real sends are limited
+to 3 a day per workspace, tests to 10 an hour, so the feature can't be used
+to spam.
+
+Sending records the announcement (with its recipient count) and queues its
+first page in one transaction. The worker's `announcement-send` job emails
+50 people a page and queues the next page in the same transaction, like
+"Tell your affiliates", so a retried page never emails anyone twice.
+
+Every announcement ends with "Stop emails like this from {company}". Its
+link goes to `/unsubscribe?token=…` on our dashboard, with a token kept per
+person and company (`announcement_subscriptions`, made the first time
+they're sent one, the same in every later email). Opening the page changes
+nothing, since mail scanners open links; the person presses "Stop these
+emails", and can start them again from the same page. A stopped person is
+left out of the count and of every later send. It stops only that
+company's announcements: emails about their own earnings and payouts keep
+coming.
 
 ## Delivery and failures
 

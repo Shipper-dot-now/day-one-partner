@@ -11,6 +11,7 @@ import {
   HandCoinsIcon,
   HouseIcon,
   type LucideIcon,
+  MegaphoneIcon,
   SettingsIcon,
   SlidersHorizontalIcon,
   UsersIcon,
@@ -45,6 +46,7 @@ const program: NavItem[] = [
   { title: "Affiliates", path: "/affiliates", icon: UsersRoundIcon },
   { title: "Commissions", path: "/commissions", icon: HandCoinsIcon },
   { title: "Payouts", path: "/payouts", icon: BanknoteIcon },
+  { title: "Announcements", path: "/announcements", icon: MegaphoneIcon },
   { title: "Refer-a-friend", path: "/refer-a-friend", icon: GiftIcon },
   { title: "Program settings", path: "/program", icon: SlidersHorizontalIcon },
 ];
