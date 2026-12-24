@@ -10,6 +10,7 @@ import { importBalance } from "../balances.ts";
 import { MigrationConflict } from "../records.ts";
 import { planBalances, referrerKey } from "./balance-plan.ts";
 import { importContext } from "./context.ts";
+import { changedOpenings } from "./defer-balance-changes.ts";
 import { checkAuthority, enqueueConnector, findConnector } from "./store.ts";
 
 const UNRECONCILED =
@@ -38,8 +39,9 @@ export async function commitConnectorBalances(
       });
       return;
     }
+    const defer = await changedOpenings(tx, current);
     for (let n = 0; n < GROUPS_PER_STEP; n++) {
-      if (!(await commitNextGroup(tx, item))) {
+      if (!(await commitNextGroup(tx, item, defer))) {
         await enqueueConnector({ tx, boss: deps.boss }, current, {
           phase: "billing",
           cursor: null,
@@ -55,7 +57,11 @@ export async function commitConnectorBalances(
  * Imports the next referrer's opening balance (one promoter in one
  * program), or holds it back for reconciliation. False once none is left.
  */
-async function commitNextGroup(tx: Tx, item: MigrationConnector) {
+async function commitNextGroup(
+  tx: Tx,
+  item: MigrationConnector,
+  defer: boolean,
+) {
   const scope = and(
     eq(migrationConnectorRecords.connectorId, item.id),
     eq(migrationConnectorRecords.kind, "commission"),
@@ -99,6 +105,7 @@ async function commitNextGroup(tx: Tx, item: MigrationConnector) {
       group,
       promoter,
       programKey: first.programKey,
+      defer,
     });
   return true;
 }
@@ -109,6 +116,7 @@ async function importGroup(input: {
   group: ReturnType<typeof and>;
   promoter: string;
   programKey: string;
+  defer: boolean;
 }) {
   const { tx, item, group } = input;
   try {
@@ -123,6 +131,9 @@ async function importGroup(input: {
       if (plan && "conflict" in plan)
         throw new MigrationConflict(plan.conflict);
       const ctx = await importContext(savepoint, item, input.programKey);
+      // Validate every group as usual. When a previous opening changed,
+      // only the approved comparison may post either side of a move.
+      if (input.defer) return;
       for (const balance of plan?.balances ?? [])
         await importBalance(ctx, balance);
     });

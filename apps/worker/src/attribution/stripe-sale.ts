@@ -4,6 +4,7 @@ import { z } from "zod";
 import { eventTime } from "../stripe-events/event-time.ts";
 import type { SaleInput } from "./attribute-sale.ts";
 import { promotionCodeIds } from "./promotion-code.ts";
+import { PaidSession, saleTime } from "./referral-order.ts";
 
 // Only the fields attribution reads, which are stable across Stripe API
 // versions: events fetched with a restricted key arrive in the account's
@@ -21,6 +22,10 @@ const eventOf = <T extends z.ZodRawShape>(object: T) =>
   z.object({ data: z.object({ object: z.object(object) }) });
 
 const CheckoutCompleted = eventOf({
+  mode: z.string().optional(),
+  payment_status: z.string().optional(),
+  amount_total: z.number().int().nullish(),
+  invoice: id,
   client_reference_id: z.string().nullish(),
   customer: id,
   payment_intent: id,
@@ -42,6 +47,7 @@ const SubscriptionCreated = eventOf({
 });
 
 const InvoicePaid = eventOf({
+  id,
   customer: id,
   payment_intent: id,
   customer_email: z.string().nullish(),
@@ -50,20 +56,28 @@ const InvoicePaid = eventOf({
 type Read = Pick<
   SaleInput,
   | "referral"
+  | "fallbackReferrals"
   | "stripeCustomerId"
   | "stripePaymentIntentId"
+  | "stripeInvoiceId"
   | "source"
   | "email"
   | "billingReference"
 > & { promotion: boolean };
 
 /** A checkout carrying a click id (client_reference_id) or our metadata. */
-function readCheckout(payload: unknown): Read {
+function readCheckout(payload: unknown): Read | null {
   const session = CheckoutCompleted.parse(payload).data.object;
+  // Only a positive payment can establish priority over another checkout.
+  if (session.mode === "payment" && !PaidSession.safeParse(session).success)
+    return null;
   return {
-    referral:
-      session.client_reference_id ?? session.metadata?.dop_referral ?? null,
+    referral: session.client_reference_id ?? null,
+    fallbackReferrals: session.metadata?.dop_referral
+      ? [session.metadata.dop_referral]
+      : [],
     stripeCustomerId: session.customer,
+    stripeInvoiceId: session.invoice,
     stripePaymentIntentId: session.payment_intent,
     email: session.customer_details?.email ?? session.customer_email ?? null,
     source: "checkout",
@@ -110,6 +124,7 @@ function readInvoice(payload: unknown): Read {
   return {
     referral: null,
     stripeCustomerId: invoice.customer,
+    stripeInvoiceId: invoice.id,
     stripePaymentIntentId: invoice.payment_intent,
     email: invoice.customer_email ?? null,
     source: "checkout",
@@ -117,7 +132,7 @@ function readInvoice(payload: unknown): Read {
   };
 }
 
-const READERS: Readonly<Record<string, (payload: unknown) => Read>> = {
+const READERS: Readonly<Record<string, (payload: unknown) => Read | null>> = {
   "checkout.session.completed": readCheckout,
   "checkout.session.async_payment_succeeded": readCheckout,
   "customer.created": readCustomer,
@@ -140,15 +155,20 @@ export function stripeSale(input: {
   const { event } = input;
   const reader = READERS[event.type];
   if (!reader) return null;
-  const { promotion, ...sale } = reader(event.payload);
+  const read = reader(event.payload);
+  if (!read) return null;
+  const { promotion, ...sale } = read;
   // When Stripe recorded the event; when we received it, if it doesn't say.
-  const at = eventTime(event.payload) ?? event.receivedAt;
+  const recordedAt = eventTime(event.payload) ?? event.receivedAt;
+  const paidAt = saleTime(event);
+  const at = paidAt ?? recordedAt;
   return {
     ...sale,
     workspaceId: input.workspaceId,
     livemode: event.livemode,
     providerEventId: event.id,
     at,
+    paidAt,
     ...(promotion && {
       promotion: {
         stripeAccountId: event.providerAccountId,
@@ -156,7 +176,8 @@ export function stripeSale(input: {
           ...promotionCodeIds(ObjectOf.parse(event.payload).data.object),
           ...input.resolvedPromotionCodeIds,
         ],
-        eventCreatedAt: at,
+        eventCreatedAt: recordedAt,
+        paidAt,
       },
     }),
   };

@@ -1,5 +1,6 @@
 import {
   type Executor,
+  type ProviderEvent,
   providerConnections,
   providerEvents,
   stripeConnections,
@@ -11,15 +12,15 @@ export type EventAccount = {
   provider: string;
   accountId: string;
   livemode: boolean;
-  /** Paddle and Polar: the workspace that received it (see recordProviderEvent). */
+  /** The receiving workspace, if already known. */
   workspaceId: string | null;
 };
 
 export type EventOwner = {
   workspaceId: string;
   status: "active" | "revoked";
-  /** The Paddle or Polar connection; null for Stripe. */
-  providerConnectionId: string | null;
+  revocationReason: string | null;
+  connectionId: string;
 };
 
 /** The stored time, to the microsecond: a JS Date would round it. */
@@ -45,7 +46,8 @@ export async function eventOwner(
       .select({
         workspaceId: providerConnections.workspaceId,
         status: providerConnections.status,
-        providerConnectionId: providerConnections.id,
+        revocationReason: providerConnections.revocationReason,
+        connectionId: providerConnections.id,
       })
       .from(providerConnections)
       .where(
@@ -61,14 +63,19 @@ export async function eventOwner(
   if (event.provider !== "stripe") return null;
   const [connection] = await db
     .select({
+      connectionId: stripeConnections.id,
       workspaceId: stripeConnections.workspaceId,
       status: stripeConnections.status,
+      revocationReason: stripeConnections.revocationReason,
     })
     .from(stripeConnections)
     .where(
       and(
         eq(stripeConnections.stripeAccountId, event.accountId),
         eq(stripeConnections.livemode, event.livemode),
+        event.workspaceId
+          ? eq(stripeConnections.workspaceId, event.workspaceId)
+          : undefined,
       ),
     )
     .orderBy(
@@ -78,5 +85,34 @@ export async function eventOwner(
       desc(stripeConnections.connectedAt),
     )
     .limit(1);
-  return connection ? { ...connection, providerConnectionId: null } : null;
+  return connection ?? null;
+}
+
+/** Events about the connection itself, never a sale: they're never held. */
+export const connectionEvents = new Set([
+  "apps.install.deleted",
+  "account.application.deauthorized",
+]);
+
+/** Check before reading facts and again at posting. A reconnect between
+ * the two must never turn a skipped lookup into evidence of no credit. */
+export async function processingOwner(db: Executor, event: ProviderEvent) {
+  const owner = event.providerAccountId
+    ? await eventOwner(db, {
+        eventId: event.id,
+        provider: event.provider,
+        accountId: event.providerAccountId,
+        livemode: event.livemode,
+        workspaceId: event.workspaceId,
+      })
+    : null;
+  if (connectionEvents.has(event.type)) return owner;
+  if (
+    owner?.revocationReason === "key_rejected" ||
+    owner?.revocationReason === "token_rejected"
+  )
+    throw new Error(
+      "Provider credentials were rejected. Reconnect the account to retry.",
+    );
+  return owner;
 }

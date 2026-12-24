@@ -6,7 +6,7 @@ import {
   migrationImportRows,
 } from "@dop/db";
 import { and, asc, eq, gte } from "drizzle-orm";
-import { importBalance } from "./balances.ts";
+import { importBalance, uploadedBalance } from "./balances.ts";
 import { importCustomerProfile } from "./customer-records.ts";
 import { importCustomer } from "./customers.ts";
 import { ImportBalance, ImportCustomer, ImportPromoter } from "./json.ts";
@@ -80,7 +80,8 @@ export async function commitBatch(
     else if (normalized.kind === "customers") {
       validateBatch({ ...ctx.input, customers: [normalized.data] });
       created = await importCustomer(ctx, normalized.data);
-    } else created = await importBalance(ctx, normalized.data);
+    } else
+      created = await importBalance(ctx, normalized.data, { upload: true });
     countRow(summary, normalized, !created);
   }
   signal.throwIfAborted();
@@ -93,5 +94,10 @@ function storedRow(
     return { kind: "promoters", data: ImportPromoter.parse(row.data) };
   if (row.kind === "customers")
     return { kind: "customers", data: ImportCustomer.parse(row.data) };
-  return { kind: "balances", data: ImportBalance.parse(row.data) };
+  const balance = ImportBalance.parse(row.data);
+  if (balance.held === undefined)
+    throw new MigrationConflict(
+      "This preview did not verify balance holds. Prepare a new preview.",
+    );
+  return { kind: "balances", data: uploadedBalance(balance) };
 }

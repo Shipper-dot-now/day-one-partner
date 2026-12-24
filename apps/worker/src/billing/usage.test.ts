@@ -5,6 +5,11 @@ import { createStripeClient } from "@dop/stripe";
 import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { accountEvent, saleCommission } from "../test/billing.ts";
 import { seedProgram } from "../test/fixtures.ts";
+import {
+  chargebeeCharge,
+  dispute,
+  refund as stripeRefund,
+} from "../test/stripe-objects.ts";
 import { measureUsage, refreshUsage } from "./usage.ts";
 
 const url = inject("databaseUrl");
@@ -249,3 +254,46 @@ describe("refreshUsage", () => {
     );
   });
 });
+
+it("counts a delayed charge in the month of capture", async () => {
+  const { workspaceId } = await seedProgram(db);
+  await accountEvent(db, {
+    workspaceId,
+    type: "charge.captured",
+    created: october(2),
+    object: {
+      id: "ch_late",
+      currency: "usd",
+      captured: true,
+      status: "succeeded",
+      amount_captured: 9900,
+      created: october(-2).getTime() / 1000,
+    },
+  });
+  expect((await usage(workspaceId, "total_revenue")).usd).toBe(9900n);
+});
+
+it.each(["won", "lost"])(
+  "counts a closed Stripe dispute as %s alongside a separate refund",
+  async (status) => {
+    const { workspaceId } = await seedProgram(db);
+    const event = (type: string, object: Record<string, unknown>) =>
+      accountEvent(db, { workspaceId, type, created: october(8), object });
+    await event(
+      "charge.succeeded",
+      chargebeeCharge({
+        payment_intent: "pi_1",
+        amount: 5880,
+        amount_captured: 5880,
+        created: october(8).getTime() / 1000,
+      }),
+    );
+    await event("refund.created", stripeRefund({ amount: 1103 }));
+    await event("charge.dispute.closed", dispute({ amount: 2401, status }));
+    if (status === "won")
+      await event("charge.dispute.funds_withdrawn", dispute({ amount: 2401 }));
+    expect((await usage(workspaceId, "total_revenue")).usd).toBe(
+      status === "won" ? 4777n : 2376n,
+    );
+  },
+);

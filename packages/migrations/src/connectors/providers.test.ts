@@ -125,32 +125,35 @@ it("preserves FirstPromoter enrollments and never mistakes the referrer's custom
     promoter: { status: "pending", codes: ["ada-vip"] },
   });
 });
-it("does not treat a Tolt internal cus_ record ID as a Stripe customer ID", async () => {
-  const page = await toltAdapter.readPage({
-    task: { resource: "customers", cursor: null },
-    request: request({
-      data: [
-        {
-          id: "cus_ToltInternal",
-          customer_id: "merchant-user-42",
-          email: null,
-          name: null,
-          status: "active",
-          partner_id: "partner-1",
-          program_id: "program-1",
-          link_id: null,
-          created_at: "2026-01-01T00:00:00Z",
-        },
-      ],
-      has_more: false,
-      next_cursor: null,
-    }),
-  });
-  expect(page.records[0]).toMatchObject({
-    kind: "customer",
-    profile: { stripeCustomerId: null, uid: "merchant-user-42" },
-  });
-});
+it.each(["merchant-user-42", "cus_1234"])(
+  "does not treat a Tolt record ID or handle %s as a Stripe customer ID",
+  async (uid) => {
+    const page = await toltAdapter.readPage({
+      task: { resource: "customers", cursor: null },
+      request: request({
+        data: [
+          {
+            id: "cus_ToltInternal",
+            customer_id: uid,
+            email: null,
+            name: null,
+            status: "active",
+            partner_id: "partner-1",
+            program_id: "program-1",
+            link_id: null,
+            created_at: "2026-01-01T00:00:00Z",
+          },
+        ],
+        has_more: false,
+        next_cursor: null,
+      }),
+    });
+    expect(page.records[0]).toMatchObject({
+      kind: "customer",
+      profile: { stripeCustomerId: null, uid },
+    });
+  },
+);
 it("keeps a Tolt partner's ID as a code, since Tolt credits ?ref= with it", async () => {
   const page = await toltAdapter.readPage({
     task: { resource: "partners", cursor: null },

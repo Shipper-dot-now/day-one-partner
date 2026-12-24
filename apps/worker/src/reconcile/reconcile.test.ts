@@ -1,4 +1,9 @@
-import { createDb, providerEvents, stripeConnections } from "@dop/db";
+import {
+  createDb,
+  providerEvents,
+  referrals,
+  stripeConnections,
+} from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { createLogger } from "@dop/logger";
 import { createJobQueue } from "@dop/queue";
@@ -15,6 +20,7 @@ import {
   chargebeeCharge,
   dispute,
   invoice,
+  invoicePayment,
   refund,
   subscriptionCheckout,
 } from "../test/stripe-objects.ts";
@@ -125,6 +131,21 @@ describe("the daily check against Stripe", () => {
     expect(await netOf(db, commission?.id ?? "")).toBe(0n);
   });
 
+  it("uses an expanded invoice link to repair a partial refund exactly once", async () => {
+    const connectionId = await referred();
+    await deliver(db, "invoice.paid", invoice());
+    const data = {
+      "/v1/refunds": [refund({ amount: 1500 })],
+      "/v1/invoice_payments": [
+        { invoice: { id: "in_1" }, payment: { payment_intent: "pi_1" } },
+      ],
+    };
+    expect((await run(connectionId, data))?.fixed).toEqual({ refunds: 1 });
+    expect((await run(connectionId, data))?.fixed).toEqual({});
+    const [row] = await allCommissions(db);
+    expect(await netOf(db, row?.id ?? "")).toBe(730n);
+  });
+
   it("reverses a lost dispute and leaves open ones to their events", async () => {
     const connectionId = await referred();
     await deliver(db, "invoice.paid", invoice({ payment_intent: "pi_1" }));
@@ -177,3 +198,97 @@ describe("the daily check against Stripe", () => {
     });
   });
 });
+
+it("repairs a capture handled before credit exactly once even after a later invoice earned", async () => {
+  const { workspaceId, affiliate, program } = await seedProgram(db, {
+    program: { commissionDuration: "once" },
+  });
+  await deliver(db, "charge.succeeded", chargebeeCharge());
+  await db.insert(referrals).values({
+    workspaceId,
+    affiliateId: affiliate.id,
+    programId: program.id,
+    livemode: false,
+    stripeCustomerId: "cus_1",
+    source: "customer_metadata",
+  });
+  await deliver(
+    db,
+    "invoice.paid",
+    invoice({ status_transitions: { paid_at: 1_790_000_200 } }),
+  );
+  const [connection] = await db.select().from(stripeConnections);
+  if (!connection) throw new Error("no connection");
+  const data = { "/v1/charges": [chargebeeCharge()] };
+  expect((await run(connection.id, data))?.fixed).toEqual({ commissions: 1 });
+  expect((await run(connection.id, data))?.fixed).toEqual({});
+  const rows = await allCommissions(db);
+  expect(await Promise.all(rows.map((row) => netOf(db, row.id)))).toEqual([
+    1_980n,
+    0n,
+  ]);
+});
+
+it("keeps a recorded failure when repair sees a stale refund on the same payment", async () => {
+  const connectionId = await referred();
+  await deliver(db, "invoice.paid", invoice({ payment_intent: "pi_1" }));
+  await deliver(
+    db,
+    "refund.failed",
+    refund({ amount: 1500, status: "failed" }),
+  );
+  const data = {
+    "/v1/refunds": [
+      refund({ amount: 1500, status: "pending" }),
+      refund({ id: "re_other", amount: 600 }),
+    ],
+  };
+  expect((await run(connectionId, data))?.fixed).toEqual({ refunds: 2 });
+  expect((await run(connectionId, data))?.status).toBe("matched");
+  const [row] = await allCommissions(db);
+  expect(await netOf(db, row?.id ?? "")).toBe(880n);
+});
+
+it.each(["link", "embedded", "standalone", "listing", "reinstated", "open"])(
+  "settles stored movements before reporting a repaired payment matched (%s)",
+  async (source) => {
+    const id = await referred();
+    const standalone = source === "standalone";
+    const payment_intent = standalone ? "pi_cb" : "pi_1";
+    const raw = dispute({ payment_intent, amount: standalone ? 9900 : 5880 });
+    if (source === "link" || source === "open" || source === "reinstated")
+      await deliver(db, "invoice_payment.paid", invoicePayment());
+    if (source === "reinstated")
+      await deliver(db, "charge.dispute.funds_reinstated", raw);
+    await db.insert(providerEvents).values({
+      provider: "stripe",
+      providerEventId: "evt_live",
+      livemode: true,
+      providerAccountId: ACCOUNT,
+      type: "charge.dispute.funds_withdrawn",
+      payload: { data: { object: dispute({ id: "dp_live", payment_intent }) } },
+    });
+    if (source !== "open")
+      await deliver(db, "charge.dispute.funds_withdrawn", raw);
+    await deliver(
+      db,
+      "refund.created",
+      refund({ payment_intent, amount: standalone ? 4950 : 2940 }),
+    );
+    const data = {
+      "/v1/invoices": standalone
+        ? []
+        : [invoice(source === "embedded" ? { payment_intent } : {})],
+      "/v1/charges": standalone ? [chargebeeCharge()] : [],
+      "/v1/disputes": ["link", "listing", "open"].includes(source) ? [raw] : [],
+      "/v1/invoice_payments": source === "listing" ? [invoicePayment()] : [],
+    };
+    expect((await run(id, data))?.status).toBe("fixed");
+    const [row] = await allCommissions(db);
+    if (!row) throw new Error("Missing award");
+    const expected = ["reinstated", "open"].includes(source) ? 490n : 0n;
+    expect(await netOf(db, row.id)).toBe(expected);
+    expect((await run(id, data))?.status).toBe("matched");
+    expect(await netOf(db, row.id)).toBe(expected);
+  },
+);

@@ -1,4 +1,4 @@
-import { createDb, ledgerEntries } from "@dop/db";
+import { createDb, ledgerEntries, lockWorkspaceMoney } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { createLogger } from "@dop/logger";
 import { eq } from "drizzle-orm";
@@ -150,6 +150,74 @@ describe("events in any order", () => {
 });
 
 describe("disputes", () => {
+  it.each(["refund", "withdrawal", "win"])(
+    "keeps the half refund when %s arrives first and the win repeats",
+    async (first) => {
+      const row = await earned();
+      const partial = () =>
+        deliver(db, "refund.created", refund({ amount: 2940 }));
+      const win = () =>
+        deliver(db, "charge.dispute.closed", dispute({ status: "won" }));
+      if (first === "refund") await partial();
+      if (first === "win") await win();
+      await deliver(db, "charge.dispute.funds_withdrawn", dispute());
+      if (first !== "refund") await partial();
+      await win();
+      await win();
+      expect(await netOf(db, row.id)).toBe(490n);
+      expect(await ledgerOf(db, row.id)).toHaveLength(4);
+    },
+  );
+
+  it("restores only the undisputed share when a full refund fails", async () => {
+    const row = await earned();
+    await deliver(db, "refund.created", refund({ status: "pending" }));
+    await deliver(
+      db,
+      "charge.dispute.funds_withdrawn",
+      dispute({ amount: 1470 }),
+    );
+    await deliver(db, "refund.failed", refund({ status: "failed" }));
+    expect(await netOf(db, row.id)).toBe(735n);
+    await deliver(
+      db,
+      "charge.dispute.closed",
+      dispute({ amount: 1470, status: "won" }),
+    );
+    expect(await netOf(db, row.id)).toBe(980n);
+  });
+
+  it("offsets a legacy overrestoration once without editing the original", async () => {
+    const row = await earned();
+    await deliver(db, "charge.dispute.funds_withdrawn", dispute());
+    await deliver(db, "refund.created", refund({ amount: 2940 }));
+    await db.transaction(async (tx) => {
+      await lockWorkspaceMoney(tx, row.workspaceId);
+      await tx.insert(ledgerEntries).values({
+        workspaceId: row.workspaceId,
+        affiliateId: row.affiliateId,
+        commissionId: row.id,
+        livemode: false,
+        currency: row.currency,
+        amount: 980n,
+        kind: "dispute_reinstated",
+        stripeAmount: -5880n,
+        stripeObjectId: "dp_1",
+        idempotencyKey: "dispute_reinstated:dp_1",
+      });
+    });
+    for (let i = 0; i < 2; i++)
+      await deliver(db, "charge.dispute.closed", dispute({ status: "won" }));
+    expect(await netOf(db, row.id)).toBe(490n);
+    expect((await ledgerOf(db, row.id)).map((e) => e.amount)).toEqual([
+      980n,
+      -980n,
+      0n,
+      980n,
+      -490n,
+    ]);
+  });
+
   it("takes the commission back while disputed, and returns it if won", async () => {
     const commission = await earned();
     await deliver(db, "charge.dispute.funds_withdrawn", dispute());

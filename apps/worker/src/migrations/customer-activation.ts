@@ -18,7 +18,7 @@ import {
 } from "./customer-context.ts";
 import { earnCustomerBatch } from "./customer-earn.ts";
 import { customerEarnHistory } from "./customer-earn-history.ts";
-import { customerEvents } from "./customer-events.ts";
+import { activationCaptures, customerEvents } from "./customer-events.ts";
 import { scanCustomerPayments } from "./customer-scan.ts";
 import {
   linkCustomerInvoice,
@@ -48,9 +48,11 @@ async function prepareAction(
         initialPaymentHistory,
       });
   }
-  if (row.catchupPhase === "events")
-    return (tx, current) => customerEvents(tx, current);
   const connection = await activationConnection(deps.db, row);
+  if (row.catchupPhase === "events") {
+    const origins = await activationCaptures(deps, row, connection.id);
+    return (tx, current) => customerEvents(tx, current, origins);
+  }
   const stripe = await deps.stripeFor(connection.id);
   if (["invoices", "checkouts"].includes(row.catchupPhase)) {
     const page = await scanCustomerPayments(stripe, row);
@@ -65,7 +67,7 @@ async function prepareAction(
   const page = await scanCustomerAdjustments(stripe, row);
   return async (tx, current) => {
     for (const raw of page.data)
-      await customerAdjustment(tx, current, page.kind, raw);
+      await customerAdjustment(tx, current, { kind: page.kind, raw });
     return { phase: page.phase, cursor: page.cursor };
   };
 }

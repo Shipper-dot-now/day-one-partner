@@ -1,15 +1,16 @@
 import {
-  affiliates,
   type Database,
   type Executor,
   type ImportedCustomer,
   importedCustomers,
   member,
-  programs,
   stripeConnections,
 } from "@dop/db";
 import type { Logger } from "@dop/logger";
-import { customerIssues } from "@dop/migrations/customer-status";
+import {
+  customerIssues,
+  customerRecord,
+} from "@dop/migrations/customer-status";
 import { MigrationConflict } from "@dop/migrations/records";
 import type { JobQueue } from "@dop/queue";
 import type { Stripe } from "@dop/stripe";
@@ -39,33 +40,12 @@ export async function activationConnection(
     throw new MigrationConflict(
       "An owner or admin must approve this customer again.",
     );
-  const [program] = await tx
-    .select()
-    .from(programs)
-    .where(
-      and(
-        eq(programs.workspaceId, row.workspaceId),
-        eq(programs.id, row.programId),
-      ),
-    );
-  const [affiliate] = await tx
-    .select()
-    .from(affiliates)
-    .where(
-      and(
-        eq(affiliates.workspaceId, row.workspaceId),
-        eq(affiliates.programId, row.programId),
-        eq(
-          affiliates.id,
-          row.affiliateId ?? "00000000-0000-0000-0000-000000000000",
-        ),
-      ),
-    );
-  const issues = customerIssues(
-    row,
-    program?.commissionDuration ?? "once",
-    affiliate?.status === "approved",
+  const { duration, affiliateStatus } = await customerRecord(
+    tx,
+    row.workspaceId,
+    row.id,
   );
+  const issues = customerIssues(row, duration, affiliateStatus === "approved");
   if (issues.length) throw new MigrationConflict(issues.join(" "));
   const [connection] = await tx
     .select()

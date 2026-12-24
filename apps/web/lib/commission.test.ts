@@ -50,3 +50,15 @@ describe("describeCommission", () => {
     ).toMatch(/50\.00 of the first payment$/);
   });
 });
+
+it("distinguishes successful payments for the rate from commissioned payments for duration", () => {
+  expect(
+    describeCommission({
+      reward: { type: "percentage", basisPoints: 2000 },
+      initialReward: { basisPoints: 5000, payments: 1 },
+      duration: { type: "months", months: 1 },
+    }),
+  ).toBe(
+    "50% of the first successful payment, then 20% of each later payment, for one month from the first payment that earns commission",
+  );
+});

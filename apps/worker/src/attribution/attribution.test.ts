@@ -1,5 +1,11 @@
 import { createIpHasher } from "@dop/core";
-import { createDb, providerEvents, referralCodes, referrals } from "@dop/db";
+import {
+  clicks,
+  createDb,
+  providerEvents,
+  referralCodes,
+  referrals,
+} from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { createLogger } from "@dop/logger";
 import { revokeConnection } from "@dop/stripe";
@@ -182,3 +188,30 @@ describe("crediting sales to affiliates", () => {
     expect(await db.select().from(referrals)).toEqual([]);
   });
 });
+
+it.each([5, 9])(
+  "checks a saved checkout %i days after an offline visit",
+  async (days) => {
+    const { click } = await seedProgram(db, {
+      program: { cookieDays: 7 },
+      clickedDaysAgo: 3,
+    });
+    await db
+      .update(clicks)
+      .set({ visitedAt: new Date(Date.now() - days * 86400000) })
+      .where(eq(clicks.id, click.id));
+    await process(
+      "checkout.session.completed",
+      checkout({
+        created: Math.floor(Date.now() / 1000),
+        client_reference_id: click.id,
+      }),
+    );
+    const rows = await db.select().from(referrals);
+    if (days === 9) expect(rows).toEqual([]);
+    else
+      expect(rows).toMatchObject([
+        { clickId: click.id, referredAt: click.createdAt },
+      ]);
+  },
+);

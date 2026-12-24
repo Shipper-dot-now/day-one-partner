@@ -18,6 +18,7 @@ import { addUsageFee, refuseBlockedCountry } from "@dop/stripe";
 import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import { mayCharge } from "./fee-notice.ts";
 import type { FeeDeps } from "./fee-records.ts";
+import { requireProcessedAdjustments } from "./resume.ts";
 import { storeUsage } from "./usage.ts";
 
 /** Subscriptions still billed; a fee isn't added to a cancelled one. */
@@ -53,6 +54,7 @@ async function chargeOne({ deps, subscriber, month, terms, now }: Charge) {
   if (!charge) {
     // MRR terms are always a monthly fee.
     if (terms.basis === "mrr") return false;
+    await requireProcessedAdjustments(deps.db, scope);
     const usage = await storeUsage(deps.db, {
       ...scope,
       basis: terms.basis,

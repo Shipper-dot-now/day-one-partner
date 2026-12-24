@@ -112,3 +112,25 @@ describe("recording clicks", () => {
     expect(res.status).toBe(400);
   });
 });
+
+it.each(["recovered", "online"])(
+  "separates visits days apart from one IP with the %s request first",
+  async (order) => {
+    const { workspaceId: key } = await companyWithAffiliate({ cookieDays: 7 });
+    const body = { key, code: "ada-lovelace" };
+    const old = { ...body, visitedAt: Date.now() - 4 * 86400000 };
+    const first = await click(order === "recovered" ? old : body);
+    const next = await click(order === "recovered" ? body : old);
+    expect(first.body.clickId).toBeTruthy();
+    expect(next.body.clickId).toBeTruthy();
+    expect(first.body.clickId).not.toBe(next.body.clickId);
+    const retry = await click(old);
+    expect(retry.body.clickId).toBe(
+      order === "recovered" ? first.body.clickId : next.body.clickId,
+    );
+    expect(Date.parse(retry.body.expiresAt ?? "")).toBe(
+      old.visitedAt + 7 * 86400000,
+    );
+    expect(await t.deps.db.select().from(clicks)).toHaveLength(2);
+  },
+);

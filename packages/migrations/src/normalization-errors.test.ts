@@ -72,3 +72,38 @@ describe("actionable normalization errors", () => {
     ).toThrow("amount (positive integer minor units");
   });
 });
+
+it.each(["true", "false", "", null, 1])(
+  "rejects a nonboolean hold flag %j",
+  (held) => {
+    expect(() =>
+      normalizeExportRow({
+        ...input,
+        kind: "balances",
+        row: {
+          id: "b",
+          promoter_id: "p",
+          amount_minor: "1",
+          currency: "USD",
+          held,
+        },
+      }),
+    ).toThrow("held");
+  },
+);
+
+it("reads a mapped JSON hold without treating a missing mapping target as payable", () => {
+  const balance = {
+    ...input,
+    kind: "balances" as const,
+    mapping: { held: "flags.review" },
+  };
+  const row = { id: "b", promoter_id: "p", amount_minor: "1", currency: "USD" };
+  expect(
+    normalizeExportRow({
+      ...balance,
+      row: { ...row, flags: { review: true } },
+    }),
+  ).toMatchObject({ data: { held: true } });
+  expect(() => normalizeExportRow({ ...balance, row })).toThrow("held");
+});

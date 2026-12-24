@@ -49,6 +49,7 @@ export function reviewCommission(
       .for("update");
     if (!commission) return { ok: false, reason: "not_found" };
     if (
+      commission.reassignedAt ||
       commission.review !== "held" ||
       commission.reviewReason === "migration_catchup"
     )

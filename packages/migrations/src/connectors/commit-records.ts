@@ -13,6 +13,7 @@ import { type ImportContext, MigrationConflict } from "../records.ts";
 import type { BatchLookups } from "./commit-lookups.ts";
 import { membershipId } from "./context.ts";
 import { importSourceProgram, sourceCommissionColumns } from "./programs.ts";
+import { sourceHistory } from "./source-history.ts";
 
 /**
  * Imports one source record. The caller marks it processed once it's in,
@@ -44,17 +45,23 @@ export async function commitSourceRecord(
         ),
       )
       .limit(1);
-    await importCustomerProfile(ctx, {
-      ...profile,
-      promoterId: profile.promoterId
-        ? membershipId(row.programKey, profile.promoterId)
-        : null,
-      campaign: row.programKey,
-      requiresReview:
-        profile.requiresReview ||
-        row.issues.length > 0 ||
-        Boolean(link?.issues.length),
-    });
+    await importCustomerProfile(
+      ctx,
+      {
+        ...profile,
+        promoterId: profile.promoterId
+          ? membershipId(row.programKey, profile.promoterId)
+          : null,
+        campaign: row.programKey,
+        requiresReview:
+          profile.requiresReview ||
+          row.issues.length > 0 ||
+          Boolean(link?.issues.length),
+      },
+      item.source === "rewardful"
+        ? await sourceHistory(tx, item, row)
+        : undefined,
+    );
   }
 }
 

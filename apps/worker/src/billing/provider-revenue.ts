@@ -9,11 +9,12 @@ import {
 } from "@dop/providers";
 import { and, asc, eq, gte, inArray, isNotNull, lt } from "drizzle-orm";
 import { z } from "zod";
+import { chargebacksIn } from "../provider-events/chargebacks.ts";
 import { POLAR_DISPUTE_EVENT } from "../provider-events/polar.ts";
 
 const DAY = 86_400_000;
 const PAYMENTS = ["transaction.completed", "order.paid"];
-const TAKE_BACKS = [
+export const TAKE_BACKS = [
   "adjustment.created",
   "adjustment.updated",
   "refund.created",
@@ -44,22 +45,25 @@ const moneyOf = (p: { currency: string; paid: bigint }): Money => ({
   amount: p.paid,
 });
 
+/** Use the same sale and adjustment dates when checking resumed months. */
+export function providerRevenueTime(row: {
+  provider: string;
+  type: string;
+  payload: unknown;
+}) {
+  const event = Envelope.safeParse(row.payload).data;
+  if (!event) return null;
+  if (PAYMENTS.includes(row.type))
+    return paymentOf(row.provider, event.data)?.paidAt;
+  const at = event.occurred_at ?? event.timestamp;
+  return at && TAKE_BACKS.includes(row.type) ? new Date(at) : null;
+}
+
 /**
  * What one stored refund or dispute event took back (negative) or gave
  * back, keyed by the refund, dispute or adjustment; its latest state wins.
  */
-function takeBackOf(provider: string, type: string, data: unknown) {
-  if (provider === "paddle") {
-    const a = readPaddleAdjustment(data);
-    // A reversal is counted through its chargeback, which Paddle marks
-    // reversed: counting both would add the money back twice.
-    if (!a || a.move === "reverse_dispute") return null;
-    return {
-      key: a.adjustmentId,
-      currency: a.currency,
-      amount: a.move === "take" ? -a.amount : 0n,
-    };
-  }
+function polarTakeBack(type: string, data: unknown) {
   const t =
     type === POLAR_DISPUTE_EVENT
       ? readPolarDispute(data)
@@ -84,6 +88,8 @@ export async function providerRevenue(
   const { start, end } = monthBounds(input.month);
   const rows = await db
     .select({
+      id: providerEvents.id,
+      account: providerEvents.providerAccountId,
       provider: providerEvents.provider,
       type: providerEvents.type,
       payload: providerEvents.payload,
@@ -106,6 +112,7 @@ export async function providerRevenue(
   const inMonth = (date: Date) => date >= start && date < end;
   const paid = new Map<string, Money>();
   const back = new Map<string, Money>();
+  const disputes = new Map<string, typeof rows>();
   for (const row of rows) {
     const event = Envelope.parse(row.payload);
     if (PAYMENTS.includes(row.type)) {
@@ -115,11 +122,56 @@ export async function providerRevenue(
       continue;
     }
     const at = new Date(event.occurred_at ?? event.timestamp ?? 0);
-    const change = inMonth(at)
-      ? takeBackOf(row.provider, row.type, event.data)
-      : null;
-    if (change) back.set(change.key, change);
+    if (!inMonth(at)) continue;
+    collectChange(row, event.data, back, disputes);
   }
+  return sumRevenue(paid, back, disputes);
+}
+
+type RevenueEvent = {
+  id: string;
+  type: string;
+  account: string | null;
+  provider: string;
+  payload: unknown;
+};
+function collectChange(
+  row: RevenueEvent,
+  data: unknown,
+  back: Map<string, Money>,
+  disputes: Map<string, RevenueEvent[]>,
+) {
+  if (row.provider === "paddle") {
+    const adjustment = readPaddleAdjustment(data);
+    if (!adjustment) return;
+    const key = `${row.account}:${adjustment.transactionId}`;
+    if (adjustment.kind === "refund")
+      back.set(`refund:${key}:${adjustment.adjustmentId}`, {
+        currency: adjustment.currency,
+        amount: -adjustment.amount,
+      });
+    else {
+      const group = disputes.get(key) ?? [];
+      group.push(row);
+      disputes.set(key, group);
+    }
+  } else {
+    const change = polarTakeBack(row.type, data);
+    if (change) back.set(`polar:${row.account}:${change.key}`, change);
+  }
+}
+
+function sumRevenue(
+  paid: Map<string, Money>,
+  back: Map<string, Money>,
+  disputes: Map<string, RevenueEvent[]>,
+) {
+  for (const [key, events] of disputes)
+    for (const dispute of chargebacksIn(events))
+      back.set(`dispute:${key}:${dispute.objectId}`, {
+        currency: dispute.currency,
+        amount: -dispute.withdrawn,
+      });
   const totals: RevenueByCurrency = new Map();
   for (const { currency, amount } of [...paid.values(), ...back.values()]) {
     totals.set(currency, (totals.get(currency) ?? 0n) + amount);

@@ -69,6 +69,25 @@ describe("processStripeEvent", () => {
     });
   });
 
+  it("completes an uninstall even when a token was already refused", async () => {
+    const { workspaceId } = await seedWorkspace(db);
+    await connect(workspaceId);
+    await db
+      .update(stripeConnections)
+      .set({
+        status: "revoked",
+        revokedAt: NOW,
+        revocationReason: "token_rejected",
+        accessTokenCiphertext: null,
+        accessTokenExpiresAt: null,
+        refreshTokenCiphertext: null,
+      })
+      .where(eq(stripeConnections.workspaceId, workspaceId));
+    const event = await storeEvent("apps.install.deleted");
+    expect(await run(event.id)).toBe("processed");
+    expect(await eventRow(event.id)).toMatchObject({ processedAt: NOW });
+  });
+
   it("also handles the legacy deauthorization event", async () => {
     const { workspaceId } = await seedWorkspace(db);
     await connect(workspaceId);
@@ -221,4 +240,29 @@ describe("processStripeEvent", () => {
       workspaceId: second.workspaceId,
     });
   });
+});
+
+it("allows ledger references during processing while serializing duplicate jobs", async () => {
+  const { workspaceId } = await seedWorkspace(db);
+  await connect(workspaceId);
+  const event = await storeEvent("invoice.paid");
+  let calls = 0;
+  const handlers = {
+    "invoice.paid": async () => {
+      calls++;
+      // A concurrent replay needs the same key share lock as a ledger FK.
+      const rows = await db
+        .select({ id: providerEvents.id })
+        .from(providerEvents)
+        .where(eq(providerEvents.id, event.id))
+        .for("key share", { noWait: true });
+      expect(rows).toEqual([{ id: event.id }]);
+    },
+  };
+  const outcomes = await Promise.all([
+    run(event.id, handlers),
+    run(event.id, handlers),
+  ]);
+  expect(outcomes.sort()).toEqual(["already_processed", "processed"]);
+  expect(calls).toBe(1);
 });

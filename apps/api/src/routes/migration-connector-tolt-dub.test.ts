@@ -239,3 +239,62 @@ it("holds back Dub partners outside the program's largest reward group", async (
   );
   expect(await issuesOf("pn_1")).toEqual([]);
 });
+
+it.each([
+  ["partner", "via=bea&partner=carol&partner=bea"],
+  ["campaign[key]", "campaign%5Bkey%5D=bea&via=bea&via=carol"],
+  ["ref", "via=bea&deal=carol"],
+])(
+  "removes stale codes when assembling a Tolt %s link",
+  async (param, query) => {
+    const ctx = await connect("tolt");
+    const website = `https://acme.example/plans?${query}&utm_source=launch#pricing`;
+    const program = { id: "p", name: "Acme", website_url: website };
+    await driveConnector(
+      t,
+      ctx.id,
+      account(
+        {
+          programs: [program],
+          groups: [
+            { id: "g", name: "Partners", program_id: "p", website_url: null },
+          ],
+          partners: [
+            {
+              id: "ada",
+              email: "ada@partner.example",
+              first_name: "Ada",
+              last_name: null,
+              status: "active",
+              group_id: "g",
+              program_id: "p",
+            },
+          ],
+          links: [
+            {
+              id: "lnk",
+              value: "ada",
+              param,
+              status: "active",
+              partner_id: "ada",
+              program_id: "p",
+              campaign_id: null,
+            },
+          ],
+        },
+        (data) => ({ data, has_more: false, next_cursor: null }),
+      ),
+    );
+    const [stored] = await t.deps.db
+      .select()
+      .from(migrationConnectorRecords)
+      .where(eq(migrationConnectorRecords.externalId, "lnk"));
+    if (stored?.data.kind !== "link") throw new Error("Missing Tolt link");
+    const url = new URL(stored.data.url);
+    expect(url.searchParams.size).toBe(2);
+    expect(url.searchParams.getAll(param)).toEqual(["ada"]);
+    expect(url.searchParams.get("utm_source")).toBe("launch");
+    expect(url.hash).toBe("#pricing");
+    expect(url.pathname).toBe("/plans");
+  },
+);

@@ -15,7 +15,13 @@ import {
 import { emitCommissionEvent } from "@dop/queue";
 import type { MoneyTakenBack } from "@dop/stripe";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
-import { addEntry, commissionTotals, findEntry } from "./ledger.ts";
+import { reversedShare } from "./displaced-rate.ts";
+import {
+  addEntry,
+  adjustedSince,
+  commissionTotals,
+  findEntry,
+} from "./ledger.ts";
 import { supersededKey } from "./payment-order.ts";
 
 export type TakeBackInput = {
@@ -33,11 +39,26 @@ export type TakeBackInput = {
 };
 
 /** The ledger key for a take-back or its reinstatement, once per object. */
-function keyOf(input: TakeBackInput, kind: string) {
+async function keyOf(
+  db: Executor,
+  input: TakeBackInput,
+  kind: string,
+  commission: Commission,
+) {
   const key = `${kind}:${input.object.id}`;
-  return input.providerPayment
+  const original = input.providerPayment
     ? `${input.providerPayment.provider}:${key}`
     : key;
+  const entry = await findEntry(db, input.workspaceId, original);
+  if (!entry?.commissionId || entry.commissionId === commission.id)
+    return original;
+  const [prior] = await db
+    .select({ reassignedAt: commissions.reassignedAt })
+    .from(commissions)
+    .where(eq(commissions.id, entry.commissionId));
+  return prior?.reassignedAt || entry.livemode !== commission.livemode
+    ? `${original}:${commission.id}`
+    : original;
 }
 
 export type TakeBackOutcome =
@@ -52,16 +73,14 @@ const reinstatedKind = {
   dispute: "dispute_reinstated",
 } as const;
 
-/**
- * The commission earned on a payment, locked for the change: a one-off
- * payment's own commission, or the commission on the invoice it paid.
- */
+/** Lock the standalone commission or the invoice the payment paid. */
 async function commissionForPayment(
   db: Executor,
   input: TakeBackInput,
 ): Promise<Commission | null> {
   const scope = and(
     eq(commissions.workspaceId, input.workspaceId),
+    isNull(commissions.reassignedAt),
     eq(commissions.livemode, input.livemode),
   );
   if (input.providerPayment) {
@@ -129,12 +148,7 @@ const takenBackChange = {
   dispute: "disputed",
 } as const satisfies Record<TakeBackInput["kind"], CommissionChange>;
 
-/**
- * Takes back the share of a commission a refund or dispute removed. The
- * share follows what the customer got back, so partial refunds reverse
- * partly and a full refund reverses everything, the company's hand
- * adjustments included; never more than is left.
- */
+/** Reverse the adjusted commission proportionally, capped at its net. */
 export async function takeBack(
   db: Executor,
   input: TakeBackInput,
@@ -142,9 +156,17 @@ export async function takeBack(
   await lockWorkspaceMoney(db, input.workspaceId);
   const commission = await commissionForPayment(db, input);
   if (!commission) return "no_commission";
-  const key = keyOf(input, input.kind);
+  const key = await keyOf(db, input, input.kind, commission);
   if (await findEntry(db, input.workspaceId, key)) return "already_done";
 
+  if (!input.providerPayment) {
+    const restored = await findEntry(
+      db,
+      input.workspaceId,
+      await keyOf(db, input, reinstatedKind[input.kind], commission),
+    );
+    if (restored?.commissionId === commission.id) return "already_done";
+  }
   const totals = await commissionTotals(db, commission.id);
   const share = reversalFor({
     commission: money(
@@ -194,30 +216,79 @@ export async function reinstate(
   const original = await findEntry(
     db,
     input.workspaceId,
-    keyOf(input, input.kind),
+    await keyOf(db, input, input.kind, commission),
   );
   if (
-    !original ||
     commission.review === "rejected" ||
     (await findEntry(db, input.workspaceId, supersededKey(commission.id)))
   ) {
     return "nothing_to_reinstate";
   }
+  const kind = reinstatedKind[input.kind];
+  const key = await keyOf(db, input, kind, commission);
+  if (!original || original.commissionId !== commission.id) {
+    await rememberOutcome(db, input, commission, key);
+    return "nothing_to_reinstate";
+  }
+  const prior = await findEntry(db, input.workspaceId, key);
+  const totals = await commissionTotals(db, commission.id);
+  // A withdrawal may have exhausted the commission before another refund.
+  // Remove only this object's payment amount from the cumulative share.
+  const returned = prior ? 0n : (original.stripeAmount ?? 0n);
+  const restored =
+    totals.reversed -
+    reversedShare(commission, totals.adjustments, totals.takenBack - returned);
+  // Older entries restored the original debit in full. Repair the difference
+  // on replay, but never reinterpret a subsequent hand adjustment.
+  if (
+    prior &&
+    (!restored ||
+      prior.commissionId !== commission.id ||
+      (await adjustedSince(db, commission.id, prior.id)))
+  )
+    return "already_done";
   const added = await addEntry(db, {
     workspaceId: input.workspaceId,
     livemode: commission.livemode,
     affiliateId: commission.affiliateId,
     commissionId: commission.id,
-    kind: reinstatedKind[input.kind],
-    amount: -original.amount,
+    kind: restored < 0n ? input.kind : kind,
+    amount: restored,
     currency: original.currency,
-    stripeAmount:
-      original.stripeAmount === null ? null : -original.stripeAmount,
+    stripeAmount: prior ? null : -returned,
     stripeObjectId: input.object.id,
-    idempotencyKey: keyOf(input, reinstatedKind[input.kind]),
+    idempotencyKey: prior ? `restore-correction:${prior.id}` : key,
     providerEventId: input.providerEventId,
   });
   if (!added) return "already_done";
-  await announce(db, commission, reinstatedKind[input.kind]);
+  await announce(
+    db,
+    commission,
+    restored < 0n ? takenBackChange[input.kind] : kind,
+  );
   return "reinstated";
+}
+
+async function rememberOutcome(
+  db: Executor,
+  input: TakeBackInput,
+  commission: Commission,
+  key: string,
+) {
+  // A scan has no raw event for a delayed withdrawal to replay. Preserve
+  // its terminal observation without moving money or announcing a change.
+  if (!input.providerEventId && !input.providerPayment)
+    await addEntry(db, {
+      workspaceId: commission.workspaceId,
+      livemode: commission.livemode,
+      affiliateId: commission.affiliateId,
+      commissionId: commission.id,
+      kind: reinstatedKind[input.kind],
+      amount: 0n,
+      currency: commission.currency,
+      stripeAmount: 0n,
+      stripeObjectId: input.object.id,
+      idempotencyKey: key,
+      providerEventId: null,
+    });
 }

@@ -1,5 +1,6 @@
 import { commissions, ledgerEntries, referrals } from "@dop/db";
 import { and, eq } from "drizzle-orm";
+import { openingSnapshot, uploadedBalance } from "./balances.ts";
 import type { ImportBalance, ImportCustomer } from "./json.ts";
 import type { NormalizedRow } from "./normalize.ts";
 import { preflightPromoter } from "./preflight-promoter.ts";
@@ -11,7 +12,7 @@ import { type PreflightContext, preparedTarget } from "./staged-target.ts";
 export function preflightRow(ctx: PreflightContext, row: NormalizedRow) {
   if (row.kind === "promoters") return preflightPromoter(ctx, row.data);
   if (row.kind === "customers") return preflightCustomer(ctx, row.data);
-  return preflightBalance(ctx, row.data);
+  return preflightBalance(ctx, uploadedBalance(row.data));
 }
 async function preflightCustomer(ctx: PreflightContext, row: ImportCustomer) {
   validateBatch({ ...ctx.input, customers: [row] });
@@ -61,15 +62,7 @@ async function preflightBalance(ctx: PreflightContext, row: ImportBalance) {
   const [existing] = await ctx.tx
     .select({ id: ledgerEntries.id })
     .from(ledgerEntries)
-    .where(
-      and(
-        eq(ledgerEntries.workspaceId, ctx.workspaceId),
-        eq(
-          ledgerEntries.idempotencyKey,
-          `migration-opening:${target.id}:${ctx.input.livemode}:${row.currency}`,
-        ),
-      ),
-    )
+    .where(openingSnapshot(ctx, target.id, row.currency))
     .limit(1);
   if (existing)
     throw new MigrationConflict(

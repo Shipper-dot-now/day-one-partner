@@ -1,7 +1,9 @@
-import { providerConnections } from "@dop/db";
+import { providerConnections, providerEvents } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
+import { providerClients } from "@dop/providers";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { disconnectProvider } from "../providers/connect.ts";
 import {
   addMember,
   createTestApp,
@@ -155,6 +157,54 @@ describe("connecting Paddle", () => {
 });
 
 describe("reconnecting after Paddle refused the key", () => {
+  it.each(["active", "key_rejected", "disconnected", "switch"])(
+    "queues only this account's unfinished sales after %s",
+    async (state) => {
+      const account = await owner(t);
+      await connect(t, account, "paddle", SANDBOX_KEY);
+      const { workspaceId } = account;
+      const { db, boss } = t.deps;
+      const base = {
+        workspaceId,
+        provider: "paddle",
+        providerAccountId: "slr_1",
+        livemode: false,
+        type: "transaction.completed",
+        payload: {},
+      } as const;
+      const [pending] = await db
+        .insert(providerEvents)
+        .values([
+          { ...base, providerEventId: "pending" },
+          { ...base, providerEventId: "live", livemode: true },
+          { ...base, providerEventId: "other", providerAccountId: "slr_other" },
+          { ...base, providerEventId: "done", processedAt: new Date() },
+          { ...base, providerEventId: "held", heldAt: new Date() },
+        ])
+        .returning();
+      if (state === "key_rejected" || state === "disconnected")
+        await db
+          .update(providerConnections)
+          .set({
+            status: "revoked",
+            revocationReason: state,
+            revokedAt: new Date(),
+            apiKeyCiphertext: null,
+            webhookSecretCiphertext: null,
+          })
+          .where(eq(providerConnections.workspaceId, workspaceId));
+      if (state === "switch") fake.seller = "slr_2";
+      expect((await connect(t, account, "paddle", SANDBOX_KEY)).status).toBe(
+        200,
+      );
+      const queued = await boss.findJobs("stripe-event");
+      const resume = state === "active" || state === "key_rejected";
+      expect(queued.map((job) => job.data)).toEqual(
+        resume ? [{ eventId: pending?.id }] : [],
+      );
+    },
+  );
+
   it("resumes catch-up where it stopped and removes the old webhook with the new key", async () => {
     const { cookie, workspaceId } = await owner(t);
     await connect(t, { cookie, workspaceId }, "paddle", SANDBOX_KEY);
@@ -212,4 +262,22 @@ describe("connecting Polar", () => {
       await (await connect(t, other, "polar", "polar_oat_x")).json(),
     ).toEqual({ error: "key_refused" });
   });
+});
+
+it("keeps a replacement account connected when the old webhook deletion finishes late", async () => {
+  const account = await owner(t);
+  await connect(t, account, "paddle", SANDBOX_KEY);
+  const clients = providerClients(async () => {
+    fake.seller = "slr_2";
+    expect((await connect(t, account, "paddle", SANDBOX_KEY)).status).toBe(200);
+    return new Response(null, { status: 204 });
+  });
+  const result = await disconnectProvider(
+    { ...t.deps, providers: { ...t.deps.providers, clients } },
+    { workspaceId: account.workspaceId, provider: "paddle" },
+  );
+  expect(result).toBe(false);
+  expect(await t.deps.db.select().from(providerConnections)).toMatchObject([
+    { status: "active", accountId: "slr_2" },
+  ]);
 });

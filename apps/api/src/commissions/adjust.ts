@@ -36,6 +36,7 @@ export type AdjustResult =
       ok: false;
       reason:
         | "not_found"
+        | "superseded"
         | "currency_mismatch"
         | "id_conflict"
         | AdjustmentProblem;
@@ -52,12 +53,15 @@ function sameRequest(row: CommissionAdjustment, input: AdjustInput): boolean {
   );
 }
 
-async function netOf(tx: Executor, commissionId: string): Promise<bigint> {
+async function balanceOf(tx: Executor, commissionId: string) {
   const [left] = await tx
-    .select({ net: sql<string>`coalesce(sum(${ledgerEntries.amount}), 0)` })
+    .select({
+      superseded: sql<boolean>`bool_or(${ledgerEntries.kind}='superseded')`,
+      net: sql<string>`coalesce(sum(${ledgerEntries.amount}), 0)`,
+    })
     .from(ledgerEntries)
     .where(eq(ledgerEntries.commissionId, commissionId));
-  return BigInt(left?.net ?? "0");
+  return { superseded: left?.superseded, net: BigInt(left?.net ?? "0") };
 }
 
 /** The commission to adjust, locked, if the change is allowed. */
@@ -81,9 +85,12 @@ async function checkCommission(
   if (!commission) return { ok: false, reason: "not_found" };
   if (commission.currency !== input.currency)
     return { ok: false, reason: "currency_mismatch" };
+  const balance = await balanceOf(tx, commission.id);
+  if (commission.reassignedAt || balance.superseded)
+    return { ok: false, reason: "superseded" };
   const problem = adjustmentProblem({
     review: commission.review,
-    net: await netOf(tx, commission.id),
+    net: balance.net,
     change: input.amount,
   });
   return problem ? { ok: false, reason: problem } : { ok: true, commission };

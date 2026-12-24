@@ -20,7 +20,8 @@ export type EventContext = {
    * The event's payment was made by a billing tool charging through Stripe
    * for a referred customer, outside Stripe's invoices and Checkout.
    */
-  billingToolPayment?: boolean;
+  billingToolPayment?: boolean | "unreferred";
+  pastCharges?: ReadonlyMap<string, boolean> | undefined;
   /**
    * For Paddle payments: the customer's email, looked up before the
    * transaction (Paddle's events leave it out). Undefined when not looked up.

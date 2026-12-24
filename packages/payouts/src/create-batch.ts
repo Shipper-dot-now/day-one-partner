@@ -6,6 +6,7 @@ import {
   migrationPayoutHold,
   payables,
   payoutBatches,
+  payoutGroups,
   payouts,
 } from "@dop/db";
 
@@ -54,23 +55,25 @@ export function createPayoutBatch(
       })
       .returning({ id: payoutBatches.id });
     if (!batch) throw new Error("payout batch not created");
-    await tx.insert(payouts).values(
-      ready.map(({ balance, profile, amount }) => {
-        if (!profile) throw new Error("ready payables have a profile");
-        return {
-          workspaceId: input.workspaceId,
-          batchId: batch.id,
-          affiliateId: balance.affiliateId,
-          livemode: input.livemode,
-          amount,
-          currency: balance.currency,
-          method: profile.method,
-          recipientEmail: profile.email,
-          recipientName: profile.accountName,
-          createdAt: input.now,
-        };
-      }),
-    );
+    for (const group of payoutGroups(ready)) {
+      await tx.insert(payouts).values(
+        group.map(({ balance, profile, amount }) => {
+          if (!profile) throw new Error("ready payables have a profile");
+          return {
+            workspaceId: input.workspaceId,
+            batchId: batch.id,
+            affiliateId: balance.affiliateId,
+            livemode: input.livemode,
+            amount,
+            currency: balance.currency,
+            method: profile.method,
+            recipientEmail: profile.email,
+            recipientName: profile.accountName,
+            createdAt: input.now,
+          };
+        }),
+      );
+    }
     return { ok: true, batchId: batch.id };
   });
 }

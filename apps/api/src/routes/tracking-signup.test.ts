@@ -116,3 +116,18 @@ describe("recording sign-ups", () => {
     expect(res.status).toBe(400);
   });
 });
+
+it("queues one payment check with a new signup and never queues the email", async () => {
+  const { workspaceId, clickId } = await clicked();
+  const report = {
+    key: workspaceId,
+    email: "buyer@example.test",
+    referral: clickId,
+  };
+  await signup(report);
+  await signup(report);
+  const [row] = await recorded();
+  expect(
+    (await t.deps.boss.findJobs("signup-match")).map((job) => job.data),
+  ).toEqual([{ signupId: row?.id, livemode: false }]);
+});

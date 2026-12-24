@@ -12,6 +12,18 @@ import { createJobQueue } from "@dop/queue";
 import { createTokenCipher } from "@dop/stripe";
 import { asc, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
+import { processStripeEvent } from "../stripe-events/process.ts";
+import {
+  allCommissions,
+  hashIp,
+  ledgerOf,
+  netOf,
+} from "../test/commission-harness.ts";
+import {
+  deliverProvider,
+  polarOrder,
+  seedProviderProgram,
+} from "../test/provider-harness.ts";
 import { syncProviderConnection } from "./sync.ts";
 
 const url = inject("databaseUrl");
@@ -164,4 +176,118 @@ describe("Polar catch-up", () => {
       ["refund.updated", "refund:refund-1:succeeded"],
     ]);
   });
+});
+
+async function polarSale() {
+  const { connection, click } = await seedProviderProgram(db, "polar");
+  await db
+    .update(providerConnections)
+    .set({
+      apiKeyCiphertext: cipher.encrypt("polar_oat_test"),
+      webhookSecretCiphertext: cipher.encrypt("secret"),
+    })
+    .where(eq(providerConnections.id, connection.id));
+  await deliverProvider(db, {
+    provider: "polar",
+    type: "order.paid",
+    data: polarOrder({ metadata: { dop_referral: click.id } }),
+  });
+  const [sale] = await allCommissions(db);
+  if (!sale) throw new Error("Missing order");
+  const sync = async (status: string) => {
+    const { deps } = depsWith((target) =>
+      Response.json({
+        items:
+          target.pathname === "/v1/disputes/"
+            ? [
+                {
+                  id: "dp_1",
+                  status,
+                  order_id: "order-1",
+                  amount: 9000,
+                  tax_amount: 1800,
+                  currency: "usd",
+                  created_at: NOW.toISOString(),
+                },
+              ]
+            : [],
+        pagination: { max_page: 1 },
+      }),
+    );
+    expect(await syncProviderConnection(deps, connection.id, NOW)).toBe(
+      "synced",
+    );
+    return (await stored()).filter(
+      (e) => e.type === "dispute.synced" && !e.processedAt,
+    );
+  };
+  return { sale, sync };
+}
+
+async function processDispute(id: string) {
+  expect(
+    await processStripeEvent(
+      { db, logger: createLogger("worker", "silent"), hashIp },
+      id,
+    ),
+  ).toBe("processed");
+}
+
+it.each(["win", "loss"])(
+  "settles the latest Polar outcome with the %s job first",
+  async (first) => {
+    const { sale, sync } = await polarSale();
+    await sync("lost");
+    const events = await sync("won");
+    expect(events).toHaveLength(2);
+    if (first === "win") events.reverse();
+    for (const event of events) await processDispute(event.id);
+    expect(await netOf(db, sale.id)).toBe(1800n);
+    expect(await sync("won")).toHaveLength(0);
+    const reopened = await sync("lost");
+    expect(reopened).toHaveLength(1);
+    for (const event of reopened) await processDispute(event.id);
+    expect(await netOf(db, sale.id)).toBe(0n);
+    for (const event of await sync("won")) await processDispute(event.id);
+    expect(await netOf(db, sale.id)).toBe(1800n);
+    expect(await sync("won")).toHaveLength(0);
+  },
+);
+
+it("repairs a previously processed Polar win on repeated sync once", async () => {
+  const { sale, sync } = await polarSale();
+  for (const event of await sync("lost")) await processDispute(event.id);
+  expect(await netOf(db, sale.id)).toBe(0n);
+  const [win] = await sync("won");
+  if (!win) throw new Error("Missing win");
+  // Historical state: both jobs marked processed, only the debit recorded.
+  await db
+    .update(providerEvents)
+    .set({ processedAt: new Date() })
+    .where(eq(providerEvents.id, win.id));
+  for (const event of await sync("won")) await processDispute(event.id);
+  expect(await netOf(db, sale.id)).toBe(1800n);
+  expect(await sync("won")).toHaveLength(0);
+  expect(await ledgerOf(db, sale.id)).toHaveLength(3);
+});
+
+it("keeps a partial refund when a late Polar loss job follows the win", async () => {
+  const { sale, sync } = await polarSale();
+  await sync("lost");
+  const events = await sync("won");
+  await deliverProvider(db, {
+    provider: "polar",
+    type: "refund.updated",
+    data: {
+      id: "refund-1",
+      status: "succeeded",
+      order_id: "order-1",
+      amount: 4500,
+      tax_amount: 900,
+      currency: "usd",
+    },
+  });
+  for (const event of events.reverse()) await processDispute(event.id);
+  expect(await netOf(db, sale.id)).toBe(900n);
+  expect(await sync("won")).toHaveLength(0);
 });

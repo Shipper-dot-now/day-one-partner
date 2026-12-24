@@ -50,7 +50,7 @@ function ScriptSteps({
 }: {
   workspaceId: string;
   snippet: string;
-  couponIds: string[];
+  couponIds: (string | null)[] | undefined;
 }) {
   return (
     <div className="flex flex-col gap-6">
@@ -88,13 +88,9 @@ function ScriptSteps({
 export function TrackingInstructions({ workspaceId }: { workspaceId: string }) {
   const snippet = useTrackingSnippet(workspaceId);
   const programs = usePrograms(workspaceId);
-  const couponIds = [
-    ...new Set(
-      programs.data?.flatMap((program) =>
-        program.customerCouponId ? [program.customerCouponId] : [],
-      ),
-    ),
-  ];
+  const couponIds = programs.data
+    ? [...new Set(programs.data.map((program) => program.customerCouponId))]
+    : undefined;
   return (
     <div className="flex flex-col gap-6">
       <Tabs defaultValue="links">

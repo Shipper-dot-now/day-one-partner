@@ -1,10 +1,13 @@
+import { type Executor, providerEvents } from "@dop/db";
 import {
   type PolarTakeBack,
   readPolarDispute,
   readPolarPayment,
   readPolarRefund,
 } from "@dop/providers";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { settleProviderDisputes } from "../commissions/provider-disputes.ts";
 import type { EventContext, EventHandler } from "../stripe-events/context.ts";
 import {
   applyProviderTakeBack,
@@ -31,6 +34,7 @@ function saleOf(payload: unknown): ProviderSale | null {
     customerId: payment.customerId,
     customerEmail: payment.customerEmail,
     referral: payment.referral,
+    fallbackReferrals: payment.fallbackReferrals,
     currency: payment.currency,
     paid: payment.paid,
     total: payment.total,
@@ -46,17 +50,73 @@ function takeBackOf(event: { type: string; payload: unknown }) {
     : readPolarRefund(object);
 }
 
+/** Sync records observations in order. Jobs can run in either order. */
+export async function latestPolarDispute(
+  db: Executor,
+  scope: { workspaceId: string; livemode: boolean; accountId: string },
+  move: PolarTakeBack,
+) {
+  const [event] = await db
+    .select()
+    .from(providerEvents)
+    .where(
+      and(
+        eq(providerEvents.provider, "polar"),
+        eq(providerEvents.type, POLAR_DISPUTE_EVENT),
+        eq(providerEvents.workspaceId, scope.workspaceId),
+        eq(providerEvents.providerAccountId, scope.accountId),
+        eq(providerEvents.livemode, scope.livemode),
+        sql`coalesce(${providerEvents.payload} -> 'data' ->> 'transaction_id', ${providerEvents.payload} -> 'data' ->> 'order_id') = ${move.orderId}`,
+        sql`${providerEvents.payload} -> 'data' ->> 'id' = ${move.objectId}`,
+      ),
+    )
+    .orderBy(desc(providerEvents.receivedAt), desc(providerEvents.id))
+    .limit(1);
+  if (!event) return null;
+  const outcome = takeBackOf(event);
+  if (!outcome) throw new Error("Missing Polar dispute outcome");
+  return { event, outcome };
+}
+
 async function apply(
   context: EventContext,
   event: { id: string; type: string; payload: unknown },
 ): Promise<void> {
   const move: PolarTakeBack | null = takeBackOf(event);
-  if (!move) return;
-  await applyProviderTakeBack(
-    context,
-    { ...move, provider: "polar", paymentId: move.orderId },
-    event.id,
-  );
+  const { workspaceId } = context;
+  if (!move || !workspaceId) return;
+  if (move.kind === "refund")
+    return applyProviderTakeBack(
+      context,
+      { ...move, provider: "polar", paymentId: move.orderId },
+      event.id,
+    );
+  const scope = {
+    workspaceId,
+    livemode: context.event.livemode,
+    accountId: context.event.providerAccountId ?? "",
+  };
+  const latest = await latestPolarDispute(context.db, scope, move);
+  if (!latest) return;
+  if (latest.outcome.move === "take")
+    await applyProviderTakeBack(
+      context,
+      { ...latest.outcome, provider: "polar", paymentId: move.orderId },
+      latest.event.id,
+    );
+  await settleProviderDisputes(context.db, {
+    workspaceId,
+    livemode: scope.livemode,
+    provider: "polar",
+    paymentId: move.orderId,
+    disputes: [
+      {
+        objectId: move.objectId,
+        providerEventId: latest.event.id,
+        withdrawn: latest.outcome.move === "take" ? latest.outcome.amount : 0n,
+      },
+    ],
+  });
 }
 
 export const polarReaders: ProviderReaders = {

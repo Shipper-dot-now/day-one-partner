@@ -38,6 +38,8 @@ export const clicks = pgTable(
     referralCodeId: uuid()
       .notNull()
       .references(() => referralCodes.id, { onDelete: "cascade" }),
+    /** Original offline visit. Only shortens eligibility, never proves when a click was recorded. */
+    visitedAt: timestamp({ withTimezone: true }),
     landingUrl: text(),
     referrer: text(),
     ipHash: text(),
@@ -56,6 +58,12 @@ export const clicks = pgTable(
     ),
   ],
 );
+
+/** Postgres ignores nulls in least, so older and online clicks use createdAt. */
+export const clickWindowStart =
+  sql`least(${clicks.createdAt}, ${clicks.visitedAt})`.mapWith(
+    clicks.createdAt,
+  );
 
 /**
  * A visitor who signed up on the company's site after clicking an

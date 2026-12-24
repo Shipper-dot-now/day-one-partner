@@ -189,20 +189,24 @@ describe("native exports observed in Rewardful and FirstPromoter", () => {
       }),
     ).toThrow();
   });
-  it("reads explicit UTC source dates and accepts a FirstPromoter UID only when it is a Stripe customer ID", () => {
-    const result = normalizeExport({
-      ...base,
-      source: "firstpromoter",
-      kind: "customers",
-      content: csv({
-        id: "r1",
-        promoter_id: "p1",
-        uid: "cus_verified",
-        created_at: "2025-01-01 12:30:00 UTC",
-        first_paid_at: "",
-        commissioned_payments: "0",
-      }),
-    });
+  it("reads explicit UTC source dates and requires a Stripe ID even when a FirstPromoter UID looks like one", () => {
+    const customer = {
+      id: "r1",
+      promoter_id: "p1",
+      uid: "cus_wrong",
+      created_at: "2025-01-01 12:30:00 UTC",
+      first_paid_at: "",
+      commissioned_payments: "0",
+    };
+    const read = (row: Record<string, string>) =>
+      normalizeExport({
+        ...base,
+        source: "firstpromoter",
+        kind: "customers",
+        content: csv(row),
+      });
+    expect(() => read(customer)).toThrow("stripeCustomerId");
+    const result = read({ ...customer, stripe_customer_id: "cus_verified" });
     expect(result.customers[0]).toMatchObject({
       stripeCustomerId: "cus_verified",
       referredAt: "2025-01-01T12:30:00Z",
@@ -219,7 +223,7 @@ describe("native exports observed in Rewardful and FirstPromoter", () => {
         content: csv({
           id: "r1",
           promoter_id: "p1",
-          uid: "cus_verified",
+          stripe_customer_id: "cus_verified",
           created_at: "2025-01-01 12:30:00",
           first_paid_at: "",
           commissioned_payments: "0",

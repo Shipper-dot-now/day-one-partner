@@ -197,3 +197,103 @@ describe("a sign-up by a new customer", () => {
     },
   );
 });
+
+it.each([
+  { captured: false, amount_captured: 0 },
+  { captured: true, amount_captured: 0 },
+  { captured: false, amount_captured: 100 },
+])(
+  "ignores an earlier card check without collected funds %#",
+  async (check) => {
+    await claim(await seedProgram(db, lifetime));
+    const at = now() + 1;
+    await send(renewal("in_first", at), {
+      charges: [
+        sale("check", at - 7 * DAY, { amount: 100, ...check }),
+        sale("paid", at),
+      ],
+    });
+    expect(await allCommissions(db)).toMatchObject([
+      { amount: 980n, review: "clear" },
+    ]);
+  },
+);
+
+it("counts a positive partial capture even if it was later refunded", async () => {
+  await claim(await seedProgram(db, lifetime));
+  const at = now() + 1;
+  await send(renewal("in_first", at), {
+    charges: [
+      sale("check", at - 7 * DAY, { amount_captured: 1, refunded: true }),
+      sale("paid", at),
+    ],
+  });
+  expect(await allCommissions(db)).toEqual([]);
+});
+
+it("dates a signup customer's manual payment by capture after the click", async () => {
+  await claim(await seedProgram(db, lifetime));
+  const at = now() + 1;
+  const card = sale("manual", at - 7 * DAY, {
+    payment_intent: { id: "pi_manual", capture_method: "manual" },
+  });
+  await send(renewal("in_first", at), {
+    charges: [card],
+    captures: [{ created: at, data: { object: card } }],
+  });
+  expect(await allCommissions(db)).toMatchObject([
+    { amount: 980n, review: "clear" },
+  ]);
+});
+
+it.each([
+  { livemode: true },
+  { customer: "cus_wrong" },
+  { amount_captured: undefined },
+])(
+  "leaves signup undecided when collected history cannot be verified %#",
+  async (invalid) => {
+    await claim(await seedProgram(db, lifetime));
+    const at = now() + 1;
+    await expect(
+      send(renewal("in_retry", at), {
+        charges: [sale("prior", at - 9 * DAY, invalid), sale("purchase", at)],
+      }),
+    ).rejects.toThrow();
+    expect(await db.select().from(referrals)).toEqual([]);
+    expect(await allCommissions(db)).toEqual([]);
+  },
+);
+
+it.each([23, 25])(
+  "checks a late guest webhook paid %i hours before signup",
+  async (hours) => {
+    await claim(await seedProgram(db, { clickedDaysAgo: 2 }));
+    await send(
+      {
+        type: "checkout.session.completed",
+        object: {
+          id: "cs_guest",
+          mode: "payment",
+          payment_status: "paid",
+          customer: null,
+          payment_intent: "pi_guest",
+          invoice: null,
+          customer_details: { email: EMAIL },
+          currency: "usd",
+          amount_total: 7895,
+          created: now() - hours * HOUR,
+        },
+      },
+      { charges: [], customers: [] },
+    );
+    if (hours === 23) {
+      expect(await allCommissions(db)).toMatchObject([
+        { amount: 1579n, review: "held" },
+      ]);
+    } else {
+      expect(await db.select().from(referrals)).toEqual([]);
+      expect(await allCommissions(db)).toEqual([]);
+    }
+  },
+);

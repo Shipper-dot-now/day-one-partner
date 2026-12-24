@@ -5,7 +5,8 @@ import {
   type MigrationConnector,
 } from "@dop/db";
 import type { JobQueue } from "@dop/queue";
-import { and, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { inferredBillingId } from "../customer-status.ts";
 import { checkAuthority, enqueueConnector, findConnector } from "./store.ts";
 
 /** A page of the connected account's Stripe customers. */
@@ -61,18 +62,22 @@ export async function matchBillingReferences(
   });
 }
 
-const customersOf = (item: MigrationConnector) =>
+export const customersOf = (item: MigrationConnector) =>
   and(
     eq(importedCustomers.workspaceId, item.workspaceId),
     eq(importedCustomers.source, item.source),
     eq(importedCustomers.sourceAccount, item.sourceAccount ?? ""),
     eq(importedCustomers.livemode, item.livemode),
+    item.cutoverAt
+      ? eq(importedCustomers.cutoverAt, item.cutoverAt)
+      : sql`false`,
   );
 
 const sourceId = sql<string>`${importedCustomers.profile}->>'uid'`;
 
 /** Customers still to activate that the source knows only by its own ID. */
 async function needsReferences(db: Database, item: MigrationConnector) {
+  const stripeId = sql<string>`${importedCustomers.profile}->>'stripeCustomerId'`;
   const [found] = await db
     .select({ id: importedCustomers.id })
     .from(importedCustomers)
@@ -80,7 +85,8 @@ async function needsReferences(db: Database, item: MigrationConnector) {
       and(
         customersOf(item),
         ne(importedCustomers.activationStatus, "active"),
-        isNull(sql`${importedCustomers.profile}->>'stripeCustomerId'`),
+        // Older profiles may have copied a source ID into the Stripe field.
+        or(isNull(stripeId), inferredBillingId),
         isNotNull(sourceId),
       ),
     )

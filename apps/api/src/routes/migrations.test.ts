@@ -268,3 +268,26 @@ it("returns a validation response for malformed money without writing anything",
   expect(await t.deps.db.select().from(ledgerEntries)).toHaveLength(0);
   expect(await t.deps.db.select().from(affiliates)).toHaveLength(0);
 });
+
+it.each(["held", "dated", "payable"])(
+  "rejects a second direct snapshot after a %s opening",
+  async (kind) => {
+    const ctx = await setup();
+    const row = ctx.data.balances[0];
+    if (!row) throw new Error("Missing balance");
+    row.amount = "23107";
+    if (kind === "held") row.held = true;
+    if (kind === "dated") row.dueAt = "2035-01-01T00:00:00.000Z";
+    await send(ctx, false);
+    expect((await send(ctx, false)).skipped).toBe(3);
+    const next = { ...row, id: "other", held: kind === "payable" };
+    delete next.dueAt;
+    const data = { ...ctx.data, balances: [next] };
+    const response = await t.app.request(
+      ctx.path,
+      asUser(ctx.cookie, "POST", { data, preview: true }),
+    );
+    expect(response.status).toBe(409);
+    expect(await t.deps.db.select().from(ledgerEntries)).toHaveLength(1);
+  },
+);

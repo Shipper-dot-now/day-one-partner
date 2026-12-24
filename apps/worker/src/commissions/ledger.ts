@@ -1,5 +1,5 @@
 import { type Executor, ledgerEntries } from "@dop/db";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, sql } from "drizzle-orm";
 
 export type NewEntry = typeof ledgerEntries.$inferInsert;
 
@@ -47,8 +47,8 @@ const TAKEN_BACK = [
 ] as const;
 
 /**
- * A commission's running totals: what's left of it (net), the company's
- * hand adjustments to it, and for refunds and disputes, how much of the
+ * A commission's running totals: what's left of it (net), the manual and
+ * automatic adjustments to it, and for refunds and disputes, how much of the
  * payment was taken back and how much commission that reversed.
  */
 export async function commissionTotals(db: Executor, commissionId: string) {
@@ -67,4 +67,23 @@ export async function commissionTotals(db: Executor, commissionId: string) {
     reversed: BigInt(totals?.reversed ?? "0"),
     adjustments: BigInt(totals?.adjustments ?? "0"),
   };
+}
+
+export async function adjustedSince(
+  db: Executor,
+  commissionId: string,
+  entryId: string,
+) {
+  const [later] = await db
+    .select({ id: ledgerEntries.id })
+    .from(ledgerEntries)
+    .where(
+      and(
+        eq(ledgerEntries.commissionId, commissionId),
+        eq(ledgerEntries.kind, "adjustment"),
+        gt(ledgerEntries.id, entryId),
+      ),
+    )
+    .limit(1);
+  return Boolean(later);
 }

@@ -72,13 +72,21 @@ its review queue (nothing held is paid until the company releases it, and
 it can reverse what it would have denied); paid
 and denied, and credits, points or free months, never become a balance. Each promoter's owed commissions must
 add up to FirstPromoter's own `balances.current_balance`, or none of that
-promoter's balance imports. A payout being processed (or in a state we don't
-know) holds back the commissions FirstPromoter lists in it; a pending one is
-FirstPromoter's next scheduled payout, so the company must cancel it there
-before confirming payouts are off, or those promoters are paid twice.
+promoter's balance imports. A mismatch appears on the promoter's balance
+record even when there are no unpaid commission rows. A campaign that
+reports more due than its approved unpaid commissions can support also
+blocks that promoter's balance. The import needs attention until a fresh
+read reconciles the figures. A payout being processed or in an unknown
+state holds back the commissions FirstPromoter lists in it. A pending
+payout is FirstPromoter's next scheduled payment. The company must cancel
+it there before confirming payouts are off to avoid paying twice.
 
 For every source, clawbacks (negative commissions) net against what a
-promoter is owed; more taken back than owed blocks that promoter's balance.
+promoter is owed. Both summaries include these deductions. A change to the
+net payable or held amount for a promoter, program or currency requires
+fresh approval. This includes a change in how much is due now or on each
+future date, even if the total stays the same. Clawbacks that exceed what
+the promoter is owed block that promoter's balance.
 
 ### Discount codes, payout details and the referred customer's discount
 
@@ -149,6 +157,14 @@ new ones, each under its own idempotency key; nothing is edited or deleted,
 applying twice changes nothing, and a preview that no longer matches is
 refused. Affiliates are left as they are when a held balance was released or
 a balance reversed by hand, or when they've been paid out since the switch.
+A change of owner offsets the former balance and credits the new one in the
+same approved update, even across campaigns. A removed last sale appears as
+a change to zero when the source confirms it. For FirstPromoter, a missing
+commission list also needs a reported zero balance. Unreadable records and
+unresolved payouts require reconciliation. If a change to an opening or
+planned balance needs review, the other changes in the import wait too.
+Review and apply these changes before confirming source payouts are off.
+After confirmation, Update balances leaves the ledger alone.
 Dating restores each commission's source status (kept as `sourceStatus`)
 before working it out again, so it gives the same result every time;
 FirstPromoter commissions dated before statuses were kept are left as dated.
@@ -202,8 +218,10 @@ files or AI credentials.
 
 Connect the same Stripe account and mode before customer activation. Each reviewed
 billing ID is retrieved from that connection. An application UID or email is not
-a Stripe customer ID. On a source API connection, a customer the source gives no
-Stripe ID is matched, in order:
+a Stripe customer ID, even when it starts with `cus_`. This includes
+FirstPromoter's `uid` and Tolt's `customer_id`. Prepared customer exports
+must supply a Stripe ID explicitly. When a connected source supplies no
+Stripe ID, the connector checks the following matches in order.
 
 1. To the only Stripe customer a billing tool labelled with the source's ID for
    them. Chargebee, charging through Stripe, writes `Chargebee handle: <id>`
@@ -218,11 +236,22 @@ Stripe ID is matched, in order:
 
 Either way it is then verified like a supplied ID; no match or several stay in
 Customer review. A customer who paid and then cancelled at the source is
-matched the same way, so their referrer earns if they come back; one not found
-in Stripe is set apart as cancelled, not left for review. A sign-up who never
-paid, or a cancelled customer not found at the switch, is matched the same way
-when they become a Stripe customer after the switch. Existing destination
-attribution is never overwritten.
+matched the same way. A sign-up who never paid, or a cancelled customer
+not found at the switch, can be matched when they become a Stripe customer
+after the switch. A later email or billing label cannot replace a saved
+billing identity or resolve ambiguity or a failed verification. These cases
+stay in Customer review. Late matches require the same supported lifecycle and
+referral dates as activation. A signup marked expired stays inactive and
+visible in Customer review even without an expiry date. An unresolved
+expiry date, unrecognized expiry flag or split also needs review before
+attribution. Empty flags, false and zero do not indicate expiry. Late matches
+keep the original cutover, first commissioned payment date and prior
+payment count.
+Rewardful commission history is captured even before a billing match. A
+returning customer with a known referrer, a limited reward and no verified
+history goes to Customer review. Otherwise an unmatched cancelled customer
+stays in the cancelled group. Existing destination attribution is never
+overwritten.
 
 The tracker must replace the old platform's tracking and checkout handoff in
 the company's application. Follow the [setup skill](../skills/day-one-partner-setup/SKILL.md),
@@ -307,15 +336,27 @@ and month-limited rules require the number of previously commissioned payments
 and the first qualifying payment date, with source evidence. Verified zero has
 an empty first payment date. Do not count all invoices or commission rows;
 multiple commission rows can belong to one payment. Source conversion dates
-are preserved separately. Changing a destination rule rechecks history sufficiency.
+are preserved separately. Review and activation use the affiliate's custom
+reward duration when set, otherwise the program's duration. Changing a
+destination rule rechecks history sufficiency. Catch-up also checks the
+current custom or program duration before processing staged payments. If
+history is now required, verify it in Customer review and retry activation.
+The pending payment stays available for that retry.
 History can be reviewed again without changing an activated customer's referrer
 or billing identity; financial corrections require an operator.
 
 **Activate commission attribution** queues durable catch-up through the connected
-Stripe account. It reads paid invoices and one-off Checkout payments, applies
+Stripe account. It reads paid invoices, one-off Checkout payments and stored
+standalone captures verified against Stripe. It applies
 post-cutover earnings in payment order, reconciles refunds/disputes and checks
 stored events received while processing. Each cursor and next job is saved in
-the same transaction as its work. Retry activation resumes failed catch-up.
+the same transaction as its work. A stored refund failure or dispute win still
+applies when the withdrawal appears later in the event pages. Before releasing
+holds, activation applies explicit withdrawals and reinstatements even if
+the dispute is still open. An open status alone moves no money. A new
+payment link for an award on the final pass sends activation back through
+the refund and dispute listings before release. Retrying activation resumes
+from the saved step.
 Earnings stay held until catch-up completes and cannot be manually released
 through commission review. Payments at or before cutover earn nothing new.
 
@@ -343,8 +384,11 @@ balance_1,partner_1,12345,USD
 ```
 
 Every opening balance from an export appears as due immediately unless its JSON
-record explicitly sets `held: true`. Prepare only final
-approved, unpaid and currently payable amounts. Exclude pending or held money,
+record explicitly sets `held: true`. This keeps it out of payouts until reviewed
+and released. The optional flag must be a JSON boolean. Omit it for CSV.
+Prepare a fresh preview for any balance upload staged before hold verification
+was introduced. The worker refuses to post those earlier previews.
+Prepare only final unpaid balances. Exclude unmarked pending or held money,
 paid amounts and money committed to in-flight payouts. The importer does not
 validate these source states or retain historical commission/sale references.
 
@@ -430,6 +474,13 @@ are never reassigned.
 
 Company-site links using `?via=`, `?ref=`, `?fpr=` or `?deal=` continue to
 work after installing the tracker, provided their codes imported successfully.
+For custom Tolt parameters such as `partner`, set `data-referral-param="partner"`
+and check that the old links do not also contain `via`. The tracker uses
+`via` on those links so a stale custom value cannot redirect portal credit.
+When Tolt supplies a code without a full link, the importer clears the
+standard referral parameters on the program website before adding the
+partner's code under the Tolt parameter.
+
 Original URLs are kept with the imported promoter. Import history lists target
 URLs for setting up old short-link redirects. Recognized links on the program's
 site or subdomains retain their path and query parameters, paired with their
@@ -469,8 +520,9 @@ selects **Apply this update** (the switch action). Then:
   ID), unless someone else holds it, which is flagged;
 - an affiliate whose balance was held back for reconciliation is tried
   again, so one that now adds up is imported;
-- a balance already imported is not changed here. **Update balances**
-  compares those with what the source says now and applies the difference.
+- if a previous opening has changed, new balances also wait for **Update
+  balances**. This keeps both sides of a transfer together even when the
+  source gives the replacement commission a new ID.
 
 The cutover stays the moment of the original switch, so balances remain "as
 of" then and nothing earned here since is counted twice. The choice about

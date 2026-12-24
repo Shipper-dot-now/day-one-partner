@@ -19,14 +19,24 @@ import {
   type ProviderPayments,
   resolveProviderHistory,
 } from "../provider-events/payment-history.ts";
-import { resolveBillingToolPayment } from "./billing-tool-payment.ts";
+import {
+  classifyPastCharges,
+  resolveBillingToolPayment,
+} from "./billing-tool-payment.ts";
 import { type PaddleEmail, resolvePaddleEmail } from "./paddle-email.ts";
 
 type StripeFor = ((connectionId: string) => Promise<Stripe>) | undefined;
 
+export type FactDeps = {
+  stripeFor?: StripeFor;
+  paddleEmail?: PaddleEmail | undefined;
+  providerPayments?: ProviderPayments | undefined;
+};
+
 export type EventFacts = {
   resolvedPromotionCodeIds: string[];
-  billingToolPayment: boolean;
+  billingToolPayment: boolean | "unreferred";
+  pastCharges?: ReadonlyMap<string, boolean> | undefined;
   initialPaymentHistory: InitialPaymentHistory | undefined;
   firstPayment: FirstPayment | undefined;
   customerEmail: string | null | undefined;
@@ -47,17 +57,21 @@ const NO_FACTS: EventFacts = {
 export async function resolveEventFacts(
   db: Database,
   eventId: string,
-  deps: {
-    stripeFor?: StripeFor;
-    paddleEmail?: PaddleEmail | undefined;
-    providerPayments?: ProviderPayments | undefined;
-  },
+  deps: FactDeps,
 ): Promise<EventFacts> {
   const [event] = await db
     .select()
     .from(providerEvents)
     .where(eq(providerEvents.id, eventId));
   if (!event || event.processedAt) return NO_FACTS;
+  return factsForEvent(db, event, deps);
+}
+
+export async function factsForEvent(
+  db: Database,
+  event: ProviderEvent,
+  deps: FactDeps,
+): Promise<EventFacts> {
   if (event.provider === "stripe")
     return stripeFacts(db, event, deps.stripeFor);
   const customerEmail =
@@ -93,13 +107,23 @@ async function stripeFacts(
       })
     : null;
   const firstPayment = await firstPaymentOf();
+  const sale = read && { ...read, firstPayment };
+  const pastCharges =
+    connection && sale
+      ? await classifyPastCharges({
+          ...asked,
+          sale,
+          connectionId: connection.id,
+        })
+      : undefined;
   const initialPaymentHistory = await resolveInitialPaymentHistory({
     ...asked,
-    sale: read && { ...read, firstPayment },
-    billingToolPayment,
+    sale: sale && { ...sale, pastCharges },
+    billingToolPayment: billingToolPayment === true,
   });
   return {
     resolvedPromotionCodeIds,
+    pastCharges,
     billingToolPayment,
     initialPaymentHistory,
     firstPayment,
@@ -110,7 +134,12 @@ async function stripeFacts(
     if (!stripeFor) return undefined;
     if (!connection || !read || !(await creditedBySignup(db, read)))
       return "not_asked";
-    return stripeFirstPayment(await stripeFor(connection.id), read);
+    return stripeFirstPayment(await stripeFor(connection.id), read, {
+      db,
+      workspaceId: connection.workspaceId,
+      livemode: event.livemode,
+      stripeAccountId: event.providerAccountId ?? undefined,
+    });
   }
 }
 
@@ -127,6 +156,9 @@ async function activeConnection(db: Database, event: ProviderEvent) {
         eq(stripeConnections.stripeAccountId, event.providerAccountId),
         eq(stripeConnections.livemode, event.livemode),
         eq(stripeConnections.status, "active"),
+        event.workspaceId
+          ? eq(stripeConnections.workspaceId, event.workspaceId)
+          : undefined,
       ),
     )
     .limit(1);

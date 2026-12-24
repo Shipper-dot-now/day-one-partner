@@ -36,6 +36,11 @@ const refusals: Record<
     problem:
       "This adjustment id was already used for a different change. Start a new adjustment.",
   },
+  superseded: {
+    status: 409,
+    problem:
+      "An earlier sale replaced this commission. It can no longer be adjusted.",
+  },
   rejected: {
     status: 409,
     problem: "A rejected commission can't be adjusted.",
@@ -59,7 +64,7 @@ export function commissionAdjustmentRoutes(deps: AppDeps) {
     path: "/v1/workspaces/{workspaceId}/commissions/{commissionId}/adjustments",
     summary: "Adjust a commission's amount by hand",
     description:
-      "Adds a signed change to the commission, with a reason, as a new ledger entry: nothing already recorded changes. The adjustment is pending, held or due as the commission is. What's left of the commission can't go below zero, and rejected commissions can't be adjusted. Send the same id to retry safely. Dashboard only: API keys and agent tokens get 403.",
+      "Adds a signed change to the commission, with a reason, as a new ledger entry: nothing already recorded changes. The adjustment is pending, held or due as the commission is. What's left of the commission can't go below zero, and rejected or superseded commissions can't be adjusted. Send the same id to retry safely. Dashboard only: API keys and agent tokens get 403.",
     // Changes what an affiliate is paid: a person in the dashboard only.
     middleware: [
       browserOnly,

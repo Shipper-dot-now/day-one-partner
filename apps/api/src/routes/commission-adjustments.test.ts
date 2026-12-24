@@ -8,6 +8,7 @@ import {
   CommissionDetailJson,
 } from "../commissions/detail-json.ts";
 import { CommissionJson, CommissionTotalsJson } from "../commissions/json.ts";
+import { COMMISSION_COLUMNS, commissionPages } from "../exports/commissions.ts";
 import { commissionCompany } from "../test/commission-company.ts";
 import { seedCommission } from "../test/commissions.ts";
 import { addMember, createTestApp, type TestApp } from "../test/harness.ts";
@@ -243,4 +244,29 @@ describe("adjusted balances", () => {
       [1200n, 1500n],
     ]);
   });
+});
+
+it("includes rate corrections in the export net but only hand changes in adjustments", async () => {
+  const { c, commission } = await fixture();
+  expect((await adjust(c, commission.id, { amount: "125" })).status).toBe(201);
+  await t.deps.db.insert(ledgerEntries).values({
+    workspaceId: c.workspaceId,
+    commissionId: commission.id,
+    affiliateId: commission.affiliateId,
+    kind: "adjustment",
+    livemode: false,
+    amount: -300n,
+    currency: "USD",
+    idempotencyKey: `initial-rate:${commission.id}`,
+  });
+  const page = await commissionPages(t.deps.db, {
+    workspaceId: c.workspaceId,
+    livemode: false,
+    now: new Date(),
+  })({ after: null, size: 10 });
+  const row = page.rows[0];
+  expect(row?.[COMMISSION_COLUMNS.indexOf("net_amount_minor")]).toBe("825");
+  expect(row?.[COMMISSION_COLUMNS.indexOf("adjustments_total_minor")]).toBe(
+    "125",
+  );
 });

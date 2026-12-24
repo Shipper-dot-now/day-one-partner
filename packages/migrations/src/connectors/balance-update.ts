@@ -135,6 +135,7 @@ async function applyChange(
       fingerprint: fingerprint({ revision, reversed: entry.id }),
     });
   }
+  if (!change.planned.length) return;
   const ctx = await importContext(tx, item, change.programKey, {
     checkTerms: false,
   });

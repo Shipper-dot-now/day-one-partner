@@ -72,12 +72,18 @@ const RuleSnapshot = z.object({
     }),
   ]),
   duration: CommissionRuleJson.shape.duration,
+  initialReward: CommissionRuleJson.shape.initialReward,
 });
 
 export function storedRule(value: Commission["rule"]) {
   const result = RuleSnapshot.safeParse(value);
   if (!result.success) return null;
-  const { reward, duration } = result.data;
+  const { reward, duration, initialReward } = result.data;
+  if (
+    initialReward &&
+    (reward.type !== "percentage" || duration.type === "once")
+  )
+    return null;
   return {
     reward:
       reward.type === "flat"
@@ -87,5 +93,6 @@ export function storedRule(value: Commission["rule"]) {
           }
         : reward,
     duration,
+    ...(initialReward && { initialReward }),
   };
 }

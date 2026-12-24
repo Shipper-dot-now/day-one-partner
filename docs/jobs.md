@@ -45,6 +45,20 @@ same claiming:
 - **Locally, on Node** (`createJobRunner`, for `pnpm dev` and the
   end-to-end tests), which polls each job type.
 
+## Matching a payment made before signup
+
+A new signup queues `signup-match` in the same transaction. The job carries
+the signup ID and mode. It checks processed events for the same workspace
+and email hash received since one day before signup, 25 at a time. Unmatched events keep
+the workspace salted hash because Paddle supplies the email only during
+customer lookup. The raw payload and processing timestamp stay intact.
+The worker verifies history outside the transaction and checks ownership,
+eligibility and existing credit under the workspace money lock before
+running the sale handlers. A failed lookup retries with the provider event
+retry settings. The daily stuck event check also retries up to 500 failed
+signup jobs created in the past 30 days. Each gets one more attempt with
+its saved position. It does not reopen the processed payment.
+
 ## Schedules
 
 `runner.schedule(schedule(name, cron))` queues a job when its cron
@@ -79,6 +93,7 @@ Free workspaces must cost close to nothing, so what only grows is pruned:
     the event's age, so no commission, refund, referral or bill can come
     out differently for a pruned event. A provider sending a pruned event
     again changes nothing either: no handler acts on its type;
+  - a processed billing hold whose monthly fee check is still pending;
   - an event not processed yet: waiting, failing, or held for a workspace
     that hasn't paid (`held_at`); a held event's age counts from when it was
     processed after the workspace paid, not from when it arrived;

@@ -35,7 +35,11 @@ with, and records each payment.
 
    PayPal and Wise files hold only payouts still to pay, so downloading one
    again after paying some can't pay anyone twice. The CSV keeps paid ones
-   as the batch's record. PayPal pays Hungarian forints and Taiwan dollars
+   as the batch's record. Before every download the API checks the pending
+   payouts in that file against current dues under the workspace money lock.
+   If any amount is too high, the download returns 409 `stale_payout` with
+   the affected payouts. Cancel unsent ones and make a new batch. Record
+   payments already sent at their original amounts. PayPal pays Hungarian forints and Taiwan dollars
    in whole units only: such a payout takes the whole units, and the
    fraction waits on the promoter's balance.
 5. **Mark paid**, for the whole batch or one payout at a time. Each payout

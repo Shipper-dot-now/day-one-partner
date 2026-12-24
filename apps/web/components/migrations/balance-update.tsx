@@ -21,11 +21,11 @@ const path =
 export function canUpdateBalances(
   connector: Pick<
     Schemas["MigrationConnectorStatus"],
-    "cutoverAt" | "status" | "phase"
+    "cutoverAt" | "status" | "phase" | "sourceStoppedAt"
   >,
 ) {
   return (
-    Boolean(connector.cutoverAt) &&
+    Boolean(connector.cutoverAt && !connector.sourceStoppedAt) &&
     ["completed", "attention"].includes(connector.status) &&
     ["billing", "activate", "finish"].includes(connector.phase)
   );
@@ -110,7 +110,11 @@ function Changes({ preview }: { preview: Preview }) {
   return (
     <>
       {preview.changes.length === 0 ? (
-        <p>Every balance already matches the current rules.</p>
+        <p>
+          {preview.skipped.length
+            ? "Review the balances listed below before applying changes."
+            : "Every balance already matches the current rules."}
+        </p>
       ) : (
         <ul className="divide-y">
           {preview.changes.map((change) => (

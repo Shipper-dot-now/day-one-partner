@@ -7,6 +7,7 @@ import {
 } from "@dop/core";
 import {
   affiliates,
+  commissionAdjustments,
   commissions,
   type Database,
   ledgerEntries,
@@ -50,8 +51,8 @@ export const COMMISSION_COLUMNS = [
   "provider_payment_id",
 ];
 
-const ledgerSum = (kind?: "adjustment") =>
-  sql<string>`(select coalesce(sum(${ledgerEntries.amount}), 0) from ${ledgerEntries} where ${ledgerEntries.commissionId} = ${commissions.id}${kind ? sql` and ${ledgerEntries.kind} = ${kind}` : sql``})`;
+const ledgerSum = sql<string>`(select coalesce(sum(${ledgerEntries.amount}), 0) from ${ledgerEntries} where ${ledgerEntries.commissionId} = ${commissions.id})`;
+const manualSum = sql<string>`(select coalesce(sum(${commissionAdjustments.amount}), 0) from ${commissionAdjustments} where ${commissionAdjustments.commissionId} = ${commissions.id})`;
 
 /** Decimal major units, then the exact minor-unit integer. */
 const amounts = (m: Money) => [
@@ -86,8 +87,8 @@ export function commissionPages(
         programName: programs.name,
         name: user.name,
         email: user.email,
-        net: ledgerSum(),
-        adjusted: ledgerSum("adjustment"),
+        net: ledgerSum,
+        adjusted: manualSum,
       })
       .from(commissions)
       .innerJoin(affiliates, eq(affiliates.id, commissions.affiliateId))
@@ -132,7 +133,11 @@ function commissionRow(
     csvPlain(c.createdAt.toISOString()),
     csvPlain(c.paidAt.toISOString()),
     csvPlain(c.dueAt.toISOString()),
-    csvPlain(commissionStatus({ review: c.review, net, dueAt: c.dueAt, now })),
+    csvPlain(
+      c.reassignedAt
+        ? "reversed"
+        : commissionStatus({ review: c.review, net, dueAt: c.dueAt, now }),
+    ),
     csvPlain(c.review),
     csvText(c.reviewReason ?? ""),
     csvPlain(c.affiliateId),

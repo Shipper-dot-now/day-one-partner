@@ -21,15 +21,19 @@ worked out fresh when it's charged. It's one of three things, chosen by
 `BILLING_USAGE_BASIS`:
 
 - `total_revenue` (default): gross revenue, everything the workspace's
-  customers paid, tax included, from the Stripe events we store for its
-  connected account, minus refunds and lost disputes. Payments are counted
+  customers paid, tax included, minus refunds and lost disputes. Within
+  the month, a Stripe dispute win or reinstatement cancels its withdrawal
+  even if delivered first. A closed loss counts even when the withdrawal
+  event is missing. Separate refunds still count. Stripe payments are counted
   from charges (`charge.succeeded`, `charge.captured`), so a company that
   bills through a tool such as Chargebee, Recurly or its own code, which
-  charge through Stripe without Stripe invoices, is counted too. A company
-  whose payments don't go through Stripe at all (Paddle, Lemon Squeezy)
-  isn't. Before charges were stored, only paid invoices and Checkout
+  charge through Stripe without Stripe invoices, is counted too.
+  [Paddle and Polar](payment-providers.md) contribute their own stored
+  payments and adjustments. Before charges were stored, only paid invoices and Checkout
   payments were: a stretch of events with no charges counts those instead,
   never both, so a month straddling the switch can only be undercounted.
+  Delayed Checkout payments count when Stripe reports payment, even if
+  the session was opened in the previous month.
 - `affiliate_revenue`: what referred customers paid, before tax. Each sale
   is reduced in the same proportion refunds and disputes reduced its
   commission. Rejected commissions don't count, nor do ones an earlier
@@ -174,12 +178,24 @@ A locked workspace gets 402 from the API
 (`apps/api/src/billing/guard.ts`), except its billing routes. People
 outside the workspace still get 404.
 
-While paused, a click isn't recorded, so the tracking script remembers the
-affiliate's code itself, and the sale still names them. The workspace's
-Stripe events are held (`held_at` on `provider_events`), unprocessed, and
+While paused, a click isn't recorded. The tracking script keeps the
+existing referral and saves the visit for recovery. Without an existing
+referral it can pass the code for one day, as described in
+[tracking](tracking.md). The workspace's
+Stripe, Paddle and Polar events are held (`held_at` on `provider_events`), unprocessed, and
 it isn't reconciled. Nothing is lost: once it pays, a `billing-resume` job,
-queued with the payment, processes the held events in the order Stripe
-sent them, and checks the monthly fees of every month they reach back to.
+queued with the payment, processes held events in receipt order for each
+customer or guest payment. A failed event waits with that customer's later
+events for the daily retry. Other customers continue. The worker rotates
+failed customers behind waiting work so a full batch cannot block the next
+one. Before checking fees it lets the next batch run if it contains
+untouched customers, since their refunds can affect the total. It checks
+back to the earliest month reached by completed events and keeps their
+replay timestamps until that check succeeds. The worker processes each
+connected provider before checking combined workspace revenue. New fees
+based on revenue wait while a held refund, adjustment or dispute remains
+pending in that mode. This includes ordinary recounts and percentage fees.
+MRR and fees already recorded follow their existing rules.
 A daily run catches anything missed. Events about the connection itself
 (an uninstall) are never held.
 

@@ -181,3 +181,35 @@ it("imports more than 500 promoters across source pages without a total-record c
   await driveConnector(t, ctx.id, source);
   expect(await t.deps.db.select().from(affiliates)).toHaveLength(601);
 }, 30000);
+
+it.each(["wrong mode", "duplicate email"])(
+  "keeps a signup with a %s billing conflict out of late matching",
+  async (kind) => {
+    const ctx = await connectorContext(t);
+    const source = rewardfulSource({
+      customer: true,
+      ...(kind === "wrong mode" && { stripeCustomerId: "cus_wrongMode" }),
+    });
+    await driveConnector(t, ctx.id, source);
+    await prepareSwitch(ctx);
+    await driveConnector(t, ctx.id, source, {
+      findStripeCustomerByEmail: async () => ({ status: "several" }),
+      verifyStripeCustomer: async (_id, id) => ({
+        id,
+        livemode: true,
+        deleted: false,
+      }),
+    });
+    const result = await status(t, ctx);
+    expect(result).toMatchObject({
+      status: "attention",
+      counts: { pendingReviewCustomers: 1, awaitingPaymentCustomers: 0 },
+    });
+    expect(result.issues.map((i) => i.message).join(" ")).toContain(
+      kind === "wrong mode"
+        ? "Stripe account and mode"
+        : "several Stripe customers",
+    );
+    expect(await t.deps.db.select().from(referrals)).toEqual([]);
+  },
+);

@@ -5,6 +5,7 @@ import {
   payoutDetailsFor,
 } from "./company-payout-details.ts";
 import { type Balance, ledgerBalances } from "./ledger-balances.ts";
+import { payoutGroups } from "./payout-groups.ts";
 import { affiliates, programs } from "./schema/affiliates.ts";
 import { user } from "./schema/auth.ts";
 import { payouts } from "./schema/payouts.ts";
@@ -44,7 +45,17 @@ export async function payables(
   input: { workspaceId: string; livemode: boolean; now: Date },
 ): Promise<Payable[]> {
   const owed = (await ledgerBalances(db, input)).filter((b) => b.due > 0n);
-  if (owed.length === 0) return [];
+  const result: Payable[] = [];
+  for (const group of payoutGroups(owed))
+    result.push(...(await payableGroup(db, input, group)));
+  return result;
+}
+
+async function payableGroup(
+  db: Executor,
+  input: { workspaceId: string; livemode: boolean },
+  owed: Balance[],
+): Promise<Payable[]> {
   const ids = [...new Set(owed.map((b) => b.affiliateId))];
   const [people, open, { profiles, shared }] = await Promise.all([
     db

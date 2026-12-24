@@ -29,6 +29,7 @@ function contracts(managers: ReturnType<typeof requireWorkspace>) {
         content: { "text/csv": { schema: z.string() } },
       },
       ...workspaceErrors,
+      409: errorResponse("A pending payout exceeds the amount now due"),
       422: errorResponse("Too many payouts for the provider's file"),
     },
   });
@@ -113,6 +114,11 @@ export function payoutBatchRoutes(deps: AppDeps) {
         currency: c.req.valid("query").currency,
       });
       if (!result.ok) {
+        if (result.reason === "stale_payout")
+          return c.json(
+            { error: result.reason, problems: result.problems },
+            409,
+          );
         return result.reason === "too_many"
           ? c.json({ error: "too_many_payouts" }, 422)
           : c.json({ error: "payouts_not_found" }, 404);

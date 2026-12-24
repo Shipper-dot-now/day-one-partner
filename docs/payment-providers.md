@@ -29,7 +29,13 @@ from then on credit nothing.
 Reconnecting the same account (after its key was refused, or while it
 still works) resumes catch-up where it stopped, so sales made while the
 key was refused are still read, and removes the old webhook with the new
-key.
+key. A refused key leaves queued events unprocessed. Replacing the key
+requeues unfinished events for the same workspace, provider, account and
+mode, even after normal retries expire. Events held for billing stay in
+their ordered replay. Switching accounts or deliberately disconnecting
+does not start this recovery. A catch-up still using the old key stops
+before storing further observations. Finishing an old webhook deletion
+cannot disconnect the replacement.
 
 `WEBHOOK_BASE_URL` defaults to `WEB_URL` (the API's paths are served on the
 dashboard's domain). Locally, set it to a tunnel's address to receive
@@ -61,10 +67,16 @@ earlier events with it.
 
 Notes:
 
+- Polar tries the referral fields above in order until one identifies an eligible affiliate.
 - A customer is credited the first time a payment names a referral, or
   matches a sign-up by email (Paddle's events leave the email out, so it's
-  looked up with the key before processing). After that, every payment by
+  looked up with the key before processing). A customer response with a
+  different ID fails the job for retry. A refused customer lookup
+  waits for a retry with a key that has `customer.read`, even for a direct
+  referral, since review also needs the email. After that, every payment by
   that customer earns under the program's rules, exactly as with Stripe.
+  Payment time decides which qualifying sale came first. If it arrives late,
+  the worker corrects the credit and replays the customer's payments.
 - When a sale depends on what the customer paid before (their affiliate's
   program has an initial rate, or only a sign-up credits them), their
   payments are listed from the provider first. Paddle keys made before
@@ -75,7 +87,11 @@ Notes:
   later, so later payments earn less already.
 - Paddle's `chargeback_reverse` doesn't name the chargeback it reverses, so
   a transaction's reversals are paired with its chargebacks in the order
-  they happened.
+  they happened, preserving fractions of a millisecond. An explicit
+  reversed status identifies its chargeback
+  and counts once with its companion reversal. When late events change
+  a pairing, the ledger offsets the old restoration and applies the new
+  one, keeping other withdrawals and refunds in the balance.
 - A Polar refund made for a dispute is skipped; the dispute itself counts.
 - Refunds take back the share of the commission the customer got back, tax
   included on both sides, as with Stripe.
@@ -88,11 +104,21 @@ missed since the last run (with a 15-minute overlap): Paddle's event stream
 Each is stored under the same id its webhook copy gets, so nothing counts
 twice.
 
+For Polar disputes the latest observation for that account, mode, order
+and dispute determines the balance, even if an older job runs last. If a
+status returns or a processed win or loss disagrees with the ledger,
+sync queues a fresh observation. This includes an older win which
+returned commission on a separate refund. Its id includes the preceding
+observation when the ordinary status id has already been used. Unchanged
+outcomes with a matching ledger create no more events.
+
 ## Billing
 
-Affiliate revenue (the default basis) comes from commissions, so Paddle and
+Affiliate revenue comes from commissions, so Paddle and
 Polar sales count automatically. Total revenue adds their payments less
-refunds and lost disputes (`billing/provider-revenue.ts`).
+refunds and lost disputes (`billing/provider-revenue.ts`). Within the
+billing month, Paddle uses the same chargeback pairing as commissions,
+including reversals received before a chargeback status update.
 
 ## Stripe-only for now
 

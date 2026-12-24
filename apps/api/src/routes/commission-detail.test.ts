@@ -237,3 +237,53 @@ describe("commission details", () => {
     expect((await get(c, commission.id)).status).toBe(404);
   });
 });
+
+it("returns the saved introductory payment count alongside the monthly duration", async () => {
+  const { c, commission } = await fixture();
+  const rule = {
+    ...percentage,
+    initialReward: { basisPoints: 4250, payments: 3 },
+  };
+  await t.deps.db
+    .update(commissions)
+    .set({ rule: { ...rule, saleId: "ch_saved" } })
+    .where(eq(commissions.id, commission.id));
+  expect((await detail(c, commission.id)).rule).toEqual(rule);
+});
+
+it("keeps a replaced held award visible but closed to review and adjustment", async () => {
+  const { c, commission } = await fixture();
+  await t.deps.db
+    .update(commissions)
+    .set({ reassignedAt: new Date() })
+    .where(eq(commissions.id, commission.id));
+  await t.deps.db.insert(ledgerEntries).values({
+    workspaceId: c.workspaceId,
+    affiliateId: commission.affiliateId,
+    commissionId: commission.id,
+    livemode: false,
+    kind: "superseded",
+    amount: -commission.amount,
+    currency: "USD",
+    idempotencyKey: `superseded:${commission.id}`,
+  });
+  const adjust = await t.app.request(
+    `${c.base}/commissions/${commission.id}/adjustments`,
+    asUser(c.cookie, "POST", {
+      id: crypto.randomUUID(),
+      amount: { amount: "100", currency: "USD" },
+      reason: "A stale request",
+    }),
+  );
+  expect(adjust.status).toBe(409);
+  expect((await review(c, commission.id, "approve")).status).toBe(409);
+  const page = await t.app.request(
+    `${c.base}/commissions?held=true`,
+    asUser(c.cookie, "GET"),
+  );
+  expect(await page.json()).toMatchObject({ commissions: [] });
+  expect((await detail(c, commission.id)).commission).toMatchObject({
+    status: "reversed",
+    net: { amount: "0" },
+  });
+});

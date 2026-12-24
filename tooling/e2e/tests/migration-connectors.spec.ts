@@ -66,6 +66,7 @@ test("switches with one click and confirms source payouts after import", async (
       fullPage: true,
     });
     await verifyOldScriptStays(page);
+    await verifyNothingToUpdate(page);
     const payoutsOff = page
       .getByRole("region", { name: "Import needs attention", exact: true })
       .getByLabel("Done, payouts are off");
@@ -79,7 +80,6 @@ test("switches with one click and confirms source payouts after import", async (
     await expect(payoutsOff).toBeDisabled();
     await page.reload();
     await expect(payoutsOff).toBeChecked();
-    await verifyNothingToUpdate(page);
     await verifyRecovery(page);
     // The imported balance is listed apart from commissions earned here.
     await page.goto(`/workspaces/${workspaceId}/commissions`);
@@ -198,6 +198,10 @@ async function pasteSourceKey(page: Page) {
 }
 
 async function verifyRecovery(page: Page) {
+  // Source payouts are off: the old records can't change a balance anymore.
+  await expect(
+    page.getByRole("button", { name: "Update balances", exact: true }),
+  ).toHaveCount(0);
   await verifyCreatedProgramAvailable(page);
   await page
     .getByText("Import details, customer review and history", { exact: true })

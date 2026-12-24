@@ -4,17 +4,27 @@ import {
   type ImportedCustomer,
   invoicePayments,
 } from "@dop/db";
-import { readMoneyTakenBack, type Stripe } from "@dop/stripe";
+import type { Stripe } from "@dop/stripe";
 import { and, eq, inArray, or } from "drizzle-orm";
-import { reinstate, takeBack } from "../commissions/take-back.ts";
+import {
+  applyStripeTakeBack,
+  stripeMovement,
+  takeBackAction,
+} from "../commissions/stripe-take-back.ts";
 
 export async function customerAdjustment(
   tx: Executor,
   row: ImportedCustomer,
-  kind: "refund" | "dispute",
-  raw: unknown,
+  source:
+    | { kind: "refund" | "dispute"; raw: unknown }
+    | { id: string; type: string; payload: unknown },
 ) {
-  const object = readMoneyTakenBack(raw);
+  const move =
+    "kind" in source
+      ? stripeMovement(source.kind, source.raw)
+      : takeBackAction(source);
+  if (!move) return;
+  const { kind, object, action } = move;
   if (!object.paymentIntentId || !row.referralId) return;
   const invoices = tx
     .select({ id: invoicePayments.stripeInvoiceId })
@@ -41,18 +51,18 @@ export async function customerAdjustment(
     )
     .limit(1);
   if (!related) return;
-  if (kind === "dispute" && !["won", "lost"].includes(object.status)) return;
-  const restore =
-    kind === "refund"
-      ? ["failed", "canceled"].includes(object.status)
-      : object.status === "won";
-  await (restore ? reinstate : takeBack)(tx, {
-    workspaceId: row.workspaceId,
-    livemode: row.livemode,
-    kind,
-    object,
-    providerEventId: null,
-  });
+  await applyStripeTakeBack(
+    tx,
+    {
+      workspaceId: row.workspaceId,
+      livemode: row.livemode,
+      kind,
+      object,
+      providerEventId: "id" in source ? source.id : null,
+    },
+    { stripeAccountId: row.stripeAccountId, includeUnassigned: true },
+    action,
+  );
 }
 export async function scanCustomerAdjustments(
   stripe: Stripe,

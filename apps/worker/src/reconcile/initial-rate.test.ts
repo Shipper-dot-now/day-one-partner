@@ -1,11 +1,17 @@
-import { createDb, ledgerEntries, stripeConnections } from "@dop/db";
+import {
+  commissions,
+  createDb,
+  ledgerEntries,
+  stripeConnections,
+} from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { createLogger } from "@dop/logger";
 import { createJobQueue } from "@dop/queue";
 import { fakeStripe, stripeList } from "@dop/stripe/testing";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { processStripeEvent } from "../stripe-events/process.ts";
-import { allCommissions, hashIp } from "../test/commission-harness.ts";
+import { allCommissions, hashIp, netOf } from "../test/commission-harness.ts";
 import { seedProgram, storeEvent } from "../test/fixtures.ts";
 import { historyStripe, sale } from "../test/initial-rate-fixtures.ts";
 import { invoice, subscriptionCheckout } from "../test/stripe-objects.ts";
@@ -165,4 +171,79 @@ describe("reconciling initial-rate programs", () => {
     ]);
     expect(historyCalls(requests)).toHaveLength(0);
   });
+});
+
+it("repairs an older invoice snapshot without a sale id after delayed capture", async () => {
+  await referred();
+  const second = sale("ch_second", AT + 60);
+  const manual = sale("ch_manual", AT - 60, {
+    payment_intent: { id: "pi_ch_manual", capture_method: "manual" },
+  });
+  const b = await storeEvent(db, {
+    type: "invoice.paid",
+    object: paid("in_2", AT + 60, "pi_ch_second"),
+  });
+  await processStripeEvent(
+    {
+      db,
+      logger,
+      hashIp,
+      stripeFor: async () =>
+        historyStripe({ charges: [second], invoices: invoiceSales }),
+    },
+    b.id,
+  );
+  const [row] = await allCommissions(db);
+  if (!row) throw new Error("Missing award");
+  expect(row.amount).toBe(2450n);
+  // Model a commission written before snapshots included the charge ID.
+  await db
+    .update(commissions)
+    .set({ rule: sql`${commissions.rule} - 'saleId'` })
+    .where(eq(commissions.id, row.id));
+  const a = await storeEvent(db, {
+    type: "charge.captured",
+    object: manual,
+    created: AT,
+  });
+  await processStripeEvent(
+    {
+      db,
+      logger,
+      hashIp,
+      stripeFor: async () =>
+        fakeStripe(({ path }) => ({
+          status: 200,
+          body: stripeList(path === "/v1/charges" ? [manual] : []),
+        }))("rk_test_manual"),
+    },
+    a.id,
+  );
+  const [connection] = await db.select().from(stripeConnections);
+  if (!connection) throw new Error("Missing connection");
+  const stripe = fakeStripe(({ path }) => {
+    if (path === "/v1/charges")
+      return { status: 200, body: stripeList([second, manual]) };
+    if (path === "/v1/invoice_payments")
+      return {
+        status: 200,
+        body: stripeList([
+          {
+            id: "ip_2",
+            invoice: "in_2",
+            status: "paid",
+            payment: { type: "payment_intent", payment_intent: "pi_ch_second" },
+          },
+        ]),
+      };
+    return { status: 200, body: stripeList([]) };
+  })("rk_test_history");
+  const run = () =>
+    reconcileConnection(
+      { db, boss, logger, hashIp, stripeFor: async () => stripe },
+      connection.id,
+    );
+  expect((await run())?.status).toBe("fixed");
+  expect((await run())?.status).toBe("matched");
+  expect(await netOf(db, row.id)).toBe(980n);
 });

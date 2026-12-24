@@ -44,13 +44,16 @@ export function describeCommission(rule: Rule): string {
 function describeInitialCommission(rule: Rule): string {
   const initial = rule.initialReward;
   if (!initial) return describeCommission(rule);
+  const qualifier = rule.duration.type === "months" ? "successful " : "";
   const count =
-    initial.payments === 1 ? "payment" : `${initial.payments} payments`;
+    initial.payments === 1
+      ? `${qualifier}payment`
+      : `${initial.payments} ${qualifier}payments`;
   const beginning = `${basisPointsToPercent(initial.basisPoints)}% of the first ${count}, then ${reward(rule)} of each later payment`;
   if (rule.duration.type !== "months") return beginning;
   const months =
-    rule.duration.months === 1 ? "month" : `${rule.duration.months} months`;
-  return `${beginning}, for ${months} from the first payment`;
+    rule.duration.months === 1 ? "one month" : `${rule.duration.months} months`;
+  return `${beginning}, for ${months} from the first payment that earns commission`;
 }
 
 const customers = (count: number) =>

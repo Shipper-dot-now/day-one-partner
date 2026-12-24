@@ -9193,7 +9193,7 @@
     "/v1/workspaces/{workspaceId}/commissions/{commissionId}/adjustments": {
       "post": {
         "summary": "Adjust a commission's amount by hand",
-        "description": "Adds a signed change to the commission, with a reason, as a new ledger entry: nothing already recorded changes. The adjustment is pending, held or due as the commission is. What's left of the commission can't go below zero, and rejected commissions can't be adjusted. Send the same id to retry safely. Dashboard only: API keys and agent tokens get 403.",
+        "description": "Adds a signed change to the commission, with a reason, as a new ledger entry: nothing already recorded changes. The adjustment is pending, held or due as the commission is. What's left of the commission can't go below zero, and rejected or superseded commissions can't be adjusted. Send the same id to retry safely. Dashboard only: API keys and agent tokens get 403.",
         "parameters": [
           {
             "schema": {
@@ -10586,6 +10586,16 @@
           },
           "404": {
             "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A pending payout exceeds the amount now due",
             "content": {
               "application/json": {
                 "schema": {

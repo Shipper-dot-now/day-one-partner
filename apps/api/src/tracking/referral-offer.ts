@@ -2,6 +2,7 @@ import { parseReferralToken } from "@dop/core";
 import {
   affiliates,
   clicks,
+  clickWindowStart,
   type Database,
   programs,
   referralCodes,
@@ -36,7 +37,7 @@ async function clickOffer(db: Database, workspaceKey: string, id: string) {
     .select({
       ...offerColumns,
       cookieDays: programs.cookieDays,
-      clickedAt: clicks.createdAt,
+      clickedAt: clickWindowStart,
     })
     .from(clicks)
     .innerJoin(affiliates, eq(affiliates.id, clicks.affiliateId))

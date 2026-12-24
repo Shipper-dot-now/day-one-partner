@@ -139,7 +139,10 @@ export function CommissionAdjustments({
   canManage: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const adjustable = canManage && detail.commission.status !== "rejected";
+  const adjustable =
+    canManage &&
+    detail.commission.status !== "rejected" &&
+    !detail.entries.some((entry) => entry.kind === "superseded");
   return (
     <div className="space-y-4">
       <AdjustmentList adjustments={detail.adjustments} />

@@ -37,6 +37,14 @@ class FakeElement {
   }
 }
 
+function localStorageFor(storage: Map<string, string>) {
+  return {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => void storage.set(key, value),
+    removeItem: (key: string) => void storage.delete(key),
+  };
+}
+
 type BrowserOptions = {
   jar?: Jar;
   storage?: Map<string, string>;
@@ -84,6 +92,7 @@ export function browser(url: string, options: BrowserOptions = {}) {
   const domListeners: (() => void)[] = [];
   const clickListeners: ((event: { target: FakeElement }) => void)[] = [];
   const events: CustomEvent[] = [];
+  const network = new EventTarget();
 
   const visible = (domain: string) =>
     location.hostname === domain || location.hostname.endsWith(`.${domain}`);
@@ -121,11 +130,8 @@ export function browser(url: string, options: BrowserOptions = {}) {
   };
   const window: Record<string, unknown> = {
     location,
-    localStorage: {
-      getItem: (key: string) => storage.get(key) ?? null,
-      setItem: (key: string, value: string) => void storage.set(key, value),
-      removeItem: (key: string) => void storage.delete(key),
-    },
+    localStorage: localStorageFor(storage),
+    addEventListener: network.addEventListener.bind(network),
     dispatchEvent: (event: CustomEvent) => void events.push(event),
   };
 
@@ -143,6 +149,8 @@ export function browser(url: string, options: BrowserOptions = {}) {
     elements,
     paddleButtons,
     events,
+    reconnect: () => network.dispatchEvent(new Event("online")),
+    dispatch: (event: Event) => network.dispatchEvent(event),
     finishLoading: () => {
       for (const listener of domListeners) listener();
     },

@@ -20,6 +20,7 @@ const ClickRequest = z.object({
   url: z.string().max(2048).nullish(),
   referrer: z.string().max(2048).nullish(),
   current: z.uuid().nullish(),
+  visitedAt: z.int().nonnegative().optional(),
 });
 
 /**
@@ -201,7 +202,8 @@ export function trackingRoutes(deps: AppDeps) {
         // isn't recorded. The script then remembers the code itself, so the
         // sale still names the affiliate, and is credited once it pays.
         const paused = await trackingIsPaused(deps, parsed.data.key);
-        if (paused) return c.json({ clickId: null, expiresAt: null });
+        if (paused)
+          return c.json({ clickId: null, expiresAt: null, retry: true });
         const result = await recordClick(db, {
           hashIp,
           input: {
@@ -210,6 +212,7 @@ export function trackingRoutes(deps: AppDeps) {
             landingUrl: parsed.data.url ?? null,
             referrer: parsed.data.referrer || null,
             current: parsed.data.current ?? null,
+            visitedAt: parsed.data.visitedAt,
             ip: c.get("clientIp"),
             userAgent: c.req.header("user-agent")?.slice(0, 512) ?? null,
             now: new Date(),
@@ -248,33 +251,39 @@ export function trackingRoutes(deps: AppDeps) {
       // DayOnePartner.signup) reports the new account's email. The answer
       // is the same either way, so it can't be used to find out who signed
       // up, nor whether it was recorded.
-      .post("/v1/track/signup", async (c) => {
-        const parsed = parseBody(await c.req.text(), SignupRequest);
-        if (!parsed.ok) {
-          return c.json(
-            { error: parsed.error },
-            parsed.error === "too_large" ? 413 : 400,
-          );
-        }
-        const caller = await serverCaller(deps, c, parsed.data.key);
-        if (!caller.ok) return caller.response;
-        if (!(await trackingIsPaused(deps, parsed.data.key))) {
-          await recordSignup(db, {
-            hashIp,
-            input: {
-              workspaceKey: parsed.data.key,
-              referral: parsed.data.referral,
-              email: parsed.data.email,
-              userAgent: c.req.header("user-agent")?.slice(0, 512) ?? null,
-              ip: c.get("clientIp"),
-              originHost: originHost(c.req.header("origin")),
-              fromServer: caller.fromServer,
-              now: new Date(),
-            },
-          });
-        }
-        return c.body(null, 204);
-      })
+      .post("/v1/track/signup", answerSignup(deps))
       .post("/v1/track/offer", answerOffer(db))
   );
+}
+
+function answerSignup(deps: AppDeps) {
+  return async (c: Context<AppEnv>) => {
+    const parsed = parseBody(await c.req.text(), SignupRequest);
+    if (!parsed.ok) {
+      return c.json(
+        { error: parsed.error },
+        parsed.error === "too_large" ? 413 : 400,
+      );
+    }
+    const caller = await serverCaller(deps, c, parsed.data.key);
+    if (!caller.ok) return caller.response;
+    if (!(await trackingIsPaused(deps, parsed.data.key))) {
+      await recordSignup(deps.db, {
+        boss: deps.boss,
+        livemode: deps.stripe.livemode,
+        hashIp: deps.hashIp,
+        input: {
+          workspaceKey: parsed.data.key,
+          referral: parsed.data.referral,
+          email: parsed.data.email,
+          userAgent: c.req.header("user-agent")?.slice(0, 512) ?? null,
+          ip: c.get("clientIp"),
+          originHost: originHost(c.req.header("origin")),
+          fromServer: caller.fromServer,
+          now: new Date(),
+        },
+      });
+    }
+    return c.body(null, 204);
+  };
 }

@@ -8,7 +8,15 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, inject, it, vi } from "vitest";
 import { processStripeEvent } from "../stripe-events/process.ts";
 import { requeueStuckEvents } from "../stripe-events/stuck.ts";
+import { allCommissions, netOf } from "../test/commission-harness.ts";
 import { seedProgram, storeEvent } from "../test/fixtures.ts";
+import {
+  paddleTransaction,
+  polarOrder,
+  SELLER,
+  seedProviderProgram,
+} from "../test/provider-harness.ts";
+import { refund, subscriptionCheckout } from "../test/stripe-objects.ts";
 import { sendBillingNotices } from "./notices.ts";
 import { resumeHeldEvents } from "./resume.ts";
 
@@ -74,6 +82,116 @@ describe("held sales", () => {
       expect.stringMatching(/^\d{4}-\d{2}$/),
     );
   });
+
+  it.each(["before", "after"])(
+    "credits a held Checkout code once with a partial refund %s it",
+    async (order) => {
+      const { workspaceId, affiliate } = await seedProgram(db);
+      let blocked = true;
+      const paused = async () => blocked;
+      const process = (id: string) =>
+        processStripeEvent({ db, logger, hashIp, paused }, id);
+      const sale = {
+        type: "checkout.session.completed",
+        object: {
+          ...subscriptionCheckout("ada"),
+          mode: "payment",
+          invoice: null,
+          payment_intent: "pi_1",
+        },
+      };
+      const adjustment = {
+        type: "refund.created",
+        object: refund({ amount: 1470 }),
+      };
+      const events =
+        order === "before" ? [adjustment, sale] : [sale, adjustment];
+      for (const input of events) {
+        const event = await storeEvent(db, input);
+        expect(await process(event.id)).toBe("held");
+      }
+      expect(await allCommissions(db)).toEqual([]);
+      blocked = false;
+      const resume = () =>
+        resumeHeldEvents(
+          { db, paused, process, collectFees: async () => undefined },
+          { workspaceId, now: new Date() },
+        );
+      expect(await resume()).toEqual({ resumed: 1 });
+      expect(await resume()).toEqual({ resumed: 0 });
+      const rows = await allCommissions(db);
+      expect(rows).toMatchObject([
+        { affiliateId: affiliate.id, amount: 1176n, livemode: false },
+      ]);
+      expect(await netOf(db, rows[0]?.id ?? "")).toBe(882n);
+    },
+  );
+
+  it.each(["paddle", "polar"] as const)(
+    "replays a held %s checkout code once after billing resumes",
+    async (provider) => {
+      const { workspaceId, affiliate } = await seedProviderProgram(
+        db,
+        provider,
+      );
+      const paddle = provider === "paddle";
+      const type = paddle ? "transaction.completed" : "order.paid";
+      const data = paddle
+        ? paddleTransaction({ custom_data: { dop_referral: "ada" } })
+        : polarOrder({ metadata: { reference_id: "ada" } });
+      const time = new Date().toISOString();
+      const [event] = await db
+        .insert(providerEvents)
+        .values({
+          provider,
+          workspaceId,
+          providerAccountId: SELLER,
+          livemode: false,
+          type,
+          providerEventId: "evt_held",
+          payload: paddle
+            ? {
+                event_id: "evt_held",
+                event_type: type,
+                occurred_at: time,
+                data,
+              }
+            : { type, timestamp: time, data },
+        })
+        .returning();
+      if (!event) throw new Error("Missing held event");
+      let blocked = true;
+      const paused = async () => blocked;
+      const process = (id: string) =>
+        processStripeEvent(
+          {
+            db,
+            logger,
+            hashIp,
+            paused,
+            paddleEmail: async () => null,
+            providerPayments: async () => [data],
+          },
+          id,
+        );
+      expect(await process(event.id)).toBe("held");
+      expect(await allCommissions(db)).toEqual([]);
+      blocked = false;
+      const resume = () =>
+        resumeHeldEvents(
+          { db, paused, process, collectFees: async () => undefined },
+          { workspaceId, now: new Date() },
+        );
+      expect(await resume()).toEqual({ resumed: 1 });
+      expect(await resume()).toEqual({ resumed: 0 });
+      const rows = await allCommissions(db);
+      const amount = paddle ? 2000n : 1800n;
+      expect(rows).toMatchObject([
+        { affiliateId: affiliate.id, amount, livemode: false },
+      ]);
+      expect(await netOf(db, rows[0]?.id ?? "")).toBe(amount);
+    },
+  );
 
   it("never holds the event that disconnects the account", async () => {
     await seedProgram(db);

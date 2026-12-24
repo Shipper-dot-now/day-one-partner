@@ -73,3 +73,33 @@ describe("total revenue from Paddle and Polar", () => {
     expect(won.get("USD")).toBe(10_800n);
   });
 });
+
+it("counts a Paddle reversal once even before its status update and after a stale debit", async () => {
+  const { workspaceId } = await seedProviderProgram(db, "paddle");
+  await deliverProvider(db, {
+    provider: "paddle",
+    type: "transaction.completed",
+    data: paddleTransaction(),
+  });
+  const send = (id: string, action: string, status = "approved") =>
+    deliverProvider(db, {
+      provider: "paddle",
+      type: "adjustment.updated",
+      data: paddleAdjustment({ id, action, status }),
+    });
+  const revenue = async () =>
+    (
+      await totalRevenue(db, {
+        workspaceId,
+        livemode: false,
+        month: thisMonth(),
+      })
+    ).get("EUR");
+  await send("a", "chargeback");
+  await send("b", "chargeback");
+  await send("c", "chargeback_reverse");
+  expect(await revenue()).toBe(6000n);
+  await send("a", "chargeback", "reversed");
+  await send("a", "chargeback");
+  expect(await revenue()).toBe(6000n);
+});
