@@ -6,6 +6,7 @@ import { Hono } from "hono";
 import { type BearerDeps, checkBearer } from "../auth/bearer.ts";
 import type { AppEnv } from "../context.ts";
 import { registerAffiliateTools } from "./affiliate-tools.ts";
+import { registerAnnouncementTools } from "./announcement-tools.ts";
 import { registerBalanceUpdateTools } from "./balance-update-tools.ts";
 import { registerCommissionTools } from "./commission-tools.ts";
 import { discoveryRoutes, resourceMetadataUrl } from "./discovery.ts";
@@ -46,6 +47,7 @@ export function createMcpServer(context: McpContext) {
   registerIntegrationTools(server, context);
   registerImportReviewTools(server, context);
   registerExportTools(server, context);
+  registerAnnouncementTools(server, context);
   return server;
 }
 

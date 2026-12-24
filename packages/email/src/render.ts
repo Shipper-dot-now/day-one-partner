@@ -47,6 +47,21 @@ const footer = (sender: Sender | undefined) =>
     ? `Sent for ${sender.name} by Day One Partner.`
     : "Day One Partner · Affiliate partnerships, from day one.";
 
+/** A sender's own paragraphs; a single line break stays a line break. */
+const paragraphsHtml = (paragraphs: string[] | undefined) =>
+  (paragraphs ?? [])
+    .map(
+      (paragraph) =>
+        `<p style="margin:0 0 20px;font-size:16px;line-height:1.6;">${escapeHtml(paragraph).replace(/\n/g, "<br>")}</p>`,
+    )
+    .join("");
+
+/** The link to stop this kind of email, under the note. */
+const stopHtml = (stop: EmailCopy["stop"]) =>
+  stop
+    ? `<p style="margin:12px 0 0;font-size:13px;line-height:1.6;"><a href="${escapeHtml(stop.url)}" style="color:#4b5563;">${escapeHtml(stop.label)}</a></p>`
+    : "";
+
 /** Tables and inline styles work in mail clients that strip external CSS. */
 function layout(input: {
   copy: EmailCopy;
@@ -70,12 +85,12 @@ function layout(input: {
 <table role="presentation" width="560" cellspacing="0" cellpadding="0" style="width:100%;max-width:560px;">
 <tr><td style="padding:0 0 24px;font-size:18px;font-weight:600;letter-spacing:-0.4px;">${masthead(sender)}</td></tr>
 <tr><td style="background:#ffffff;border:1px solid #e4e3dd;border-radius:10px;padding:36px 32px;">
-<p style="margin:0 0 12px;color:#4b5563;font-size:12px;letter-spacing:1.5px;font-family:Menlo,Consolas,monospace;">YOUR ACCOUNT</p>
+<p style="margin:0 0 12px;color:#4b5563;font-size:12px;letter-spacing:1.5px;font-family:Menlo,Consolas,monospace;">${escapeHtml(copy.eyebrow ?? "YOUR ACCOUNT")}</p>
 <h1 style="margin:0 0 20px;font-family:Newsreader,Georgia,serif;font-size:32px;line-height:1.15;letter-spacing:-0.6px;font-weight:300;">${escapeHtml(copy.title)}</h1>
-<p style="margin:0 0 28px;font-size:16px;line-height:1.6;">${escapeHtml(copy.introduction)}</p>
-${code ? codeBlock(code) : ""}<table role="presentation" cellspacing="0" cellpadding="0"><tr><td bgcolor="${button.color}" style="border-radius:999px;"><a href="${href}" style="display:inline-block;padding:14px 24px;color:${button.textColor};text-decoration:none;font-size:15px;font-weight:500;">${escapeHtml(copy.action)}</a></td></tr></table>
+<p style="margin:0 0 ${copy.paragraphs?.length ? 20 : 28}px;font-size:16px;line-height:1.6;">${escapeHtml(copy.introduction)}</p>
+${paragraphsHtml(copy.paragraphs)}${code ? codeBlock(code) : ""}<table role="presentation" cellspacing="0" cellpadding="0"><tr><td bgcolor="${button.color}" style="border-radius:999px;"><a href="${href}" style="display:inline-block;padding:14px 24px;color:${button.textColor};text-decoration:none;font-size:15px;font-weight:500;">${escapeHtml(copy.action)}</a></td></tr></table>
 ${expiry ? `<p style="margin:24px 0 0;font-size:13px;line-height:1.6;color:#4b5563;">${expiryLine(code, escapeHtml(expiry))}</p>` : ""}
-<p style="margin:16px 0 0;font-size:13px;line-height:1.6;color:#4b5563;">${escapeHtml(copy.note)}</p>
+<p style="margin:16px 0 0;font-size:13px;line-height:1.6;color:#4b5563;">${escapeHtml(copy.note)}</p>${stopHtml(copy.stop)}
 <hr style="border:0;border-top:1px solid #e4e3dd;margin:28px 0 20px;">
 <p style="margin:0 0 8px;font-size:12px;line-height:1.6;color:#4b5563;">If the button doesn't work, copy and paste this link into your browser:</p>
 <a href="${href}" style="font-size:12px;line-height:1.6;color:#1f3fbf;word-break:break-all;">${href}</a>
@@ -100,11 +115,15 @@ export function renderEmail(input: Email): RenderedEmail {
   const typed = code ? `Your code: ${code}\n\n` : "";
   const expires = expiry ? `\n\n${expiryLine(code, expiry)}` : "";
   const { sender } = email;
+  const body = copy.paragraphs?.length
+    ? `\n\n${copy.paragraphs.join("\n\n")}`
+    : "";
+  const stop = copy.stop ? `\n\n${copy.stop.label}: ${copy.stop.url}` : "";
   return {
     to: email.to,
     subject: copy.subject,
     html: layout({ copy, url, code, expiry, sender }),
-    text: `${copy.title}\n\n${copy.introduction}\n\n${typed}${copy.action}: ${url}${expires}\n\n${copy.note}\n\n${footer(sender)}`,
+    text: `${copy.title}\n\n${copy.introduction}${body}\n\n${typed}${copy.action}: ${url}${expires}\n\n${copy.note}${stop}\n\n${footer(sender)}`,
     ...(sender ? { fromName: sender.name } : {}),
   };
 }

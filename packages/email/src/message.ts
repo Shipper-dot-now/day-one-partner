@@ -84,6 +84,18 @@ export const emailSchema = z.object({
       companyName: z.string(),
       actionUrl,
     }),
+    /** A company's own message to its affiliates, written in its dashboard. */
+    z.object({
+      kind: z.literal("announcement"),
+      name: z.string(),
+      companyName: z.string(),
+      subject: z.string().min(1).max(150),
+      /** Plain text; blank lines separate paragraphs. */
+      body: z.string().min(1).max(10_000),
+      actionUrl,
+      /** Where the person stops this company's announcements. */
+      stopUrl: actionUrl,
+    }),
     z.object({
       kind: z.literal("password-reset"),
       name: z.string(),
@@ -179,6 +191,12 @@ export type EmailCopy = {
   introduction: string;
   action: string;
   note: string;
+  /** The small line above the title; "YOUR ACCOUNT" when left out. */
+  eyebrow?: string;
+  /** Paragraphs after the introduction, as the sender wrote them. */
+  paragraphs?: string[];
+  /** A link under the note to stop this kind of email. */
+  stop?: { url: string; label: string };
 };
 export type Mailer = { send: (email: Email) => Promise<void> };
 export type RenderedEmail = {

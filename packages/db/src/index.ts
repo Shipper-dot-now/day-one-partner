@@ -3,6 +3,11 @@ export {
   type RevenueByCurrency,
 } from "./affiliate-revenue.ts";
 export {
+  ANNOUNCEMENT_PAGE,
+  announcementAudience,
+  nextAnnouncementRecipients,
+} from "./announcement-recipients.ts";
+export {
   owedFee,
   problemSinceAfter,
   trackingPaused,
@@ -88,6 +93,11 @@ export {
   referralCodes,
 } from "./schema/affiliates.ts";
 export { AI_PROVIDERS, aiCredentials } from "./schema/ai-credentials.ts";
+export {
+  type Announcement,
+  announcementSubscriptions,
+  announcements,
+} from "./schema/announcements.ts";
 export { type ApiKey, apiKeys } from "./schema/api-keys.ts";
 export {
   invitation,

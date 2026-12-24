@@ -16,7 +16,7 @@ import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { createTestApp, type TestApp } from "../test/harness.ts";
 
 const MIGRATION = new URL(
-  "../../../../packages/db/migrations/0053_payout_details_per_company.sql",
+  "../../../../packages/db/migrations/0054_payout_details_per_company.sql",
   import.meta.url,
 );
 

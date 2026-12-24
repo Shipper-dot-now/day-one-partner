@@ -6,7 +6,7 @@ import {
 } from "@dop/db";
 import type { EmailTransport } from "@dop/email";
 import type { Logger } from "@dop/logger";
-import { type JobRegistry, jobs, schedule } from "@dop/queue";
+import { announcementStep, type JobRegistry, jobs, schedule } from "@dop/queue";
 import { registerBillingJobs } from "./billing/jobs.ts";
 import type { BillingDeps } from "./billing/usage.ts";
 import { registerEmailJob } from "./email.ts";
@@ -291,6 +291,14 @@ function registerNotificationJobs(runner: JobRegistry, deps: JobDeps) {
   runner.work(jobs.payoutReminders.name, {}, async () => {
     const sent = await sendPayoutReminders(deps, new Date());
     deps.logger.info(sent, "payout reminders");
+  });
+  // An announcement, a page of emails at a time (@dop/queue announcements).
+  runner.work(jobs.announcementSend.name, {}, async (batch) => {
+    for (const job of batch)
+      await announcementStep(
+        deps,
+        jobs.announcementSend.payload.parse(job.data),
+      );
   });
   runner.schedule(schedule(jobs.commissionEmails.name, COMMISSION_EMAILS_CRON));
   runner.schedule(schedule(jobs.payoutReminders.name, PAYOUT_REMINDERS_CRON));

@@ -16,6 +16,7 @@ import { rateLimit } from "./middleware/rate-limit.ts";
 import { requestLogger } from "./middleware/request-logger.ts";
 import { affiliateRoutes } from "./routes/affiliates.ts";
 import { agentConnectionRoutes } from "./routes/agent-connections.ts";
+import { announcementRoutes } from "./routes/announcements.ts";
 import { apiKeyRoutes } from "./routes/api-keys.ts";
 import { authProviderRoutes } from "./routes/auth-providers.ts";
 import { billingRoutes } from "./routes/billing.ts";
@@ -187,6 +188,7 @@ function registerRoutes(app: OpenAPIHono<AppEnv>, deps: AppDeps) {
   app.route("/", workspaceCreationRoutes(deps));
   app.route("/", customDomainRoutes(deps));
   app.route("/", brandRoutes(deps));
+  app.route("/", announcementRoutes(deps));
   app.route("/", siteSignInRoutes(deps));
   app.route("/", sitePortalRoutes(deps));
   app.route("/", migrationRoutes(deps));

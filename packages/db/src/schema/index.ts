@@ -1,6 +1,7 @@
 import { affiliateCommissionRules } from "./affiliate-commission-rules.ts";
 import * as affiliates from "./affiliates.ts";
 import * as aiCredentials from "./ai-credentials.ts";
+import { announcementSubscriptions, announcements } from "./announcements.ts";
 import { apiKeys } from "./api-keys.ts";
 import * as auth from "./auth.ts";
 import * as billing from "./billing.ts";
@@ -46,6 +47,8 @@ import { workspaceBrands } from "./workspace-brands.ts";
 export const schema = {
   ...affiliates,
   affiliateCommissionRules,
+  announcements,
+  announcementSubscriptions,
   aiCredentials: aiCredentials.aiCredentials,
   apiKeys,
   ...auth,

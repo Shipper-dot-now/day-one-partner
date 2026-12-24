@@ -1,6 +1,6 @@
 {
-  "id": "d3c26b83-4152-4d3a-9751-cc8945b0cc1b",
-  "prevId": "27380792-93d7-4e0a-b917-2092efcb9c06",
+  "id": "27380792-93d7-4e0a-b917-2092efcb9c06",
+  "prevId": "f4cc839f-eb2e-4dbd-b79e-92060e5a0754",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -860,6 +860,231 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.announcement_subscriptions": {
+      "name": "announcement_subscriptions",
+      "schema": "",
+      "columns": {
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stopped_at": {
+          "name": "stopped_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "announcement_subscriptions_token_key": {
+          "name": "announcement_subscriptions_token_key",
+          "columns": [
+            {
+              "expression": "token",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "announcement_subscriptions_workspace_id_organization_id_fk": {
+          "name": "announcement_subscriptions_workspace_id_organization_id_fk",
+          "tableFrom": "announcement_subscriptions",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "announcement_subscriptions_user_id_user_id_fk": {
+          "name": "announcement_subscriptions_user_id_user_id_fk",
+          "tableFrom": "announcement_subscriptions",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "announcement_subscriptions_workspace_id_user_id_pk": {
+          "name": "announcement_subscriptions_workspace_id_user_id_pk",
+          "columns": [
+            "workspace_id",
+            "user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.announcements": {
+      "name": "announcements",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "program_id": {
+          "name": "program_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recipients": {
+          "name": "recipients",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sent_by_user_id": {
+          "name": "sent_by_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "announcements_workspace_idx": {
+          "name": "announcements_workspace_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "announcements_workspace_id_organization_id_fk": {
+          "name": "announcements_workspace_id_organization_id_fk",
+          "tableFrom": "announcements",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "announcements_program_id_programs_id_fk": {
+          "name": "announcements_program_id_programs_id_fk",
+          "tableFrom": "announcements",
+          "tableTo": "programs",
+          "columnsFrom": [
+            "program_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "announcements_sent_by_user_id_user_id_fk": {
+          "name": "announcements_sent_by_user_id_user_id_fk",
+          "tableFrom": "announcements",
+          "tableTo": "user",
+          "columnsFrom": [
+            "sent_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "announcements_text_check": {
+          "name": "announcements_text_check",
+          "value": "length(\"announcements\".\"subject\") between 1 and 150 and length(\"announcements\".\"body\") between 1 and 10000 and \"announcements\".\"recipients\" >= 0"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.api_keys": {
@@ -4642,129 +4867,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.company_payout_details": {
-      "name": "company_payout_details",
-      "schema": "",
-      "columns": {
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "imported_method": {
-          "name": "imported_method",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "imported_email": {
-          "name": "imported_email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "imported_account_name": {
-          "name": "imported_account_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "shared_at": {
-          "name": "shared_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "company_payout_details_user_idx": {
-          "name": "company_payout_details_user_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "company_payout_details_workspace_id_organization_id_fk": {
-          "name": "company_payout_details_workspace_id_organization_id_fk",
-          "tableFrom": "company_payout_details",
-          "tableTo": "organization",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "company_payout_details_user_id_user_id_fk": {
-          "name": "company_payout_details_user_id_user_id_fk",
-          "tableFrom": "company_payout_details",
-          "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "company_payout_details_workspace_id_user_id_pk": {
-          "name": "company_payout_details_workspace_id_user_id_pk",
-          "columns": [
-            "workspace_id",
-            "user_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "company_payout_details_imported_check": {
-          "name": "company_payout_details_imported_check",
-          "value": "num_nulls(\"company_payout_details\".\"imported_method\", \"company_payout_details\".\"imported_email\", \"company_payout_details\".\"imported_account_name\") in (0, 3)"
-        },
-        "company_payout_details_length_check": {
-          "name": "company_payout_details_length_check",
-          "value": "char_length(\"company_payout_details\".\"imported_email\") between 3 and 254 and char_length(\"company_payout_details\".\"imported_account_name\") between 1 and 100"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.custom_domains": {
       "name": "custom_domains",
       "schema": "",
@@ -8190,12 +8292,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "confirmed_at": {
-          "name": "confirmed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         },
         "created_at": {
           "name": "created_at",

@@ -61,6 +61,27 @@ function programMovedCopy(template: Template<"program-moved">): EmailCopy {
   };
 }
 
+/** A company's own words to its affiliates, each blank line a new paragraph. */
+function announcementCopy(template: Template<"announcement">): EmailCopy {
+  return {
+    subject: oneLine(template.subject),
+    eyebrow: oneLine(template.companyName).toUpperCase(),
+    title: template.subject,
+    introduction: `Hi ${template.name},`,
+    paragraphs: template.body
+      .replace(/\r\n?/g, "\n")
+      .split(/\n\s*\n/)
+      .map((paragraph) => paragraph.trim())
+      .filter(Boolean),
+    action: "Open your dashboard",
+    note: `You get this because you're an affiliate of ${template.companyName}.`,
+    stop: {
+      url: template.stopUrl,
+      label: `Stop emails like this from ${template.companyName}`,
+    },
+  };
+}
+
 export function emailCopy(template: Email["template"]): EmailCopy {
   switch (template.kind) {
     case "migration-finished":
@@ -85,6 +106,8 @@ export function emailCopy(template: Email["template"]): EmailCopy {
       };
     case "program-moved":
       return programMovedCopy(template);
+    case "announcement":
+      return announcementCopy(template);
     case "verification":
       return {
         subject: "Verify your email for Day One Partner",
