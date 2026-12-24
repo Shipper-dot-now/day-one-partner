@@ -47,6 +47,10 @@ export async function existingCustomerProfile(
 export async function importCustomerProfile(
   ctx: ImportContext,
   profile: Profile,
+  history?: Pick<
+    ImportedCustomer,
+    "historyKnown" | "commissionedPayments" | "firstPaidAt" | "historyEvidence"
+  >,
 ) {
   const { existing, hash } = await existingCustomerProfile(ctx, profile);
   if (existing) return false;
@@ -63,6 +67,7 @@ export async function importCustomerProfile(
     fingerprint: hash,
     awaitingFirstPayment: awaitingFirstPayment(profile),
     noLongerPaying: noLongerPaying(profile),
+    ...history,
     ...resolved,
   });
   return true;

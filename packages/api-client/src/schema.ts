@@ -4080,7 +4080,7 @@ export interface paths {
     put?: never;
     /**
      * Adjust a commission's amount by hand
-     * @description Adds a signed change to the commission, with a reason, as a new ledger entry: nothing already recorded changes. The adjustment is pending, held or due as the commission is. What's left of the commission can't go below zero, and rejected commissions can't be adjusted. Send the same id to retry safely. Dashboard only: API keys and agent tokens get 403.
+     * @description Adds a signed change to the commission, with a reason, as a new ledger entry: nothing already recorded changes. The adjustment is pending, held or due as the commission is. What's left of the commission can't go below zero, and rejected or superseded commissions can't be adjusted. Send the same id to retry safely. Dashboard only: API keys and agent tokens get 403.
      */
     post: {
       parameters: {
@@ -5224,6 +5224,15 @@ export interface paths {
         };
         /** @description No such workspace */
         404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description A pending payout exceeds the amount now due */
+        409: {
           headers: {
             [name: string]: unknown;
           };

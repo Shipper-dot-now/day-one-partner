@@ -1,5 +1,9 @@
-import { type Executor, migrationConnectorRecords } from "@dop/db";
-import { and, type SQL, sql } from "drizzle-orm";
+import {
+  type Executor,
+  type MigrationConnector,
+  migrationConnectorRecords,
+} from "@dop/db";
+import { and, eq, type SQL, sql } from "drizzle-orm";
 import type { ImportBalance } from "../json.ts";
 import { membershipId } from "./context.ts";
 
@@ -19,14 +23,70 @@ export const referrerKey = (referrer: Referrer) =>
 export const balancePrefix = (referrer: Referrer) =>
   `connector:${referrer.programKey}:${referrer.promoter}`;
 
-/** A commission the source says is owed, as of the cutover, in whole units. */
-function owedBy(cutover: string) {
-  const data = migrationConnectorRecords.data;
-  return sql`${data}->>'status' in ('payable','held') and ${data}->>'amount' ~ '^-?[0-9]+$' and ${data}->>'currency' ~ '^[A-Z]{3}$' and coalesce(${data}->>'createdAt', ${data}->>'paidAt')::timestamptz <= ${cutover}`;
+const data = migrationConnectorRecords.data;
+export const readableMoney = sql`coalesce(${data}->>'amount', '') ~ '^-?[0-9]+$' and coalesce(${data}->>'currency', '') ~ '^[A-Z]{3}$'`;
+
+/** Before a cutover is chosen the preview includes the whole snapshot. */
+export function balanceEvidence(cutover: Date | null) {
+  return and(
+    readableMoney,
+    cutover
+      ? sql`coalesce(${data}->>'createdAt', ${data}->>'paidAt')::timestamptz <= ${cutover.toISOString()}`
+      : undefined,
+  );
 }
 
-const data = migrationConnectorRecords.data;
+export function owedBy(cutover: Date | null) {
+  return and(
+    balanceEvidence(cutover),
+    sql`${data}->>'status' in ('payable','held')`,
+  );
+}
+
 const promoterOf = sql<string>`${data}->>'promoterId'`;
+
+const EXCESS_CLAWBACK =
+  "This referrer's clawbacks exceed their unpaid commissions. Reconcile it before importing their balance.";
+
+export function pendingAt(cutover: Date) {
+  return sql`(${data}->>'status' = 'payable' and ${data}->>'amount' ~ '^[0-9]+$' and (${data}->>'amount')::numeric > 0 and (${data}->>'dueAt')::timestamptz > ${cutover.toISOString()})`;
+}
+
+// Posting blocks the entire referrer when one part would be negative.
+// Flag that before approval so a deficit cannot reduce anyone else's total.
+export async function flagExcessClawbacks(
+  tx: Executor,
+  item: MigrationConnector,
+) {
+  const records = migrationConnectorRecords;
+  const owed = and(
+    eq(records.connectorId, item.id),
+    eq(records.workspaceId, item.workspaceId),
+    eq(records.kind, "commission"),
+    owedBy(item.cutoverAt),
+  );
+  const pending = pendingAt(item.cutoverAt ?? new Date());
+  const excess = tx
+    .select({ program: records.programKey, promoter: promoterOf })
+    .from(records)
+    .where(and(owed, sql`not coalesce(${pending}, false)`))
+    .groupBy(
+      records.programKey,
+      promoterOf,
+      sql`${data}->>'currency'`,
+      sql`${data}->>'status'`,
+    )
+    .having(sql`sum((${data}->>'amount')::numeric) < 0`);
+  await tx
+    .update(records)
+    .set({
+      data: sql`jsonb_set(${data}, '{status}', '"unknown"'::jsonb)`,
+      issues: sql`array_append(${records.issues}, ${EXCESS_CLAWBACK})`,
+    })
+    .where(
+      and(owed, sql`(${records.programKey}, ${promoterOf}) in (${excess})`),
+    );
+}
 
 /**
  * Each referrer's opening balances under the import's rules, from the
@@ -38,9 +98,8 @@ export async function planBalances(
   tx: Executor,
   input: { where: SQL | undefined; cutoverAt: Date },
 ): Promise<Map<string, PlannedBalances>> {
-  const cutover = input.cutoverAt.toISOString();
-  const notYetDue = sql`(${data}->>'status' = 'payable' and ${data}->>'amount' ~ '^[0-9]+$' and (${data}->>'amount')::numeric > 0 and (${data}->>'dueAt')::timestamptz > ${cutover})`;
-  const owed = and(input.where, owedBy(cutover));
+  const notYetDue = pendingAt(input.cutoverAt);
+  const owed = and(input.where, owedBy(input.cutoverAt));
   const records = migrationConnectorRecords;
   const totals = await tx
     .select({
@@ -110,7 +169,6 @@ function totalProblem(amount: bigint): string | null {
   if (amount > MAX_LEDGER_AMOUNT)
     return "This opening balance exceeds the supported ledger amount. Reconcile it before importing.";
   // More taken back than owed isn't a balance this can open.
-  if (amount < 0n)
-    return "This referrer's clawbacks exceed their unpaid commissions. Reconcile it before importing their balance.";
+  if (amount < 0n) return EXCESS_CLAWBACK;
   return null;
 }

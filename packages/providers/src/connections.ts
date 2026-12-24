@@ -33,11 +33,10 @@ const scoped = (scope: ConnectionScope) =>
 export async function findProviderConnection(
   db: Executor,
   scope: ConnectionScope,
+  lock?: "update",
 ): Promise<ProviderConnection | null> {
-  const [connection] = await db
-    .select()
-    .from(providerConnections)
-    .where(scoped(scope));
+  const query = db.select().from(providerConnections).where(scoped(scope));
+  const [connection] = await (lock ? query.for(lock) : query);
   return connection ?? null;
 }
 
@@ -150,6 +149,8 @@ export async function revokeProviderConnection(
   input: {
     connectionId: string;
     reason: "disconnected" | "key_rejected";
+    /** A slow response must not revoke a replacement key. */
+    apiKeyCiphertext?: string;
     at: Date;
   },
 ): Promise<boolean> {
@@ -165,6 +166,9 @@ export async function revokeProviderConnection(
     .where(
       and(
         eq(providerConnections.id, input.connectionId),
+        input.apiKeyCiphertext !== undefined
+          ? eq(providerConnections.apiKeyCiphertext, input.apiKeyCiphertext)
+          : undefined,
         eq(providerConnections.status, "active"),
       ),
     )

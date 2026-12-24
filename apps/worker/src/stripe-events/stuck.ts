@@ -1,7 +1,7 @@
-import { type Database, providerEvents } from "@dop/db";
+import { type Database, providerEvents, queueJobs } from "@dop/db";
 import type { Logger } from "@dop/logger";
 import { type JobQueue, jobs } from "@dop/queue";
-import { and, asc, gt, inArray, isNull, lt } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, lt } from "drizzle-orm";
 
 const HOUR_MS = 60 * 60 * 1000;
 /** A job retries for about a day; older unprocessed events are stuck. */
@@ -55,5 +55,22 @@ export async function requeueStuckEvents(
       "provider events still unprocessed after a day of retries; requeued",
     );
   }
-  return { requeued: stuck.length };
+  // Signup matches point at already processed events, so the event
+  // sweep cannot find them. Retry the failed job with its original cursor.
+  const failed = await deps.db
+    .select({ id: queueJobs.id })
+    .from(queueJobs)
+    .where(
+      and(
+        eq(queueJobs.name, jobs.signupMatch.name),
+        eq(queueJobs.state, "failed"),
+        gt(queueJobs.createdAt, new Date(now.getTime() - GIVE_UP_AFTER_MS)),
+      ),
+    )
+    .orderBy(asc(queueJobs.completedAt), asc(queueJobs.id))
+    .limit(PER_RUN);
+  let requeued = stuck.length;
+  for (const { id } of failed)
+    requeued += await deps.boss.retry(jobs.signupMatch.name, id);
+  return { requeued };
 }

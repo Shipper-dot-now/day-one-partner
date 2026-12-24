@@ -7,6 +7,7 @@ import * as auth from "./auth.ts";
 import * as billing from "./billing.ts";
 import * as billingCheckouts from "./billing-checkouts.ts";
 import { commissionAdjustments } from "./commission-adjustments.ts";
+import { commissionExclusions } from "./commission-exclusions.ts";
 import * as commissions from "./commissions.ts";
 import { companyPayoutDetails } from "./company-payout-details.ts";
 import { customDomains } from "./custom-domains.ts";
@@ -56,6 +57,7 @@ export const schema = {
   ...billingCheckouts,
   ...commissions,
   commissionAdjustments,
+  commissionExclusions,
   companyPayoutDetails,
   customerCards,
   customDomains,

@@ -1,110 +1,43 @@
-import { parseReferralToken } from "@dop/core";
 import {
-  affiliates,
-  clicks,
+  type Commission,
   type Executor,
   lockWorkspaceMoney,
   type PaymentProvider,
-  programs,
-  referralCodes,
   referrals,
 } from "@dop/db";
 import { and, eq } from "drizzle-orm";
+import { explicitCredit } from "./explicit-credit.ts";
 import {
   importedSignupCredit,
   linkImportedSignup,
 } from "./imported-signup-credit.ts";
+import type { PromotionCreditInput } from "./promotion-code.ts";
+import { precedesCredit, retireAwards } from "./referral-order.ts";
 import {
-  type PromotionCreditInput,
-  promotionCredit,
-} from "./promotion-code.ts";
-import { type FirstPayment, signupCredit } from "./signup-credit.ts";
-
-type Credit = {
-  affiliateId: string;
-  programId: string;
-  clickId: string | null;
-};
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-/** Browsers keep a click a little past the cookie window; allow for it. */
-const CLICK_GRACE_MS = DAY_MS;
-
-/**
- * The approved affiliate a referral value points to, in this workspace,
- * and when the visitor clicked (null for a bare code). A click older than
- * its program's cookie window at the time of the sale credits nobody, as
- * the browser would have forgotten it.
- */
-export async function creditFor(
-  db: Executor,
-  input: { workspaceId: string; value: string | null; at: Date },
-): Promise<(Credit & { clickedAt: Date | null }) | null> {
-  const token = parseReferralToken(input.value);
-  if (!token) return null;
-  const approved = eq(affiliates.status, "approved");
-
-  if (token.kind === "click") {
-    const [click] = await db
-      .select({
-        affiliateId: clicks.affiliateId,
-        programId: clicks.programId,
-        clickId: clicks.id,
-        clickedAt: clicks.createdAt,
-        cookieDays: programs.cookieDays,
-      })
-      .from(clicks)
-      .innerJoin(affiliates, eq(affiliates.id, clicks.affiliateId))
-      .innerJoin(programs, eq(programs.id, clicks.programId))
-      .where(
-        and(
-          eq(clicks.id, token.clickId),
-          eq(clicks.workspaceId, input.workspaceId),
-          approved,
-        ),
-      );
-    if (!click) return null;
-    const { cookieDays, ...credit } = click;
-    const window = cookieDays * DAY_MS + CLICK_GRACE_MS;
-    return input.at.getTime() - click.clickedAt.getTime() > window
-      ? null
-      : credit;
-  }
-  const [code] = await db
-    .select({
-      affiliateId: affiliates.id,
-      programId: affiliates.programId,
-    })
-    .from(referralCodes)
-    .innerJoin(affiliates, eq(affiliates.id, referralCodes.affiliateId))
-    .where(
-      and(
-        eq(referralCodes.workspaceId, input.workspaceId),
-        eq(referralCodes.code, token.code),
-        approved,
-      ),
-    );
-  return code ? { ...code, clickId: null, clickedAt: null } : null;
-}
+  type FirstPayment,
+  rememberUnmatched,
+  signupCredit,
+} from "./signup-credit.ts";
 
 export type SaleInput = {
   workspaceId: string;
   livemode: boolean;
-  /** client_reference_id or metadata.dop_referral, as Stripe holds it. */
   referral: string | null;
+  fallbackReferrals?: string[] | undefined;
   stripeCustomerId: string | null;
   stripePaymentIntentId: string | null;
+  stripeInvoiceId?: string | null;
+  /** Whether each past Stripe payment was a standalone charge. */
+  pastCharges?: ReadonlyMap<string, boolean> | undefined;
   /** A Paddle or Polar customer, in place of Stripe's ids. */
   providerCustomer?: ProviderCustomer | undefined;
+  paidAt?: Date | null;
   source: "checkout" | "customer_metadata" | "subscription_metadata";
   providerEventId: string;
   /** When Stripe recorded the event carrying the referral. */
   at: Date;
   promotion?: Omit<PromotionCreditInput, "workspaceId" | "livemode">;
-  /**
-   * The paying customer's email, matched against sign-ups the tracking
-   * script reported when nothing else names an affiliate.
-   */
+  /** Matched against sign-ups when nothing else names an affiliate. */
   email?: string | null;
   /**
    * The billing tool's ID for the customer, as Chargebee labels the Stripe
@@ -121,6 +54,7 @@ export type ProviderCustomer = {
 };
 
 export type AttributionOutcome =
+  | { reassigned: Commission[] }
   | "attributed"
   | "already_attributed"
   | "no_referral"
@@ -134,18 +68,8 @@ export type AttributionOutcome =
  */
 export async function findCredit(db: Executor, input: SaleInput) {
   const { workspaceId, at } = input;
-  const link = await creditFor(db, { workspaceId, value: input.referral, at });
-  if (link) return { ...link, source: input.source };
-  const promotion = input.promotion
-    ? await promotionCredit(db, {
-        ...input.promotion,
-        workspaceId,
-        livemode: input.livemode,
-      })
-    : null;
-  if (promotion) {
-    return { ...promotion, clickedAt: null, source: "promotion_code" as const };
-  }
+  const explicit = await explicitCredit(db, input);
+  if (explicit) return explicit;
   const signup = input.email
     ? await signupCredit(db, {
         workspaceId,
@@ -193,7 +117,7 @@ export async function existingReferral(
   input: Subject & Pick<SaleInput, "workspaceId" | "livemode">,
 ) {
   const [existing] = await db
-    .select({ affiliateId: referrals.affiliateId })
+    .select()
     .from(referrals)
     .where(
       and(
@@ -208,58 +132,49 @@ export async function existingReferral(
 /**
  * Credits a customer (or a guest payment) to the affiliate whose click or
  * code Stripe carried, whose promotion code they used, or whose link they
- * signed up through. The first credit wins and is never replaced: a later
+ * signed up through. The earliest eligible sale wins: a later
  * checkout through someone else's link doesn't move an existing customer.
  */
 export async function attributeSale(
   db: Executor,
   input: SaleInput,
 ): Promise<AttributionOutcome> {
-  if (
-    !input.referral &&
-    !input.promotion &&
-    !input.email &&
-    !input.billingReference
-  ) {
-    return "no_referral";
-  }
-  if (
-    !input.providerCustomer &&
-    !input.stripeCustomerId &&
-    !input.stripePaymentIntentId
-  ) {
-    return "no_referral";
-  }
+  if (!hasSubjectAndEvidence(input)) return "no_referral";
   await lockWorkspaceMoney(db, input.workspaceId);
-  if (await existingReferral(db, input)) return "already_attributed";
+  const existing = await existingReferral(db, input);
+  if (existing && !(await precedesCredit(db, existing, input)))
+    return "already_attributed";
   const found = await findCredit(db, input);
-  if (!found) return "unknown_referral";
+  if (!found) return rememberUnmatched(db, input, existing);
   const { clickedAt, source, ...rest } = found;
   const { importedCustomerId, ...credit } = {
     importedCustomerId: null,
     ...rest,
   };
 
+  const values = {
+    promotionCodeAssignmentId: null,
+    workspaceId: input.workspaceId,
+    livemode: input.livemode,
+    ...subjectColumns(input),
+    source,
+    providerEventId: input.providerEventId,
+    // A click comes before the sale; the earlier time guards clock skew.
+    referredAt: clickedAt && clickedAt < input.at ? clickedAt : input.at,
+    ...credit,
+  };
+  if (existing) {
+    if (importedCustomerId) return "already_attributed";
+    const reassigned =
+      existing.affiliateId !== credit.affiliateId
+        ? await retireAwards(db, existing, input.providerEventId)
+        : null;
+    await db.update(referrals).set(values).where(eq(referrals.id, existing.id));
+    return reassigned ? { reassigned } : "attributed";
+  }
   const inserted = await db
     .insert(referrals)
-    .values({
-      workspaceId: input.workspaceId,
-      livemode: input.livemode,
-      ...(input.providerCustomer
-        ? {
-            provider: input.providerCustomer.provider,
-            providerCustomerId: input.providerCustomer.customerId,
-          }
-        : {
-            stripeCustomerId: input.stripeCustomerId,
-            stripePaymentIntentId: input.stripePaymentIntentId,
-          }),
-      source,
-      providerEventId: input.providerEventId,
-      // A click comes before the sale; the earlier time guards clock skew.
-      referredAt: clickedAt && clickedAt < input.at ? clickedAt : input.at,
-      ...credit,
-    })
+    .values(values)
     .onConflictDoNothing()
     .returning({ id: referrals.id });
   const [referral] = inserted;
@@ -271,4 +186,33 @@ export async function attributeSale(
       stripeCustomerId: input.stripeCustomerId,
     });
   return "attributed";
+}
+
+function hasSubjectAndEvidence(input: SaleInput) {
+  return (
+    Boolean(
+      input.referral ||
+        input.fallbackReferrals?.length ||
+        input.promotion ||
+        input.email ||
+        input.billingReference,
+    ) &&
+    Boolean(
+      input.providerCustomer ||
+        input.stripeCustomerId ||
+        input.stripePaymentIntentId,
+    )
+  );
+}
+
+function subjectColumns(input: Subject) {
+  return input.providerCustomer
+    ? {
+        provider: input.providerCustomer.provider,
+        providerCustomerId: input.providerCustomer.customerId,
+      }
+    : {
+        stripeCustomerId: input.stripeCustomerId,
+        stripePaymentIntentId: input.stripePaymentIntentId,
+      };
 }

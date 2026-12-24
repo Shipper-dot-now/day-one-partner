@@ -11,7 +11,9 @@ import {
 } from "@dop/providers";
 import type { JobQueue } from "@dop/queue";
 import type { TokenCipher } from "@dop/stripe";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, type SQL } from "drizzle-orm";
+import { POLAR_DISPUTE_EVENT } from "../provider-events/polar.ts";
+import { recordPolarDispute } from "./disputes.ts";
 import { syncPaddle } from "./paddle.ts";
 import { syncPolar } from "./polar.ts";
 
@@ -40,6 +42,28 @@ export async function providerConnectionsToSync(
   return rows.map((row) => row.id);
 }
 
+class ConnectionChanged extends Error {}
+
+/** A response from a replaced key must not overwrite newer dispute evidence.
+ * Keep the connection stable only while storing the observation. */
+function recordCurrent(
+  deps: ProviderSyncDeps,
+  current: SQL | undefined,
+  event: ProviderEventInput,
+) {
+  return deps.db.transaction(async (tx) => {
+    const [active] = await tx
+      .select({ id: providerConnections.id })
+      .from(providerConnections)
+      .where(current)
+      .for("share");
+    if (!active) throw new ConnectionChanged();
+    return event.provider === "polar" && event.type === POLAR_DISPUTE_EVENT
+      ? recordPolarDispute(tx, deps.boss, event)
+      : recordProviderEvent(tx, { boss: deps.boss, event });
+  });
+}
+
 /**
  * Stores whatever a connection's webhook missed since its last catch-up,
  * each event queued for processing like a delivered one. A key the
@@ -62,17 +86,19 @@ export async function syncProviderConnection(
     );
   const credentials =
     connection && connectionCredentials(deps.cipher, connection);
-  if (!connection || !credentials) return "skipped";
+  if (!connection?.apiKeyCiphertext || !credentials) return "skipped";
+  const current = and(
+    eq(providerConnections.id, connection.id),
+    eq(providerConnections.apiKeyCiphertext, connection.apiKeyCiphertext),
+    eq(providerConnections.status, "active"),
+  );
   const since = connection.syncedThrough ?? connection.connectedAt;
   const input = {
     from: new Date(since.getTime() - OVERLAP_MS),
     accountId: connection.accountId,
     workspaceId: connection.workspaceId,
     livemode: connection.livemode,
-    record: (event: ProviderEventInput) =>
-      deps.db.transaction((tx) =>
-        recordProviderEvent(tx, { boss: deps.boss, event }),
-      ),
+    record: (event: ProviderEventInput) => recordCurrent(deps, current, event),
   };
   try {
     const outcome =
@@ -85,34 +111,44 @@ export async function syncProviderConnection(
             deps.providerClients.polar(credentials.apiKey, connection.livemode),
             input,
           );
-    await deps.db
+    const updated = await deps.db
       .update(providerConnections)
       .set({ syncedThrough: outcome.through ?? now, syncedAt: now })
-      .where(
-        and(
-          eq(providerConnections.id, connection.id),
-          eq(providerConnections.status, "active"),
-        ),
-      );
+      .where(current)
+      .returning({ id: providerConnections.id });
+    if (!updated.length) return "skipped";
     deps.logger.info(
       { connectionId, provider: connection.provider, stored: outcome.stored },
       "provider catch-up",
     );
     return "synced";
   } catch (error) {
-    if (error instanceof ProviderAuthError) {
-      await revokeProviderConnection(deps.db, {
-        connectionId,
-        reason: "key_rejected",
-        at: now,
-      });
-      deps.logger.warn(
-        { connectionId, provider: connection.provider, status: error.status },
-        "provider refused the key; connection ended",
-      );
-      return "revoked";
-    }
-    if (error instanceof ProviderRateLimitError) return "rate_limited";
-    throw error;
+    return syncFailure(deps, error, {
+      connectionId,
+      apiKeyCiphertext: connection.apiKeyCiphertext,
+      at: now,
+    });
   }
+}
+
+async function syncFailure(
+  deps: ProviderSyncDeps,
+  error: unknown,
+  request: { connectionId: string; apiKeyCiphertext: string; at: Date },
+): Promise<SyncResult> {
+  if (error instanceof ConnectionChanged) return "skipped";
+  if (error instanceof ProviderAuthError) {
+    const revoked = await revokeProviderConnection(deps.db, {
+      ...request,
+      reason: "key_rejected",
+    });
+    if (!revoked) return "skipped";
+    deps.logger.warn(
+      { connectionId: request.connectionId, status: error.status },
+      "provider refused the key; connection ended",
+    );
+    return "revoked";
+  }
+  if (error instanceof ProviderRateLimitError) return "rate_limited";
+  throw error;
 }

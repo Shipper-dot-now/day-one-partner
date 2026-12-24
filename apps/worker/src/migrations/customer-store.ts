@@ -52,12 +52,12 @@ export async function stageCustomerPayment(
       setWhere: sql`${isNull(customerMigrationPayments.processedAt)} and ${lt(customerMigrationPayments.paidAt, payment.paidAt)}`,
     });
 }
-export async function linkCustomerInvoice(
+export function linkCustomerInvoice(
   tx: Executor,
   row: ImportedCustomer,
   link: { invoiceId: string; paymentIntentId: string },
 ) {
-  await tx
+  return tx
     .insert(invoicePayments)
     .values({
       workspaceId: row.workspaceId,
@@ -65,7 +65,8 @@ export async function linkCustomerInvoice(
       stripeInvoiceId: link.invoiceId,
       stripePaymentIntentId: link.paymentIntentId,
     })
-    .onConflictDoNothing();
+    .onConflictDoNothing()
+    .returning({ id: invoicePayments.stripeInvoiceId });
 }
 export async function nextCustomerStep(
   tx: Executor,

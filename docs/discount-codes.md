@@ -9,7 +9,9 @@ inputs. Assignment reads Stripe; it does not create or change a discount there. 
 
 ## Attribution rules
 
-- An existing customer referral keeps its original affiliate.
+- Later payments keep the customer’s original affiliate. An earlier eligible
+  paid sale received late can correct an automatic credit from a later sale.
+  Payments before assignment cannot move a referral.
 - Within one event, a valid referral link or metadata token takes priority over
   a promotion code. An invalid token can fall back to the promotion code.
 - A single assigned promotion code can credit a customer or guest payment.
@@ -42,5 +44,10 @@ establish attribution.
 
 Raw provider events remain unchanged. Referrals record both the provider event
 and assignment ID for audit. Stripe read failures are retried through the
-existing event job, while accounts with no code assignments need no additional
-provider reads.
+existing event job. This includes refused credentials and original IDs
+returned without expansion. The worker checks both the older singular
+discount and the discounts array. A missing original invoice discount
+needs a retry. An explicit null promotion code means no promotion.
+Replacing the credential on the same account
+lets the stored event retry. Accounts with no code assignments need no
+additional provider reads.

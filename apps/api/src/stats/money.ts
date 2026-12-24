@@ -1,5 +1,5 @@
 import { commissions, type Database, ledgerEntries } from "@dop/db";
-import { and, eq, ne, type SQL, sum } from "drizzle-orm";
+import { and, eq, ne, notExists, type SQL, sum } from "drizzle-orm";
 import { inWindow, type StatsQuery } from "./queries.ts";
 
 /** Money stats are for the company's view: a workspace, maybe one program. */
@@ -44,7 +44,24 @@ async function salesTotals(db: Database, query: ProgramQuery) {
       amount: sum(commissions.baseAmount),
     })
     .from(commissions)
-    .where(paymentsInRange(query))
+    .where(
+      and(
+        paymentsInRange(query),
+        // A replacement earns on the sale instead. A refund, even a full
+        // one, still counts toward sales before refunds.
+        notExists(
+          db
+            .select({ id: ledgerEntries.id })
+            .from(ledgerEntries)
+            .where(
+              and(
+                eq(ledgerEntries.commissionId, commissions.id),
+                eq(ledgerEntries.kind, "superseded"),
+              ),
+            ),
+        ),
+      ),
+    )
     .groupBy(commissions.saleCurrency);
   return toTotals(rows);
 }

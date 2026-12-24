@@ -1,5 +1,6 @@
 import { createDb, ledgerEntries, providerEvents, referrals } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { seedProgram } from "../test/fixtures.ts";
 import {
@@ -131,6 +132,20 @@ describe("pruneProviderEvents", () => {
       more: true,
     });
     expect(await remaining()).toEqual([old.id]);
+  });
+
+  it("retains a processed hold until its billing month is checked", async () => {
+    const row = await event({ storedDaysAgo: 400, heldDaysAgo: 400 });
+    await db
+      .update(providerEvents)
+      .set({ resumeAttemptedAt: daysAgo(399) })
+      .where(eq(providerEvents.id, row.id));
+    expect(await pruneProviderEvents(db, NOW)).toMatchObject({ deleted: 0 });
+    await db
+      .update(providerEvents)
+      .set({ resumeAttemptedAt: null })
+      .where(eq(providerEvents.id, row.id));
+    expect(await pruneProviderEvents(db, NOW)).toMatchObject({ deleted: 1 });
   });
 
   it("counts a held event's age from when it was processed", async () => {

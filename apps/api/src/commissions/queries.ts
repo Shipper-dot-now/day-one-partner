@@ -8,7 +8,7 @@ import {
   user,
 } from "@dop/db";
 import { type z, z as zod } from "@hono/zod-openapi";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { totalsByCurrency } from "../ledger/totals.ts";
 import type {
   CommissionJson,
@@ -78,7 +78,12 @@ export async function listCommissions(
       and(
         eq(commissions.workspaceId, input.workspaceId),
         eq(commissions.livemode, input.livemode),
-        input.heldOnly ? eq(commissions.review, "held") : undefined,
+        input.heldOnly
+          ? and(
+              eq(commissions.review, "held"),
+              isNull(commissions.reassignedAt),
+            )
+          : undefined,
         input.before
           ? olderThan(db, {
               workspaceId: input.workspaceId,

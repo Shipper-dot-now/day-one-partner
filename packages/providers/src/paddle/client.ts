@@ -135,6 +135,8 @@ export function createPaddleClient(input: { apiKey: string; fetch?: Fetch }) {
       const { data } = Customer.parse(
         await call(`/customers/${encodeURIComponent(customerId)}`),
       );
+      if (data.id !== customerId)
+        throw new Error("Paddle returned a different customer");
       return data.email ?? null;
     },
     /**

@@ -257,24 +257,21 @@ describe("recording the click", () => {
     expect(page.anchors[0]?.href).toContain(`client_reference_id=${CLICK}`);
   });
 
-  it("tells us which click the browser already remembers", () => {
-    const first = browser("https://example.com/?via=jane", {
-      dataKey: "ws_123",
-    });
-    const api = answering({
-      clickId: CLICK,
-      expiresAt: "2026-12-01T00:00:00Z",
-    });
-    browser("https://example.com/?via=sam", {
+  it("resolves a saved code before sending the remembered click id", async () => {
+    const dataKey = "ws_123";
+    const first = browser("https://example.com/?via=jane", { dataKey });
+    const api = answering({ clickId: CLICK, expiresAt: "2026-12-01" });
+    const page = browser("https://example.com/?via=sam", {
       dataKey: "ws_123",
       fetch: api.fetch,
       jar: first.jar,
       storage: first.storage,
     });
-    expect(api.requests[0]?.body).toMatchObject({
-      code: "sam",
-      current: "jane",
-    });
+    await page.settle();
+    expect(api.requests.slice(0, 2).map((r) => r.body)).toMatchObject([
+      { code: "jane", current: null },
+      { code: "sam", current: CLICK },
+    ]);
   });
 
   it("remembers nothing for a code we don't recognise", async () => {

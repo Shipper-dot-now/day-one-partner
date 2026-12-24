@@ -2,7 +2,7 @@ import {
   affiliateCommissionRules,
   affiliates,
   type Database,
-  invoicePayments,
+  lockWorkspaceMoney,
   programs,
   referrals,
 } from "@dop/db";
@@ -16,7 +16,13 @@ import {
 } from "@dop/stripe";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { initialBasisPointsSql } from "../commissions/affiliate-rule.ts";
-import { earnCommission } from "../commissions/earn.ts";
+import { earnCommission, type Payment } from "../commissions/earn.ts";
+import type { InitialPaymentHistory } from "../commissions/initial-history.ts";
+import {
+  applyStripeTakeBack,
+  replayPayment,
+  takeBackAction,
+} from "../commissions/stripe-take-back.ts";
 import {
   reinstate,
   type TakeBackInput,
@@ -24,7 +30,9 @@ import {
   takeBack,
 } from "../commissions/take-back.ts";
 import { stripeEventHandlers } from "../stripe-events/handlers.ts";
+import { storedTakeBacks } from "../stripe-events/references.ts";
 import { invoicesToEarn } from "./initial-history.ts";
+import { attempt, bump, type Tally } from "./tally.ts";
 
 /** One connection's account, as the checks see it. */
 export type Scope = {
@@ -40,16 +48,6 @@ export type Scope = {
   eventsSince: number;
 };
 
-/** What a run compared and what it had to fill in, by kind. */
-export type Tally = {
-  checked: Record<string, number>;
-  fixed: Record<string, number>;
-};
-
-export const bump = (counts: Record<string, number>, kind: string) => {
-  counts[kind] = (counts[kind] ?? 0) + 1;
-};
-
 /** Events our webhook or fetcher missed: stored and queued like any other. */
 export async function recoverRecentEvents(scope: Scope, tally: Tally) {
   const types = Object.keys(stripeEventHandlers);
@@ -59,14 +57,16 @@ export async function recoverRecentEvents(scope: Scope, tally: Tally) {
     limit: 100,
   })) {
     bump(tally.checked, "events");
-    const added = await scope.db.transaction((tx) =>
-      recordStripeEvent(tx, {
-        boss: scope.boss,
-        event,
-        stripeAccountId: scope.stripeAccountId,
-      }),
-    );
-    if (added) bump(tally.fixed, "events");
+    await attempt(tally, async () => {
+      const added = await scope.db.transaction((tx) =>
+        recordStripeEvent(tx, {
+          boss: scope.boss,
+          event,
+          stripeAccountId: scope.stripeAccountId,
+        }),
+      );
+      if (added) bump(tally.fixed, "events");
+    });
   }
 }
 
@@ -97,7 +97,7 @@ export function referredCustomers(scope: Scope) {
 }
 
 /** Oldest first, so a first-payment rule pays on the real first one. */
-async function paidInvoices(scope: Scope, customer: string) {
+async function paidInvoices(scope: Scope, customer: string, tally: Tally) {
   const invoices: PaidInvoice[] = [];
   for await (const raw of scope.stripe.invoices.list({
     customer,
@@ -105,7 +105,7 @@ async function paidInvoices(scope: Scope, customer: string) {
     created: { gte: scope.since },
     limit: 100,
   })) {
-    const invoice = readPaidInvoice(raw);
+    const invoice = await attempt(tally, async () => readPaidInvoice(raw));
     if (invoice) invoices.push(invoice);
   }
   return invoices.sort((a, b) => a.paidAt.getTime() - b.paidAt.getTime());
@@ -116,56 +116,63 @@ export async function checkInvoices(scope: Scope, tally: Tally) {
   for (const row of await referredCustomers(scope)) {
     const customer = row.id;
     if (!customer) continue;
-    const paid = await paidInvoices(scope, customer);
-    for (const _invoice of paid) bump(tally.checked, "invoices");
-    const { invoices, history } = await invoicesToEarn({
-      db: scope.db,
-      stripe: scope.stripe,
-      scope,
-      customerId: customer,
-      initialRate: row.initialBasisPoints !== null,
-      invoices: paid,
+    await attempt(tally, async () => {
+      const paid = await paidInvoices(scope, customer, tally);
+      for (const _invoice of paid) bump(tally.checked, "invoices");
+      const { invoices, history } = await invoicesToEarn({
+        db: scope.db,
+        stripe: scope.stripe,
+        scope,
+        customerId: customer,
+        initialRate: row.initialBasisPoints !== null,
+        invoices: paid,
+        tally,
+      });
+      for (const invoice of invoices)
+        await attempt(tally, () =>
+          repairPayment(scope, tally, invoice, history),
+        );
     });
-    for (const invoice of invoices) {
-      const outcome = await scope.db.transaction((tx) =>
-        earnCommission(tx, {
-          workspaceId: scope.workspaceId,
-          livemode: scope.livemode,
-          payment: invoice,
-          providerEventId: null,
-          hashIp: scope.hashIp,
-          initialPaymentHistory: history,
-          recheck: true,
-        }),
-      );
-      if (outcome === "earned") bump(tally.fixed, "commissions");
-    }
   }
 }
 
-/**
- * Learns which invoices a payment paid, from Stripe, when no invoice
- * payment event told us. Returns whether it found any.
- */
-async function linkPaymentFromStripe(scope: Scope, paymentIntentId: string) {
-  let linked = false;
-  for await (const payment of scope.stripe.invoicePayments.list({
-    payment: { type: "payment_intent", payment_intent: paymentIntentId },
-    limit: 100,
-  })) {
-    if (typeof payment.invoice !== "string") continue;
-    await scope.db
-      .insert(invoicePayments)
-      .values({
-        workspaceId: scope.workspaceId,
-        livemode: scope.livemode,
-        stripePaymentIntentId: paymentIntentId,
-        stripeInvoiceId: payment.invoice,
-      })
-      .onConflictDoNothing();
-    linked = true;
-  }
-  return linked;
+/** Never expose an award between earning and applying stored movements. */
+export async function repairPayment(
+  scope: Scope,
+  tally: Tally,
+  payment: Payment,
+  history: InitialPaymentHistory | undefined,
+) {
+  const changes = await scope.db.transaction(async (tx) => {
+    const outcome = await earnCommission(tx, {
+      workspaceId: scope.workspaceId,
+      livemode: scope.livemode,
+      payment,
+      providerEventId: null,
+      hashIp: scope.hashIp,
+      initialPaymentHistory: history,
+      recheck: true,
+    });
+    const fixes = await replayPayment(
+      tx,
+      { ...scope, includeUnassigned: true },
+      payment,
+    );
+    if (outcome === "earned") fixes.push("commissions");
+    return fixes;
+  });
+  for (const kind of changes) bump(tally.fixed, kind);
+}
+
+/** Apply stored movements in the transaction that learns a missing link. */
+export function repairLink(
+  scope: Scope,
+  link: { invoiceId: string | null; paymentIntentId: string },
+) {
+  return scope.db.transaction(async (tx) => {
+    await lockWorkspaceMoney(tx, scope.workspaceId);
+    return replayPayment(tx, { ...scope, includeUnassigned: true }, link);
+  });
 }
 
 /** Applies a take-back or reinstatement, linking the payment if needed. */
@@ -173,14 +180,35 @@ async function settle(
   scope: Scope,
   input: TakeBackInput,
   action: typeof takeBack,
-): Promise<TakeBackOutcome> {
-  const run = () => scope.db.transaction((tx) => action(tx, input));
+): Promise<boolean> {
+  const run = () =>
+    scope.db.transaction((tx) =>
+      applyStripeTakeBack(
+        tx,
+        input,
+        { stripeAccountId: scope.stripeAccountId, includeUnassigned: true },
+        action,
+      ),
+    );
   const outcome = await run();
   const paymentIntentId = input.object.paymentIntentId;
-  if (outcome !== "no_commission" || !paymentIntentId) return outcome;
-  return (await linkPaymentFromStripe(scope, paymentIntentId))
-    ? run()
-    : outcome;
+  if (outcome !== "no_commission" || !paymentIntentId) return changed(outcome);
+  let linked = false;
+  let corrected = false;
+  for await (const payment of scope.stripe.invoicePayments.list({
+    payment: { type: "payment_intent", payment_intent: paymentIntentId },
+    limit: 100,
+  })) {
+    const invoiceId =
+      typeof payment.invoice === "string"
+        ? payment.invoice
+        : payment.invoice.id;
+    const fixes = await repairLink(scope, { invoiceId, paymentIntentId });
+    if (fixes.length) corrected = true;
+    linked = true;
+  }
+  if (!linked) return false;
+  return changed(await run()) || corrected;
 }
 
 const changed = (outcome: TakeBackOutcome) =>
@@ -203,10 +231,12 @@ export async function checkRefunds(scope: Scope, tally: Tally) {
     limit: 100,
   })) {
     bump(tally.checked, "refunds");
-    const input = takeBackInput(scope, "refund", raw);
-    const failed = ["failed", "canceled"].includes(input.object.status);
-    const outcome = await settle(scope, input, failed ? reinstate : takeBack);
-    if (changed(outcome)) bump(tally.fixed, "refunds");
+    await attempt(tally, async () => {
+      const input = takeBackInput(scope, "refund", raw);
+      const failed = ["failed", "canceled"].includes(input.object.status);
+      const outcome = await settle(scope, input, failed ? reinstate : takeBack);
+      if (outcome) bump(tally.fixed, "refunds");
+    });
   }
 }
 
@@ -217,14 +247,42 @@ export async function checkDisputes(scope: Scope, tally: Tally) {
     limit: 100,
   })) {
     bump(tally.checked, "disputes");
-    const input = takeBackInput(scope, "dispute", raw);
-    const { status } = input.object;
-    if (status !== "won" && status !== "lost") continue;
-    const outcome = await settle(
-      scope,
-      input,
-      status === "won" ? reinstate : takeBack,
-    );
-    if (changed(outcome)) bump(tally.fixed, "disputes");
+    await attempt(tally, async () => {
+      const input = takeBackInput(scope, "dispute", raw);
+      const { status } = input.object;
+      if (status !== "won" && status !== "lost") {
+        if (await checkOpenDispute(scope, input)) bump(tally.fixed, "disputes");
+        return;
+      }
+      const outcome = await settle(
+        scope,
+        input,
+        status === "won" ? reinstate : takeBack,
+      );
+      if (outcome) bump(tally.fixed, "disputes");
+    });
   }
+}
+
+/** An open status alone says nothing about whether funds moved. */
+async function checkOpenDispute(scope: Scope, input: TakeBackInput) {
+  const intent = input.object.paymentIntentId;
+  if (!intent) return false;
+  let fixed = false;
+  for (const event of await storedTakeBacks(
+    scope.db,
+    { ...scope, includeUnassigned: true },
+    intent,
+  )) {
+    const move = takeBackAction(event);
+    if (move?.kind !== "dispute" || move.object.id !== input.object.id)
+      continue;
+    const result = await settle(
+      scope,
+      { ...input, object: move.object, providerEventId: event.id },
+      move.action,
+    );
+    if (result) fixed = true;
+  }
+  return fixed;
 }

@@ -1,4 +1,5 @@
 import { earnPastPayments } from "../commissions/handlers.ts";
+import { replayRepairs } from "../commissions/repaired-sales.ts";
 import type { EventContext } from "../stripe-events/context.ts";
 import { attributeSale } from "./attribute-sale.ts";
 import { stripeSale } from "./stripe-sale.ts";
@@ -22,8 +23,14 @@ export async function attributeStripeSale(
   const outcome = await attributeSale(context.db, {
     ...sale,
     firstPayment: context.firstPayment,
+    pastCharges: context.pastCharges,
   });
-  if (outcome === "attributed" && sale.stripeCustomerId) {
+  if (
+    (outcome === "attributed" || typeof outcome === "object") &&
+    sale.stripeCustomerId
+  ) {
     await earnPastPayments(context, sale.stripeCustomerId);
+    if (typeof outcome === "object")
+      await replayRepairs(context, outcome.reassigned);
   }
 }

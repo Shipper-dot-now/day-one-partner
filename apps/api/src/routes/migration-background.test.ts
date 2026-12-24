@@ -1,5 +1,6 @@
 import {
   affiliates,
+  ledgerBalances,
   ledgerEntries,
   migrationImportRows,
   migrationImports,
@@ -193,4 +194,104 @@ it("ignores duplicate cursor deliveries and atomically checkpoints each commit b
     .where(eq(migrationImports.id, item.id));
   expect(saved?.committedRecords).toBe(50);
   expect(saved?.result?.promoters).toBe(50);
+});
+
+async function previewHeldBalance() {
+  const ctx = await backgroundContext(t);
+  const promoters = await uploadFile(t, ctx, {
+    kind: "promoters",
+    content: promoterCsv(1),
+  });
+  const balances = await uploadFile(t, ctx, {
+    kind: "balances",
+    format: "json",
+    content: JSON.stringify([
+      {
+        id: "held",
+        promoter_id: "p0",
+        amount_minor: "12345",
+        currency: "EUR",
+        held: true,
+      },
+      {
+        id: "due",
+        promoter_id: "p0",
+        amount_minor: "345",
+        currency: "USD",
+        held: false,
+      },
+    ]),
+  });
+  const uploads = { promoters: promoters.id, balances: balances.id };
+  const item = await startImport(t, ctx, uploads);
+  const preview = await runPhase(t, ctx, item.id);
+  return { ctx, uploads, item, preview };
+}
+
+it("keeps a JSON hold through preview, approval and repeated import", async () => {
+  const { ctx, uploads, item, preview } = await previewHeldBalance();
+  const { db } = t.deps;
+  const [staged] = await db
+    .select()
+    .from(migrationImportRows)
+    .where(eq(migrationImportRows.externalId, "held"));
+  expect.soft(staged?.data).toMatchObject({ held: true });
+  expect(await db.select().from(ledgerEntries)).toEqual([]);
+  const duplicate = await uploadFile(t, ctx, {
+    kind: "balances",
+    format: "json",
+    content: JSON.stringify([
+      {
+        id: "new-id",
+        promoter_id: "p0",
+        amount_minor: "12345",
+        currency: "EUR",
+      },
+    ]),
+  });
+  const race = await startImport(t, ctx, {
+    promoters: uploads.promoters,
+    balances: duplicate.id,
+  });
+  const otherPreview = await runPhase(t, ctx, race.id);
+  await approve(t, ctx, preview);
+  expect((await runPhase(t, ctx, item.id)).status).toBe("completed");
+  await approve(t, ctx, otherPreview);
+  await expect(runPhase(t, ctx, race.id)).rejects.toThrow(
+    "already has an imported EUR",
+  );
+  const repeat = await startImport(t, ctx, uploads);
+  expect((await runPhase(t, ctx, repeat.id)).summary.skipped).toBe(3);
+  const conflict = await startImport(t, ctx, { balances: duplicate.id });
+  await expect(runPhase(t, ctx, conflict.id)).rejects.toThrow(
+    "already has an imported EUR",
+  );
+  const scope = { workspaceId: ctx.workspaceId, now: new Date() };
+  expect(await ledgerBalances(db, { ...scope, livemode: true })).toEqual([]);
+  expect(await ledgerBalances(db, { ...scope, livemode: false })).toMatchObject(
+    [
+      { currency: "EUR", held: 12345n, due: 0n },
+      { currency: "USD", held: 0n, due: 345n },
+    ],
+  );
+});
+
+it("refuses a legacy preview that discarded a JSON hold", async () => {
+  const { ctx, item, preview } = await previewHeldBalance();
+  await t.deps.db
+    .update(migrationImportRows)
+    .set({
+      data: { id: "held", promoterId: "p0", amount: "12345", currency: "EUR" },
+    })
+    .where(
+      and(
+        eq(migrationImportRows.importId, item.id),
+        eq(migrationImportRows.externalId, "held"),
+      ),
+    );
+  await approve(t, ctx, preview);
+  await expect(runPhase(t, ctx, item.id)).rejects.toThrow(
+    "Prepare a new preview",
+  );
+  expect(await t.deps.db.select().from(ledgerEntries)).toEqual([]);
 });

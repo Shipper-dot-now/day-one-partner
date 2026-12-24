@@ -109,3 +109,19 @@ export async function storeEvent(
   if (!row) throw new Error("no event row");
   return row;
 }
+
+export async function addBea(
+  db: Database,
+  { workspaceId, program }: Awaited<ReturnType<typeof seedProgram>>,
+) {
+  const { userId } = await seedWorkspace(db);
+  const [bea] = await db
+    .insert(affiliates)
+    .values({ workspaceId, userId, programId: program.id, status: "approved" })
+    .returning();
+  if (!bea) throw new Error("Missing affiliate");
+  await db
+    .insert(referralCodes)
+    .values({ workspaceId, affiliateId: bea.id, code: "bea" });
+  return bea;
+}

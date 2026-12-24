@@ -9,10 +9,12 @@ import type { Stripe } from "@dop/stripe";
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { SaleInput } from "../attribution/attribute-sale.ts";
+import { customerOfEvent } from "../stripe-events/references.ts";
 import { workspaceUsesInitialRates } from "./affiliate-rule.ts";
 import { fetchInitialPaymentHistory } from "./fetch-initial-history.ts";
 import type { InitialPaymentHistory } from "./initial-history.ts";
 import { initialRateTarget } from "./initial-program.ts";
+import { stripeExclusions } from "./payment-order.ts";
 
 const EventJson = z.object({
   data: z.object({
@@ -66,17 +68,25 @@ export async function resolveInitialPaymentHistory(input: {
   if (!customerId && !sale.stripePaymentIntentId) return undefined;
   const target = await initialRateTarget(db, sale);
   if (!target) return undefined;
+  if (target.existing && (await excludedSale(db, event, sale)))
+    return undefined;
   if (!stripeFor)
     throw new Error(
       "Stripe access is required to verify initial rate payment history",
     );
   const invoiceIds =
     !target.existing && customerId
-      ? await pendingInvoiceIds(db, event, customerId)
+      ? await pendingInvoiceIds(db, event, customerId, owner.workspaceId)
       : [];
   if (event.type === "invoice.paid")
     invoiceIds.push(EventJson.parse(event.payload).data.object.id);
   return fetchInitialPaymentHistory({
+    scope: {
+      db,
+      workspaceId: owner.workspaceId,
+      livemode: event.livemode,
+      stripeAccountId: event.providerAccountId,
+    },
     stripe: await stripeFor(owner.connectionId),
     customerId,
     invoiceIds: [...new Set(invoiceIds)],
@@ -108,28 +118,53 @@ async function pendingInvoiceIds(
   db: Database,
   event: ProviderEvent,
   customerId: string,
+  workspaceId: string,
 ) {
   if (!event.providerAccountId) return [];
   const earlier = await db
     .select({ payload: providerEvents.payload })
     .from(providerEvents)
-    .leftJoin(
-      commissions,
-      and(
-        eq(commissions.workspaceId, providerEvents.workspaceId),
-        eq(commissions.livemode, providerEvents.livemode),
-        sql`${commissions.stripeInvoiceId} = ${providerEvents.payload} -> 'data' -> 'object' ->> 'id'`,
-      ),
-    )
     .where(
       and(
+        eq(providerEvents.workspaceId, workspaceId),
         eq(providerEvents.providerAccountId, event.providerAccountId),
         eq(providerEvents.livemode, event.livemode),
         eq(providerEvents.type, "invoice.paid"),
         isNotNull(providerEvents.processedAt),
-        isNull(commissions.id),
-        sql`${providerEvents.payload} -> 'data' -> 'object' ->> 'customer' = ${customerId}`,
+        eq(providerEvents.provider, "stripe"),
+        sql`${customerOfEvent} = ${customerId}`,
       ),
     );
-  return earlier.map(({ payload }) => EventJson.parse(payload).data.object.id);
+  const repaired = await db
+    .select({ id: commissions.stripeInvoiceId })
+    .from(commissions)
+    .where(
+      and(
+        eq(commissions.workspaceId, workspaceId),
+        eq(commissions.livemode, event.livemode),
+        eq(commissions.stripeCustomerId, customerId),
+        isNull(commissions.providerEventId),
+        isNull(commissions.reassignedAt),
+        isNotNull(commissions.stripeInvoiceId),
+      ),
+    );
+  return [
+    ...earlier.map(({ payload }) => EventJson.parse(payload).data.object.id),
+    ...repaired.flatMap((row) => (row.id ? [row.id] : [])),
+  ];
+}
+
+async function excludedSale(
+  db: Database,
+  event: ProviderEvent,
+  sale: SaleInput,
+) {
+  const customerId = sale.stripeCustomerId;
+  if (!customerId) return false;
+  const key =
+    event.type === "invoice.paid"
+      ? `invoice:${EventJson.parse(event.payload).data.object.id}`
+      : `payment:${sale.stripePaymentIntentId}`;
+  const excluded = await stripeExclusions(db, sale, customerId, [key]);
+  return excluded.has(key);
 }

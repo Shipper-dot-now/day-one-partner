@@ -9,6 +9,28 @@ import {
   recordImport,
 } from "./records.ts";
 
+// Keep the original fingerprint of payable uploads, which omitted held.
+export function uploadedBalance(row: ImportBalance): ImportBalance {
+  return row.held ? row : { ...row, held: undefined };
+}
+
+// Direct and background imports each accept one final snapshot per
+// affiliate, currency and mode. Connector imports may contain several
+// separately dated or held parts of the same snapshot.
+export function openingSnapshot(
+  ctx: ImportContext,
+  affiliateId: string,
+  currency: string,
+) {
+  return and(
+    eq(ledgerEntries.workspaceId, ctx.workspaceId),
+    eq(ledgerEntries.affiliateId, affiliateId),
+    eq(ledgerEntries.livemode, ctx.input.livemode),
+    eq(ledgerEntries.currency, currency),
+    eq(ledgerEntries.kind, "opening_balance"),
+  );
+}
+
 /**
  * Writes an imported opening balance. `revision` is for updating a
  * connector import's balances: the update reverses the earlier entries and
@@ -17,7 +39,7 @@ import {
 export async function importBalance(
   ctx: ImportContext,
   row: ImportBalance,
-  options: { revision?: number } = {},
+  options: { revision?: number; upload?: boolean } = {},
 ): Promise<boolean> {
   if (await existingRecord(ctx, { kind: "balance", id: row.id, value: row }))
     return false;
@@ -37,16 +59,20 @@ export async function importBalance(
       `Promoter ${row.promoterId} belongs to another program.`,
     );
   // One balance per currency, plus each not-yet-due part on its own.
-  const idempotencyKey = `migration-opening:${affiliateId}:${ctx.input.livemode}:${row.currency}${row.held ? ":held" : ""}${row.dueAt ? `:due:${row.id}` : ""}${options.revision ? `:r${options.revision}` : ""}`;
+  const key = `migration-opening:${affiliateId}:${ctx.input.livemode}:${row.currency}`;
+  const idempotencyKey = `${key}${row.held ? ":held" : ""}${row.dueAt ? `:due:${row.id}` : ""}${options.revision ? `:r${options.revision}` : ""}`;
   const [existing] = await ctx.tx
     .select({ id: ledgerEntries.id })
     .from(ledgerEntries)
     .where(
-      and(
-        eq(ledgerEntries.workspaceId, ctx.workspaceId),
-        eq(ledgerEntries.idempotencyKey, idempotencyKey),
-      ),
-    );
+      options.upload
+        ? openingSnapshot(ctx, affiliateId, row.currency)
+        : and(
+            eq(ledgerEntries.workspaceId, ctx.workspaceId),
+            eq(ledgerEntries.idempotencyKey, idempotencyKey),
+          ),
+    )
+    .limit(1);
   if (existing)
     throw new MigrationConflict(
       `Promoter ${row.promoterId} already has an imported ${row.currency} opening balance. Use a correction, not another snapshot.`,

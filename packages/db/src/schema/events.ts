@@ -44,11 +44,15 @@ export const providerEvents = pgTable(
     receivedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     processedAt: timestamp({ withTimezone: true }),
     lastError: text(),
+    /** Match a later signup without storing a Paddle customer's address. */
+    unmatchedEmailHash: text(),
     /**
      * Set while the event's workspace has tracking paused for not paying:
      * it's kept unprocessed, and processed in order once the workspace pays.
      */
     heldAt: timestamp({ withTimezone: true }),
+    /** Last held replay attempt. After processing, retained until the fee check succeeds. */
+    resumeAttemptedAt: timestamp({ withTimezone: true }),
   },
   (table) => [
     // Stripe event ids are unique across Stripe, and a connected account's
@@ -65,10 +69,21 @@ export const providerEvents = pgTable(
     index("provider_events_unprocessed_idx")
       .on(table.receivedAt)
       .where(sql`${table.processedAt} is null`),
+    index("provider_events_unmatched_email_idx")
+      .on(
+        table.workspaceId,
+        table.livemode,
+        table.unmatchedEmailHash,
+        table.receivedAt,
+      )
+      .where(sql`${table.unmatchedEmailHash} is not null`),
     index("provider_events_workspace_idx").on(table.workspaceId),
     index("provider_events_held_idx")
       .on(table.providerAccountId, table.receivedAt)
       .where(sql`${table.heldAt} is not null and ${table.processedAt} is null`),
+    index("provider_events_resume_idx")
+      .on(table.providerAccountId, table.receivedAt)
+      .where(sql`${table.resumeAttemptedAt} is not null`),
     // A customer's or payment's earlier events, found when a referral or a
     // refund arrives late (see commissions/handlers.ts in the worker):
     // without these, each lookup reads the workspace's whole history.

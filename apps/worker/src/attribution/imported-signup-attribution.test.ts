@@ -1,10 +1,20 @@
 import { createIpHasher } from "@dop/core";
-import { createDb, importedCustomers, referrals } from "@dop/db";
+import {
+  commissions,
+  createDb,
+  importedCustomers,
+  programs,
+  referrals,
+} from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { createLogger } from "@dop/logger";
+import { listCustomers } from "@dop/migrations/customer-status";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { processStripeEvent } from "../stripe-events/process.ts";
+import { deliver } from "../test/commission-harness.ts";
 import { seedProgram, storeEvent } from "../test/fixtures.ts";
+import { invoice } from "../test/stripe-objects.ts";
 
 // Someone signed up through an affiliate's link at the old platform but
 // never paid, and was imported. After the switch they become a Stripe
@@ -139,3 +149,124 @@ describe("crediting an imported sign-up who becomes a customer", () => {
     expect(await db.select().from(referrals)).toEqual([]);
   });
 });
+
+it.each(["once", "months", "lifetime"] as const)(
+  "keeps the original %s limit when a cancelled subscriber returns",
+  async (duration) => {
+    const email = "return@example.test";
+    const { customer, program } = await importedSignup(email);
+    const firstPaidAt = new Date((NOW - 180 * 86400) * 1000);
+    const cutoverAt = new Date((NOW - 30) * 1000);
+    await db
+      .update(programs)
+      .set({
+        commissionDuration: duration,
+        commissionMonths: duration === "months" ? 3 : null,
+        commissionBasisPoints: 3000,
+      })
+      .where(eq(programs.id, program.id));
+    await db
+      .update(importedCustomers)
+      .set({
+        source: "rewardful",
+        cutoverAt,
+        awaitingFirstPayment: false,
+        noLongerPaying: true,
+        profile: {
+          ...customer.profile,
+          state: "conversion",
+          customerSince: firstPaidAt.toISOString(),
+          cancelledAt: cutoverAt.toISOString(),
+        },
+        historyKnown: true,
+        commissionedPayments: 1,
+        firstPaidAt,
+      })
+      .where(eq(importedCustomers.id, customer.id));
+    await customerCreated(email);
+    const pay = (id: string, at: number) =>
+      deliver(
+        db,
+        "invoice.paid",
+        invoice({
+          id,
+          customer_email: email,
+          created: at,
+          status_transitions: { paid_at: at },
+        }),
+      );
+    await pay("in_new", NOW + 1);
+    await pay("in_old", NOW - 30);
+    await pay("in_new", NOW + 1);
+    expect((await db.select().from(commissions)).map((c) => c.amount)).toEqual(
+      duration === "lifetime" ? [1470n] : [],
+    );
+    expect(await db.select().from(referrals)).toMatchObject([
+      {
+        importedCutoverAt: cutoverAt,
+        importedFirstPaidAt: firstPaidAt,
+        importedCommissioned: 1,
+        importedHistoryKnown: true,
+        referredAt: null,
+      },
+    ]);
+  },
+);
+
+it("leaves a returning customer with an unknown payment count for review", async () => {
+  const email = "unknown@example.test";
+  const { customer } = await importedSignup(email);
+  await db
+    .update(importedCustomers)
+    .set({
+      awaitingFirstPayment: false,
+      noLongerPaying: true,
+      profile: { ...customer.profile, state: "cancelled" },
+    })
+    .where(eq(importedCustomers.id, customer.id));
+  await customerCreated(email);
+  expect(await db.select().from(referrals)).toEqual([]);
+  expect(await db.select().from(importedCustomers)).toMatchObject([
+    { activationStatus: "inactive" },
+  ]);
+  const review = await listCustomers(db, customer.workspaceId);
+  expect(review.customers[0]?.issues).toContain(
+    "The program needs verified commission history for its reward duration.",
+  );
+  expect(review.counts.cancelled).toBe(0);
+});
+
+it.each([true, false])(
+  "preserves a used reward when the invoice arrives first with email %s",
+  async (hasEmail) => {
+    const email = "late@example.test";
+    const { customer } = await importedSignup(email);
+    await db
+      .update(importedCustomers)
+      .set({
+        source: "rewardful",
+        awaitingFirstPayment: false,
+        noLongerPaying: true,
+        historyKnown: true,
+        commissionedPayments: 1,
+        firstPaidAt: new Date((NOW - 864000) * 1000),
+        profile: { ...customer.profile, state: "cancelled" },
+      })
+      .where(eq(importedCustomers.id, customer.id));
+    const paid = invoice({
+      customer_email: hasEmail ? email : null,
+      created: NOW,
+      status_transitions: { paid_at: NOW },
+      amount_paid: 14400,
+      total: 14400,
+      total_excluding_tax: 12000,
+    });
+    await deliver(db, "invoice.paid", paid);
+    await customerCreated(email);
+    await deliver(db, "invoice.paid", paid);
+    expect(await db.select().from(referrals)).toMatchObject([
+      { importedCommissioned: 1, importedCutoverAt: customer.cutoverAt },
+    ]);
+    expect(await db.select().from(commissions)).toEqual([]);
+  },
+);

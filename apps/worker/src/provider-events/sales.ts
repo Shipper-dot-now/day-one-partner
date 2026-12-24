@@ -19,6 +19,7 @@ export type ProviderSale = {
   customerId: string;
   customerEmail: string | null;
   referral: string | null;
+  fallbackReferrals?: string[] | undefined;
   currency: string;
   paid: bigint;
   total: bigint;
@@ -101,6 +102,10 @@ async function applyEarlierTakeBacks(
       and(
         eq(providerEvents.workspaceId, workspaceId),
         eq(providerEvents.provider, sale.provider),
+        eq(
+          providerEvents.providerAccountId,
+          context.event.providerAccountId ?? "",
+        ),
         eq(providerEvents.livemode, context.event.livemode),
         inArray(providerEvents.type, readers.takeBackTypes),
         sql`${paymentOf} = ${sale.paymentId}`,
@@ -160,6 +165,10 @@ async function earnPastSales(
       and(
         eq(providerEvents.workspaceId, workspaceId),
         eq(providerEvents.provider, sale.provider),
+        eq(
+          providerEvents.providerAccountId,
+          context.event.providerAccountId ?? "",
+        ),
         eq(providerEvents.livemode, context.event.livemode),
         inArray(providerEvents.type, readers.paymentTypes),
         isNotNull(providerEvents.processedAt),
@@ -191,12 +200,14 @@ export function saleInputOf(
     workspaceId: from.workspaceId,
     livemode: from.event.livemode,
     referral: sale.referral,
+    fallbackReferrals: sale.fallbackReferrals,
     stripeCustomerId: null,
     stripePaymentIntentId: null,
     providerCustomer: { provider: sale.provider, customerId: sale.customerId },
     source: "checkout",
     providerEventId: from.event.id,
     at: sale.paidAt,
+    paidAt: sale.paidAt,
     email: sale.customerEmail,
   };
 }
@@ -216,6 +227,7 @@ export async function onProviderSale(
     ...saleInputOf(sale, { workspaceId, event: context.event }),
     firstPayment: context.firstPayment,
   });
-  if (credited === "attributed") await earnPastSales(context, readers, sale);
+  if (credited === "attributed" || typeof credited === "object")
+    await earnPastSales(context, readers, sale);
   await earnSale(context, readers, sale);
 }

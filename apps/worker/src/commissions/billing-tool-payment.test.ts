@@ -13,6 +13,8 @@ import {
 import { seedProgram, storeEvent } from "../test/fixtures.ts";
 import {
   chargebeeCharge,
+  invoice,
+  invoicePayment,
   refund,
   subscriptionCheckout,
 } from "../test/stripe-objects.ts";
@@ -137,3 +139,129 @@ describe("payments a billing tool made through Stripe", () => {
     expect(asked.count).toBe(0);
   });
 });
+
+describe("a capture processed before its referral", () => {
+  it("replays the first standalone capture before a later invoice and its partial refund once", async () => {
+    const { click } = await seedProgram(db, {
+      program: { commissionDuration: "once" },
+    });
+    const { stripeFor } = stripeSaying("payment");
+    await deliverWith(stripeFor, "charge.succeeded", chargebeeCharge());
+    await deliver(
+      db,
+      "refund.created",
+      refund({ payment_intent: "pi_cb", amount: 2_500 }),
+    );
+    await deliver(
+      db,
+      "invoice.paid",
+      invoice({ status_transitions: { paid_at: 1_790_000_200 } }),
+    );
+    const customer = {
+      id: "cus_1",
+      created: 1_790_000_000,
+      metadata: { dop_referral: click.id },
+    };
+    await deliverWith(stripeFor, "customer.created", customer);
+    await deliverWith(stripeFor, "customer.updated", customer);
+    const rows = await allCommissions(db);
+    expect(rows).toMatchObject([
+      { stripePaymentIntentId: "pi_cb", amount: 1_980n },
+    ]);
+    expect(await netOf(db, rows[0]?.id ?? "")).toBe(1_480n);
+  });
+
+  it.each(["invoice", "checkout"] as const)(
+    "leaves a stored %s charge to its own event",
+    async (made) => {
+      const { click } = await seedProgram(db);
+      const { stripeFor, asked } = stripeSaying(made);
+      await deliverWith(stripeFor, "charge.succeeded", chargebeeCharge());
+      await deliverWith(
+        stripeFor,
+        "checkout.session.completed",
+        subscriptionCheckout(click.id),
+      );
+      expect(asked.count).toBe(2);
+      expect(await allCommissions(db)).toEqual([]);
+    },
+  );
+});
+
+it("keeps a locally linked invoice out of standalone replay", async () => {
+  const { click } = await seedProgram(db, {
+    program: { commissionDuration: "lifetime" },
+  });
+  const { stripeFor, asked } = stripeSaying("payment");
+  await deliverWith(stripeFor, "charge.succeeded", chargebeeCharge());
+  await deliver(db, "invoice_payment.paid", invoicePayment("in_1", "pi_cb"));
+  await deliver(db, "invoice.paid", invoice());
+  await deliverWith(
+    stripeFor,
+    "checkout.session.completed",
+    subscriptionCheckout(click.id),
+  );
+  expect(await allCommissions(db)).toMatchObject([
+    { stripeInvoiceId: "in_1", amount: 980n },
+  ]);
+  expect(asked.count).toBe(0);
+});
+
+it("replays expanded customer and refund references before a smaller invoice", async () => {
+  const { click } = await seedProgram(db, {
+    program: { commissionDuration: "once" },
+  });
+  const { stripeFor } = stripeSaying("payment");
+  await deliver(
+    db,
+    "refund.created",
+    refund({ payment_intent: { id: "pi_cb" }, amount: 1234 }),
+  );
+  await deliverWith(
+    stripeFor,
+    "charge.succeeded",
+    chargebeeCharge({
+      customer: { id: "cus_1" },
+      payment_intent: { id: "pi_cb" },
+      amount_captured: 8125,
+    }),
+  );
+  await deliver(
+    db,
+    "invoice.paid",
+    invoice({ status_transitions: { paid_at: 1790000200 } }),
+  );
+  await deliverWith(
+    stripeFor,
+    "checkout.session.completed",
+    subscriptionCheckout(click.id),
+  );
+  const rows = await allCommissions(db);
+  expect(rows).toMatchObject([
+    { stripePaymentIntentId: "pi_cb", amount: 1625n },
+  ]);
+  expect(await netOf(db, rows[0]?.id ?? "")).toBe(1378n);
+});
+
+it.each(["before", "after"])(
+  "honors a failed refund received before its creation %s late credit",
+  async (order) => {
+    const { click } = await seedProgram(db);
+    const { stripeFor } = stripeSaying("payment");
+    await deliverWith(stripeFor, "charge.succeeded", chargebeeCharge());
+    const credit = () =>
+      deliverWith(
+        stripeFor,
+        "checkout.session.completed",
+        subscriptionCheckout(click.id),
+      );
+    if (order === "after") await credit();
+    const object = refund({ payment_intent: "pi_cb", amount: 3311 });
+    await deliver(db, "refund.failed", { ...object, status: "failed" });
+    await deliver(db, "refund.created", { ...object, status: "pending" });
+    if (order === "before") await credit();
+    await deliver(db, "refund.created", { ...object, status: "pending" });
+    const [row] = await allCommissions(db);
+    expect(await netOf(db, row?.id ?? "")).toBe(1980n);
+  },
+);

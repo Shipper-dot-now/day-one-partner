@@ -1,21 +1,9 @@
 import type { Schemas } from "@dop/api-client";
 import { formatMoney } from "@/lib/money";
 import { PROVIDER_LABELS } from "@/lib/payment-providers";
+import { historyTitle } from "./labels";
 
 type Detail = Schemas["CommissionDetail"];
-const entryLabels: Record<Schemas["CommissionEntry"]["kind"], string> = {
-  earned: "Commission earned",
-  refund: "Refund",
-  refund_reversed: "Refund reversed",
-  dispute: "Dispute",
-  dispute_reinstated: "Disputed funds reinstated",
-  rejected: "Commission rejected",
-  superseded: "Replaced by an earlier payment",
-  opening_balance: "Opening balance",
-  payout: "Payout",
-  payout_returned: "Payout returned",
-  adjustment: "Adjusted by hand",
-};
 const date = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
   timeStyle: "short",
@@ -33,7 +21,10 @@ function historyOf(detail: Detail) {
   const events = detail.entries.map((entry) => ({
     id: entry.id,
     at: entry.createdAt,
-    title: entryLabels[entry.kind],
+    title: historyTitle(
+      entry.kind,
+      detail.adjustments.some((a) => a.entryId === entry.id),
+    ),
     description: adjustmentNote(detail, entry.id),
     amount: entry.amount as Schemas["Money"] | null,
     stripeObjectId: entry.stripeObjectId,

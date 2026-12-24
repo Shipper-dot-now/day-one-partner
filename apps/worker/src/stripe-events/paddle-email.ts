@@ -12,7 +12,7 @@ import {
 import type { TokenCipher } from "@dop/stripe";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { eventOwner } from "./owner.ts";
+import { processingOwner } from "./owner.ts";
 
 /** A Paddle customer's email, through the connection's key. */
 export type PaddleEmail = (input: {
@@ -24,8 +24,8 @@ const Envelope = z.object({ data: z.unknown() });
 
 /**
  * The email of the customer behind a Paddle payment, which Paddle's events
- * leave out: sign-up matching and the self-referral check need it. Null
- * when the key no longer works (the sale still earns, unmatched).
+ * leave out. Both sign-up matching and self-referral review need the
+ * result. Only a successful customer read can establish a missing email.
  */
 export async function resolvePaddleEmail(
   db: Database,
@@ -40,20 +40,17 @@ export async function resolvePaddleEmail(
     return undefined;
   const payment = readPaddlePayment(Envelope.parse(event.payload).data);
   if (!payment) return undefined;
-  const owner = await eventOwner(db, {
-    eventId: event.id,
-    provider: event.provider,
-    accountId: event.providerAccountId,
-    livemode: event.livemode,
-    workspaceId: event.workspaceId,
-  });
-  if (owner?.status !== "active" || !owner.providerConnectionId)
-    return undefined;
+  const owner = await processingOwner(db, event);
+  if (owner?.status !== "active") return undefined;
   return paddleEmail({
-    connectionId: owner.providerConnectionId,
+    connectionId: owner.connectionId,
     customerId: payment.customerId,
   }).catch((error: unknown) => {
-    if (error instanceof ProviderAuthError) return null;
+    if (error instanceof ProviderAuthError)
+      throw new Error(
+        "Paddle refused the customer lookup. Reconnect Paddle with a key that has customer.read.",
+        { cause: error },
+      );
     throw error;
   });
 }
@@ -71,7 +68,8 @@ export function createPaddleEmail(deps: {
       .where(eq(providerConnections.id, connectionId));
     const credentials =
       connection && connectionCredentials(deps.cipher, connection);
-    if (!credentials) return null;
+    if (!credentials)
+      throw new Error("No working key to read the Paddle customer");
     return deps.clients.paddle(credentials.apiKey).customerEmail(customerId);
   };
 }

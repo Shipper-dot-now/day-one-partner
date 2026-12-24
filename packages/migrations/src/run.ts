@@ -116,7 +116,7 @@ async function importBalances(
 ) {
   const totals = new Map<string, bigint>();
   for (const row of ctx.input.balances) {
-    if (await importBalance(ctx, row)) {
+    if (await importBalance(ctx, row, { upload: true })) {
       summary.balances++;
       totals.set(
         row.currency,

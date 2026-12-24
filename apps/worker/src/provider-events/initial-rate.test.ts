@@ -2,7 +2,7 @@ import { signupEmailHash } from "@dop/core";
 import { createDb, signups } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
-import { allCommissions } from "../test/commission-harness.ts";
+import { allCommissions, netOf } from "../test/commission-harness.ts";
 import {
   deliverProvider,
   paddleTransaction,
@@ -51,6 +51,21 @@ const providers = {
   },
 } as const;
 
+it("uses Polar customer metadata when an order reference credits nobody", async () => {
+  const { click } = await seedProviderProgram(db, "polar", initialRate);
+  const data = polarOrder({
+    metadata: { reference_id: "order_2345678" },
+    customer: { metadata: { dop_referral: click.id } },
+  });
+  await deliverProvider(db, {
+    provider: "polar",
+    type: "order.paid",
+    data,
+    history: [data],
+  });
+  expect(await allCommissions(db)).toMatchObject([{ amount: 4_500n }]);
+});
+
 describe.each(["paddle", "polar"] as const)("an initial rate on %s", (name) => {
   const provider = providers[name];
 
@@ -87,6 +102,46 @@ describe.each(["paddle", "polar"] as const)("an initial rate on %s", (name) => {
     });
     expect(await allCommissions(db)).toMatchObject([
       { amount: provider.later },
+    ]);
+  });
+
+  it("anchors a month at January 31 despite an older sale and reversed February renewals", async () => {
+    await seedProviderProgram(db, name, {
+      program: {
+        ...initialRate.program,
+        commissionDuration: "months",
+        commissionMonths: 1,
+      },
+    });
+    const old = provider.payment("old", new Date("2025-08-03T00:00:00Z"), null);
+    const start = provider.payment(
+      "start",
+      new Date("2026-01-31T12:00:00Z"),
+      "ada",
+    );
+    const inside = provider.payment(
+      "inside",
+      new Date("2026-02-28T11:59:59Z"),
+      "ada",
+    );
+    const outside = provider.payment(
+      "outside",
+      new Date("2026-02-28T12:00:00Z"),
+      "ada",
+    );
+    const history = [outside, inside, start, old];
+    for (const data of [outside, inside, start, inside])
+      await deliverProvider(db, {
+        provider: name,
+        type: provider.type,
+        data,
+        history,
+      });
+    const rows = await allCommissions(db);
+    expect(await Promise.all(rows.map((row) => netOf(db, row.id)))).toEqual([
+      provider.later,
+      provider.later,
+      0n,
     ]);
   });
 

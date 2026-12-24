@@ -23,9 +23,8 @@ import { referrals } from "./tracking.ts";
  * Checkout payment with no invoice, or a Paddle transaction or Polar order. The amounts here describe the sale and the
  * commission as first earned; everything that changes the affiliate's money
  * afterwards (refunds, disputes, rejections, an earlier payment arriving
- * late) is a ledger entry. Only the
- * review fields change, when a company approves or rejects a held one, and
- * the time the affiliate was told about it.
+ * late) is a ledger entry. Review, notification and reassignment fields
+ * record what happened to that original award.
  */
 export const commissions = pgTable(
   "commissions",
@@ -78,6 +77,9 @@ export const commissions = pgTable(
     providerEventId: uuid().references(() => providerEvents.id, {
       onDelete: "set null",
     }),
+    /** An earlier referral displaced this award. Its history stays intact,
+     * but the payment can earn again for the correct affiliate. */
+    reassignedAt: timestamp({ withTimezone: true }),
     /** When the "you earned" email was queued, so it goes out once. */
     earnedNotifiedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
@@ -89,10 +91,14 @@ export const commissions = pgTable(
       .where(sql`${table.providerEventId} is not null`),
     uniqueIndex("commissions_invoice_key")
       .on(table.workspaceId, table.livemode, table.stripeInvoiceId)
-      .where(sql`${table.stripeInvoiceId} is not null`),
+      .where(
+        sql`${table.stripeInvoiceId} is not null and ${table.reassignedAt} is null`,
+      ),
     uniqueIndex("commissions_payment_intent_key")
       .on(table.workspaceId, table.livemode, table.stripePaymentIntentId)
-      .where(sql`${table.stripeInvoiceId} is null`),
+      .where(
+        sql`${table.stripeInvoiceId} is null and ${table.reassignedAt} is null`,
+      ),
     uniqueIndex("commissions_provider_payment_key")
       .on(
         table.workspaceId,
@@ -100,7 +106,9 @@ export const commissions = pgTable(
         table.provider,
         table.providerPaymentId,
       )
-      .where(sql`${table.providerPaymentId} is not null`),
+      .where(
+        sql`${table.providerPaymentId} is not null and ${table.reassignedAt} is null`,
+      ),
     index("commissions_workspace_paid_idx").on(table.workspaceId, table.paidAt),
     index("commissions_affiliate_idx").on(table.affiliateId),
     index("commissions_referral_idx").on(table.referralId),

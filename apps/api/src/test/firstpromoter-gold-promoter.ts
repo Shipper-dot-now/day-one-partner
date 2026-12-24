@@ -25,7 +25,11 @@ function commission(id: number, amount: number, createdAt: string) {
   };
 }
 
-export function goldPromoterAccount(due: number) {
+export function goldPromoterAccount(
+  due: number,
+  missingUnpaid?: "empty" | "paid",
+  current: number | null = 33900,
+) {
   return firstpromoterSource({
     promoters: [
       {
@@ -33,7 +37,7 @@ export function goldPromoterAccount(due: number) {
         email: "rowan@tidewren-partners.example",
         name: "Rowan",
         balances: {
-          current_balance: { cash: 33_900 },
+          ...(current !== null && { current_balance: { cash: current } }),
           camp_4210_pending_balance: { cash: due },
         },
         promoter_campaigns: [
@@ -48,12 +52,20 @@ export function goldPromoterAccount(due: number) {
         ],
       },
     ],
-    commissions: [
-      commission(21, 4_950, daysAgo(33)),
-      commission(22, 17_070, daysAgo(28)),
-      commission(23, 2_970, daysAgo(28)),
-      commission(24, 5_940, daysAgo(26)),
-      commission(25, 2_970, daysAgo(2)),
-    ],
+    commissions: missingUnpaid
+      ? remainingRows(missingUnpaid)
+      : [
+          commission(21, 4_950, daysAgo(33)),
+          commission(22, 17_070, daysAgo(28)),
+          commission(23, 2_970, daysAgo(28)),
+          commission(24, 5_940, daysAgo(26)),
+          commission(25, 2_970, daysAgo(2)),
+        ],
   });
+}
+
+function remainingRows(kind: "empty" | "paid") {
+  return kind === "empty"
+    ? []
+    : [{ ...commission(21, 4950, daysAgo(33)), is_paid: true }];
 }

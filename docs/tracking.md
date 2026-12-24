@@ -21,11 +21,33 @@ Bots and repeat visits within the hour aren't counted as new clicks. The
 visitor's IP reaches us only through the dashboard, which vouches for it
 (see `docs/production.md`), and the public tracking endpoints are
 rate-limited per visitor. If our
-server can't be reached, the script remembers the affiliate's code instead,
-which still credits them.
+server can't be reached, the script keeps any existing referral and saves
+the new visit with its time. Without a prior referral it can pass the code
+itself for up to one day, the shortest possible cookie window. It retries
+on a return visit, when the browser comes back online and when checkout
+asks through `ready`. The program's rule applies in visit order. The cookie
+expires from the original visit, even if recovery took several days. The
+server records the click when it receives it, so a browser cannot backdate
+a click for a sign-up. The original visit can only shorten eligibility for
+the cookie, sign-up, offer and payment. The existing extra day for offers
+and payments still applies. During a billing pause, the script keeps visits
+pending under the same limits and retries after tracking resumes. If the
+prior referral expires during the pause, the earliest pending visit still
+within its first day can supply its code for the rest of that day. During
+long outages it retains the first visit and up to 15 subsequent visits,
+keeping the most recent ones.
+
+For imported links, `data-referral-param` selects a campaign parameter on
+the script. If it names a custom key such as `partner`, a link containing
+`via` uses the normal built-in parameter checks instead. This lets a portal
+link such as `?partner=bea&via=ada` credit Ada even when the pasted page
+carried an old code. Keep `via` off legacy links that rely on a custom key.
+A configured built-in key such as `deal` still takes priority.
 
 "The referral" below is that click id (or code). On first-click programs a
-later affiliate link doesn't replace a referral that's still live.
+later affiliate link doesn't replace a referral that's still live. The
+script refreshes the checkout controls it decorated when another tab
+changes the saved referral on the same origin or the window regains focus.
 
 ## 2. Pass the referral to Stripe
 
@@ -49,19 +71,25 @@ rejects an empty `client_reference_id`):
 ```js
 await stripe.checkout.sessions.create({
   // ...
-  ...(referral && { client_reference_id: referral }),
+  // Keep your existing client_reference_id. Merge with any other metadata.
   ...(referral && { metadata: { dop_referral: referral } }),
 });
 ```
+
+If you already use `client_reference_id` for orders, keep it and set
+`metadata.dop_referral` on the session. We try the reference first and use
+the metadata if the reference identifies no eligible affiliate.
 
 For customers or subscriptions created without Checkout, set
 `metadata: { dop_referral: referral }` on the customer or the subscription.
 
 ### The referred customer's discount and program
 
-A program can give referred customers a Stripe coupon. With one program,
-apply its coupon whenever there's a referral (the Tracking page's snippet
-does). With several, each affiliate's program decides, so ask us which:
+A program can give referred customers a Stripe coupon. If every program
+offers the same coupon, the Tracking page's example applies it whenever
+there's a referral. When offers differ, including when some programs have
+no coupon, look up the referral on your server before applying a discount.
+The example also uses this lookup while the dashboard loads the programs.
 
 ```js
 // On your server, before creating the Checkout Session:
@@ -102,7 +130,11 @@ page; see `docs/payment-providers.md`):
   `metadata: { dop_referral: referral }` on the checkout.
 
 The first sale credits the customer to that affiliate for good: later links
-or checkouts through another affiliate don't move them.
+or checkouts through another affiliate don't move them. When two paid
+sales arrive out of order, the earlier eligible sale wins by payment time.
+For equal times the recorded credit stands. A pending one time Stripe
+Checkout can claim the customer only when a positive payment succeeds. Manual and
+imported credits keep their original boundaries.
 
 A customer whose referral wasn't tracked can be credited by hand from the
 affiliate's row ("Credit a customer", with their Stripe customer ID). Their
@@ -190,14 +222,22 @@ window.DayOnePartner.signup(user.email);
   report it themselves, so a sign-up, from a browser or your server, never
   credits someone who paid you before the click, or more than a day before
   the sign-up was reported. We ask Stripe, Paddle or Polar when they first
-  paid; if it can't be read, the sale waits and is tried again rather than
-  being credited unchecked. Paying first and making the account right after
-  still counts.
+  paid. Stripe checks include every page of matching customers and charges.
+  Only positive captured funds count. A card authorization
+  alone does not count, and a later refund does not erase a purchase. If the
+  payment date cannot be verified, the sale waits for a retry. Paying first
+  and making the account right after still counts. Saving a new sign-up queues
+  a check of recent unmatched events for the same workspace, payment mode
+  and email hash. The worker verifies payment history and applies the same
+  review and refund rules. A late sign-up never moves an existing referral.
 - **Daily cap:** either way, one affiliate's clicks are credited with at
   most 100 sign-ups a day; more aren't recorded.
 - **When it credits:** a checkout, customer or invoice with no referral link
   and no affiliate discount code, whose email matches, within the program's
-  cookie window of the sign-up. A referral on the checkout always wins.
+  cookie window of the sign-up. An email match before payment is provisional.
+  A valid link, metadata referral or assigned discount code on the first paid
+  Checkout takes priority over that match, even if its invoice arrived first.
+  A later purchase cannot replace the first purchase's affiliate.
 - **Endpoint:** `POST /v1/track/signup` with `{ key, email, referral }`, and
   `Authorization: Bearer <API key>` from a server. Apart from a refused key,
   it answers 204 either way, so it can't reveal who signed up or whether it

@@ -223,3 +223,64 @@ describe("initial-rate commissions", () => {
     expect(await allCommissions(db)).toHaveLength(0);
   });
 });
+
+it.each([20, 60])(
+  "counts a purchase %i days before credit for rate but starts duration at the first commission",
+  async (days) => {
+    const { click } = await seedProgram(db, {
+      program: {
+        ...initialRule,
+        commissionDuration: "months",
+        commissionMonths: 1,
+      },
+    });
+    const end = AT + 30 * 86400;
+    const stripe = historyStripe({
+      charges: [
+        sale("prior", AT - days * 86400),
+        sale("new", AT),
+        sale("renewal", end),
+      ],
+      invoices: { in_first: ["new"], in_end: ["renewal"] },
+    });
+    await send(
+      "checkout.session.completed",
+      subscriptionCheckout(click.id),
+      stripe,
+    );
+    await send("invoice.paid", paid("in_first", AT, "pi_new"), stripe);
+    await send("invoice.paid", paid("in_end", end, "pi_renewal"), stripe);
+    await send("invoice.paid", paid("in_first", AT, "pi_new"), stripe);
+    expect(await allCommissions(db)).toMatchObject([
+      { stripeInvoiceId: "in_first", amount: 980n },
+    ]);
+  },
+);
+
+it("holds an upward rate correction crossing the program review limit", async () => {
+  const { click } = await seedProgram(db, {
+    program: {
+      ...initialRule,
+      commissionInitialBasisPoints: 1000,
+      reviewAboveCurrency: "USD",
+      reviewAboveAmount: 700n,
+    },
+  });
+  const recent = historyStripe({
+    charges: [sale("ch_second", AT + 60)],
+    invoices: { in_2: ["ch_second"] },
+  });
+  await send(
+    "checkout.session.completed",
+    subscriptionCheckout(click.id),
+    recent,
+  );
+  await send("invoice.paid", paid("in_2", AT + 60, "pi_ch_second"), recent);
+  expect(await allCommissions(db)).toMatchObject([
+    { amount: 490n, review: "clear" },
+  ]);
+  await send("invoice.paid", paid("in_1", AT, "pi_ch_first"));
+  const rows = await allCommissions(db);
+  expect(await netOf(db, rows[1]?.id ?? "")).toBe(980n);
+  expect(rows[1]?.review).toBe("held");
+});

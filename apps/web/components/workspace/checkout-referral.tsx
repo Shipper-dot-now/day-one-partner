@@ -19,20 +19,21 @@ window.DayOnePartner.ready((referral) => {
   // Send \`referral\` along with your "create checkout" request.
 });`;
 
-/** Where the server asks which discount a referral gets. */
+/** Undefined while the dashboard is still loading the programs. */
+type ProgramOffers = (string | null)[] | undefined;
 type OfferLookup = { origin: string; workspaceId: string };
 
 /** The referred-customer discount line(s) for the Stripe snippet. */
-function stripeDiscount(couponIds: string[], lookup: OfferLookup) {
-  if (couponIds.length === 0) return { before: "", option: "" };
-  if (couponIds.length === 1)
+function stripeDiscount(couponIds: ProgramOffers, lookup: OfferLookup) {
+  if (couponIds && !couponIds.some(Boolean)) return { before: "", option: "" };
+  if (couponIds?.length === 1)
     return {
       before: "",
       option: `\n  // Referred customers get your program's discount.\n  ...(referral && { discounts: [{ coupon: "${couponIds[0]}" }] }),`,
     };
   return {
     before: `
-// Your programs give different discounts: ask which one this referral gets.
+// Ask which discount this referral gets.
 const offer = referral
   ? await fetch("${lookup.origin}/v1/track/offer", {
       method: "POST",
@@ -46,14 +47,14 @@ const offer = referral
 }
 
 /** Stripe's server checkout code, with the referred-customer discount if set. */
-function stripeCheckout(couponIds: string[], lookup: OfferLookup) {
+function stripeCheckout(couponIds: ProgramOffers, lookup: OfferLookup) {
   const discount = stripeDiscount(couponIds, lookup);
   return `${READ_REFERRAL}
 
 // On your server, when creating the Stripe Checkout Session:${discount.before}
 await stripe.checkout.sessions.create({
   // ...your existing options
-  ...(referral && { client_reference_id: referral }),
+  // Keep your existing client_reference_id. Merge with any other metadata.
   ...(referral && { metadata: { dop_referral: referral } }),${discount.option}
 });`;
 }
@@ -78,7 +79,7 @@ await polar.checkouts.create({
 type Guide = { hosted: string; custom: string; code: string };
 
 function guides(
-  couponIds: string[],
+  couponIds: ProgramOffers,
   lookup: OfferLookup,
 ): Record<SaleProvider, Guide> {
   return {
@@ -112,8 +113,8 @@ export function CheckoutReferral({
   couponIds,
 }: {
   workspaceId: string;
-  /** The distinct coupons the workspace's programs give referred customers. */
-  couponIds: string[];
+  /** Distinct offers across all programs, including full price (null). */
+  couponIds: ProgramOffers;
 }) {
   const connected = useConnectedProviders(workspaceId);
   const [chosen, setChosen] = useState<SaleProvider>();

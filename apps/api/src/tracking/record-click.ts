@@ -2,11 +2,12 @@ import { clickToKeep, isLikelyBot, normalizeTrackingCode } from "@dop/core";
 import {
   affiliates,
   clicks,
+  clickWindowStart,
   type Database,
   programs,
   referralCodes,
 } from "@dop/db";
-import { and, desc, eq, gt } from "drizzle-orm";
+import { and, desc, eq, gt, gte, lte } from "drizzle-orm";
 
 export type ClickInput = {
   workspaceKey: string;
@@ -15,6 +16,8 @@ export type ClickInput = {
   referrer: string | null;
   /** The click the visitor's browser already remembers, if any. */
   current: string | null;
+  /** Browser time can shorten the cookie, never backdate a trusted click. */
+  visitedAt?: number | undefined;
   ip: string | null;
   userAgent: string | null;
   now: Date;
@@ -50,7 +53,7 @@ async function approvedCode(db: Database, workspaceKey: string, code: string) {
 async function clickAt(db: Database, programId: string, id: string | null) {
   if (!id) return null;
   const [found] = await db
-    .select({ id: clicks.id, at: clicks.createdAt })
+    .select({ id: clicks.id, at: clickWindowStart })
     .from(clicks)
     .where(and(eq(clicks.id, id), eq(clicks.programId, programId)));
   return found ?? null;
@@ -71,15 +74,33 @@ export async function recordClick(
   if (!found) return null;
   const { affiliate, program } = found;
 
+  const lifetime = program.cookieDays * DAY_MS;
+  const visited = Math.min(input.visitedAt ?? Infinity, input.now.getTime());
+  if (visited + lifetime <= input.now.getTime()) return null;
+
   const ipHash = input.ip ? hashIp(input.ip) : null;
   const [repeat] = ipHash
     ? await db
-        .select({ id: clicks.id, at: clicks.createdAt })
+        .select({ id: clicks.id, at: clickWindowStart })
         .from(clicks)
         .where(
           and(
             eq(clicks.affiliateId, affiliate.id),
             eq(clicks.ipHash, ipHash),
+            // A recovered visit from days ago must not share a fresh
+            // visitor's eligibility window just because both arrived now.
+            gte(
+              clickWindowStart,
+              new Date(visited - REPEAT_WINDOW_MS).toISOString(),
+            ),
+            lte(
+              clickWindowStart,
+              new Date(visited + REPEAT_WINDOW_MS).toISOString(),
+            ),
+            gt(
+              clickWindowStart,
+              new Date(input.now.getTime() - lifetime).toISOString(),
+            ),
             gt(
               clicks.createdAt,
               new Date(input.now.getTime() - REPEAT_WINDOW_MS),
@@ -103,8 +124,9 @@ export async function recordClick(
           ipHash,
           userAgent: input.userAgent,
           createdAt: input.now,
+          visitedAt: input.visitedAt === undefined ? null : new Date(visited),
         })
-        .returning({ id: clicks.id, at: clicks.createdAt });
+        .returning({ id: clicks.id, at: clickWindowStart });
   if (!fresh) throw new Error("Recording the click returned no row");
 
   const current = await clickAt(db, program.id, input.current);
@@ -112,11 +134,14 @@ export async function recordClick(
     attribution: program.attribution,
     cookieDays: program.cookieDays,
     current,
-    fresh,
+    fresh: { id: fresh.id, at: input.now },
   });
-  const keptAt = keptId === fresh.id ? fresh.at : (current?.at ?? fresh.at);
+  const keptAt =
+    keptId === fresh.id
+      ? Math.min(fresh.at.getTime(), visited)
+      : (current?.at ?? fresh.at).getTime();
   return {
     clickId: keptId,
-    expiresAt: new Date(keptAt.getTime() + program.cookieDays * DAY_MS),
+    expiresAt: new Date(keptAt + lifetime),
   };
 }

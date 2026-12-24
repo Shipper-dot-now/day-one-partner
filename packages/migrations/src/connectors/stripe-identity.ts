@@ -1,5 +1,9 @@
 import type { ImportedCustomer, MigrationConnector } from "@dop/db";
 import { MigrationConflict } from "../records.ts";
+import { inferredStripeId } from "../source-customers.ts";
+
+/** Only a genuine absence can be resolved by a future signup payment. */
+export class NoBillingMatch extends MigrationConflict {}
 
 /** The Stripe customers with an email: the only one, or how many there are. */
 export type CustomerByEmail =
@@ -25,7 +29,8 @@ export async function stripeIdentity(
   customer: Pick<ImportedCustomer, "profile" | "billingReferenceMatches">,
 ) {
   const { profile, billingReferenceMatches: labelled } = customer;
-  if (profile.stripeCustomerId)
+  // A resumed import can still carry an ID inferred by the old reader.
+  if (profile.stripeCustomerId && !inferredStripeId(item.source, profile))
     return { id: profile.stripeCustomerId, matchedBy: "id" as const };
   const [only] = labelled;
   if (only && labelled.length === 1)
@@ -35,7 +40,7 @@ export async function stripeIdentity(
       "Several Stripe customers carry this customer's billing ID from the source. Choose one in Customer review.",
     );
   if (!profile.email)
-    throw new MigrationConflict(
+    throw new NoBillingMatch(
       "The source did not supply a Stripe customer ID or email. Confirm billing identity in Customer review.",
     );
   const found = await deps.findStripeCustomerByEmail(
@@ -44,9 +49,11 @@ export async function stripeIdentity(
   );
   if (found.status === "found")
     return { id: found.id, matchedBy: "email" as const };
-  throw new MigrationConflict(
-    found.status === "several"
-      ? "The source did not supply a Stripe customer ID, and several Stripe customers have this email. Choose one in Customer review."
-      : "The source did not supply a Stripe customer ID, and no Stripe customer has this email. Confirm billing identity in Customer review.",
+  if (found.status === "several")
+    throw new MigrationConflict(
+      "The source did not supply a Stripe customer ID, and several Stripe customers have this email. Choose one in Customer review.",
+    );
+  throw new NoBillingMatch(
+    "The source did not supply a Stripe customer ID, and no Stripe customer has this email. Confirm billing identity in Customer review.",
   );
 }

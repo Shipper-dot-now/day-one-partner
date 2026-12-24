@@ -8,6 +8,7 @@ import type { JobQueue } from "@dop/queue";
 import { and, asc, count, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { connectorAffiliateStream } from "./affiliate-stream.ts";
 import { affiliatesToTell } from "./affiliates-to-tell.ts";
+import { balanceEvidence } from "./balance-plan.ts";
 import { ConnectorStatus } from "./contracts.ts";
 import { connectorProgress } from "./progress.ts";
 import { connectorRecordGroups } from "./record-counts.ts";
@@ -35,9 +36,9 @@ export async function connectorStatus(
         .where(and(where, eq(migrationConnectorRecords.kind, "program")))
         .orderBy(asc(migrationConnectorRecords.externalId)),
       flaggedRecords(db, where),
-      connectorAmounts(db, where),
+      connectorAmounts(db, and(where, balanceEvidence(item.cutoverAt))),
       connectorReviewCounts(db, item),
-      connectorAffiliateStream(db, scope),
+      connectorAffiliateStream(db, item),
     ]);
   const total = (kind: string) =>
     groups.find((g) => g.kind === kind)?.total ?? 0;
@@ -161,13 +162,7 @@ async function connectorAmounts(db: Database, where: ReturnType<typeof and>) {
       held: sql<string>`coalesce(sum((${migrationConnectorRecords.data}->>'amount')::numeric) filter (where ${migrationConnectorRecords.data}->>'status' = 'held'), 0)`,
     })
     .from(migrationConnectorRecords)
-    .where(
-      and(
-        where,
-        eq(migrationConnectorRecords.kind, "commission"),
-        sql`${migrationConnectorRecords.data}->>'currency' is not null and ${migrationConnectorRecords.data}->>'amount' ~ '^[0-9]+$'`,
-      ),
-    )
+    .where(and(where, eq(migrationConnectorRecords.kind, "commission")))
     .groupBy(sql`${migrationConnectorRecords.data}->>'currency'`);
 }
 

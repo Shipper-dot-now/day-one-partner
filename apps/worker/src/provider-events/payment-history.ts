@@ -15,7 +15,7 @@ import { creditedBySignup } from "../attribution/first-payment.ts";
 import type { FirstPayment } from "../attribution/signup-credit.ts";
 import type { InitialPaymentHistory } from "../commissions/initial-history.ts";
 import { initialRateTarget } from "../commissions/initial-program.ts";
-import { eventOwner } from "../stripe-events/owner.ts";
+import { processingOwner } from "../stripe-events/owner.ts";
 import { paddleReaders } from "./paddle.ts";
 import { polarReaders } from "./polar.ts";
 import {
@@ -64,14 +64,8 @@ export async function resolveProviderHistory(input: {
   if (!readers.paymentTypes.includes(event.type)) return none;
   const paid = readers.sale(event);
   if (!paid || !load) return none;
-  const owner = await eventOwner(db, {
-    eventId: event.id,
-    provider: event.provider,
-    accountId: event.providerAccountId,
-    livemode: event.livemode,
-    workspaceId: event.workspaceId,
-  });
-  if (owner?.status !== "active" || !owner.providerConnectionId) return none;
+  const owner = await processingOwner(db, event);
+  if (owner?.status !== "active") return none;
   const sale = saleInputOf(
     { ...paid, customerEmail: paid.customerEmail ?? input.customerEmail },
     { workspaceId: owner.workspaceId, event },
@@ -79,7 +73,7 @@ export async function resolveProviderHistory(input: {
   const bySignup = await creditedBySignup(db, sale);
   if (!bySignup && !(await initialRateTarget(db, sale))) return none;
   const { customerId } = paid;
-  const connectionId = owner.providerConnectionId;
+  const connectionId = owner.connectionId;
   const listing: Promise<Record<string, unknown>[]> = load({
     connectionId,
     customerId,

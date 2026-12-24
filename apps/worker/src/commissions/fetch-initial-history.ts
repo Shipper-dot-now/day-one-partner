@@ -1,4 +1,10 @@
 import type { Stripe } from "@dop/stripe";
+import {
+  type CaptureScope,
+  captureTimes,
+  collectedFunds,
+  paymentTime,
+} from "./capture-times.ts";
 import type {
   InitialPaymentHistory,
   SuccessfulSale,
@@ -12,6 +18,7 @@ function idOf(
 
 /** All successful charges count, including refunded or plan-ineligible sales. */
 export async function fetchInitialPaymentHistory(input: {
+  scope?: CaptureScope;
   stripe: Stripe;
   customerId: string | null;
   invoiceIds: string[];
@@ -23,6 +30,9 @@ export async function fetchInitialPaymentHistory(input: {
       "A verified customer is required for initial rate payment history",
     );
   }
+  const times = input.scope
+    ? await captureTimes(input.scope, customerId)
+    : new Map<string, Date | null>();
   const sales: SuccessfulSale[] = [];
   const charges = stripe.charges.list({
     limit: 100,
@@ -30,18 +40,7 @@ export async function fetchInitialPaymentHistory(input: {
     expand: ["data.payment_intent"],
   });
   for await (const charge of charges) {
-    if (
-      !charge.paid ||
-      !charge.captured ||
-      charge.status !== "succeeded" ||
-      charge.amount <= 0
-    )
-      continue;
-    if (idOf(charge.customer) !== customerId || charge.livemode !== livemode) {
-      throw new Error(
-        "Successful payment history returned a different customer",
-      );
-    }
+    if (!collectedFunds(charge, { customerId, livemode })) continue;
     if (!charge.payment_intent || typeof charge.payment_intent === "string") {
       throw new Error(
         "Initial rates require expanded successful payment details",
@@ -57,7 +56,8 @@ export async function fetchInitialPaymentHistory(input: {
     sales.push({
       id: charge.id,
       paymentIntentId: idOf(charge.payment_intent),
-      createdAt: new Date(charge.created * 1000),
+      authorizedAt: new Date(charge.created * 1000),
+      createdAt: await paymentTime({ times, stripe, charge }),
     });
   }
   const unique = [...new Map(sales.map((sale) => [sale.id, sale])).values()];
@@ -68,7 +68,7 @@ export async function fetchInitialPaymentHistory(input: {
   return { customerId, sales: unique, invoiceSales };
 }
 
-async function salesForInvoice(
+export async function salesForInvoice(
   stripe: Stripe,
   invoiceId: string,
   sales: SuccessfulSale[],
@@ -87,10 +87,17 @@ async function salesForInvoice(
         "Initial rates cannot verify externally recorded invoice payments",
       );
     }
-    for (const sale of sales) {
-      if ((intent && sale.paymentIntentId === intent) || sale.id === charge)
-        ids.add(sale.id);
-    }
+    // Every paid leg needs evidence. A temporarily missing charge must
+    // never turn a split invoice into one apparently verified payment.
+    const matches = sales.filter(
+      (sale) =>
+        (intent && sale.paymentIntentId === intent) || sale.id === charge,
+    );
+    if (!matches.length)
+      throw new Error(
+        "Initial rates require one verified sale for each invoice payment",
+      );
+    for (const sale of matches) ids.add(sale.id);
   }
   return [...ids];
 }

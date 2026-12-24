@@ -27,7 +27,9 @@ export function commissionToJson(input: {
     sale: moneyJson(c.paidAmount, c.saleCurrency),
     earned: moneyJson(c.amount, c.currency),
     net: moneyJson(net, c.currency),
-    status: commissionStatus({ review: c.review, net, dueAt: c.dueAt, now }),
+    status: c.reassignedAt
+      ? "reversed"
+      : commissionStatus({ review: c.review, net, dueAt: c.dueAt, now }),
     reviewReason: c.reviewReason,
     paidAt: c.paidAt.toISOString(),
     dueAt: c.dueAt.toISOString(),

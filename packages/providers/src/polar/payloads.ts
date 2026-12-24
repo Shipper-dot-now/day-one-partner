@@ -42,6 +42,7 @@ export type PolarPayment = {
    * customer's own `dop_referral`.
    */
   referral: string | null;
+  fallbackReferrals?: string[];
   currency: string;
   /** Tax included. */
   paid: bigint;
@@ -60,15 +61,18 @@ export function readPolarPayment(data: unknown): PolarPayment | null {
   const order = parsed.data;
   if (!order.paid || !PAID.has(order.status) || order.total_amount <= 0)
     return null;
+  const [referral, ...fallbackReferrals] = [
+    referralIn(order.metadata, "dop_referral"),
+    referralIn(order.metadata, "reference_id"),
+    referralIn(order.customer?.metadata, "dop_referral"),
+  ].filter((value) => value !== null);
   return {
     orderId: order.id,
     customerId: order.customer_id,
     customerEmail: order.customer?.email ?? null,
     subscriptionId: order.subscription_id ?? null,
-    referral:
-      referralIn(order.metadata, "dop_referral") ??
-      referralIn(order.metadata, "reference_id") ??
-      referralIn(order.customer?.metadata, "dop_referral"),
+    referral: referral ?? null,
+    ...(fallbackReferrals.length && { fallbackReferrals }),
     currency: order.currency.toUpperCase(),
     paid: BigInt(order.total_amount),
     total: BigInt(order.total_amount),

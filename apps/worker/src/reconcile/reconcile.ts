@@ -14,8 +14,8 @@ import {
   checkInvoices,
   checkRefunds,
   recoverRecentEvents,
-  type Tally,
 } from "./checks.ts";
+import { attempt, type Tally } from "./tally.ts";
 
 export type ReconcileDeps = {
   db: Database;
@@ -93,11 +93,15 @@ export async function reconcileConnection(
       since: nowSeconds - COMPARE_DAYS * DAY_SECONDS,
       eventsSince: nowSeconds - EVENT_DAYS * DAY_SECONDS,
     };
-    await recoverRecentEvents(scope, tally);
-    await checkInvoices(scope, tally);
-    await checkBillingToolPayments(scope, tally);
-    await checkRefunds(scope, tally);
-    await checkDisputes(scope, tally);
+    for (const check of [
+      recoverRecentEvents,
+      checkInvoices,
+      checkBillingToolPayments,
+      checkRefunds,
+      checkDisputes,
+    ])
+      await attempt(tally, () => check(scope, tally));
+    if (tally.failure) throw tally.failure;
     const fixedAnything = Object.keys(tally.fixed).length > 0;
     const [run] = await record({ status: fixedAnything ? "fixed" : "matched" });
     if (fixedAnything) {

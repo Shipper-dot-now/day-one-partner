@@ -1,4 +1,3 @@
-import type { ReferralHistory } from "@dop/core";
 import type { Referral } from "@dop/db";
 import type { Payment } from "./earn.ts";
 
@@ -6,6 +5,7 @@ export type SuccessfulSale = {
   id: string;
   paymentIntentId: string | null;
   createdAt: Date;
+  authorizedAt?: Date;
 };
 
 /**
@@ -25,7 +25,7 @@ export function initialPaymentProgression(input: {
   referral: Referral;
   initialPayments: number;
   history: InitialPaymentHistory | undefined;
-}): Pick<ReferralHistory, "payments" | "firstPaidAt"> {
+}): { payments: number; saleId: string } {
   const { payment, referral, history, initialPayments } = input;
   if (!history || history.customerId !== payment.customerId) {
     throw new Error("Verified successful payment history is unavailable");
@@ -70,12 +70,6 @@ export function initialPaymentProgression(input: {
       throw new Error("Imported customer payment history is incomplete");
     }
   }
-  const first = history.sales.reduce(
-    (at, row) => (row.createdAt < at ? row.createdAt : at),
-    sale.createdAt,
-  );
-  return {
-    payments: before.length,
-    firstPaidAt: referral.importedFirstPaidAt ?? first,
-  };
+  // Successful purchases set only the rate. Duration uses commissioned payments.
+  return { saleId: sale.id, payments: before.length };
 }

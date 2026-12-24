@@ -1,10 +1,11 @@
 import { type Database, migrationConnectorRecords as records } from "@dop/db";
 import { and, countDistinct, desc, eq, inArray, sql } from "drizzle-orm";
+import { owedBy } from "./balance-plan.ts";
 
 /** A bounded live preview; one promoter can belong to several campaigns. */
 export async function connectorAffiliateStream(
   db: Database,
-  scope: { workspaceId: string; id: string },
+  scope: { workspaceId: string; id: string; cutoverAt: Date | null },
 ) {
   const where = and(
     eq(records.workspaceId, scope.workspaceId),
@@ -42,7 +43,7 @@ export async function connectorAffiliateStream(
           where,
           eq(records.kind, "commission"),
           inArray(owner, ids),
-          sql`${records.data}->>'status' in ('payable','held') and ${records.data}->>'currency' ~ '^[A-Z]{3}$' and ${records.data}->>'amount' ~ '^[0-9]+$'`,
+          owedBy(scope.cutoverAt),
         ),
       )
       .groupBy(owner, sql`${records.data}->>'currency'`),
