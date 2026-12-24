@@ -37,7 +37,7 @@ export default function WebhooksPage() {
             title="Endpoints"
             description="Turn an endpoint off to pause it, send a test event to check it, or roll its secret if it leaked."
           >
-            <EndpointList workspaceId={workspaceId} />
+            <EndpointList workspaceId={workspaceId} kind="webhook" />
           </SettingsCard>
         </>
       ) : (

@@ -42,6 +42,7 @@ registerWebhookJobs(runner, {
   db: database.db,
   logger,
   cipher: createTokenCipher(env.TOKEN_ENCRYPTION_KEY),
+  webUrl: env.WEB_URL,
   webhookFetch: (input) =>
     Promise.resolve(
       new Response(null, {

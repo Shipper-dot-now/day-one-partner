@@ -28,6 +28,44 @@ const about =
 export function registerWebhookTools(server: McpServer, context: McpContext) {
   registerWebhookReads(server, context);
   registerWebhookWrites(server, context);
+  registerSlackTool(server, context);
+}
+
+/** A Slack channel is an endpoint of kind slack, managed like the rest. */
+function registerSlackTool(
+  server: McpServer,
+  { api, workspaceId }: McpContext,
+) {
+  server.registerTool(
+    "add_slack_channel",
+    {
+      description:
+        "Post the program's events to a Slack channel. Needs the channel's incoming webhook address (https://hooks.slack.com/services/…): the owner adds Slack's Incoming Webhooks app to the channel and copies it. Each event becomes a short message with a link to the dashboard. It's listed with the webhooks (kind slack, the address's secret part hidden); test, update and delete it with the webhook tools. Owners and admins only.",
+      inputSchema: {
+        url: z
+          .string()
+          .max(2048)
+          .describe("The Slack incoming webhook address"),
+        description: z
+          .string()
+          .max(200)
+          .optional()
+          .describe("Such as the channel's name, #partners"),
+        eventTypes: eventTypes.optional(),
+      },
+      annotations: changes,
+    },
+    (input) =>
+      apiResult(async () => {
+        const { endpoint } = await dataOrThrow(
+          api.POST(listPath, {
+            params: { path: { workspaceId } },
+            body: { ...defined(input), kind: "slack" },
+          }),
+        );
+        return endpoint;
+      }),
+  );
 }
 
 function registerWebhookReads(

@@ -27,7 +27,8 @@ const schema = z.object({
 const reasonOf = (error: Error | null) =>
   error instanceof ApiError && error.problems[0] ? error.problems[0] : error;
 
-function EventChoices({
+/** Which events to send; none ticked means every event. */
+export function EventChoices({
   value,
   onChange,
 }: {

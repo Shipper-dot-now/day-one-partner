@@ -13547,6 +13547,11 @@ export interface components {
     WebhookEndpoint: {
       /** Format: uuid */
       id: string;
+      /**
+       * @description webhook: signed JSON to your own code (or Zapier). slack: a Slack incoming webhook address, sent each event as a short message (docs/slack.md)
+       * @enum {string}
+       */
+      kind: "webhook" | "slack";
       url: string;
       description: string | null;
       /** @description The events it gets; empty for every event */
@@ -13571,6 +13576,11 @@ export interface components {
     };
     NewWebhookEndpoint: {
       url: string;
+      /**
+       * @description webhook: signed JSON to your own code (or Zapier). slack: a Slack incoming webhook address, sent each event as a short message (docs/slack.md)
+       * @enum {string}
+       */
+      kind?: "webhook" | "slack";
       description?: string;
       /** @description The events it gets; empty for every event */
       eventTypes?: (

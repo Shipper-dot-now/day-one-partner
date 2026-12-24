@@ -218,6 +218,7 @@ this version; the company pays from a file.
 | `list_webhooks`, `list_webhook_deliveries` | Endpoints (never their secrets); an endpoint's latest 50 deliveries |
 | `create_webhook` | Adds an endpoint and returns its signing secret, shown once |
 | `update_webhook` | Changes an endpoint's address, description, events or switch |
+| `add_slack_channel` | Posts events to a Slack channel from its incoming webhook address ([slack.md](slack.md)) |
 | `send_test_webhook` | Queues a `webhook.test` event to one endpoint |
 | `delete_webhook` | Deletes an endpoint and its log (destructive) |
 

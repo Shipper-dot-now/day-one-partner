@@ -1,4 +1,4 @@
-import { WEBHOOK_EVENT_TYPES, WEBHOOK_URL_MAX } from "@dop/core";
+import { maskSlackUrl, WEBHOOK_EVENT_TYPES, WEBHOOK_URL_MAX } from "@dop/core";
 import type { WebhookDelivery, WebhookEndpoint } from "@dop/db";
 import { z } from "@hono/zod-openapi";
 
@@ -10,10 +10,16 @@ const EventTypes = z
 // Checked in full by webhookUrlProblems, which explains what's wrong (422).
 const Url = z.string().trim().min(1).max(WEBHOOK_URL_MAX);
 const Description = z.string().trim().max(200);
+const Kind = z.enum(["webhook", "slack"]).openapi({
+  description:
+    "webhook: signed JSON to your own code (or Zapier). slack: a Slack incoming webhook address, sent each event as a short message (docs/slack.md)",
+});
 
 export const WebhookEndpointJson = z
   .object({
     id: z.uuid(),
+    kind: Kind,
+    /** A Slack address ends in `…` instead of its secret last part. */
     url: z.string(),
     description: z.string().nullable(),
     eventTypes: EventTypes,
@@ -26,6 +32,8 @@ export const WebhookEndpointJson = z
 export const NewWebhookEndpointJson = z
   .object({
     url: Url,
+    /** webhook unless given. */
+    kind: Kind.optional(),
     description: Description.optional(),
     /** Every event when left out. */
     eventTypes: EventTypes.optional(),
@@ -81,7 +89,8 @@ export function endpointToJson(
 ): z.infer<typeof WebhookEndpointJson> {
   return {
     id: endpoint.id,
-    url: endpoint.url,
+    kind: endpoint.kind,
+    url: endpoint.kind === "slack" ? maskSlackUrl(endpoint.url) : endpoint.url,
     description: endpoint.description,
     eventTypes: endpoint.eventTypes.filter(
       (type): type is (typeof WEBHOOK_EVENT_TYPES)[number] =>
