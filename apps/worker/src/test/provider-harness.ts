@@ -50,6 +50,8 @@ export async function deliverProvider(
     data: Record<string, unknown>;
     occurredAt?: string;
     customerEmail?: string | null;
+    /** The customer's payments as the provider's API lists them. */
+    history?: Record<string, unknown>[];
   },
 ) {
   const eventId = `evt_${crypto.randomUUID()}`;
@@ -93,6 +95,10 @@ export async function deliverProvider(
       logger,
       hashIp,
       paddleEmail: () => Promise.resolve(event.customerEmail ?? null),
+      providerPayments: () =>
+        event.history
+          ? Promise.resolve(event.history)
+          : Promise.reject(new Error("no payment history")),
     },
     row.id,
   );

@@ -1,12 +1,17 @@
 import {
+  companyPayoutDetails,
   createDb,
+  importPayoutDetails,
   payoutBatches,
-  payoutProfiles,
   payoutSchedules,
   payouts,
   queueJobs,
 } from "@dop/db";
-import { resetDatabase } from "@dop/db/testing";
+import {
+  resetDatabase,
+  seedPayoutDetails,
+  seedWorkspace,
+} from "@dop/db/testing";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { addEntry } from "../commissions/ledger.ts";
@@ -41,12 +46,7 @@ describe("automatic payouts each month", () => {
       idempotencyKey: "opening:ada",
       providerEventId: null,
     });
-    await db.insert(payoutProfiles).values({
-      userId: seeded.userId,
-      method: "paypal",
-      email: "ada@pay.test",
-      accountName: "Ada Lovelace",
-    });
+    await seedPayoutDetails(db, seeded);
     await db.insert(payoutSchedules).values({
       workspaceId: seeded.workspaceId,
       livemode: false,
@@ -71,6 +71,34 @@ describe("automatic payouts each month", () => {
       .from(queueJobs)
       .where(eq(queueJobs.name, "payout-send"));
     expect(sends).toHaveLength(1);
+  });
+
+  it("never sends to details another company imported", async () => {
+    const { deps, workspaceId, userId } = await owedWithSchedule(12);
+    await db
+      .delete(companyPayoutDetails)
+      .where(eq(companyPayoutDetails.userId, userId));
+    const attacker = await seedWorkspace(db);
+    await importPayoutDetails(db, {
+      workspaceId: attacker.workspaceId,
+      userId,
+      method: "paypal",
+      email: "attacker@evil.example",
+      accountName: "Ada",
+    });
+    await runPayoutSchedules(deps, NOW);
+    expect(
+      await db
+        .select()
+        .from(payouts)
+        .where(eq(payouts.workspaceId, workspaceId)),
+    ).toEqual([]);
+    expect(
+      await db
+        .select()
+        .from(queueJobs)
+        .where(eq(queueJobs.name, "payout-send")),
+    ).toEqual([]);
   });
 
   it("waits for its day", async () => {

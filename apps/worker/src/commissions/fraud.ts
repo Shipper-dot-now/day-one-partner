@@ -24,8 +24,8 @@ const sameEmail = (a: string | null, b: string | null) =>
  * The fraud check: a commission is held for the company to review when the
  * paying customer's email is the affiliate's own or a disposable address,
  * the click came from an internet address the affiliate signs in from, the
- * customer was credited through a sign-up reported from another connection
- * than the click (how an affiliate claiming someone's email shows up), or
+ * customer was credited through a sign-up a browser reported that may be an
+ * affiliate claiming someone's email (see signupDoubt), or
  * (unless the program allows them) the click came from a paid ad, which is
  * how an affiliate bidding on the company's brand shows up. Held, not blocked: the company
  * decides, and a false alarm costs nobody money.
@@ -41,8 +41,12 @@ export async function reviewSale(
     stripeCustomerId: string | null;
     customerEmail: string | null;
     clickId: string | null;
-    /** True when the sale was credited through a reported sign-up. */
-    viaSignup: boolean;
+    /**
+     * Set when the sale was credited through a reported sign-up: when the
+     * customer first paid, null for a guest, whose earlier payments nobody
+     * can look up.
+     */
+    signup: { firstPaidAt: Date | null } | null;
     hashIp: (ip: string) => string;
     /** The program's choice for sales through an affiliate's paid ad. */
     paidAds: "review" | "allow";
@@ -95,8 +99,10 @@ export async function reviewSale(
       reason:
         "The referral click came from an internet connection the affiliate signs in from.",
     };
-  if (input.viaSignup && (await signedUpElsewhere(db, input.clickId)))
-    return { review: "held", reason: SIGNED_UP_ELSEWHERE };
+  const doubt = input.signup
+    ? await signupDoubt(db, { clickId: input.clickId, ...input.signup })
+    : null;
+  if (doubt) return { review: "held", reason: doubt };
   const ad = input.paidAds === "review" ? paidAdSource(click) : null;
   return ad
     ? {
@@ -106,20 +112,41 @@ export async function reviewSale(
     : clear;
 }
 
-const SIGNED_UP_ELSEWHERE =
-  "The customer was credited through a sign-up reported from a different internet connection than the referral click. Check the affiliate didn't report the customer's email themselves.";
+const CHECK_AFFILIATE =
+  "Check the affiliate didn't report the customer's email themselves.";
+const SIGNED_UP_ELSEWHERE = `The customer was credited through a sign-up reported from a different internet connection than the referral click. ${CHECK_AFFILIATE}`;
+const PAID_FIRST = `The customer had already paid when a browser reported the sign-up that credited them. ${CHECK_AFFILIATE}`;
+const PAID_AS_GUEST = `The customer was credited through a sign-up a browser reported, and paid as a guest, so earlier payments can't be checked. ${CHECK_AFFILIATE}`;
+
+/** Paying and making an account within this time is one visit. */
+const SAME_VISIT_MS = 60 * 60 * 1000;
 
 /**
- * Whether the sign-up that credited the sale was reported from another
- * connection than the click: a real visitor usually clicks and signs up
- * from the same one.
+ * Why the sign-up that credited a sale may be an affiliate's own report of
+ * someone else's email, or null. Anyone can send a browser's report, so one
+ * is doubted when it came from another connection than the click (a real
+ * visitor usually clicks and signs up from the same one), or when the
+ * customer isn't known to be new since. The company's own server is
+ * trusted: its reports carry no connection.
  */
-async function signedUpElsewhere(db: Executor, clickId: string) {
+async function signupDoubt(
+  db: Executor,
+  input: { clickId: string; firstPaidAt: Date | null },
+): Promise<string | null> {
   const [signup] = await db
-    .select({ otherConnection: signups.otherConnection })
+    .select({
+      otherConnection: signups.otherConnection,
+      ipHash: signups.ipHash,
+      createdAt: signups.createdAt,
+    })
     .from(signups)
-    .where(eq(signups.clickId, clickId));
-  return signup?.otherConnection ?? false;
+    .where(eq(signups.clickId, input.clickId));
+  if (!signup) return null;
+  if (signup.otherConnection) return SIGNED_UP_ELSEWHERE;
+  if (signup.ipHash === null) return null;
+  if (!input.firstPaidAt) return PAID_AS_GUEST;
+  const early = signup.createdAt.getTime() - input.firstPaidAt.getTime();
+  return early > SAME_VISIT_MS ? PAID_FIRST : null;
 }
 
 /** Whether the click's address is one the affiliate signs in from. */

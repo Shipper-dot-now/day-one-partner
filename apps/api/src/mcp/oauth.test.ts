@@ -65,6 +65,7 @@ describe("agents connecting with OAuth", () => {
     expect(resource).toMatchObject({
       resource: `${WEB_URL}/v1/mcp`,
       authorization_servers: [`${WEB_URL}/api/auth`],
+      resource_documentation: "https://dayonepartner.com/docs",
     });
     const server = await t.app.request(
       "/.well-known/oauth-authorization-server/api/auth",

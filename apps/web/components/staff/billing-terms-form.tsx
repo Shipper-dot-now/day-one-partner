@@ -20,6 +20,7 @@ const bases = [
     label: "Referred revenue (what affiliates brought in)",
   },
   { value: "total_revenue", label: "All of the company's Stripe revenue" },
+  { value: "mrr", label: "MRR, from the company's Stripe subscriptions" },
 ] as const;
 
 const Terms = z
@@ -32,7 +33,7 @@ const Terms = z
       .regex(/^\d{1,9}(\.\d{1,2})?$/, "Dollars, like 10000 or 7500.50"),
     ratePercent: z.string().trim(),
     monthlyFeeUsd: z.string().trim(),
-    basis: z.enum(["affiliate_revenue", "total_revenue"]),
+    basis: z.enum(["affiliate_revenue", "total_revenue", "mrr"]),
     priceId: z
       .string()
       .trim()
@@ -166,7 +167,11 @@ export function BillingTermsForm({
         </form.Subscribe>
         <form.AppField name="basis">
           {(field) => (
-            <field.SelectField label="What counts as usage" options={bases} />
+            <field.SelectField
+              label="What counts as usage"
+              description="MRR needs a fixed fee: a month is charged when the one before closed over the limit."
+              options={bases}
+            />
           )}
         </form.AppField>
         <form.AppField name="priceId">

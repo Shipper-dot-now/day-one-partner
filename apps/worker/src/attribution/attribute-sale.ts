@@ -18,7 +18,7 @@ import {
   type PromotionCreditInput,
   promotionCredit,
 } from "./promotion-code.ts";
-import { signupCredit } from "./signup-credit.ts";
+import { type FirstPayment, signupCredit } from "./signup-credit.ts";
 
 type Credit = {
   affiliateId: string;
@@ -111,6 +111,8 @@ export type SaleInput = {
    * customers it creates, matched against imported sign-ups.
    */
   billingReference?: string | null;
+  /** The customer's first payment, for a sign-up to be checked against. */
+  firstPayment?: FirstPayment | undefined;
 };
 
 export type ProviderCustomer = {
@@ -130,7 +132,7 @@ export type AttributionOutcome =
  * an imported sign-up who never paid at the old platform, under the
  * customer's billing ID or email.
  */
-async function findCredit(db: Executor, input: SaleInput) {
+export async function findCredit(db: Executor, input: SaleInput) {
   const { workspaceId, at } = input;
   const link = await creditFor(db, { workspaceId, value: input.referral, at });
   if (link) return { ...link, source: input.source };
@@ -145,7 +147,12 @@ async function findCredit(db: Executor, input: SaleInput) {
     return { ...promotion, clickedAt: null, source: "promotion_code" as const };
   }
   const signup = input.email
-    ? await signupCredit(db, { workspaceId, email: input.email, at })
+    ? await signupCredit(db, {
+        workspaceId,
+        email: input.email,
+        at,
+        firstPayment: input.firstPayment,
+      })
     : null;
   if (signup) return { ...signup, source: "signup" as const };
   // Imports match Stripe customers only.
@@ -160,6 +167,42 @@ async function findCredit(db: Executor, input: SaleInput) {
   return imported
     ? { ...imported, clickedAt: null, source: "import" as const }
     : null;
+}
+
+type Subject = Pick<
+  SaleInput,
+  "stripeCustomerId" | "stripePaymentIntentId" | "providerCustomer"
+>;
+
+/** The referrals of one customer, or of one guest's payment. */
+function sameCustomer(input: Subject) {
+  const { providerCustomer, stripeCustomerId } = input;
+  if (providerCustomer)
+    return and(
+      eq(referrals.provider, providerCustomer.provider),
+      eq(referrals.providerCustomerId, providerCustomer.customerId),
+    );
+  return stripeCustomerId
+    ? eq(referrals.stripeCustomerId, stripeCustomerId)
+    : eq(referrals.stripePaymentIntentId, input.stripePaymentIntentId ?? "");
+}
+
+/** The referral a customer (or a guest payment) already has, if any. */
+export async function existingReferral(
+  db: Executor,
+  input: Subject & Pick<SaleInput, "workspaceId" | "livemode">,
+) {
+  const [existing] = await db
+    .select({ affiliateId: referrals.affiliateId })
+    .from(referrals)
+    .where(
+      and(
+        eq(referrals.workspaceId, input.workspaceId),
+        eq(referrals.livemode, input.livemode),
+        sameCustomer(input),
+      ),
+    );
+  return existing ?? null;
 }
 
 /**
@@ -188,6 +231,7 @@ export async function attributeSale(
     return "no_referral";
   }
   await lockWorkspaceMoney(db, input.workspaceId);
+  if (await existingReferral(db, input)) return "already_attributed";
   const found = await findCredit(db, input);
   if (!found) return "unknown_referral";
   const { clickedAt, source, ...rest } = found;

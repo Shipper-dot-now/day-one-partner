@@ -4,6 +4,7 @@ import { useBilling } from "@/components/billing/queries";
 import { FormError } from "@/components/form/form-parts";
 import { QueryReadError } from "@/components/query-read-error";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SELF_HOSTED } from "@/lib/self-hosted";
 import { useConnectorCompletion, useConnectors } from "../connector-queries";
 import { SwitchDone } from "./switch-done";
 import { SwitchMoving } from "./switch-moving";
@@ -32,7 +33,7 @@ export function SwitchFlow({ workspaceId }: { workspaceId: string }) {
         }}
       />
     );
-  const overLimit = billing.data?.overLimit ?? true;
+  const overLimit = !SELF_HOSTED && (billing.data?.overLimit ?? true);
   const current = newest(query.data?.connectors ?? []);
   if (!current) return <SwitchStart workspaceId={workspaceId} />;
   // A switched import whose later read stopped: its data is in, so it keeps

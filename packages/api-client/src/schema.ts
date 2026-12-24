@@ -156,6 +156,7 @@ export interface paths {
             "application/json": {
               connection: components["schemas"]["StripeConnection"] | null;
               keySetup: components["schemas"]["StripeKeySetup"];
+              appEnabled: boolean;
             };
           };
         };
@@ -362,6 +363,15 @@ export interface paths {
         };
         /** @description No such workspace */
         404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No Stripe App here (stripe_app_disabled) */
+        409: {
           headers: {
             [name: string]: unknown;
           };
@@ -5564,7 +5574,7 @@ export interface paths {
     };
     /**
      * Set where the signed-in promoter wants to be paid
-     * @description The first details are saved at once. Changing them emails the promoter a code; the change applies once it's confirmed.
+     * @description The first details are saved at once, unless a company already pays the promoter at details it imported. Changing them emails the promoter a code; the change applies once it's confirmed.
      */
     put: {
       parameters: {
@@ -5586,7 +5596,7 @@ export interface paths {
           };
           content: {
             "application/json": {
-              profile: components["schemas"]["PayoutProfile"];
+              profile: components["schemas"]["PayoutProfile"] | null;
               pending: components["schemas"]["PayoutProfile"] | null;
             };
           };
@@ -5739,6 +5749,107 @@ export interface paths {
     };
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/me/payout-companies": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Which companies can see the signed-in promoter's payout details */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description The companies they promote, by name */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              companies: components["schemas"]["PayoutCompany"][];
+            };
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/me/payout-companies/{workspaceId}/share": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Let a company pay the signed-in promoter at their own details */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          workspaceId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Shared; it also sees later changes */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Not a company they promote */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
     delete?: never;
     options?: never;
     head?: never;
@@ -6425,7 +6536,7 @@ export interface paths {
     post: {
       parameters: {
         query?: {
-          returnTo?: "billing" | "workspace";
+          returnTo?: "billing" | "workspace" | "migrations";
         };
         header?: never;
         path: {
@@ -6433,7 +6544,17 @@ export interface paths {
         };
         cookie?: never;
       };
-      requestBody?: never;
+      requestBody: {
+        content: {
+          "application/json": {
+            /**
+             * @description The country of the billing address, such as FR
+             * @example FR
+             */
+            country: string;
+          };
+        };
+      };
       responses: {
         /** @description Where to send the owner */
         200: {
@@ -6474,7 +6595,7 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
-        /** @description Role not allowed */
+        /** @description Role not allowed, or the visitor or billing address is in a country we can't bill (country_unavailable) */
         403: {
           headers: {
             [name: string]: unknown;
@@ -6667,7 +6788,7 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
-        /** @description Role not allowed */
+        /** @description Role not allowed, or the billing country can't be billed (country_unavailable) */
         403: {
           headers: {
             [name: string]: unknown;
@@ -7047,6 +7168,51 @@ export interface paths {
                 [key: string]: string | null;
               };
             };
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/me/workspace-creation": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Whether the signed-in user can create a workspace */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Whether they can, and why not */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["WorkspaceCreation"];
           };
         };
         /** @description Not signed in */
@@ -13283,6 +13449,7 @@ export interface components {
         | "dispute"
         | "dispute_reinstated"
         | "rejected"
+        | "superseded"
         | "opening_balance"
         | "payout"
         | "payout_returned"
@@ -13382,6 +13549,12 @@ export interface components {
       /** Format: date-time */
       paidAt: string;
     };
+    PayoutCompany: {
+      workspaceId: string;
+      companyName: string;
+      shared: boolean;
+      imported: components["schemas"]["PayoutProfile"] | null;
+    };
     AutomaticPayouts: {
       available: boolean;
       paypal: {
@@ -13418,7 +13591,7 @@ export interface components {
         ratePercent: string | null;
         monthlyFee: components["schemas"]["Money"] | null;
         /** @enum {string} */
-        basis: "affiliate_revenue" | "total_revenue";
+        basis: "affiliate_revenue" | "total_revenue" | "mrr";
       } | null;
       usage: {
         month: string;
@@ -13429,16 +13602,30 @@ export interface components {
       } | null;
       overLimit: boolean;
       estimatedFee: components["schemas"]["Money"] | null;
+      upcomingFee: {
+        month: string;
+        amount: components["schemas"]["Money"];
+        /** Format: date-time */
+        chargeFrom: string;
+      } | null;
+      /** Format: date-time */
+      freeStartEndsAt: string | null;
+      keepsEarlierTerms: boolean;
       subscription: {
         status: string;
         /** Format: date-time */
         currentPeriodEnd: string | null;
       } | null;
+      visitorCountry: string | null;
       standing: components["schemas"]["BillingStanding"] | null;
     };
     BillingStanding: {
       /** @enum {string} */
-      problem: "card_needed" | "payment_failed" | "fee_unpaid";
+      problem:
+        | "card_required"
+        | "card_needed"
+        | "payment_failed"
+        | "fee_unpaid";
       /** @enum {string} */
       stage: "warning" | "locked" | "paused";
       /** Format: date-time */
@@ -13465,7 +13652,7 @@ export interface components {
       ratePercent: string | null;
       monthlyFee: components["schemas"]["Money"] | null;
       /** @enum {string} */
-      basis: "affiliate_revenue" | "total_revenue";
+      basis: "affiliate_revenue" | "total_revenue" | "mrr";
       priceId: string;
       /** Format: date-time */
       savedAt: string | null;
@@ -13479,7 +13666,7 @@ export interface components {
       ratePercent: string | null;
       monthlyFeeUsd?: string | null;
       /** @enum {string} */
-      basis: "affiliate_revenue" | "total_revenue";
+      basis: "affiliate_revenue" | "total_revenue" | "mrr";
       priceId: string;
     };
     PublicProgram: {
@@ -13497,6 +13684,10 @@ export interface components {
       color: string | null;
       /** @enum {string|null} */
       textColor: "#000000" | "#ffffff" | null;
+    };
+    WorkspaceCreation: {
+      allowed: boolean;
+      reason: string | null;
     };
     CustomDomainStatus: {
       available: boolean;

@@ -1,3 +1,4 @@
+import { stripeInstall } from "@dop/stripe";
 import { expect, it } from "vitest";
 import { loadEnv } from "./env.ts";
 
@@ -74,4 +75,29 @@ it("keeps billing off on a self-hosted install", () => {
   expect(loadEnv(env).SELF_HOSTED).toBe(false);
   expect(loadEnv({ ...env, SELF_HOSTED: "true" }).SELF_HOSTED).toBe(true);
   expect(() => loadEnv({ ...env, SELF_HOSTED: "yes" })).toThrow("SELF_HOSTED");
+});
+
+it("runs self-hosted without a Stripe key, in the mode STRIPE_MODE names", () => {
+  const { STRIPE_SECRET_KEY: _, ...withoutKey } = base;
+  const env = {
+    ...withoutKey,
+    EMAIL_TRANSPORT: "preview",
+    SELF_HOSTED: "true",
+  };
+  const livemode = (extra: Record<string, string> = {}) =>
+    stripeInstall(loadEnv({ ...env, ...extra })).livemode;
+  expect(livemode()).toBe(false);
+  expect(livemode({ STRIPE_SECRET_KEY: "" })).toBe(false);
+  expect(livemode({ STRIPE_SECRET_KEY: "sk_test_replace_me" })).toBe(false);
+  expect(livemode({ STRIPE_SECRET_KEY: "sk_live_x" })).toBe(true);
+  expect(livemode({ STRIPE_MODE: "live" })).toBe(true);
+  expect(() => livemode({ STRIPE_APP_ENABLED: "true" })).toThrow(
+    "Set STRIPE_SECRET_KEY when STRIPE_APP_ENABLED=true",
+  );
+});
+
+it("refuses a mode the Stripe key contradicts", () => {
+  expect(() =>
+    loadEnv({ ...base, EMAIL_TRANSPORT: "preview", STRIPE_MODE: "live" }),
+  ).toThrow("STRIPE_MODE=live but STRIPE_SECRET_KEY is a test key");
 });

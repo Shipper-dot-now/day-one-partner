@@ -1,6 +1,7 @@
 import { resetDatabase } from "@dop/db/testing";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import {
+  addMember,
   createTestApp,
   createWorkspace,
   signUp,
@@ -117,4 +118,24 @@ it("sends a new code when an unconfirmed account signs in", async () => {
   });
   expect(signin.status).toBe(403);
   expect(t.sentEmails.filter((e) => e.to === body.email)).toHaveLength(2);
+});
+
+it("refuses an invitation to anything but one plain role", async () => {
+  const owner = await signUp(t.app, "owner@example.test");
+  const organizationId = await createWorkspace(t.app, owner, "acme");
+  const admin = await addMember(t, {
+    workspaceId: organizationId,
+    email: "admin@example.test",
+    role: "admin",
+  });
+  const invite = (role: string) =>
+    post("/api/auth/organization/invite-member", admin, {
+      organizationId,
+      email: "new@example.test",
+      role,
+    });
+  for (const role of ["admin, owner", " owner", "owner ", "admin,member"])
+    expect([400, 403]).toContain((await invite(role)).status);
+  expect(await t.deps.db.query.invitation.findMany()).toEqual([]);
+  expect((await invite("admin")).status).toBe(200);
 });

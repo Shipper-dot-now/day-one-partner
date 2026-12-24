@@ -14,7 +14,7 @@ import {
   payoutRow,
   seedSending,
 } from "../test/payout-harness.ts";
-import { sendPayoutBatch } from "./send.ts";
+import { handBackBatch, sendPayoutBatch } from "./send.ts";
 import { syncSentPayouts } from "./sync.ts";
 
 const url = inject("databaseUrl");
@@ -160,6 +160,23 @@ describe("sending a batch through PayPal", () => {
       credentialsCiphertext: null,
     });
     expect((await payoutRow(db, payout.id)).sentVia).toBeNull();
+  });
+});
+
+describe("while automatic payouts are off", () => {
+  it("gives a batch waiting to be sent back to pay by hand, sending nothing", async () => {
+    const paypal = fakePayPal();
+    const deps = payoutDeps(db, paypal);
+    const { batch, payout } = await seedSending(db);
+    const input = { batchId: batch.id, provider: "paypal" as const };
+    expect(await handBackBatch(deps, input)).toBe("released");
+    expect(await payoutRow(db, payout.id)).toMatchObject({
+      status: "pending",
+      sentVia: null,
+      sentAt: null,
+    });
+    expect(await handBackBatch(deps, input)).toBe("nothing");
+    expect(paypal.created).toEqual([]);
   });
 });
 

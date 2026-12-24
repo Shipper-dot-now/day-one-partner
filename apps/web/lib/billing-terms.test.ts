@@ -50,6 +50,20 @@ describe("describeTerms", () => {
     );
   });
 
+  it("says when an MRR plan starts charging", () => {
+    expect(
+      describeTerms({
+        ...base,
+        basis: "mrr",
+        model: "monthly_fee",
+        ratePercent: null,
+        monthlyFee: { amount: "4900", currency: "USD" },
+      }),
+    ).toBe(
+      "Free up to $10,000.00 MRR, then $49.00 a month from the month after it closes above that",
+    );
+  });
+
   it("says when a flat plan charges", () => {
     expect(describeTerms({ ...base, model: "flat", ratePercent: null })).toBe(
       "Free up to $10,000.00 of referred revenue a month, then the flat subscription price",

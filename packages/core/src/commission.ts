@@ -57,6 +57,22 @@ function withinDuration(
 }
 
 /**
+ * Whether a payment comes too late to earn, once the customer's first
+ * commissioned payment turns out to be the one made at `firstPaidAt`: how a
+ * commission earned out of order is found when an earlier payment arrives.
+ */
+export function pastDuration(
+  duration: CommissionDuration,
+  { firstPaidAt, paidAt }: { firstPaidAt: Date; paidAt: Date },
+): boolean {
+  return !withinDuration(
+    duration,
+    { firstPaidAt, commissioned: paidAt > firstPaidAt ? 1 : 0 },
+    paidAt,
+  );
+}
+
+/**
  * The commission a referred customer's payment earns, or null when it earns
  * nothing: nothing was paid (a trial, a fully credited invoice) or the
  * program's duration has run out for this customer.

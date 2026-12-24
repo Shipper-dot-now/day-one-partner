@@ -8,7 +8,16 @@ import {
   type OwedFee,
   type UnpaidFee,
 } from "@dop/core";
-import { and, asc, eq, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  isNotNull,
+  isNull,
+  lte,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import { billingTermsFor } from "./billing-terms.ts";
 import type { Executor } from "./client.ts";
 import { isFreeWorkspace } from "./free-workspaces.ts";
@@ -63,11 +72,13 @@ export async function unpaidFee(
 /**
  * The workspace's oldest monthly fee that's owed but not yet on an invoice:
  * Stripe hasn't been asked for it because there's no card to charge. With
- * no card, that's what starts the clock towards locking.
+ * no card, that's what starts the clock towards locking, from the day the
+ * owner was told it would be charged. A fee they haven't been told about,
+ * or whose day hasn't come, isn't owed yet.
  */
 export async function owedFee(
   db: Executor,
-  input: Scope,
+  input: Scope & { now: Date },
 ): Promise<OwedFee | null> {
   const [row] = await db
     .select()
@@ -79,6 +90,8 @@ export async function owedFee(
         eq(billingCharges.standalone, true),
         isNull(billingCharges.settledAt),
         isNull(billingCharges.stripeInvoiceId),
+        isNotNull(billingCharges.noticedAt),
+        lte(billingCharges.chargeFrom, input.now),
       ),
     )
     .orderBy(asc(billingCharges.month))
@@ -87,7 +100,7 @@ export async function owedFee(
   return {
     month: row.month as BillingMonth,
     fee: money(row.amount, "USD"),
-    since: row.createdAt,
+    since: row.chargeFrom ?? row.createdAt,
   };
 }
 

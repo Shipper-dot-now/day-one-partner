@@ -1,5 +1,6 @@
 import { ledgerEntries, payoutAccounts, payouts, queueJobs } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
+import { automaticPayoutsOffered } from "@dop/payouts";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { seedCommission } from "../test/commissions.ts";
@@ -101,6 +102,11 @@ describe("connecting PayPal", () => {
 });
 
 describe("where automatic payouts aren't offered", () => {
+  it("is everywhere for now: no setting turns them on", () => {
+    expect(automaticPayoutsOffered("on")).toBe(false);
+    expect(automaticPayoutsOffered("off")).toBe(false);
+  });
+
   it("says so, and connects and schedules nothing", async () => {
     const off = await createTestApp({ automaticPayouts: false });
     try {

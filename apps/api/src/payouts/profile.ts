@@ -6,11 +6,12 @@ import {
   payouts,
 } from "@dop/db";
 import type { z } from "@hono/zod-openapi";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNotNull } from "drizzle-orm";
 import type { PayoutProfileJson, ReceivedPayoutJson } from "./json.ts";
 
 type Profile = z.infer<typeof PayoutProfileJson>;
 
+/** Where the person said they want to be paid; null until they have. */
 export async function payoutProfileOf(
   db: Database,
   userId: string,
@@ -22,13 +23,19 @@ export async function payoutProfileOf(
       accountName: payoutProfiles.accountName,
     })
     .from(payoutProfiles)
-    .where(eq(payoutProfiles.userId, userId));
+    .where(
+      and(
+        eq(payoutProfiles.userId, userId),
+        isNotNull(payoutProfiles.confirmedAt),
+      ),
+    );
   return profile ?? null;
 }
 
 /**
  * Saves where the promoter wants to be paid. Payouts already in a batch
- * keep the details they were made with.
+ * keep the details they were made with. Only for the person themselves,
+ * signed in: every company they share with pays them here.
  */
 export async function savePayoutProfile(
   db: Database,
@@ -40,10 +47,11 @@ export async function savePayoutProfile(
     email: profile.email.toLowerCase(),
     accountName: profile.accountName,
   };
+  const saved = { ...values, confirmedAt: new Date() };
   await db
     .insert(payoutProfiles)
-    .values({ userId, ...values })
-    .onConflictDoUpdate({ target: payoutProfiles.userId, set: values });
+    .values({ userId, ...saved })
+    .onConflictDoUpdate({ target: payoutProfiles.userId, set: saved });
   return values;
 }
 

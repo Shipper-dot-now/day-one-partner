@@ -58,7 +58,7 @@ Everything the dashboard does is also an MCP tool and a REST endpoint, so Claude
 | Ledger | Append-only, money in integer minor units, test and live kept apart, a daily check against Stripe |
 | Fraud checks | Holds for review, never silent blocks: self-referrals, disposable emails, 2 affiliates sharing a payout account or a card, clicks from the affiliate's own IP, paid-ad brand bidding, and a review limit per program |
 | Affiliate portal | Sign-up pages on your own domain, a portal with links, earnings and payout details, ready-made posts to share, and refer-a-friend embedded in your app |
-| Payouts | PayPal and Wise batch files plus CSV, a minimum payout, paid and returned tracking. Sending straight from your PayPal account is in beta and off by default |
+| Payouts | PayPal and Wise batch files plus CSV, a minimum payout, paid and returned tracking. |
 | Switching | Read-only imports from Rewardful, FirstPromoter, Tolt and Dub over their APIs, balances checked before they're imported, CSV and JSON upload with optional AI column mapping |
 | Agents and code | MCP server with 61 tools (OAuth or API key), REST API with an OpenAPI reference, signed webhooks, CSV exports, an installable setup skill |
 | Teams | Workspaces with owner, admin and member roles, email or Google sign-in |
@@ -68,11 +68,10 @@ Everything the dashboard does is also an MCP tool and a REST endpoint, so Claude
 ```bash
 git clone https://github.com/Shipper-dot-now/day-one-partner.git
 cd day-one-partner
-cp .env.example .env
-docker compose up
+cp .env.example .env && docker compose up -d
 ```
 
-Open http://localhost:3000 and sign up. Your verification code arrives in the local inbox at http://localhost:8025.
+This pulls the published image, so there's nothing to build and no Stripe key to set. Open http://localhost:3000 and sign up. Your verification code arrives in the local inbox at http://localhost:8025.
 
 Production setup (domain, email, Stripe, backups) is in [docs/self-hosting.md](docs/self-hosting.md).
 

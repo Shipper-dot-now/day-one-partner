@@ -50,7 +50,7 @@ export const sources: Record<
 
 export const sourceIds = Object.keys(sources) as Source[];
 
-/** Our flat monthly price once a workspace is past the free limit. May change. */
+/** Our monthly price once a business is past $10k MRR. May change. */
 export const ourMonthlyPrice = 49;
 
 export function isSource(value: string | null): value is Source {

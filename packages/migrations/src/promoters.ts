@@ -2,9 +2,9 @@ import {
   affiliateCommissionRules,
   affiliates,
   type CommissionColumns,
+  importPayoutDetails,
   type MigrationPromoterData,
   migrationRecords,
-  payoutProfiles,
   referralCodes,
   user,
 } from "@dop/db";
@@ -45,10 +45,12 @@ export async function importPromoter(
             eq(migrationRecords.externalId, row.id),
           ),
         );
+    if (options.payout)
+      await keepMissingDetails(ctx, existing, row, options.payout);
     return false;
   }
   // Importing never verifies an email or grants a workspace/team role.
-  const created = await ctx.tx
+  await ctx.tx
     .insert(user)
     .values({
       id: crypto.randomUUID(),
@@ -56,15 +58,14 @@ export async function importPromoter(
       name: row.name,
       emailVerified: false,
     })
-    .onConflictDoNothing({ target: user.email })
-    .returning({ id: user.id });
+    .onConflictDoNothing({ target: user.email });
   const [identity] = await ctx.tx
     .select({ id: user.id })
     .from(user)
     .where(eq(user.email, row.email));
   if (!identity)
     throw new MigrationConflict("Could not resolve promoter identity.");
-  if (created.length && options.payout)
+  if (options.payout)
     await keepPayoutDetails(ctx, identity.id, {
       ...options.payout,
       name: row.name,
@@ -116,9 +117,9 @@ export async function importPromoter(
   return true;
 }
 /**
- * Where the source paid them, for someone new to Day One Partner. Payout
- * details belong to the person, across every company they promote, so an
- * import never sets or changes them for anyone who was already here.
+ * Where the source paid them, kept for this company alone: a source says
+ * what the company running it wants, so another company must never pay
+ * there. The promoter's own details replace them once they share those.
  */
 async function keepPayoutDetails(
   ctx: ImportContext,
@@ -128,15 +129,36 @@ async function keepPayoutDetails(
   const email = payout.email.trim().toLowerCase();
   if (!/^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 254)
     return;
-  await ctx.tx
-    .insert(payoutProfiles)
-    .values({
-      userId,
-      method: payout.method,
-      email,
-      accountName: payout.name.slice(0, 100),
-    })
-    .onConflictDoNothing({ target: payoutProfiles.userId });
+  await importPayoutDetails(ctx.tx, {
+    workspaceId: ctx.workspaceId,
+    userId,
+    method: payout.method,
+    email,
+    accountName: payout.name.slice(0, 100),
+  });
+}
+
+/** A repeat import adds the details this company has none of yet. */
+async function keepMissingDetails(
+  ctx: ImportContext,
+  affiliateId: string,
+  row: ImportPromoter,
+  payout: NonNullable<MigrationPromoterData["payout"]>,
+) {
+  const [affiliate] = await ctx.tx
+    .select({ userId: affiliates.userId })
+    .from(affiliates)
+    .where(
+      and(
+        eq(affiliates.id, affiliateId),
+        eq(affiliates.workspaceId, ctx.workspaceId),
+      ),
+    );
+  if (affiliate)
+    await keepPayoutDetails(ctx, affiliate.userId, {
+      ...payout,
+      name: row.name,
+    });
 }
 
 async function reserveCode(

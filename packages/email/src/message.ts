@@ -27,6 +27,17 @@ export const emailSchema = z.object({
       textColor: z.enum(["#000000", "#ffffff"]).nullable(),
     })
     .optional(),
+  /**
+   * The fee this email tells an owner about: delivering it is what allows
+   * the charge (the worker's email job records it).
+   */
+  announcesFee: z
+    .object({
+      workspaceId: z.string().min(1),
+      livemode: z.boolean(),
+      month: z.string(),
+    })
+    .optional(),
   template: z.discriminatedUnion("kind", [
     z.object({
       kind: z.literal("migration-finished"),
@@ -121,8 +132,12 @@ export const emailSchema = z.object({
     }),
     z.object({
       kind: z.literal("billing"),
-      /** charged: a monthly fee went through; the rest follow a problem. */
+      /**
+       * upcoming: a fee will be charged; charged: it went through; the
+       * rest follow a problem.
+       */
       notice: z.enum([
+        "upcoming",
         "charged",
         "failed",
         "locks_soon",
@@ -132,7 +147,7 @@ export const emailSchema = z.object({
         "resolved",
       ]),
       problem: z
-        .enum(["card_needed", "payment_failed", "fee_unpaid"])
+        .enum(["card_required", "card_needed", "payment_failed", "fee_unpaid"])
         .nullable(),
       workspaceName: z.string(),
       /** Already formatted: the fee, "$49.00", and its month, "October 2026". */
@@ -141,6 +156,10 @@ export const emailSchema = z.object({
       /** Already formatted: when the workspace locks and tracking pauses. */
       locksOn: z.string().nullable(),
       pausesOn: z.string().nullable(),
+      /** upcoming: the day we'll charge, already formatted. */
+      chargedOn: z.string().nullish(),
+      /** upcoming, on MRR terms: the month that closed over the limit. */
+      closedMonth: z.string().nullish(),
       actionUrl,
     }),
     z.object({

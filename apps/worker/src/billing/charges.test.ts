@@ -5,7 +5,7 @@ import { createLogger } from "@dop/logger";
 import type { BillingConfig } from "@dop/stripe";
 import { type FakeRequest, fakeStripe, stripeList } from "@dop/stripe/testing";
 import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
-import { billingEvent, saleCommission } from "../test/billing.ts";
+import { billingEvent, ownersTold, saleCommission } from "../test/billing.ts";
 import { seedProgram } from "../test/fixtures.ts";
 import { chargeUsageFees } from "./charges.ts";
 import { processBillingEvent } from "./events.ts";
@@ -73,6 +73,10 @@ describe("chargeUsageFees", () => {
       charged: 0,
       failed: 0,
     });
+    // Recorded, but nobody has been emailed about it yet.
+    expect((await chargeUsageFees(deps, nov(4))).charged).toBe(0);
+    expect(posts()).toBe(0);
+    await ownersTold(db);
     expect(await chargeUsageFees(deps, nov(4))).toEqual({
       charged: 1,
       failed: 0,
@@ -100,6 +104,7 @@ describe("chargeUsageFees", () => {
       usage: 700_000n,
       amount: 2_000n,
     });
+    await ownersTold(db);
     const { stripe, posts } = ourStripe([
       { id: "ii_earlier", metadata: { kind: "usage_fee", month: "2026-10" } },
     ]);

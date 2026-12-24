@@ -26,12 +26,26 @@ export function sale(
 export function historyStripe(input: {
   charges: ReturnType<typeof sale>[];
   invoices?: Record<string, string[]>;
+  /** Each Stripe customer under the payer's email; only cus_1 otherwise. */
+  customers?: string[];
   onRequest?: (path: string, query: URLSearchParams) => void;
 }) {
   return fakeStripe(({ path, query }) => {
     input.onRequest?.(path, query);
-    if (path === "/v1/charges")
-      return { status: 200, body: stripeList(input.charges) };
+    if (path === "/v1/charges") {
+      const customer = query.get("customer");
+      const charges = input.customers
+        ? input.charges.filter((row) => row.customer === customer)
+        : input.charges;
+      return { status: 200, body: stripeList(charges) };
+    }
+    if (path === "/v1/customers") {
+      const ids = input.customers ?? ["cus_1"];
+      return {
+        status: 200,
+        body: stripeList(ids.map((id) => ({ id, object: "customer" }))),
+      };
+    }
     if (path === "/v1/invoice_payments") {
       const ids = input.invoices?.[query.get("invoice") ?? ""] ?? [];
       return {

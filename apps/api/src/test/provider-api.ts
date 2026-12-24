@@ -23,6 +23,7 @@ export const fake = {
       "notification_setting.write",
       "notification.read",
       "customer.read",
+      "transaction.read",
     ];
     fake.refused = false;
     fake.seller = "slr_1";

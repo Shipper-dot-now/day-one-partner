@@ -22,7 +22,8 @@ import { referrals } from "./tracking.ts";
  * What one referred payment earned: a paid Stripe invoice, a one-off
  * Checkout payment with no invoice, or a Paddle transaction or Polar order. The amounts here describe the sale and the
  * commission as first earned; everything that changes the affiliate's money
- * afterwards (refunds, disputes, rejections) is a ledger entry. Only the
+ * afterwards (refunds, disputes, rejections, an earlier payment arriving
+ * late) is a ledger entry. Only the
  * review fields change, when a company approves or rejects a held one, and
  * the time the affiliate was told about it.
  */
@@ -158,6 +159,9 @@ export const ledgerEntries = pgTable(
         "dispute",
         "dispute_reinstated",
         "rejected",
+        // An earlier payment by the customer arrived late, and this one is
+        // past the time their affiliate earns for.
+        "superseded",
         "opening_balance",
         "payout",
         // A paid payout that came back: its amount is owed again.

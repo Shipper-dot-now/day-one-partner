@@ -1,9 +1,8 @@
 # Payouts
 
 How a company pays its promoters what they're owed. Day 1 Partner never
-holds money: it works out who is owed what, then either sends PayPal payouts
-from the company's own PayPal account (see "Automatic payouts" below) or
-gives the company a file to pay with, and records each payment.
+holds money: it works out who is owed what, gives the company a file to pay
+with, and records each payment.
 
 ## The flow
 
@@ -57,15 +56,39 @@ Wise publishes its batch template only to signed-in business accounts. Check
 the headers above against a freshly downloaded template before relying on
 them in production.
 
+## Whose payout details
+
+A promoter enters where they're paid once, in their portal
+(`payout_profiles`). A company sees and uses those details only after the
+promoter's own yes: they applied to its program, accepted its invitation, or
+pressed **Share** in their portal (`company_payout_details.shared_at`). A
+company that only imported or enrolled their email sees that they haven't
+shared any yet, whether or not they have some elsewhere.
+
+Details a company imported from its old platform are kept on the same row
+(`imported_*`) and pay the promoter at that company alone, until the promoter
+shares their own. The promoter sees them in their portal, and their first own
+details then need the emailed code, as a change does.
+
+Everything reads them through `visiblePayoutDetails` in `@dop/db`: the payable
+list, payout batches (so files and automatic payouts too), the API, MCP and
+the shared-account warning. Never join `payout_profiles` for a company.
+
 ## Automatic payouts
 
-A company can send PayPal payouts from its own PayPal Business account,
-in one click or every month. The money goes straight from its PayPal
-balance to promoters' PayPal accounts.
+**Not available in this version, hosted or self-hosted.** It can pay
+someone twice, or pay for a refunded sale, so `AUTOMATIC_PAYOUTS_RELEASED`
+in `packages/payouts/src/released.ts` is false and no setting turns it on.
+The dashboard offers only payout files, sending, connecting and scheduling
+answer 503, and the worker sends nothing: a batch still waiting to be sent
+goes back to be paid by hand.
 
-It is off unless the API has `AUTOMATIC_PAYOUTS=on`: until it has been
-proven against PayPal, the dashboard offers only payout files, the PayPal
-card is hidden, and connecting or scheduling answers 503.
+To bring it back: fix those bugs, make the constant true, release, and set
+`AUTOMATIC_PAYOUTS=on` on the API.
+
+The rest of this section is how it works once it's back: a company sends
+PayPal payouts from its own PayPal Business account, in one click or every
+month, straight from its PayPal balance to promoters' PayPal accounts.
 
 - **Connecting:** the company creates a REST app in PayPal's developer
   dashboard with Payouts turned on (live Payouts need PayPal's approval;

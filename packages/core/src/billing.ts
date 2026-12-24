@@ -1,7 +1,15 @@
 import { applyRate, type Money, money, subtract } from "./money.ts";
 
-/** What a workspace's usage is measured on. */
-export const USAGE_BASES = ["affiliate_revenue", "total_revenue"] as const;
+/**
+ * What a workspace's usage is measured on. Revenue bases bill a month on
+ * that month's own revenue; "mrr" bills it on the company's monthly
+ * recurring revenue as the month before closed (see billing-mrr.ts).
+ */
+export const USAGE_BASES = [
+  "affiliate_revenue",
+  "total_revenue",
+  "mrr",
+] as const;
 export type UsageBasis = (typeof USAGE_BASES)[number];
 
 /**
@@ -12,8 +20,8 @@ export type UsageBasis = (typeof USAGE_BASES)[number];
  *   month under it.
  * Percentage and monthly-fee plans subscribe at $0, which keeps the card on
  * file. We add a percentage fee to the next invoice after the month ends;
- * a monthly fee is charged on its own invoice as soon as the month goes
- * over.
+ * a monthly fee is charged on its own invoice. Neither is charged before
+ * the owner was emailed about it (FEE_NOTICE_DAYS).
  */
 export type BillingPlan =
   | { model: "flat"; freeUpTo: Money }

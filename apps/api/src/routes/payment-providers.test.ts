@@ -93,7 +93,7 @@ describe("connecting Paddle", () => {
     expect(lacking.status).toBe(422);
     expect(await lacking.json()).toEqual({
       error: "missing_permissions",
-      problems: ["notification_setting.write"],
+      problems: ["notification_setting.write", "transaction.read"],
     });
 
     fake.refused = true;

@@ -25,6 +25,8 @@ export default defineConfig({
             STRIPE_WEBHOOK_SECRET: "whsec_cloudflare_test",
             STRIPE_APP_INSTALL_URL:
               "https://marketplace.stripe.com/oauth/v2/authorize?client_id=ca_test",
+            BILLING_WEBHOOK_SECRET: "whsec_cloudflare_billing",
+            BILLING_PRICE_ID: "price_zero",
             LOG_LEVEL: "silent",
           },
         },

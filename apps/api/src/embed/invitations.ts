@@ -5,6 +5,7 @@ import {
   embedIdentities,
   organization,
   programs,
+  sharePayoutDetails,
 } from "@dop/db";
 import {
   and,
@@ -75,13 +76,16 @@ export async function listInvitations(
     );
 }
 
-/** The user agrees to the link; false if there was nothing to accept. */
+/**
+ * The user agrees to the link, and to being paid by that company where they
+ * said; false if there was nothing to accept.
+ */
 export async function acceptInvitation(
   db: Database,
   input: { userId: string; affiliateId: string; now: Date },
 ): Promise<boolean> {
   const [mine] = await db
-    .select({ id: affiliates.id })
+    .select({ id: affiliates.id, workspaceId: affiliates.workspaceId })
     .from(affiliates)
     .where(
       and(
@@ -91,15 +95,23 @@ export async function acceptInvitation(
       ),
     );
   if (!mine) return false;
-  const accepted = await db
-    .update(embedIdentities)
-    .set({ confirmedAt: input.now })
-    .where(
-      and(
-        eq(embedIdentities.affiliateId, mine.id),
-        isNull(embedIdentities.confirmedAt),
-      ),
-    )
-    .returning({ id: embedIdentities.id });
-  return accepted.length > 0;
+  return db.transaction(async (tx) => {
+    const accepted = await tx
+      .update(embedIdentities)
+      .set({ confirmedAt: input.now })
+      .where(
+        and(
+          eq(embedIdentities.affiliateId, mine.id),
+          isNull(embedIdentities.confirmedAt),
+        ),
+      )
+      .returning({ id: embedIdentities.id });
+    if (accepted.length === 0) return false;
+    await sharePayoutDetails(tx, {
+      workspaceId: mine.workspaceId,
+      userId: input.userId,
+      now: input.now,
+    });
+    return true;
+  });
 }

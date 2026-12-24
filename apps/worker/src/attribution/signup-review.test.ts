@@ -22,14 +22,21 @@ async function paidThroughSignup(otherConnection: boolean) {
     workspaceId: seeded.workspaceId,
     clickId: seeded.click.id,
     emailHash: signupEmailHash(seeded.workspaceId, "grace@example.com"),
+    ipHash: "reported-from",
     otherConnection,
   });
   await deliver(db, "checkout.session.completed", {
     ...subscriptionCheckout(seeded.click.id),
     client_reference_id: null,
+    created: Math.floor(Date.now() / 1000),
     customer_details: { email: "grace@example.com" },
   });
-  await deliver(db, "invoice.paid", invoice());
+  const paid_at = Math.floor(Date.now() / 1000);
+  await deliver(
+    db,
+    "invoice.paid",
+    invoice({ created: paid_at, status_transitions: { paid_at } }),
+  );
   return (await allCommissions(db)).map((c) => [c.review, c.reviewReason]);
 }
 

@@ -1,11 +1,4 @@
-import {
-  type CommissionRule,
-  commissionableAmount,
-  commissionFor,
-  dueAt,
-  money,
-  type ReferralHistory,
-} from "@dop/core";
+import { commissionableAmount, commissionFor, dueAt, money } from "@dop/core";
 import {
   affiliates,
   commissions,
@@ -13,19 +6,23 @@ import {
   lockWorkspaceMoney,
   type PaymentProvider,
   programs,
-  promotionCodeAssignments,
   type Referral,
-  referrals,
 } from "@dop/db";
 import { emitCommissionEvent } from "@dop/queue";
 import type { CapturedCharge } from "@dop/stripe";
-import { and, count, eq, min } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { overLimit, reviewSale } from "./fraud.ts";
 import {
   type InitialPaymentHistory,
   initialPaymentProgression,
 } from "./initial-history.ts";
 import { addEntry } from "./ledger.ts";
+import { alreadySettled, orderOf, supersede } from "./payment-order.ts";
+import {
+  importReady,
+  outsideReferral,
+  referralFor,
+} from "./payment-referral.ts";
 import { earningRule, ruleSnapshot } from "./tiers.ts";
 
 /**
@@ -77,6 +74,12 @@ export type EarnInput = {
   /** Only the activation worker may earn while its verified catch-up is pending. */
   migrationReferralId?: string;
   initialPaymentHistory?: InitialPaymentHistory | undefined;
+  /**
+   * The daily check, looking at payments again: what a payment's own event
+   * already settled stands, and only a payment we never heard of may take
+   * the place of a later one.
+   */
+  recheck?: boolean;
 };
 
 export type EarnOutcome =
@@ -87,6 +90,9 @@ export type EarnOutcome =
   | "not_commissionable"
   | "before_referral";
 
+const earliest = (known: Date | null, paidAt: Date) =>
+  known && known < paidAt ? known : paidAt;
+
 /** The fraud check for a commission about to be earned: clear or held. */
 async function reviewEarning(
   db: Executor,
@@ -95,6 +101,7 @@ async function reviewEarning(
     owner,
     referral,
     earned,
+    firstPaidAt,
   }: {
     input: EarnInput;
     owner: {
@@ -103,6 +110,8 @@ async function reviewEarning(
     };
     referral: Referral;
     earned: { amount: bigint; currency: string };
+    /** When the customer first paid, by the commissions earned before. */
+    firstPaidAt: Date | null;
   },
 ) {
   return (
@@ -115,125 +124,18 @@ async function reviewEarning(
       affiliateUserId: owner.affiliate.userId,
       customerEmail: input.payment.customerEmail,
       clickId: referral.clickId,
-      viaSignup: referral.source === "signup",
+      signup:
+        referral.source === "signup"
+          ? {
+              firstPaidAt: input.payment.customerId
+                ? earliest(firstPaidAt, input.payment.paidAt)
+                : null,
+            }
+          : null,
       hashIp: input.hashIp,
       paidAds: owner.program.paidAdReferrals,
     }))
   );
-}
-
-/**
- * Stripe can record a subscription's first invoice a little before the
- * checkout that referred it; payments this close to the referral still
- * earn.
- */
-const REFERRAL_SKEW_MS = 60 * 60 * 1000;
-
-/**
- * How a payment names its customer: the provider's customer for Paddle and
- * Polar; for Stripe, the customer, else the payment.
- */
-function paymentSubject(payment: Payment) {
-  if (payment.provider) {
-    return payment.customerId
-      ? and(
-          eq(referrals.provider, payment.provider),
-          eq(referrals.providerCustomerId, payment.customerId),
-        )
-      : null;
-  }
-  if (payment.customerId) {
-    return eq(referrals.stripeCustomerId, payment.customerId);
-  }
-  if (payment.paymentIntentId) {
-    return eq(referrals.stripePaymentIntentId, payment.paymentIntentId);
-  }
-  return null;
-}
-
-/**
- * The referral behind a payment, locked so commissions for one customer
- * are worked out one at a time (each depends on the ones before it).
- */
-async function referralFor(
-  db: Executor,
-  { workspaceId, livemode, payment }: EarnInput,
-): Promise<Referral | null> {
-  const subject = paymentSubject(payment);
-  if (!subject) return null;
-  const [referral] = await db
-    .select()
-    .from(referrals)
-    .where(
-      and(
-        eq(referrals.workspaceId, workspaceId),
-        eq(referrals.livemode, livemode),
-        subject,
-      ),
-    )
-    .for("update");
-  if (referral?.promotionCodeAssignmentId) {
-    const [assignment] = await db
-      .select({ assignedAt: promotionCodeAssignments.assignedAt })
-      .from(promotionCodeAssignments)
-      .where(
-        eq(promotionCodeAssignments.id, referral.promotionCodeAssignmentId),
-      );
-    if (!assignment || payment.paidAt < assignment.assignedAt) return null;
-  }
-  return referral ?? null;
-}
-
-async function historyOf(
-  db: Executor,
-  referral: Referral,
-): Promise<ReferralHistory> {
-  const [history] = await db
-    .select({ firstPaidAt: min(commissions.paidAt), commissioned: count() })
-    .from(commissions)
-    .where(eq(commissions.referralId, referral.id));
-  return {
-    firstPaidAt: referral.importedFirstPaidAt ?? history?.firstPaidAt ?? null,
-    commissioned: (history?.commissioned ?? 0) + referral.importedCommissioned,
-  };
-}
-
-/** Payments the referral doesn't cover: imported history, or pre-referral. */
-function outsideReferral(
-  referral: Referral,
-  payment: Payment,
-): EarnOutcome | null {
-  if (
-    referral.importedCutoverAt &&
-    payment.paidAt <= referral.importedCutoverAt
-  )
-    return "not_commissionable";
-  // A customer who paid for months before being referred earns the
-  // affiliate nothing for those months. A customer credited by hand earns
-  // from the moment of the credit, with no allowance for skew: the old
-  // platform may already have paid for anything earlier.
-  const skew = referral.source === "manual" ? 0 : REFERRAL_SKEW_MS;
-  if (
-    referral.referredAt &&
-    payment.paidAt.getTime() < referral.referredAt.getTime() - skew
-  )
-    return "before_referral";
-  return null;
-}
-
-/** Imported customers earn only once activated and with enough history. */
-function importReady(
-  referral: Referral,
-  input: EarnInput,
-  rule: CommissionRule,
-): boolean {
-  // Only the activation worker may earn while its verified catch-up is pending.
-  if (
-    !referral.importedActivationReady &&
-    input.migrationReferralId !== referral.id
-  )
-    return false;
-  return referral.importedHistoryKnown || rule.duration.type === "lifetime";
 }
 
 /** Which payment a commission is for, in its provider's columns. */
@@ -256,7 +158,10 @@ function paymentColumns(payment: Payment) {
  * the amount from the affiliate's rule (their custom rate, else their
  * program's at the performance tier they've reached) and the customer's
  * history, holds it for review if it looks
- * like a self-referral, and records it in the ledger.
+ * like a self-referral, and records it in the ledger. A payment older than
+ * ones already earned on takes the place of any its arrival puts past the
+ * program's duration, so the result doesn't depend on the order events were
+ * handled in.
  */
 export async function earnCommission(
   db: Executor,
@@ -285,12 +190,13 @@ export async function earnCommission(
     total: payment.total,
     totalExcludingTax: payment.totalExcludingTax,
   });
+  const order = await orderOf(db, { referral, paidAt: payment.paidAt });
   const earned = commissionFor({
     rule,
     base,
     paidAt: payment.paidAt,
     history: {
-      ...(await historyOf(db, referral)),
+      ...order.history,
       ...(rule.initialReward && base.amount > 0n
         ? initialPaymentProgression({
             payment,
@@ -301,9 +207,12 @@ export async function earnCommission(
         : {}),
     },
   });
-  if (!earned) return "not_commissionable";
+  if (!earned || (await alreadySettled(db, input, order)))
+    return "not_commissionable";
 
-  const review = await reviewEarning(db, { input, owner, referral, earned });
+  const { firstPaidAt } = order.history;
+  const sale = { input, owner, referral, earned, firstPaidAt };
+  const review = await reviewEarning(db, sale);
   const pendingCatchup =
     !referral.importedActivationReady && review.review === "clear";
   const [commission] = await db
@@ -343,5 +252,9 @@ export async function earnCommission(
     providerEventId: input.providerEventId,
   });
   await emitCommissionEvent(db, { type: "commission.created", commission });
+  await supersede(db, {
+    commissions: order.superseded,
+    providerEventId: input.providerEventId,
+  });
   return "earned";
 }

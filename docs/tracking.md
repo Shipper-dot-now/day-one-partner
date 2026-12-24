@@ -182,7 +182,17 @@ window.DayOnePartner.signup(user.email);
   another connection than the click (say, the visitor clicked on their
   phone and signed up at home) is held for the company's review instead of
   being approved by itself (see `docs/commissions.md`, "Fraud check").
-  Sign-ups from your server are never held for this.
+  So is one whose customer first paid more than an hour before a browser
+  reported the sign-up, or paid as a guest (no customer whose earlier
+  payments could be checked). Sign-ups from your server are never held for
+  any of this.
+- **New customers only:** an affiliate who knows a customer's email could
+  report it themselves, so a sign-up, from a browser or your server, never
+  credits someone who paid you before the click, or more than a day before
+  the sign-up was reported. We ask Stripe, Paddle or Polar when they first
+  paid; if it can't be read, the sale waits and is tried again rather than
+  being credited unchecked. Paying first and making the account right after
+  still counts.
 - **Daily cap:** either way, one affiliate's clicks are credited with at
   most 100 sign-ups a day; more aren't recorded.
 - **When it credits:** a checkout, customer or invoice with no referral link

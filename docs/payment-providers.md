@@ -13,7 +13,7 @@ production, sandbox keys everywhere else.
 | | Paddle | Polar |
 |---|---|---|
 | Key | API key, `pdl_live_apikey_…` / `pdl_sdbx_apikey_…` (made since May 2025) | Organization Access Token, `polar_oat_…` |
-| Needs | `notification_setting.write`, `notification.read`, `customer.read` | `organizations:read`, `webhooks:write`, `orders:read`, `refunds:read`, `disputes:read` |
+| Needs | `notification_setting.write`, `notification.read`, `customer.read`, `transaction.read` | `organizations:read`, `webhooks:write`, `orders:read`, `refunds:read`, `disputes:read` |
 | API version | `Paddle-Version: 1` | `Polar-Version: 2026-10` |
 | Sandbox | `sandbox-api.paddle.com` (the key says which) | `sandbox-api.polar.sh` (a separate site) |
 
@@ -65,6 +65,12 @@ Notes:
   matches a sign-up by email (Paddle's events leave the email out, so it's
   looked up with the key before processing). After that, every payment by
   that customer earns under the program's rules, exactly as with Stripe.
+- When a sale depends on what the customer paid before (their affiliate's
+  program has an initial rate, or only a sign-up credits them), their
+  payments are listed from the provider first. Paddle keys made before
+  `transaction.read` was asked for keep working for everything else; those
+  sales wait, with an error saying so, until Paddle is reconnected with a
+  key that has it.
 - Paddle credit adjustments are ignored: they lower what the customer pays
   later, so later payments earn less already.
 - Paddle's `chargeback_reverse` doesn't name the chargeback it reverses, so

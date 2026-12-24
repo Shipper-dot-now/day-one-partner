@@ -6,7 +6,7 @@ import {
   invoicePayments,
 } from "@dop/db";
 import { type JobQueue, jobs, transactionDb } from "@dop/queue";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull, lt, sql } from "drizzle-orm";
 import type { Payment } from "../commissions/earn.ts";
 
 export async function stageCustomerPayment(
@@ -22,27 +22,34 @@ export async function stageCustomerPayment(
     return;
   const externalId = payment.invoiceId ?? payment.paymentIntentId;
   if (!externalId) throw new Error("Payment has no stable identity");
+  const values = {
+    paidAt: payment.paidAt,
+    payment: {
+      ...payment,
+      customerId: payment.customerId,
+      paid: payment.paid.toString(),
+      total: payment.total.toString(),
+      totalExcludingTax: payment.totalExcludingTax.toString(),
+      paidAt: payment.paidAt.toISOString(),
+    },
+  };
   await tx
     .insert(customerMigrationPayments)
     .values({
       workspaceId: row.workspaceId,
       customerId: row.id,
       externalId,
-      paidAt: payment.paidAt,
-      payment: {
-        ...payment,
-        customerId: payment.customerId,
-        paid: payment.paid.toString(),
-        total: payment.total.toString(),
-        totalExcludingTax: payment.totalExcludingTax.toString(),
-        paidAt: payment.paidAt.toISOString(),
-      },
+      ...values,
     })
-    .onConflictDoNothing({
+    // A Checkout session read from Stripe's list says when it was made; the
+    // event reporting it paid, read after, may be days later.
+    .onConflictDoUpdate({
       target: [
         customerMigrationPayments.customerId,
         customerMigrationPayments.externalId,
       ],
+      set: values,
+      setWhere: sql`${isNull(customerMigrationPayments.processedAt)} and ${lt(customerMigrationPayments.paidAt, payment.paidAt)}`,
     });
 }
 export async function linkCustomerInvoice(

@@ -1,0 +1,24 @@
+# Builds the image from this checkout instead of pulling the published one:
+#
+#   docker compose -f compose.yaml -f compose.build.yaml up -d --build
+#
+# Or set COMPOSE_FILE=compose.yaml:compose.build.yaml in .env, and every
+# plain `docker compose` command builds from source.
+
+x-build: &build
+  image: day-one-partner:local
+  pull_policy: build
+  build:
+    context: .
+    args:
+      API_INTERNAL_URL: http://api:3001
+
+services:
+  setup:
+    <<: *build
+  api:
+    <<: *build
+  worker:
+    <<: *build
+  web:
+    <<: *build

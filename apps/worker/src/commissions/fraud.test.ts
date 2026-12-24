@@ -1,5 +1,5 @@
-import { affiliates, createDb, payoutProfiles, user } from "@dop/db";
-import { resetDatabase } from "@dop/db/testing";
+import { affiliates, createDb, user } from "@dop/db";
+import { resetDatabase, seedPayoutDetails } from "@dop/db/testing";
 import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { allCommissions, deliver } from "../test/commission-harness.ts";
 import { seedProgram } from "../test/fixtures.ts";
@@ -102,27 +102,19 @@ describe("two affiliate accounts paid to one account", () => {
     await db
       .insert(affiliates)
       .values({ workspaceId, programId: program.id, userId: twin });
-    await db.insert(payoutProfiles).values([
-      { userId, method: "paypal", email: "ada@pay.test", accountName: "Ada" },
-      {
-        userId: twin,
-        method: "paypal",
-        email: "ADA@pay.test",
-        accountName: "Ada L",
-      },
-    ]);
+    await seedPayoutDetails(db, { workspaceId, userId });
+    await seedPayoutDetails(db, {
+      workspaceId,
+      userId: twin,
+      email: "ADA@pay.test",
+    });
     await deliver(db, "invoice.paid", invoice());
     expect((await reviews())[0]?.[1]).toContain("Ada Again");
   });
 
   it("leaves affiliates paid to different accounts", async () => {
-    const { userId } = await referredCustomer();
-    await db.insert(payoutProfiles).values({
-      userId,
-      method: "paypal",
-      email: "ada@pay.test",
-      accountName: "Ada",
-    });
+    const { userId, workspaceId } = await referredCustomer();
+    await seedPayoutDetails(db, { workspaceId, userId });
     await deliver(db, "invoice.paid", invoice());
     expect(await reviews()).toEqual([["clear", null]]);
   });

@@ -8,6 +8,9 @@ import { mcpResource } from "../auth/agent-oauth.ts";
 import type { Auth } from "../auth/auth.ts";
 import type { AppEnv } from "../context.ts";
 
+/** The docs a person can read about connecting an agent, on any install. */
+const DOCUMENTATION = "https://dayonepartner.com/docs";
+
 /** Where an agent learns how to sign in to the MCP server (RFC 9728). */
 const PROTECTED_RESOURCE = "/.well-known/oauth-protected-resource";
 
@@ -37,7 +40,7 @@ export function discoveryRoutes({
     bearer_methods_supported: ["header"],
     scopes_supported: ["openid", "profile", "email", "offline_access"],
     resource_name: "Day One Partner",
-    resource_documentation: `${urls.web}/v1/mcp`,
+    resource_documentation: DOCUMENTATION,
   });
   return new Hono<AppEnv>()
     .use("/.well-known/*", cors({ origin: "*", allowMethods: ["GET"] }))

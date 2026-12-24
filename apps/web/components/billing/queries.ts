@@ -1,6 +1,6 @@
 "use client";
 
-import { dataOrThrow } from "@dop/api-client";
+import { ApiError, dataOrThrow } from "@dop/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
@@ -22,26 +22,47 @@ export function useBilling(workspaceId: string) {
   });
 }
 
+export const COUNTRY_UNAVAILABLE =
+  "Day One Partner isn't available in the United Arab Emirates.";
+
+/** The API turned the owner away for a country we can't bill. */
+export const isCountryUnavailable = (error: unknown) =>
+  error instanceof ApiError && error.message === "country_unavailable";
+
 /**
- * Sends the owner to Stripe: Checkout to subscribe, or the billing portal.
- * Checkout comes back to Billing settings, or to the workspace when the
- * card is added from its lock screen.
+ * Sends the owner to Stripe Checkout to add a card or subscribe, with the
+ * country of their billing address. It comes back to Billing settings, or
+ * to the page they were on when the card is added from its lock screen.
  */
-export function useStripeRedirect(
+export function useAddCard(
   workspaceId: string,
-  target: "checkout" | "portal",
-  returnTo: "billing" | "workspace" = "billing",
+  returnTo: "billing" | "workspace" | "migrations",
 ) {
+  return useMutation({
+    mutationFn: (country: string) =>
+      dataOrThrow(
+        api.POST("/v1/workspaces/{workspaceId}/billing/checkout", {
+          params: { path: { workspaceId }, query: { returnTo } },
+          body: { country },
+        }),
+      ),
+    onSuccess: ({ url }) => window.location.assign(url),
+    onError: (error) => {
+      // Said next to the country instead.
+      if (isCountryUnavailable(error)) return;
+      toast.error("Couldn't open Stripe. Try again.");
+    },
+  });
+}
+
+/** Sends the owner to Stripe's billing portal. */
+export function useBillingPortal(workspaceId: string) {
   return useMutation({
     mutationFn: () =>
       dataOrThrow(
-        target === "checkout"
-          ? api.POST("/v1/workspaces/{workspaceId}/billing/checkout", {
-              params: { path: { workspaceId }, query: { returnTo } },
-            })
-          : api.POST("/v1/workspaces/{workspaceId}/billing/portal", {
-              params: { path: { workspaceId } },
-            }),
+        api.POST("/v1/workspaces/{workspaceId}/billing/portal", {
+          params: { path: { workspaceId } },
+        }),
       ),
     onSuccess: ({ url }) => window.location.assign(url),
     onError: () => toast.error("Couldn't open Stripe. Try again."),
@@ -66,7 +87,14 @@ export function useConfirmCheckout(workspaceId: string) {
       queryClient.setQueryData(billingKeys.status(workspaceId), billing);
       toast.success("Card saved. You're all set.");
     },
-    onError: () => {
+    onError: (error) => {
+      if (isCountryUnavailable(error)) {
+        void queryClient.invalidateQueries({
+          queryKey: billingKeys.status(workspaceId),
+        });
+        toast.error(COUNTRY_UNAVAILABLE);
+        return;
+      }
       toast.error("Stripe hasn't confirmed your card yet. Try again shortly.");
     },
   });

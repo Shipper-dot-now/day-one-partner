@@ -6,6 +6,7 @@ import {
   noticesDue,
 } from "@dop/core";
 import {
+  billingCharges,
   billingNotices,
   type Database,
   type Executor,
@@ -34,7 +35,7 @@ type Template = Extract<Email["template"], { kind: "billing" }>;
 type Details = Omit<Template, "kind" | "workspaceName" | "actionUrl">;
 
 const NOTIFICATION_TTL_MS = 3 * 24 * 3600_000;
-const dateOf = new Intl.DateTimeFormat("en-GB", {
+const dateFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "long",
   year: "numeric",
@@ -45,6 +46,9 @@ const monthOf = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
   timeZone: "UTC",
 });
+
+/** "8 January 2027". */
+export const dayName = (date: Date) => dateFormat.format(date);
 
 /** "2026-10" as "October 2026". */
 export const monthName = (month: string) =>
@@ -58,7 +62,15 @@ export const monthName = (month: string) =>
 export async function emailOwners(
   tx: Executor,
   deps: Pick<NoticeDeps, "boss" | "webUrl">,
-  input: { workspaceId: string; details: Details; now: Date },
+  input: {
+    workspaceId: string;
+    details: Details;
+    /** The fee it announces, marked so once the email is delivered. */
+    announces?: Email["announcesFee"];
+    /** Dropped unsent after this long; three days unless set. */
+    sendWithinMs?: number;
+    now: Date;
+  },
 ): Promise<void> {
   const [workspace] = await tx
     .select({ name: organization.name })
@@ -75,8 +87,9 @@ export async function emailOwners(
       {
         to: owner.email,
         expiresAt: new Date(
-          input.now.getTime() + NOTIFICATION_TTL_MS,
+          input.now.getTime() + (input.sendWithinMs ?? NOTIFICATION_TTL_MS),
         ).toISOString(),
+        ...(input.announces && { announcesFee: input.announces }),
         template: {
           kind: "billing",
           workspaceName: workspace.name,
@@ -112,8 +125,8 @@ function problemDetails(
     problem: standing.problem,
     amount: fee ? formatMoney(fee.fee) : null,
     month: fee ? monthName(fee.month) : null,
-    locksOn: standing.locksAt && dateOf.format(standing.locksAt),
-    pausesOn: standing.pausesAt && dateOf.format(standing.pausesAt),
+    locksOn: standing.locksAt && dayName(standing.locksAt),
+    pausesOn: standing.pausesAt && dayName(standing.pausesAt),
   };
 }
 
@@ -224,10 +237,17 @@ export async function sendBillingNotices(
   deps: NoticeDeps,
   now: Date,
 ): Promise<{ sent: number }> {
+  // A workspace that never added a card has no billing row, only its fee.
   const rows = await deps.db
     .select({ workspaceId: workspaceBilling.workspaceId })
     .from(workspaceBilling)
-    .where(eq(workspaceBilling.livemode, deps.livemode));
+    .where(eq(workspaceBilling.livemode, deps.livemode))
+    .union(
+      deps.db
+        .select({ workspaceId: billingCharges.workspaceId })
+        .from(billingCharges)
+        .where(eq(billingCharges.livemode, deps.livemode)),
+    );
   let sent = 0;
   for (const { workspaceId } of rows) {
     try {

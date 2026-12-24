@@ -111,9 +111,10 @@ export const BROWSER_ONLY_PROBLEM =
 /**
  * For routes only a person in the dashboard may call: managing API keys,
  * so a leaked key or token can't mint more, and everything that moves
- * money or changes where it's sent from (sending payouts, settling them
- * by hand, PayPal credentials, the payout schedule, adjusting
- * commissions). A key carries its maker's full role, so these need the
+ * money or changes where it's sent from (sending payouts, settling by hand
+ * one PayPal may have sent, PayPal credentials, the payout schedule,
+ * adjusting commissions). Recording that a batch was paid moves none, so
+ * agents may; the consent page says so (apps/web/lib/agent-powers.ts). A key carries its maker's full role, so these need the
  * person.
  */
 export const browserOnly = createMiddleware<WorkspaceEnv>(async (c, next) => {

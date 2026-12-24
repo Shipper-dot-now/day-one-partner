@@ -16,6 +16,8 @@ const failures: Record<string, string> = {
     "That Stripe account is in a different mode (test or live) from this environment.",
   account_in_use:
     "That Stripe account is connected to another workspace. Disconnect it there first.",
+  app_disabled:
+    "This install has no Stripe App. Paste a restricted key instead.",
   oauth_failed: "Stripe couldn't complete the connection. Please try again.",
 };
 

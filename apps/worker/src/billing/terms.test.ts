@@ -12,7 +12,7 @@ import type { BillingConfig } from "@dop/stripe";
 import { type FakeRequest, fakeStripe, stripeList } from "@dop/stripe/testing";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
-import { saleCommission } from "../test/billing.ts";
+import { ownersTold, saleCommission } from "../test/billing.ts";
 import { seedProgram } from "../test/fixtures.ts";
 import { chargeUsageFees } from "./charges.ts";
 import { movePrices } from "./prices.ts";
@@ -109,6 +109,8 @@ describe("billing on saved terms", () => {
       billingStripe: stripe,
     };
 
+    await chargeUsageFees(deps, nov(4));
+    await ownersTold(db);
     expect(await chargeUsageFees(deps, nov(4))).toEqual({
       charged: 1,
       failed: 0,

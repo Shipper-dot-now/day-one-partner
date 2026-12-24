@@ -3,7 +3,7 @@
   "info": {
     "title": "Day One Partner API",
     "version": "1.0.0",
-    "description": "Run an affiliate program on Day One Partner from your own code: programs, affiliates, commissions, payouts, imports, webhooks and CSV exports.\n\n**Authentication.** Send an API key as `Authorization: Bearer dop_api_…`. Owners and admins create keys on the dashboard's **AI agents** page. A key belongs to one workspace and acts as the member who made it, with their role at the time of each request. Moving money is for a person in the dashboard only: sending payouts through PayPal, settling them by hand, PayPal's credentials, the payout schedule and adjusting commissions answer 403 `api_key_not_allowed` to a key.\n\n**Money** is an integer count of minor units in a string, with an ISO currency code: `{ \"amount\": \"1500\", \"currency\": \"USD\" }` is $15.00. Never a float.\n\n**Errors** are JSON: `{ \"error\": \"code\", \"problems\": [\"…\"] }`. A request that doesn't match the schema gets 400 `invalid_request`, with one problem per field, such as `body.commission.reward.basisPoints: Too big…`."
+    "description": "Run an affiliate program on Day One Partner from your own code: programs, affiliates, commissions, payouts, imports, webhooks and CSV exports.\n\n**Authentication.** Send an API key as `Authorization: Bearer dop_api_…`. Owners and admins create keys on the dashboard's **AI agents** page. A key belongs to one workspace and acts as the member who made it, with their role at the time of each request. Moving money is for a person in the dashboard only: settling payouts by hand and adjusting commissions answer 403 `api_key_not_allowed` to a key.\n\n**Money** is an integer count of minor units in a string, with an ISO currency code: `{ \"amount\": \"1500\", \"currency\": \"USD\" }` is $15.00. Never a float.\n\n**Errors** are JSON: `{ \"error\": \"code\", \"problems\": [\"…\"] }`. A request that doesn't match the schema gets 400 `invalid_request`, with one problem per field, such as `body.commission.reward.basisPoints: Too big…`."
   },
   "components": {
     "schemas": {
@@ -1752,6 +1752,7 @@
               "dispute",
               "dispute_reinstated",
               "rejected",
+              "superseded",
               "opening_balance",
               "payout",
               "payout_returned",
@@ -2068,6 +2069,31 @@
         },
         "required": ["id", "companyName", "amount", "method", "paidAt"]
       },
+      "PayoutCompany": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          },
+          "companyName": {
+            "type": "string"
+          },
+          "shared": {
+            "type": "boolean"
+          },
+          "imported": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayoutProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["workspaceId", "companyName", "shared", "imported"]
+      },
       "AutomaticPayouts": {
         "type": "object",
         "properties": {
@@ -2184,7 +2210,7 @@
                   },
                   "basis": {
                     "type": "string",
-                    "enum": ["affiliate_revenue", "total_revenue"]
+                    "enum": ["affiliate_revenue", "total_revenue", "mrr"]
                   }
                 },
                 "required": [
@@ -2242,6 +2268,36 @@
               }
             ]
           },
+          "upcomingFee": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "month": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "$ref": "#/components/schemas/Money"
+                  },
+                  "chargeFrom": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": ["month", "amount", "chargeFrom"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "freeStartEndsAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "keepsEarlierTerms": {
+            "type": "boolean"
+          },
           "subscription": {
             "anyOf": [
               {
@@ -2262,6 +2318,9 @@
               }
             ]
           },
+          "visitorCountry": {
+            "type": ["string", "null"]
+          },
           "standing": {
             "anyOf": [
               {
@@ -2280,7 +2339,11 @@
           "usage",
           "overLimit",
           "estimatedFee",
+          "upcomingFee",
+          "freeStartEndsAt",
+          "keepsEarlierTerms",
           "subscription",
+          "visitorCountry",
           "standing"
         ]
       },
@@ -2289,7 +2352,12 @@
         "properties": {
           "problem": {
             "type": "string",
-            "enum": ["card_needed", "payment_failed", "fee_unpaid"]
+            "enum": [
+              "card_required",
+              "card_needed",
+              "payment_failed",
+              "fee_unpaid"
+            ]
           },
           "stage": {
             "type": "string",
@@ -2406,7 +2474,7 @@
           },
           "basis": {
             "type": "string",
-            "enum": ["affiliate_revenue", "total_revenue"]
+            "enum": ["affiliate_revenue", "total_revenue", "mrr"]
           },
           "priceId": {
             "type": "string"
@@ -2456,7 +2524,7 @@
           },
           "basis": {
             "type": "string",
-            "enum": ["affiliate_revenue", "total_revenue"]
+            "enum": ["affiliate_revenue", "total_revenue", "mrr"]
           },
           "priceId": {
             "type": "string",
@@ -2520,6 +2588,18 @@
           }
         },
         "required": ["logoUrl", "color", "textColor"]
+      },
+      "WorkspaceCreation": {
+        "type": "object",
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["allowed", "reason"]
       },
       "CustomDomainStatus": {
         "type": "object",
@@ -4750,9 +4830,12 @@
                     },
                     "keySetup": {
                       "$ref": "#/components/schemas/StripeKeySetup"
+                    },
+                    "appEnabled": {
+                      "type": "boolean"
                     }
                   },
-                  "required": ["connection", "keySetup"]
+                  "required": ["connection", "keySetup", "appEnabled"]
                 }
               }
             }
@@ -4964,6 +5047,16 @@
           },
           "404": {
             "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No Stripe App here (stripe_app_disabled)",
             "content": {
               "application/json": {
                 "schema": {
@@ -10859,7 +10952,7 @@
       },
       "put": {
         "summary": "Set where the signed-in promoter wants to be paid",
-        "description": "The first details are saved at once. Changing them emails the promoter a code; the change applies once it's confirmed.",
+        "description": "The first details are saved at once, unless a company already pays the promoter at details it imported. Changing them emails the promoter a code; the change applies once it's confirmed.",
         "requestBody": {
           "required": true,
           "content": {
@@ -10879,7 +10972,14 @@
                   "type": "object",
                   "properties": {
                     "profile": {
-                      "$ref": "#/components/schemas/PayoutProfile"
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/PayoutProfile"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "pending": {
                       "anyOf": [
@@ -11032,6 +11132,83 @@
           },
           "401": {
             "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/payout-companies": {
+      "get": {
+        "summary": "Which companies can see the signed-in promoter's payout details",
+        "responses": {
+          "200": {
+            "description": "The companies they promote, by name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "companies": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PayoutCompany"
+                      }
+                    }
+                  },
+                  "required": ["companies"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/payout-companies/{workspaceId}/share": {
+      "post": {
+        "summary": "Let a company pay the signed-in promoter at their own details",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Shared; it also sees later changes"
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a company they promote",
             "content": {
               "application/json": {
                 "schema": {
@@ -11762,13 +11939,33 @@
           {
             "schema": {
               "type": "string",
-              "enum": ["billing", "workspace"]
+              "enum": ["billing", "workspace", "migrations"]
             },
             "required": false,
             "name": "returnTo",
             "in": "query"
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "country": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 2,
+                    "description": "The country of the billing address, such as FR",
+                    "example": "FR"
+                  }
+                },
+                "required": ["country"]
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Where to send the owner",
@@ -11818,7 +12015,7 @@
             }
           },
           "403": {
-            "description": "Role not allowed",
+            "description": "Role not allowed, or the visitor or billing address is in a country we can't bill (country_unavailable)",
             "content": {
               "application/json": {
                 "schema": {
@@ -12018,7 +12215,7 @@
             }
           },
           "403": {
-            "description": "Role not allowed",
+            "description": "Role not allowed, or the billing country can't be billed (country_unavailable)",
             "content": {
               "application/json": {
                 "schema": {
@@ -12344,6 +12541,33 @@
                     }
                   },
                   "required": ["icons"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/workspace-creation": {
+      "get": {
+        "summary": "Whether the signed-in user can create a workspace",
+        "responses": {
+          "200": {
+            "description": "Whether they can, and why not",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceCreation"
                 }
               }
             }

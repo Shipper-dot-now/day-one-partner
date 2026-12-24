@@ -43,6 +43,16 @@ export const workspaceBilling = pgTable(
      * deliver events out of order; an older one never overwrites a newer.
      */
     subscriptionEventAt: timestamp({ withTimezone: true }),
+    /**
+     * The billing country the owner gave at checkout. Null for a card from
+     * before we asked; those are never checked against Stripe's.
+     */
+    billingCountry: text(),
+    /**
+     * When its card was turned away because the billing country was changed
+     * on Stripe's page to one we can't bill; null once another is accepted.
+     */
+    countryRefusedAt: timestamp({ withTimezone: true }),
     updatedAt: timestamp({ withTimezone: true })
       .notNull()
       .defaultNow()
@@ -68,7 +78,13 @@ export const billingUsage = pgTable(
     livemode: boolean().notNull(),
     /** "2026-10". */
     month: text().notNull(),
-    basis: text({ enum: ["affiliate_revenue", "total_revenue"] }).notNull(),
+    /**
+     * "mrr" rows hold the company's MRR at `computedAt`: once that's past
+     * the month's end, it's how the month closed.
+     */
+    basis: text({
+      enum: ["affiliate_revenue", "total_revenue", "mrr"],
+    }).notNull(),
     /** USD, in cents. */
     amount: bigint({ mode: "bigint" }).notNull(),
     /** Not counted: { EUR: "12000" } in minor units. */
@@ -112,6 +128,14 @@ export const billingCharges = pgTable(
     payUrl: text(),
     /** When the card first declined it, for the grace before locking. */
     declinedAt: timestamp({ withTimezone: true }),
+    /**
+     * When the email about this fee was delivered to an owner. A fee
+     * without it is never charged. A month that follows a charged one
+     * keeps that one's: only the first charge is announced.
+     */
+    noticedAt: timestamp({ withTimezone: true }),
+    /** The day that email gives for the charge; never charged before it. */
+    chargeFrom: timestamp({ withTimezone: true }),
     /** When a standalone invoice was paid, or voided by our staff. */
     settledAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
@@ -146,7 +170,9 @@ export const billingTerms = pgTable(
     rateBasisPoints: integer(),
     /** Monthly-fee plans: the fee for each month over the limit, USD cents. */
     monthlyFee: bigint({ mode: "bigint" }),
-    basis: text({ enum: ["affiliate_revenue", "total_revenue"] }).notNull(),
+    basis: text({
+      enum: ["affiliate_revenue", "total_revenue", "mrr"],
+    }).notNull(),
     /** The Stripe price in our account that subscribers are moved to. */
     priceId: text().notNull(),
     createdBy: text()
@@ -216,6 +242,39 @@ export const freeWorkspaces = pgTable("free_workspaces", {
     .references(() => organization.id, { onDelete: "cascade" }),
   /** Optional: the user who asked for it, for the record. */
   createdBy: text().references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * When we first read a workspace's MRR: its free start (30 days, or its
+ * first $10k of affiliate revenue) counts from here.
+ */
+export const billingStarts = pgTable(
+  "billing_starts",
+  {
+    workspaceId: text()
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    livemode: boolean().notNull(),
+    startedAt: timestamp({ withTimezone: true }).notNull(),
+    /** MRR then, USD cents. */
+    mrr: bigint({ mode: "bigint" }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("billing_starts_key").on(table.workspaceId, table.livemode),
+  ],
+);
+
+/**
+ * Workspaces from before we billed on MRR and asked for a card at the
+ * start. They were told they pay only for months their affiliates bring in
+ * over the limit, with no card needed, so they keep both: a month costs
+ * them nothing unless that's true as well. Deleting a row ends it.
+ */
+export const earlierWorkspaces = pgTable("earlier_workspaces", {
+  workspaceId: text()
+    .primaryKey()
+    .references(() => organization.id, { onDelete: "cascade" }),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
 

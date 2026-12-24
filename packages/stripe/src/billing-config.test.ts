@@ -87,4 +87,15 @@ describe("billingConfig", () => {
       expect(() => parse({ BILLING_PRICE_ID: "price_1", ...bad })).toThrow();
     }
   });
+
+  it("takes MRR only with a monthly fee", () => {
+    const env = { BILLING_PRICE_ID: "price_1", BILLING_USAGE_BASIS: "mrr" };
+    expect(() => parse(env)).toThrow("monthly_fee");
+    const config = parse({
+      ...env,
+      BILLING_MODEL: "monthly_fee",
+      BILLING_MONTHLY_FEE_USD: "49",
+    });
+    expect(config?.basis).toBe("mrr");
+  });
 });

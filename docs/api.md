@@ -30,8 +30,8 @@ where it's sent from is for a person signed in to the dashboard only. A
 key or agent token gets 403 `api_key_not_allowed`, with a problem saying
 to use the dashboard, on:
 
-- sending a batch through PayPal (`POST …/payout-batches/{batchId}/send`)
-  and settling a payout by hand (`POST …/payouts/{payoutId}/settle-by-hand`);
+- sending a batch through PayPal, which isn't available in this version
+  (`POST …/payout-batches/{batchId}/send`), and settling a payout by hand (`POST …/payouts/{payoutId}/settle-by-hand`);
 - connecting or disconnecting PayPal and setting the payout schedule
   (`PUT`/`DELETE …/automatic-payouts/paypal`, `PUT …/automatic-payouts/schedule`);
 - adjusting a commission (`POST …/commissions/{commissionId}/adjustments`).

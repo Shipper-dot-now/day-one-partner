@@ -1,3 +1,4 @@
+import { stripeInstall } from "@dop/stripe";
 import { describe, expect, it } from "vitest";
 import { loadEnv } from "./env.ts";
 
@@ -89,5 +90,111 @@ describe("loadEnv", () => {
     expect(() => loadEnv(priced)).toThrow(/BILLING_WEBHOOK_SECRET/);
     expect(loadEnv({ ...priced, SELF_HOSTED: "true" }).SELF_HOSTED).toBe(true);
     expect(() => loadEnv({ ...base, SELF_HOSTED: "1" })).toThrow(/SELF_HOSTED/);
+  });
+});
+
+describe("Stripe settings", () => {
+  const {
+    STRIPE_SECRET_KEY: _key,
+    STRIPE_WEBHOOK_SECRET: _webhook,
+    STRIPE_APP_INSTALL_URL: _install,
+    ...noStripe
+  } = base;
+  const selfHosted = { ...noStripe, SELF_HOSTED: "true" };
+
+  it("needs all three on the hosted service, with the app on", () => {
+    for (const name of [
+      "STRIPE_SECRET_KEY",
+      "STRIPE_WEBHOOK_SECRET",
+      "STRIPE_APP_INSTALL_URL",
+    ]) {
+      expect(() => loadEnv({ ...base, [name]: undefined })).toThrow(name);
+      expect(() => loadEnv({ ...base, [name]: "" })).toThrow(name);
+    }
+    expect(stripeInstall(loadEnv(base))).toMatchObject({
+      appEnabled: true,
+      livemode: false,
+      secretKey: "sk_test_x",
+    });
+  });
+
+  it("boots self-hosted without any, in test mode with the app off", () => {
+    const blank = {
+      ...selfHosted,
+      STRIPE_SECRET_KEY: "",
+      STRIPE_WEBHOOK_SECRET: "",
+      STRIPE_APP_INSTALL_URL: "",
+      STRIPE_MODE: "",
+      STRIPE_APP_ENABLED: "",
+    };
+    for (const source of [selfHosted, blank]) {
+      expect(stripeInstall(loadEnv(source))).toEqual({
+        appEnabled: false,
+        livemode: false,
+        secretKey: undefined,
+        webhookSecret: undefined,
+        installUrl: undefined,
+      });
+    }
+  });
+
+  it("takes the mode from STRIPE_MODE, else from the key", () => {
+    const livemode = (extra: Record<string, string>) =>
+      stripeInstall(loadEnv({ ...selfHosted, ...extra })).livemode;
+    expect(livemode({ STRIPE_MODE: "live" })).toBe(true);
+    expect(livemode({ STRIPE_MODE: "test" })).toBe(false);
+    expect(livemode({ STRIPE_SECRET_KEY: "sk_live_x" })).toBe(true);
+    expect(
+      livemode({ STRIPE_SECRET_KEY: "sk_live_x", STRIPE_MODE: "live" }),
+    ).toBe(true);
+    expect(() => livemode({ STRIPE_MODE: "production" })).toThrow(
+      /STRIPE_MODE/,
+    );
+  });
+
+  it("refuses a mode the key contradicts, hosted or not", () => {
+    expect(() => loadEnv({ ...base, STRIPE_MODE: "live" })).toThrow(
+      /STRIPE_MODE=live but STRIPE_SECRET_KEY is a test key/,
+    );
+    expect(() =>
+      loadEnv({
+        ...selfHosted,
+        STRIPE_SECRET_KEY: "rk_live_x",
+        STRIPE_MODE: "test",
+      }),
+    ).toThrow(/STRIPE_MODE=test but STRIPE_SECRET_KEY is a live key/);
+  });
+
+  it("needs all three for a self-hosted install's own Stripe App", () => {
+    expect(() =>
+      loadEnv({ ...selfHosted, STRIPE_APP_ENABLED: "true" }),
+    ).toThrow(/Set STRIPE_WEBHOOK_SECRET when STRIPE_APP_ENABLED=true/);
+    const env = loadEnv({
+      ...base,
+      SELF_HOSTED: "true",
+      STRIPE_APP_ENABLED: "true",
+    });
+    expect(stripeInstall(env).appEnabled).toBe(true);
+  });
+
+  it("still boots an install that carries the old placeholders", () => {
+    const old = {
+      ...selfHosted,
+      STRIPE_SECRET_KEY: "sk_test_replace_me",
+      STRIPE_WEBHOOK_SECRET: "whsec_replace_me",
+      STRIPE_APP_INSTALL_URL:
+        "https://marketplace.stripe.com/oauth/v2/authorize?client_id=ca_replace_me",
+    };
+    expect(stripeInstall(loadEnv(old))).toMatchObject({
+      appEnabled: false,
+      livemode: false,
+      secretKey: undefined,
+    });
+    expect(
+      stripeInstall(loadEnv({ ...old, STRIPE_MODE: "live" })).livemode,
+    ).toBe(true);
+    expect(() => loadEnv({ ...old, STRIPE_APP_ENABLED: "true" })).toThrow(
+      /Set STRIPE_SECRET_KEY/,
+    );
   });
 });

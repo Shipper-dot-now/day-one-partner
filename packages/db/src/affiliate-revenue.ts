@@ -9,7 +9,8 @@ export type RevenueByCurrency = Map<string, bigint>;
 /**
  * What referred customers paid in the month, before tax: each commission's
  * sale, reduced in the same proportion refunds and disputes reduced the
- * commission, and nothing for rejected ones. A company's hand adjustments
+ * commission, and nothing for rejected ones or ones an earlier payment took
+ * the place of (`superseded`). A company's hand adjustments
  * change the commission, not the sale, so the proportion is measured
  * against the adjusted commission (and one adjusted to nothing counts
  * nothing, like a rejected one). Rounded down, so usage is never
@@ -18,7 +19,13 @@ export type RevenueByCurrency = Map<string, bigint>;
  */
 export async function affiliateRevenue(
   db: Executor,
-  input: { workspaceId: string; livemode: boolean; month: BillingMonth },
+  input: {
+    workspaceId: string;
+    livemode: boolean;
+    month: BillingMonth;
+    /** Only sales from this moment on. */
+    since?: Date;
+  },
 ): Promise<RevenueByCurrency> {
   const { start, end } = monthBounds(input.month);
   const nets = db
@@ -55,6 +62,7 @@ export async function affiliateRevenue(
         ne(commissions.review, "rejected"),
         gte(commissions.paidAt, start),
         lt(commissions.paidAt, end),
+        input.since ? gte(commissions.paidAt, input.since) : undefined,
       ),
     )
     .groupBy(commissions.saleCurrency);

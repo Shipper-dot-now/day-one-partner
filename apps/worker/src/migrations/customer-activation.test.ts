@@ -270,3 +270,33 @@ it("paginates Stripe, stages earlier stored payments before once-only earning, a
     (await db.select().from(commissions)).map((row) => row.stripeInvoiceId),
   ).toEqual(["in_oldest"]);
 });
+it("dates a Checkout payment from when its money arrived, not its session", async () => {
+  const ctx = await prepared();
+  const session = {
+    id: "cs_debit",
+    livemode: false,
+    mode: "payment",
+    payment_status: "paid",
+    customer: "cus_1",
+    payment_intent: "pi_debit",
+    currency: "usd",
+    amount_total: 1000,
+    created: 1_790_000_100,
+  };
+  const paid = session.created + 4 * 86_400;
+  await storeEvent(db, {
+    type: "checkout.session.async_payment_succeeded",
+    object: session,
+    created: paid,
+  });
+  const worker = deps({ "/v1/checkout/sessions": [session] });
+  await activateCustomer(worker, {
+    workspaceId: ctx.workspaceId,
+    customerId: ctx.customer.id,
+    userId: ctx.userId,
+    revision: 0,
+  });
+  await run(ctx.customer.id, worker);
+  const [earned] = await db.select().from(commissions);
+  expect(earned?.paidAt).toEqual(new Date(paid * 1000));
+});

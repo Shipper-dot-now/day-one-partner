@@ -15,6 +15,7 @@ import {
 } from "@dop/stripe";
 import { and, asc, eq, gt, inArray, isNull, like, or } from "drizzle-orm";
 import { z } from "zod";
+import { eventTime } from "../stripe-events/event-time.ts";
 import { customerAdjustment } from "./customer-adjust.ts";
 import { linkCustomerInvoice, stageCustomerPayment } from "./customer-store.ts";
 
@@ -141,7 +142,7 @@ async function applyCustomerEvent(
       "checkout.session.async_payment_succeeded",
     ].includes(event.type)
   ) {
-    const payment = readOneOffCheckout(raw);
+    const payment = readOneOffCheckout(raw, eventTime(event.payload));
     if (payment)
       await stageCustomerPayment(tx, row, { ...payment, invoiceId: null });
   } else if (event.type.startsWith("refund."))

@@ -1,9 +1,12 @@
 import type { Schemas } from "@dop/api-client";
 import { buttonVariants } from "@/components/ui/button";
+import { SELF_HOSTED } from "@/lib/self-hosted";
 import styles from "./receipt.module.css";
 import { ourMonthlyPrice, sources, usd, usdFrom } from "./sources";
 
 type Connector = Schemas["MigrationConnectorStatus"];
+
+const freePrice = SELF_HOSTED ? "$0, on your own server" : "$0 until $10k/mo";
 
 /** The shareable switch receipt, printed out of a slot when step 4 opens. */
 export function SwitchReceipt({
@@ -46,9 +49,7 @@ export function SwitchReceipt({
             </div>
             <div>
               <dt>Day One Partner</dt>
-              <dd>
-                {overLimit ? usd(ourMonthlyPrice * 12) : "$0 until $10k/mo"}
-              </dd>
+              <dd>{overLimit ? usd(ourMonthlyPrice * 12) : freePrice}</dd>
             </div>
             <div>
               <dt>Imported</dt>

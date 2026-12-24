@@ -53,6 +53,26 @@ async function recordSent(
 }
 
 /**
+ * While sending is off (see AUTOMATIC_PAYOUTS_RELEASED): gives payouts
+ * asked to be sent earlier back to the company to pay by hand. Any PayPal
+ * may already have stay as they are.
+ */
+export async function handBackBatch(
+  deps: PayoutSendingDeps,
+  input: SendInput,
+): Promise<"released" | "nothing"> {
+  const [first] = await unsent(deps, input);
+  if (!first) return "nothing";
+  await release(deps, {
+    ...input,
+    workspaceId: first.workspaceId,
+    reason: `Sending through ${PROVIDER_NAMES[input.provider]} is off for now, so pay these by hand.`,
+    providerMadeNothing: false,
+  });
+  return "released";
+}
+
+/**
  * Sends a batch's payouts through the company's connected account. Each
  * send request goes out under one key (the batch and when sending was
  * asked for), so a retry after a timeout returns PayPal's original batch

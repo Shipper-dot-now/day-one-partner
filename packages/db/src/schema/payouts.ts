@@ -17,8 +17,9 @@ import { organization, user } from "./auth.ts";
 export const PAYOUT_METHODS = ["paypal", "wise"] as const;
 
 /**
- * Where a promoter wants to be paid. One per person, shared by every
- * program they promote: each company pays them the same way.
+ * Where a promoter wants to be paid, as they entered it. One per person; a
+ * company sees it only once they've joined or accepted that company (see
+ * companyPayoutDetails).
  */
 export const payoutProfiles = pgTable(
   "payout_profiles",
@@ -31,6 +32,11 @@ export const payoutProfiles = pgTable(
     email: text().notNull(),
     /** The name on that account, for the company's records and Wise. */
     accountName: text().notNull(),
+    /**
+     * When the person themselves saved these, signed in. Null for details an
+     * import put here before each company kept its own: never used or shown.
+     */
+    confirmedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true })
       .notNull()

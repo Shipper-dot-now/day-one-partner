@@ -33,7 +33,7 @@ function registerPayoutReads(
   server.registerTool(
     "list_payable",
     {
-      description: `List who is owed money now, one row per promoter, program and currency: what's due, what's already in an unpaid payout, and their payout details (null until the promoter adds them, and then they can't be paid yet). ${moneyNote}`,
+      description: `List who is owed money now, one row per promoter, program and currency: what's due, what's already in an unpaid payout, and their payout details (null until the promoter adds them and has joined or accepted this company: they can't be paid before that). ${moneyNote}`,
       inputSchema: {},
       annotations: readOnly,
     },

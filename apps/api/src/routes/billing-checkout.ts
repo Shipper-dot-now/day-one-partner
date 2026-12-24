@@ -37,6 +37,9 @@ export function billingCheckoutRoutes(deps: AppDeps) {
         content: json(BillingJson),
       },
       ...workspaceErrors,
+      403: errorResponse(
+        "Role not allowed, or the billing country can't be billed (country_unavailable)",
+      ),
       409: errorResponse(
         "Billing is off, or that Checkout isn't finished or isn't this workspace's",
       ),
@@ -52,11 +55,16 @@ export function billingCheckoutRoutes(deps: AppDeps) {
       sessionId: c.req.valid("json").sessionId,
       boss: deps.boss,
     });
-    if (!confirmed) return c.json({ error: "checkout_not_finished" }, 409);
+    if (confirmed === "refused") {
+      return c.json({ error: "country_unavailable" }, 403);
+    }
+    if (confirmed === "not_finished")
+      return c.json({ error: "checkout_not_finished" }, 409);
     const result = await billingStatus(db, billing, {
       ...scope,
       now: new Date(),
       isOwner: true,
+      visitorCountry: c.get("visitorCountry"),
     });
     return c.json(result, 200);
   });

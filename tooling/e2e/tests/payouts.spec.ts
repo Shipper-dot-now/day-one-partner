@@ -39,7 +39,9 @@ test("the affiliate says where to be paid and the company pays them", async ({
   await seedCommissions(workspaceId, [{ amount: 980n, paidDaysAgo: 40 }]);
 
   await page.goto(`/workspaces/${workspaceId}/payouts`);
-  await expect(page.getByText("Hasn't added payout details yet")).toBeVisible();
+  await expect(
+    page.getByText("Hasn't shared payout details yet"),
+  ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Create payout" }),
   ).toBeDisabled();

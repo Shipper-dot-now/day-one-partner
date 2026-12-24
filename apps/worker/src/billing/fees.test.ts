@@ -7,7 +7,7 @@ import type { BillingConfig } from "@dop/stripe";
 import { type FakeRequest, fakeStripe, stripeList } from "@dop/stripe/testing";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
-import { billingEvent, saleCommission } from "../test/billing.ts";
+import { billingEvent, ownersTold, saleCommission } from "../test/billing.ts";
 import { seedProgram } from "../test/fixtures.ts";
 import { processBillingEvent } from "./events.ts";
 import { collectMonthlyFees } from "./fees.ts";
@@ -99,6 +99,10 @@ describe("collectMonthlyFees", () => {
       billing: fixedFee,
       billingStripe: stripe,
     };
+    // Recorded, but nobody has been emailed about it yet.
+    expect((await collectMonthlyFees(deps, { now: oct(12) })).charged).toBe(0);
+    expect(posts()).toBe(0);
+    await ownersTold(db);
     expect(await collectMonthlyFees(deps, { now: oct(12) })).toEqual({
       charged: 1,
       failed: 0,
@@ -139,6 +143,8 @@ describe("collectMonthlyFees", () => {
       billing: fixedFee,
       billingStripe: stripe,
     };
+    await collectMonthlyFees(deps, { now: oct(12) });
+    await ownersTold(db);
     await collectMonthlyFees(deps, { now: oct(12) });
     const [declined] = await db.select().from(billingCharges);
     expect(declined).toMatchObject({ payUrl: PAY_URL, settledAt: null });
@@ -191,6 +197,7 @@ describe("collectMonthlyFees", () => {
       amount: 4_900n,
       standalone: true,
     });
+    await ownersTold(db);
     const { stripe } = ourStripe("ok");
     const now = new Date(Date.UTC(2026, 11, 20));
     expect(
@@ -224,6 +231,7 @@ describe("fees owed without a paying card", () => {
     ]);
     expect(posts()).toBe(0);
 
+    await ownersTold(db);
     // Back with a card in November: October's fee is still owed.
     await db
       .update(workspaceBilling)
@@ -244,6 +252,8 @@ describe("fees owed without a paying card", () => {
       billing: fixedFee,
       billingStripe: declined.stripe,
     };
+    await collectMonthlyFees(deps, { now: oct(12) });
+    await ownersTold(db);
     await collectMonthlyFees(deps, { now: oct(12) });
     const paidLater = ourStripe("declined", "paid");
     await collectMonthlyFees(

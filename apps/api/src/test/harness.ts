@@ -41,6 +41,10 @@ export type TokenEndpoint = (body: URLSearchParams) => {
   body: unknown;
 };
 
+/** Tests serve metadata documents themselves; nothing leaves the process. */
+const noClientMetadata: ClientMetadataResourceFetch = () =>
+  Promise.reject(new Error("no client metadata in this test"));
+
 /**
  * The real app over the package's test database: real Better Auth, the job queue,
  * token encryption and signature checks. Only Stripe's network endpoints and
@@ -56,6 +60,8 @@ export async function createTestApp(
     /** Our own Stripe account (billing); a real client is never reached. */
     ourStripe?: Stripe;
     billing?: AppDeps["billing"];
+    /** Our Stripe App is on in tests unless this is false. */
+    stripeApp?: boolean;
     /** Automatic payouts are on in tests unless this is false. */
     automaticPayouts?: boolean;
     /** Turns on companies' own domains, with a fake Cloudflare. */
@@ -68,6 +74,8 @@ export async function createTestApp(
     providerFetch?: Fetch;
     /** Turns on Cloudflare Turnstile with these keys. */
     turnstile?: { siteKey: string; secretKey: string };
+    /** Who may create a workspace; anyone unless set. */
+    workspaceCreation?: AppDeps["workspaceCreation"];
     /** Serves MCP clients' metadata documents (CIMD) to the auth server. */
     fetchClientMetadata?: ClientMetadataResourceFetch;
   } = {},
@@ -110,10 +118,8 @@ export async function createTestApp(
       webUrl: WEB_URL,
       google: options.google,
       turnstileSecretKey: options.turnstile?.secretKey,
-      // Tests serve metadata documents themselves; nothing leaves the process.
-      fetchClientMetadata:
-        options.fetchClientMetadata ??
-        (() => Promise.reject(new Error("no client metadata in this test"))),
+      workspaceCreation: options.workspaceCreation,
+      fetchClientMetadata: options.fetchClientMetadata ?? noClientMetadata,
       mailer: options.queueEmails
         ? createMailer(boss)
         : {
@@ -129,6 +135,7 @@ export async function createTestApp(
     stripe: {
       client: options.ourStripe ?? createStripeClient("sk_test_harness"),
       livemode: false,
+      appEnabled: options.stripeApp ?? true,
       webhookSecret: WEBHOOK_SECRET,
       clientFor: options.stripeClient ?? createStripeClient,
       oauth,
@@ -147,6 +154,7 @@ export async function createTestApp(
     staffEmails: new Set(options.staffEmails ?? []),
     proxySecret: options.proxySecret ?? null,
     turnstileSiteKey: options.turnstile?.siteKey ?? null,
+    workspaceCreation: options.workspaceCreation ?? { mode: "open" },
     rateLimiter: databaseRateLimiter(db),
     trackerSource: readTrackerSource(),
     sightingGate: options.sightingGate ?? null,
@@ -191,8 +199,20 @@ export async function signUp(
     body: JSON.stringify({ name, email, password: "correct horse battery" }),
   });
   if (!response.ok) throw new Error(`sign-up failed: ${await response.text()}`);
+  return verifyEmail(app, email);
+}
+
+/**
+ * Confirms an account's email with the code sent to it, which signs its
+ * owner in: also how someone claims an account a company made for them.
+ */
+export async function verifyEmail(
+  app: TestApp["app"],
+  email: string,
+): Promise<string> {
+  const headers = { "Content-Type": "application/json", Origin: WEB_URL };
   const auth = authOf.get(app);
-  if (!auth) throw new Error("signUp needs an app from createTestApp");
+  if (!auth) throw new Error("verifyEmail needs an app from createTestApp");
   const otp = await auth.api.createVerificationOTP({
     body: { email, type: "email-verification" },
   });

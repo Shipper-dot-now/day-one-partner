@@ -9,13 +9,20 @@ export const PAUSE_AFTER_DAYS = 14;
 
 /**
  * What's wrong with a workspace's billing, while billing is on:
+ * - card_required: a new workspace that hasn't added a card yet (the hosted
+ *   plan asks for one at the start; workspaces from before that don't have
+ *   to). Nothing is owed;
  * - card_needed: a month went over the limit and its fee is owed, with no
  *   card on file to charge (none added, or its subscription ended). No card
  *   is fine until then;
  * - payment_failed: Stripe couldn't take the subscription's payment;
  * - fee_unpaid: a month went over the limit and its fee's card declined.
  */
-export type BillingProblem = "card_needed" | "payment_failed" | "fee_unpaid";
+export type BillingProblem =
+  | "card_required"
+  | "card_needed"
+  | "payment_failed"
+  | "fee_unpaid";
 
 /**
  * How far a problem has gone:
@@ -40,7 +47,7 @@ export type UnpaidFee = {
 export type OwedFee = {
   month: BillingMonth;
   fee: Money;
-  /** When the month went over the limit. */
+  /** The day it was due, as the owner was told. */
   since: Date;
 };
 
@@ -145,6 +152,16 @@ function feeOf(
   }
   return null;
 }
+
+/** The standing of a new workspace whose card is still to be added. */
+export const CARD_REQUIRED: BillingStanding = {
+  problem: "card_required",
+  stage: "locked",
+  since: null,
+  locksAt: null,
+  pausesAt: null,
+  fee: null,
+};
 
 /** The billing emails sent about a problem, by day since it started. */
 export const BILLING_NOTICES = [

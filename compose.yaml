@@ -1,14 +1,11 @@
-# Self-hosted Day 1 Partner: `cp .env.example .env && docker compose up`.
+# Self-hosted Day 1 Partner: `cp .env.example .env && docker compose up -d`.
+# Pulls the published image; compose.build.yaml builds this checkout instead.
 # See docs/self-hosting.md for every setting and for running it in production.
 name: day-one-partner
 
 # The app's four parts share one image and one set of settings.
 x-app: &app
-  image: ${DOP_IMAGE:-day-one-partner:local}
-  build:
-    context: .
-    args:
-      API_INTERNAL_URL: http://api:3001
+  image: ${DOP_IMAGE:-ghcr.io/shipper-dot-now/day-one-partner:0.2.0}
   init: true
   restart: unless-stopped
   env_file:
