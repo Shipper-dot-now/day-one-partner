@@ -25,6 +25,7 @@ import { billingWebhookRoutes } from "./routes/billing-webhook.ts";
 import { brandRoutes } from "./routes/brand.ts";
 import { commissionDetailRoutes } from "./routes/commission-detail.ts";
 import { commissionRoutes } from "./routes/commissions.ts";
+import { credentialRoutes } from "./routes/credential.ts";
 import { customDomainRoutes } from "./routes/custom-domain.ts";
 import { embedRoutes } from "./routes/embed.ts";
 import { embedInvitationRoutes } from "./routes/embed-invitations.ts";
@@ -172,6 +173,7 @@ function registerRoutes(app: OpenAPIHono<AppEnv>, deps: AppDeps) {
   app.route("/", programRoutes(deps));
   app.route("/", affiliateRoutes(deps));
   app.route("/", apiKeyRoutes(deps));
+  app.route("/", credentialRoutes(deps));
   app.route("/", agentConnectionRoutes(deps));
   app.route("/", webhookRoutes(deps));
   app.route("/", embedSettingsRoutes(deps));

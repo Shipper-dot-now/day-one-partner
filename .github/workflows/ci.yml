@@ -77,6 +77,37 @@ jobs:
       - name: Build
         run: pnpm build
 
+  zapier:
+    name: Zapier integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Its own npm project (Zapier builds it with npm), outside the pnpm
+    # workspace: unit tests with no network, and Zapier's own checks.
+    defaults:
+      run:
+        working-directory: integrations/zapier
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: integrations/zapier/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test
+        run: npm test
+
+      - name: Zapier's checks
+        run: npx zapier-platform validate
+
   migrations:
     name: Migrations
     runs-on: ubuntu-latest

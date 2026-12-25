@@ -818,6 +818,40 @@
           "createdBy"
         ]
       },
+      "Credential": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["api_key", "agent"]
+          },
+          "workspace": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "name"]
+          },
+          "user": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              }
+            },
+            "required": ["name", "email"]
+          }
+        },
+        "required": ["kind", "workspace", "user"]
+      },
       "AgentConnection": {
         "type": "object",
         "properties": {
@@ -6933,6 +6967,44 @@
           },
           "404": {
             "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/credential": {
+      "get": {
+        "summary": "The workspace and member an API key or agent token acts as",
+        "description": "Send the key as `Authorization: Bearer …`. Integrations such as Zapier call this to check a key and to learn its workspace's id, which every other route needs.",
+        "responses": {
+          "200": {
+            "description": "Who the credential acts as",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Credential"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No credential, or one that isn't valid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests with this credential",
             "content": {
               "application/json": {
                 "schema": {

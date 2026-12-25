@@ -23,7 +23,8 @@ everything but change nothing. It works only on
 `/v1/workspaces/{workspaceId}/…` for its own workspace (any other gets
 404), it can't manage API keys, and it has its own limit of 600 requests
 a minute (429 `rate_limited` with `Retry-After`). A wrong or revoked key
-is 401 `invalid_api_key`.
+is 401 `invalid_api_key`. `GET /v1/credential` says which workspace and
+member a key acts as, for integrations that start from just the key.
 
 A key carries its maker's whole role, so what moves money or changes
 where it's sent from is for a person signed in to the dashboard only. A

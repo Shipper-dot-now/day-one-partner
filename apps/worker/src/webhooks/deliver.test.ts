@@ -8,7 +8,7 @@ import { createTokenCipher } from "@dop/stripe";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
 
-import { deliverWebhook, WebhookRetry } from "./deliver.ts";
+import { deliverWebhook, GONE_ERROR, WebhookRetry } from "./deliver.ts";
 
 const url = inject("databaseUrl");
 const { db, close } = createDb(url, { maxConnections: 5 });
@@ -114,6 +114,24 @@ describe("delivering webhooks", () => {
     // A repeated job sends nothing more.
     expect(await deliverWebhook(deps, run(deliveryId))).toBe("already_done");
     expect(sent).toHaveLength(1);
+  });
+
+  it("turns the endpoint off when it answers 410 Gone", async () => {
+    const { endpoint, deliveryId } = await endpointWithDelivery();
+    const { sent, deps } = receiver(410);
+    expect(await deliverWebhook(deps, run(deliveryId))).toBe("failed");
+    expect(sent).toHaveLength(1);
+    expect(await deliveryRow(deliveryId)).toMatchObject({
+      status: "failed",
+      lastStatusCode: 410,
+      lastError: GONE_ERROR,
+      nextAttemptAt: null,
+    });
+    const [after] = await db
+      .select({ enabled: webhookEndpoints.enabled })
+      .from(webhookEndpoints)
+      .where(eq(webhookEndpoints.id, endpoint.id));
+    expect(after?.enabled).toBe(false);
   });
 
   it("retries a 500 or a network error, until the tries run out", async () => {

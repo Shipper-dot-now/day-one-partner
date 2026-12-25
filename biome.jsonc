@@ -88,7 +88,7 @@
     },
     {
       // A describe block holds a whole suite; its length is not a smell.
-      "includes": ["**/*.test.ts"],
+      "includes": ["**/*.test.ts", "**/*.test.js"],
       "linter": {
         "rules": { "complexity": { "noExcessiveLinesPerFunction": "off" } }
       }

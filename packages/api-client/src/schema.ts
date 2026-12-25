@@ -1933,6 +1933,63 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/credential": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The workspace and member an API key or agent token acts as
+     * @description Send the key as `Authorization: Bearer …`. Integrations such as Zapier call this to check a key and to learn its workspace's id, which every other route needs.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Who the credential acts as */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Credential"];
+          };
+        };
+        /** @description No credential, or one that isn't valid */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Too many requests with this credential */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/workspaces/{workspaceId}/agent-connections": {
     parameters: {
       query?: never;
@@ -13457,6 +13514,18 @@ export interface components {
       /** Format: date-time */
       lastUsedAt: string | null;
       createdBy: {
+        name: string;
+        email: string;
+      };
+    };
+    Credential: {
+      /** @enum {string} */
+      kind: "api_key" | "agent";
+      workspace: {
+        id: string;
+        name: string;
+      };
+      user: {
         name: string;
         email: string;
       };
