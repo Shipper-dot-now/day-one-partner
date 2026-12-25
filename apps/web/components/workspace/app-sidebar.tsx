@@ -12,6 +12,7 @@ import {
   HouseIcon,
   type LucideIcon,
   MegaphoneIcon,
+  MessageSquareIcon,
   SettingsIcon,
   SlidersHorizontalIcon,
   UsersIcon,
@@ -57,6 +58,7 @@ const connect: NavItem[] = [
   { title: "Import", path: "/migrations", icon: DownloadIcon },
   { title: "AI agents", path: "/agents", icon: BotIcon },
   { title: "Webhooks", path: "/settings/webhooks", icon: WebhookIcon },
+  { title: "Slack", path: "/settings/slack", icon: MessageSquareIcon },
 ];
 
 const workspace: NavItem[] = [

@@ -58,6 +58,7 @@ describe("MCP server", () => {
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       "activate_imported_customer",
       "add_program_file",
+      "add_slack_channel",
       "apply_balance_update",
       "assign_promotion_code",
       "cancel_payout",

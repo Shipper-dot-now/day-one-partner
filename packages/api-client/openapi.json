@@ -904,6 +904,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "kind": {
+            "type": "string",
+            "enum": ["webhook", "slack"],
+            "description": "webhook: signed JSON to your own code (or Zapier). slack: a Slack incoming webhook address, sent each event as a short message (docs/slack.md)"
+          },
           "url": {
             "type": "string"
           },
@@ -941,6 +946,7 @@
         },
         "required": [
           "id",
+          "kind",
           "url",
           "description",
           "eventTypes",
@@ -968,6 +974,11 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 2048
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["webhook", "slack"],
+            "description": "webhook: signed JSON to your own code (or Zapier). slack: a Slack incoming webhook address, sent each event as a short message (docs/slack.md)"
           },
           "description": {
             "type": "string",

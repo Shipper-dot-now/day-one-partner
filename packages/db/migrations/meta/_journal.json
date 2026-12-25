@@ -407,6 +407,13 @@
       "when": 1798112399443,
       "tag": "0057_program_files",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1798145938633,
+      "tag": "0058_slack_channels",
+      "breakpoints": true
     }
   ]
 }

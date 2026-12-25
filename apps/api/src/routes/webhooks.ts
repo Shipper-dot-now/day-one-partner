@@ -1,4 +1,4 @@
-import { webhookUrlProblems } from "@dop/core";
+import { slackUrlProblems, webhookUrlProblems } from "@dop/core";
 import { OpenAPIHono, type z } from "@hono/zod-openapi";
 import { requireWorkspace } from "../auth/middleware.ts";
 import type { AppDeps, AppEnv } from "../context.ts";
@@ -12,6 +12,7 @@ import {
   createEndpoint,
   deleteEndpoint,
   type EndpointFields,
+  type EndpointKind,
   findEndpoint,
   listDeliveries,
   listEndpoints,
@@ -26,8 +27,10 @@ const notFound = { error: "webhook_endpoint_not_found" } as const;
 const unique = <T>(values: T[]) => [...new Set(values)];
 
 /** The URL's problems as a 422 body, or null when it's fine. */
-function urlRefusal(url: string | undefined) {
-  const problems = url === undefined ? [] : webhookUrlProblems(url);
+function urlRefusal(url: string | undefined, kind: EndpointKind) {
+  if (url === undefined) return null;
+  const problems =
+    kind === "slack" ? slackUrlProblems(url) : webhookUrlProblems(url);
   return problems.length ? { error: "invalid_url", problems } : null;
 }
 
@@ -65,7 +68,8 @@ export function webhookRoutes(deps: AppDeps) {
     })
     .openapi(routes.create, async (c) => {
       const body = c.req.valid("json");
-      const refusal = urlRefusal(body.url);
+      const kind = body.kind ?? "webhook";
+      const refusal = urlRefusal(body.url, kind);
       if (refusal) return c.json(refusal, 422);
       const workspaceId = c.get("workspace").id;
       const created = await createEndpoint(
@@ -74,6 +78,7 @@ export function webhookRoutes(deps: AppDeps) {
           workspaceId,
           userId: c.get("session").user.id,
           url: body.url,
+          kind,
           description: descriptionOf(body.description),
           eventTypes: unique(body.eventTypes ?? []),
           enabled: body.enabled ?? true,
@@ -106,13 +111,12 @@ export function webhookRoutes(deps: AppDeps) {
     .openapi(routes.update, async (c) => {
       const { workspaceId, endpointId } = c.req.valid("param");
       const body = c.req.valid("json");
-      const refusal = urlRefusal(body.url);
+      const scope = scopeOf(workspaceId, endpointId);
+      const current = await findEndpoint(db, scope);
+      if (!current) return c.json(notFound, 404);
+      const refusal = urlRefusal(body.url, current.kind);
       if (refusal) return c.json(refusal, 422);
-      const endpoint = await updateEndpoint(
-        db,
-        scopeOf(workspaceId, endpointId),
-        changesOf(body),
-      );
+      const endpoint = await updateEndpoint(db, scope, changesOf(body));
       if (!endpoint) return c.json(notFound, 404);
       return c.json(endpointToJson(endpoint), 200);
     })

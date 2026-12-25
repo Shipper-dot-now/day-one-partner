@@ -15,7 +15,7 @@ import { organization, user } from "./auth.ts";
 /**
  * Where a company wants to hear about its program: an HTTPS address that
  * gets a signed JSON request for each event it subscribed to (see
- * docs/webhooks.md). The signing secret is encrypted by the application
+ * docs/webhooks.md), or a Slack channel that gets a message (docs/slack.md). The signing secret is encrypted by the application
  * before it reaches this table, and shown only when created or rolled.
  */
 export const webhookEndpoints = pgTable(
@@ -26,6 +26,13 @@ export const webhookEndpoints = pgTable(
       .notNull()
       .references(() => organization.id, { onDelete: "cascade" }),
     url: text().notNull(),
+    /**
+     * webhook: signed JSON for the company's own code (or Zapier). slack: a
+     * Slack incoming webhook, sent each event as a short message.
+     */
+    kind: text({ enum: ["webhook", "slack"] })
+      .notNull()
+      .default("webhook"),
     description: text(),
     /** The event types it gets; empty means every type. */
     eventTypes: text().array().notNull().default(sql`'{}'::text[]`),

@@ -28,19 +28,28 @@ export function useWebhookEndpoints(workspaceId: string) {
   });
 }
 
-/** An endpoint's latest deliveries, refreshed while any is still pending. */
+/**
+ * An endpoint's latest deliveries, refreshed while any is still pending.
+ * Each refresh also refreshes the endpoints: a delivery can turn its
+ * endpoint off (the receiver answered 410 Gone, or Slack removed it).
+ */
 export function useWebhookDeliveries(workspaceId: string, endpointId: string) {
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: deliveriesKey(workspaceId, endpointId),
-    queryFn: async ({ signal }) =>
-      (
-        await dataOrThrow(
-          api.GET(`${endpointPath}/deliveries`, {
-            params: { path: { workspaceId, endpointId } },
-            signal,
-          }),
-        )
-      ).deliveries,
+    queryFn: async ({ signal }) => {
+      const { deliveries } = await dataOrThrow(
+        api.GET(`${endpointPath}/deliveries`, {
+          params: { path: { workspaceId, endpointId } },
+          signal,
+        }),
+      );
+      await queryClient.invalidateQueries({
+        queryKey: endpointsKey(workspaceId),
+        exact: true,
+      });
+      return deliveries;
+    },
     refetchInterval: (query) =>
       query.state.data?.some((delivery) => delivery.status === "pending")
         ? 5000

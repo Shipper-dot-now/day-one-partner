@@ -158,6 +158,15 @@ export {
 } from "./setup-check-handoff.ts";
 export type { ProviderFacts } from "./setup-check-providers.ts";
 export { signupEmailHash } from "./signup-email.ts";
+export {
+  maskSlackUrl,
+  SLACK_URL_PROBLEM,
+  type SlackContext,
+  type SlackEvent,
+  type SlackMessage,
+  slackMessage,
+  slackUrlProblems,
+} from "./slack.ts";
 export { slugify } from "./slug.ts";
 export {
   addDays,

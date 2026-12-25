@@ -32,6 +32,7 @@ function EndpointActions({
   const test = useSendTestWebhook(workspaceId, endpoint.id);
   const failed = (what: string) => () =>
     toast.error(`Couldn't ${what}. Try again.`);
+  const slack = endpoint.kind === "slack";
   return (
     <div className="flex flex-wrap gap-2">
       <Button
@@ -45,7 +46,7 @@ function EndpointActions({
           })
         }
       >
-        Send test event
+        {slack ? "Send test message" : "Send test event"}
       </Button>
       <Button
         size="sm"
@@ -60,24 +61,30 @@ function EndpointActions({
       >
         {endpoint.enabled ? "Disable" : "Enable"}
       </Button>
-      <ConfirmAction
-        label="Roll secret"
-        title="Replace this endpoint's signing secret?"
-        description="Requests are signed with the new secret from now on, retries included. Update your receiver right after."
-        confirmLabel="Roll secret"
-        pending={roll.isPending}
-        onConfirm={(close) =>
-          roll.mutate(undefined, {
-            onSuccess: close,
-            onError: failed("roll the secret"),
-          })
-        }
-      />
+      {!slack && (
+        <ConfirmAction
+          label="Roll secret"
+          title="Replace this endpoint's signing secret?"
+          description="Requests are signed with the new secret from now on, retries included. Update your receiver right after."
+          confirmLabel="Roll secret"
+          pending={roll.isPending}
+          onConfirm={(close) =>
+            roll.mutate(undefined, {
+              onSuccess: close,
+              onError: failed("roll the secret"),
+            })
+          }
+        />
+      )}
       <ConfirmAction
         label="Delete"
-        title="Delete this endpoint?"
-        description="Nothing more is sent to it, and its delivery log goes with it."
-        confirmLabel="Delete endpoint"
+        title={slack ? "Remove this Slack channel?" : "Delete this endpoint?"}
+        description={
+          slack
+            ? "Nothing more is posted to the channel, and its delivery log goes with it."
+            : "Nothing more is sent to it, and its delivery log goes with it."
+        }
+        confirmLabel={slack ? "Remove channel" : "Delete endpoint"}
         pending={remove.isPending}
         onConfirm={(close) =>
           remove.mutate(undefined, {
@@ -134,17 +141,31 @@ function EndpointRow({ endpoint, workspaceId }: RowProps) {
   );
 }
 
-/** The workspace's endpoints, each with its actions and delivery log. */
-export function EndpointList({ workspaceId }: { workspaceId: string }) {
+/**
+ * The workspace's endpoints of one kind (webhooks, or Slack channels),
+ * each with its actions and delivery log.
+ */
+export function EndpointList({
+  workspaceId,
+  kind,
+}: {
+  workspaceId: string;
+  kind: WebhookEndpoint["kind"];
+}) {
   const endpoints = useWebhookEndpoints(workspaceId);
   if (endpoints.error) return <FormError error={endpoints.error} />;
   if (!endpoints.data) return <Skeleton className="h-16 w-full" />;
-  if (endpoints.data.length === 0) {
-    return <p className="text-sm text-muted-foreground">No endpoints yet.</p>;
+  const shown = endpoints.data.filter((endpoint) => endpoint.kind === kind);
+  if (shown.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        {kind === "slack" ? "No Slack channels yet." : "No endpoints yet."}
+      </p>
+    );
   }
   return (
     <ul className="divide-y">
-      {endpoints.data.map((endpoint) => (
+      {shown.map((endpoint) => (
         <EndpointRow
           key={endpoint.id}
           endpoint={endpoint}

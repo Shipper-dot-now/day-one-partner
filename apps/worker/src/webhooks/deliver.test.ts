@@ -32,7 +32,16 @@ function receiver(answer: number | Error) {
     if (answer instanceof Error) return Promise.reject(answer);
     return Promise.resolve(new Response(null, { status: answer }));
   };
-  return { sent, deps: { db, logger, cipher, webhookFetch } };
+  return {
+    sent,
+    deps: {
+      db,
+      logger,
+      cipher,
+      webhookFetch,
+      webUrl: "https://app.example.com",
+    },
+  };
 }
 
 async function endpointWithDelivery(options: { enabled?: boolean } = {}) {

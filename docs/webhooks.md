@@ -1,7 +1,7 @@
 # Webhooks
 
 A company can send its program's events to its own systems (or Zapier,
-see [zapier.md](zapier.md)):
+see [zapier.md](zapier.md), or a Slack channel, see [slack.md](slack.md)):
 each endpoint it adds under **Settings → Webhooks** gets a signed JSON
 `POST` for every event it subscribed to. Owners and admins manage
 endpoints, in the dashboard, through the API

@@ -2,6 +2,7 @@ import { signWebhook, WEBHOOK_TEST_EVENT } from "@dop/core";
 import {
   type Database,
   type WebhookDelivery,
+  type WebhookEndpoint,
   webhookDeliveries,
   webhookEndpoints,
 } from "@dop/db";
@@ -9,6 +10,7 @@ import type { Logger } from "@dop/logger";
 import { jobs, type RunningJob } from "@dop/queue";
 import type { TokenCipher } from "@dop/stripe";
 import { and, eq, sql } from "drizzle-orm";
+import { SLACK_GONE_ERROR, slackBody } from "./slack.ts";
 
 export type WebhookDeps = {
   db: Database;
@@ -17,6 +19,8 @@ export type WebhookDeps = {
   cipher: TokenCipher;
   /** Tests answer for the endpoint; the real fetch otherwise. */
   webhookFetch?: typeof fetch;
+  /** The dashboard, for links in Slack messages. */
+  webUrl: string;
 };
 
 /** How long an endpoint has to answer. */
@@ -49,6 +53,8 @@ const RETRY_STATUSES = new Set([408, 429]);
  * endpoint is switched off so nothing more is sent there.
  */
 const GONE = 410;
+/** Slack's answer for a webhook that was removed. */
+const SLACK_REMOVED = 404;
 export const GONE_ERROR =
   "Answered 410 Gone: the receiver no longer wants events here, so the endpoint was turned off.";
 
@@ -85,11 +91,13 @@ export async function postWebhook(
     url: string;
     secret: string;
     delivery: Pick<WebhookDelivery, "id" | "payload">;
+    /** What to send instead of the event itself (a Slack message). */
+    body?: string;
   },
   signal: AbortSignal,
 ): Promise<Attempt> {
   const { delivery } = target;
-  const body = JSON.stringify(delivery.payload);
+  const body = target.body ?? JSON.stringify(delivery.payload);
   const timestamp = Math.floor(Date.now() / 1000);
   const signature = await signWebhook(target.secret, {
     id: delivery.id,
@@ -147,6 +155,40 @@ async function record(
     );
 }
 
+/**
+ * One try at a delivery: signed JSON, or a Slack message for a Slack
+ * channel. An endpoint whose receiver says it's gone for good is turned
+ * off.
+ */
+async function attemptDelivery(
+  deps: WebhookDeps,
+  {
+    endpoint,
+    delivery,
+  }: { endpoint: WebhookEndpoint; delivery: WebhookDelivery },
+  signal: AbortSignal,
+): Promise<Attempt> {
+  const slack = endpoint.kind === "slack";
+  const attempt = await postWebhook(
+    deps.webhookFetch ?? fetch,
+    {
+      url: endpoint.url,
+      secret: deps.cipher.decrypt(endpoint.secretCiphertext),
+      delivery,
+      ...(slack
+        ? { body: await slackBody(deps.db, delivery, deps.webUrl) }
+        : {}),
+    },
+    signal,
+  );
+  if (attempt.ok) return attempt;
+  const gone =
+    attempt.status === GONE || (slack && attempt.status === SLACK_REMOVED);
+  if (!gone) return attempt;
+  await switchOff(deps.db, endpoint.id);
+  return slack ? { ...attempt, error: SLACK_GONE_ERROR } : attempt;
+}
+
 /** Turns an endpoint off, which also fails its pending retries. */
 async function switchOff(db: Database, endpointId: string) {
   await db
@@ -188,13 +230,9 @@ export async function deliverWebhook(
     });
     return "failed";
   }
-  const attempt = await postWebhook(
-    deps.webhookFetch ?? fetch,
-    {
-      url: endpoint.url,
-      secret: deps.cipher.decrypt(endpoint.secretCiphertext),
-      delivery,
-    },
+  const attempt = await attemptDelivery(
+    deps,
+    { endpoint, delivery },
     job.signal,
   );
   if (attempt.ok) {
@@ -207,7 +245,6 @@ export async function deliverWebhook(
     });
     return "delivered";
   }
-  if (attempt.status === GONE) await switchOff(deps.db, endpoint.id);
   const retrying = attempt.retry && job.retryCount < job.retryLimit;
   await record(deps.db, delivery, {
     status: retrying ? "pending" : "failed",

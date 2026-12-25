@@ -18,6 +18,8 @@ export const DELIVERY_LOG_SIZE = 50;
 
 type Scope = { workspaceId: string; endpointId: string };
 
+export type EndpointKind = WebhookEndpoint["kind"];
+
 export type EndpointFields = {
   url: string;
   description: string | null;
@@ -59,7 +61,11 @@ export async function findEndpoint(
  */
 export function createEndpoint(
   { db, cipher }: { db: Database; cipher: TokenCipher },
-  input: EndpointFields & { workspaceId: string; userId: string },
+  input: EndpointFields & {
+    workspaceId: string;
+    userId: string;
+    kind: EndpointKind;
+  },
 ): Promise<{ endpoint: WebhookEndpoint; secret: string } | null> {
   const secret = newWebhookSecret();
   return db.transaction(async (tx) => {
@@ -80,6 +86,7 @@ export function createEndpoint(
       .values({
         workspaceId: input.workspaceId,
         url: input.url,
+        kind: input.kind,
         description: input.description,
         eventTypes: input.eventTypes,
         enabled: input.enabled,
