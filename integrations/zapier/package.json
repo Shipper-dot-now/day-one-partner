@@ -1,7 +1,7 @@
 {
   "name": "day-one-partner-zapier",
   "version": "1.0.0",
-  "description": "Zapier integration for Day 1 Partner: affiliate, commission and payout events as instant triggers, plus actions to approve affiliates and review commissions.",
+  "description": "Zapier integration for Day One Partner: affiliate, commission and payout events as instant triggers, plus actions to approve affiliates and review commissions.",
   "main": "index.js",
   "private": true,
   "license": "FSL-1.1-ALv2",

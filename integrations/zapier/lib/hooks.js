@@ -1,10 +1,10 @@
 const { call, inWorkspace, isBlank } = require("./api");
 
 /**
- * An instant trigger on Day 1 Partner's webhooks (docs/webhooks.md), as a
+ * An instant trigger on Day One Partner's webhooks (docs/webhooks.md), as a
  * Zapier REST hook: turning the Zap on adds a webhook endpoint for its
  * events, turning it off deletes it. If Zapier ever answers a delivery
- * with 410 Gone, Day 1 Partner turns that endpoint off by itself.
+ * with 410 Gone, Day One Partner turns that endpoint off by itself.
  */
 function hookTrigger({
   key,

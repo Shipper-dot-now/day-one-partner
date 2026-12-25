@@ -1,4 +1,4 @@
-# Day 1 Partner for Zapier
+# Day One Partner for Zapier
 
 Affiliate, commission and payout events as instant triggers, and actions
 to approve affiliates and review commissions. See

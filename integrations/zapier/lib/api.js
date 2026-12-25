@@ -1,5 +1,5 @@
 /**
- * Day 1 Partner's REST API (docs/api.md). The hosted service unless the
+ * Day One Partner's REST API (docs/api.md). The hosted service unless the
  * connection names a self-hosted server.
  */
 const HOSTED_URL = "https://app.dayonepartner.com";
@@ -26,7 +26,7 @@ function serverOf(bundle) {
     (url.pathname !== "/" && url.pathname !== "")
   ) {
     throw new Error(
-      `"${given}" isn't a server address. Leave Server address empty for Day 1 Partner, or enter your own dashboard's https address, such as https://partners.example.com.`,
+      `"${given}" isn't a server address. Leave Server address empty for Day One Partner, or enter your own dashboard's https address, such as https://partners.example.com.`,
     );
   }
   return url.origin;
