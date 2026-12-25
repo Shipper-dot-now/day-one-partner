@@ -1,5 +1,5 @@
 /**
- * The integration against a running Day 1 Partner, end to end: connect,
+ * The integration against a running Day One Partner, end to end: connect,
  * turn a Zap on (an endpoint is added), an affiliate applies (the event
  * is queued for it), the Zap's actions approve and find them, and turning
  * the Zap off deletes the endpoint. Runs only with:
@@ -94,7 +94,7 @@ async function applicant() {
   return email;
 }
 
-live("against a running Day 1 Partner", () => {
+live("against a running Day One Partner", () => {
   jest.setTimeout(90_000);
 
   it("runs a whole Zap: connect, subscribe, event, approve, find, unsubscribe", async () => {

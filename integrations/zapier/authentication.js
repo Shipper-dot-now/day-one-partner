@@ -9,14 +9,14 @@ module.exports = {
       type: "password",
       required: true,
       helpText:
-        "In Day 1 Partner open **AI agents** and create an API key as an owner or admin ([how](https://github.com/Shipper-dot-now/day-one-partner/blob/main/docs/ai-agents.md#api-keys)). It starts with `dop_api_` and works in the workspace you made it in.",
+        "In Day One Partner open **AI agents** and create an API key as an owner or admin ([how](https://github.com/Shipper-dot-now/day-one-partner/blob/main/docs/ai-agents.md#api-keys)). It starts with `dop_api_` and works in the workspace you made it in.",
     },
     {
       key: "serverUrl",
       label: "Server address",
       type: "string",
       required: false,
-      helpText: `Leave empty for Day 1 Partner (${HOSTED_URL}). Only if you host Day 1 Partner yourself: your dashboard's address, such as https://partners.example.com.`,
+      helpText: `Leave empty for Day One Partner (${HOSTED_URL}). Only if you host Day One Partner yourself: your dashboard's address, such as https://partners.example.com.`,
     },
   ],
   test: (z, bundle) =>
