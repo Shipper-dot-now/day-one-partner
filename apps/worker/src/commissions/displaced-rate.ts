@@ -128,6 +128,8 @@ export async function correctDisplacedRates(
   // stale snapshot just like a daily scan, and the same job can retry.
   if (first.provider === "stripe" && !coversAwards(rows, history))
     throw new Error("Payment history omits a settled award");
+  // An order built on an approximate time is no reason to change settled rates.
+  if (history.sales.some((sale) => sale.approximate)) return 0;
   const previous = await db
     .select({ key: ledgerEntries.idempotencyKey, amount: ledgerEntries.amount })
     .from(ledgerEntries)

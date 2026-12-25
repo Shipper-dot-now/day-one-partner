@@ -97,8 +97,13 @@ function timesOf(rows: { type: string; payload: unknown }[]) {
   return times;
 }
 
-/** A missing manual capture must never start a hold at authorization. */
-export async function paymentTime(input: {
+const DAY_SECONDS = 24 * 60 * 60;
+/** Stripe lists events for 30 days; one more leaves room for the edge. */
+const EVENTS_KEPT_SECONDS = 31 * DAY_SECONDS;
+/** The longest a card authorization can wait for its capture. */
+const LONGEST_HOLD_SECONDS = 31 * DAY_SECONDS;
+
+type PaymentTimeInput = {
   times: Map<string, Date | null>;
   stripe: Stripe;
   charge: {
@@ -106,16 +111,36 @@ export async function paymentTime(input: {
     created: number;
     payment_intent: string | { capture_method?: string } | null;
   };
-}) {
+};
+
+export async function paymentTime(input: PaymentTimeInput) {
+  return (await paymentTimeEvidence(input)).at;
+}
+
+/**
+ * When a charge's money was collected. A recent manual capture without its
+ * event throws, so a hold never starts at authorization and the job tries
+ * again. Once Stripe has dropped the event, trying again can't help: the
+ * capture is then known to be older than every event Stripe still lists,
+ * and the authorization stands in for it, marked as approximate.
+ */
+export async function paymentTimeEvidence(
+  input: PaymentTimeInput,
+): Promise<{ at: Date; approximate: boolean }> {
   const { times, stripe, charge } = input;
   const known = times.get(charge.id);
-  if (known) return known;
+  if (known) return { at: known, approximate: false };
+  const created = new Date(charge.created * 1000);
   const intent = charge.payment_intent;
   if (
     known !== null &&
     (typeof intent === "string" || intent?.capture_method !== "manual")
   )
-    return new Date(charge.created * 1000);
+    return { at: created, approximate: false };
+  const age = Date.now() / 1000 - charge.created;
+  // Any capture was too long ago to be listed, so Stripe isn't asked.
+  if (age > EVENTS_KEPT_SECONDS + LONGEST_HOLD_SECONDS)
+    return { at: created, approximate: true };
   for await (const event of stripe.events.list({
     type: "charge.captured",
     created: { gte: charge.created },
@@ -130,7 +155,8 @@ export async function paymentTime(input: {
       object.amount_captured > 0 &&
       object.status === "succeeded"
     )
-      return new Date(evidence.created * 1000);
+      return { at: new Date(evidence.created * 1000), approximate: false };
   }
+  if (age > EVENTS_KEPT_SECONDS) return { at: created, approximate: true };
   throw new Error("Cannot verify when a manual charge was captured");
 }

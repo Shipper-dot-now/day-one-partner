@@ -6,6 +6,8 @@ export type SuccessfulSale = {
   paymentIntentId: string | null;
   createdAt: Date;
   authorizedAt?: Date;
+  /** Its capture is too old to look up, so `createdAt` is its authorization. */
+  approximate?: boolean;
 };
 
 /**

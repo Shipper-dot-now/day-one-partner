@@ -27,7 +27,8 @@ const { db, close } = createDb(url);
 beforeEach(() => resetDatabase(url));
 afterAll(close);
 const day = 86400;
-const at = 1_790_000_000;
+// Recent, so Stripe would still list a capture's event.
+const at = Math.floor(Date.now() / 1000) - 10 * day;
 const normal = sale("B", at + 2 * day);
 const manual = sale("A", at, {
   payment_intent: { id: "pi_A", capture_method: "manual" },

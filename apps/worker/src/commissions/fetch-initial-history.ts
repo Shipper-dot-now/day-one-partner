@@ -3,7 +3,7 @@ import {
   type CaptureScope,
   captureTimes,
   collectedFunds,
-  paymentTime,
+  paymentTimeEvidence,
 } from "./capture-times.ts";
 import type {
   InitialPaymentHistory,
@@ -53,11 +53,13 @@ export async function fetchInitialPaymentHistory(input: {
     if (charge.payment_method_details?.type !== "card") {
       throw new Error("Initial rates require card payment history");
     }
+    const time = await paymentTimeEvidence({ times, stripe, charge });
     sales.push({
       id: charge.id,
       paymentIntentId: idOf(charge.payment_intent),
       authorizedAt: new Date(charge.created * 1000),
-      createdAt: await paymentTime({ times, stripe, charge }),
+      createdAt: time.at,
+      ...(time.approximate && { approximate: true }),
     });
   }
   const unique = [...new Map(sales.map((sale) => [sale.id, sale])).values()];

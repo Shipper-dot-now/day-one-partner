@@ -33,8 +33,12 @@ type ExecutionContext = { waitUntil(promise: Promise<unknown>): void };
 
 /** Every this many minutes, the cron run also tidies and drains the queue. */
 const SWEEP_MINUTES = 15;
-/** How long one run keeps claiming jobs; Cloudflare stops it at 15 minutes. */
-const DRAIN_MS = 10 * 60_000;
+/**
+ * How long one run keeps claiming jobs. Cloudflare stops it at 15 minutes,
+ * and the daily check of a busy account can take 10 on its own, so the last
+ * job claimed still has time to finish. The rest wake a new run.
+ */
+const DRAIN_MS = 4 * 60_000;
 
 // Built once per isolate. A connection can't outlive its invocation on
 // Workers, so `db` points at each invocation's own (createRequestDatabase).
