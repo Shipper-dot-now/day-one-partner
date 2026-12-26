@@ -18,7 +18,7 @@ import {
   repairPayment,
   type Scope,
 } from "./checks.ts";
-import { attempt, bump, type Tally } from "./tally.ts";
+import { attempt, bump, eachCustomer, type Tally } from "./tally.ts";
 
 /**
  * Payments a billing tool such as Chargebee made through Stripe for
@@ -27,30 +27,21 @@ import { attempt, bump, type Tally } from "./tally.ts";
  * was credited, or while their import was still being activated.
  */
 export async function checkBillingToolPayments(scope: Scope, tally: Tally) {
-  for (const row of await referredCustomers(scope)) {
-    const customer = row.id;
-    if (!customer) continue;
-    await attempt(tally, async () => {
-      const { payments, recheck } = await paymentsToEarn(
-        scope,
-        tally,
-        customer,
-      );
-      if (!payments.length && !recheck) return;
-      const history = await rateHistory(
-        scope,
-        customer,
-        recheck,
-        row.initialBasisPoints !== null,
-      );
-      if (history && recheck)
-        await attempt(tally, () => recheckRates(scope, tally, history));
-      for (const payment of payments)
-        await attempt(tally, () =>
-          repairPayment(scope, tally, payment, history),
-        );
-    });
-  }
+  const customers = await referredCustomers(scope);
+  await eachCustomer(tally, customers, async (row, customer) => {
+    const { payments, recheck } = await paymentsToEarn(scope, tally, customer);
+    if (!payments.length && !recheck) return;
+    const history = await rateHistory(
+      scope,
+      customer,
+      recheck,
+      row.initialBasisPoints !== null,
+    );
+    if (history && recheck)
+      await attempt(tally, () => recheckRates(scope, tally, history));
+    for (const payment of payments)
+      await attempt(tally, () => repairPayment(scope, tally, payment, history));
+  });
 }
 
 /**

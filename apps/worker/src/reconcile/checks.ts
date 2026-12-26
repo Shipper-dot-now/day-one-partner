@@ -32,7 +32,7 @@ import {
 import { stripeEventHandlers } from "../stripe-events/handlers.ts";
 import { storedTakeBacks } from "../stripe-events/references.ts";
 import { invoicesToEarn } from "./initial-history.ts";
-import { attempt, bump, type Tally } from "./tally.ts";
+import { attempt, bump, eachCustomer, type Tally } from "./tally.ts";
 
 /** One connection's account, as the checks see it. */
 export type Scope = {
@@ -113,27 +113,22 @@ async function paidInvoices(scope: Scope, customer: string, tally: Tally) {
 
 /** Paid invoices of referred customers that should have earned. */
 export async function checkInvoices(scope: Scope, tally: Tally) {
-  for (const row of await referredCustomers(scope)) {
-    const customer = row.id;
-    if (!customer) continue;
-    await attempt(tally, async () => {
-      const paid = await paidInvoices(scope, customer, tally);
-      for (const _invoice of paid) bump(tally.checked, "invoices");
-      const { invoices, history } = await invoicesToEarn({
-        db: scope.db,
-        stripe: scope.stripe,
-        scope,
-        customerId: customer,
-        initialRate: row.initialBasisPoints !== null,
-        invoices: paid,
-        tally,
-      });
-      for (const invoice of invoices)
-        await attempt(tally, () =>
-          repairPayment(scope, tally, invoice, history),
-        );
+  const customers = await referredCustomers(scope);
+  await eachCustomer(tally, customers, async (row, customer) => {
+    const paid = await paidInvoices(scope, customer, tally);
+    for (const _invoice of paid) bump(tally.checked, "invoices");
+    const { invoices, history } = await invoicesToEarn({
+      db: scope.db,
+      stripe: scope.stripe,
+      scope,
+      customerId: customer,
+      initialRate: row.initialBasisPoints !== null,
+      invoices: paid,
+      tally,
     });
-  }
+    for (const invoice of invoices)
+      await attempt(tally, () => repairPayment(scope, tally, invoice, history));
+  });
 }
 
 /** Never expose an award between earning and applying stored movements. */
