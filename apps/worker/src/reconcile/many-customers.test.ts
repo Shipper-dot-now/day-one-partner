@@ -3,7 +3,7 @@ import { eachCustomer, type Tally } from "./tally.ts";
 
 const pause = () => new Promise((resolve) => setTimeout(resolve, 5));
 
-it("checks a few customers at once, all of them, and reports a failure", async () => {
+it("checks two customers at once, all of them, and reports a failure", async () => {
   const tally: Tally = { checked: {}, fixed: {} };
   const rows = Array.from({ length: 30 }, (_, n) => ({ id: `cus_${n}` }));
   const seen: string[] = [];
@@ -19,6 +19,6 @@ it("checks a few customers at once, all of them, and reports a failure", async (
   });
   expect(new Set(seen)).toEqual(new Set(rows.map((row) => row.id)));
   expect(seen).toHaveLength(30);
-  expect(most).toBe(4);
+  expect(most).toBe(2);
   expect(tally.failure?.message).toBe("Stripe is unavailable");
 });

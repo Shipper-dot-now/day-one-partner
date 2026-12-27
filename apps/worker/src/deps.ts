@@ -5,8 +5,8 @@ import {
   billingConfig,
   createConnectionStore,
   createOwnStripeClient,
+  createPatientStripeClient,
   createStripeAppOAuth,
-  createStripeClient,
   createTokenCipher,
   stripeInstall,
 } from "@dop/stripe";
@@ -42,6 +42,6 @@ export function jobDeps(env: Env, host: HostDeps): JobDeps {
     automaticPayouts: AUTOMATIC_PAYOUTS_RELEASED,
     providerClients: providerClients(),
     stripeFor: async (connectionId) =>
-      createStripeClient(await connections.credential(connectionId)),
+      createPatientStripeClient(await connections.credential(connectionId)),
   };
 }

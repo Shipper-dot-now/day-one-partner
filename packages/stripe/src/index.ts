@@ -24,6 +24,7 @@ export {
 export { billingReferenceOf } from "./billing-reference.ts";
 export {
   createOwnStripeClient,
+  createPatientStripeClient,
   createStripeClient,
   isLiveKey,
   STRIPE_API_VERSION,
