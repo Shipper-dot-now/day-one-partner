@@ -26,12 +26,11 @@ export async function attempt<T>(
 }
 
 /**
- * Customers checked at once. Stripe answers one call at a time slowly
- * enough that a program with thousands of customers would outlast the 15
- * minutes Cloudflare gives a run; a few at once stays far below Stripe's
- * rate limit and within the six connections a run may have open.
+ * Customers checked at once. One at a time, a program with thousands of
+ * customers can outlast the 15 minutes Cloudflare gives a run; more than
+ * two reaches the rate limit the company's own Stripe calls share.
  */
-const CUSTOMERS_AT_ONCE = 4;
+const CUSTOMERS_AT_ONCE = 2;
 
 /** Checks each customer on its own: one's failure doesn't stop the rest. */
 export async function eachCustomer<T extends { id: string | null }>(
