@@ -201,3 +201,25 @@ describe("retrying a send PayPal may have", () => {
     expect(paypal.created).toHaveLength(1);
   });
 });
+
+describe("PayPal not allowing Payouts", () => {
+  it("hands the batch back with why, and keeps PayPal connected", async () => {
+    const paypal = fakePayPal();
+    paypal.create = { status: 403, body: { name: "AUTHORIZATION_ERROR" } };
+    const { batch, payout, workspaceId } = await seedSending(db);
+    await sendPayoutBatch(
+      payoutDeps(db, paypal),
+      { batchId: batch.id, provider: "paypal" },
+      NOW,
+    );
+    expect(await payoutRow(db, payout.id)).toMatchObject({
+      sentVia: null,
+      providerError: expect.stringContaining("hasn't enabled Payouts"),
+    });
+    const [account] = await db
+      .select()
+      .from(payoutAccounts)
+      .where(eq(payoutAccounts.workspaceId, workspaceId));
+    expect(account?.status).toBe("active");
+  });
+});

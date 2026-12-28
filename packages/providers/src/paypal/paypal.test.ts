@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ProviderAuthError } from "../http.ts";
+import { ProviderAuthError, ProviderRequestError } from "../http.ts";
 import { createPayPalClient } from "./client.ts";
 import { paypalSender } from "./sender.ts";
 
@@ -117,6 +117,28 @@ describe("PayPal sender", () => {
       ["p2", "5000", "JPY"],
       ["p3", "1234", "HUF"],
     ]);
+  });
+
+  it("reads Payouts not being allowed as a refusal, not a refused key", async () => {
+    const { fetcher } = fakePayPal(() =>
+      Response.json(
+        {
+          name: "AUTHORIZATION_ERROR",
+          message: "Authorization error occurred",
+        },
+        { status: 403 },
+      ),
+    );
+    const client = createPayPalClient({
+      credentials,
+      livemode: false,
+      fetch: fetcher,
+    });
+    const refused = client.createBatch({ senderBatchId: "B-1", payload: {} });
+    await expect(refused).rejects.toBeInstanceOf(ProviderRequestError);
+    await expect(refused).rejects.toMatchObject({
+      code: "AUTHORIZATION_ERROR",
+    });
   });
 
   it("finds the batch it already made when PayPal says the key was used", async () => {
