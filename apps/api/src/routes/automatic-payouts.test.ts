@@ -102,8 +102,8 @@ describe("connecting PayPal", () => {
 });
 
 describe("where automatic payouts aren't offered", () => {
-  it("is everywhere for now: no setting turns them on", () => {
-    expect(automaticPayoutsOffered("on")).toBe(false);
+  it("is only where the install turns them on", () => {
+    expect(automaticPayoutsOffered("on")).toBe(true);
     expect(automaticPayoutsOffered("off")).toBe(false);
   });
 

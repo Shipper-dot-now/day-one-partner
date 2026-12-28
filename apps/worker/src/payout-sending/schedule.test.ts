@@ -64,7 +64,8 @@ describe("automatic payouts each month", () => {
       .from(payouts)
       .where(eq(payouts.workspaceId, workspaceId));
     expect(queued).toMatchObject([
-      { amount: 2_500n, status: "pending", sentVia: "paypal" },
+      // The 25.00 opening balance plus the seeded 9.80 owed.
+      { amount: 3_480n, status: "pending", sentVia: "paypal" },
     ]);
     const sends = await db
       .select()

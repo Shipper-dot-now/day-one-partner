@@ -75,6 +75,12 @@ export async function callJson(
     method?: "GET" | "POST" | "DELETE";
     headers: Record<string, string>;
     body?: unknown;
+    /**
+     * Whether a 403 means the key was refused (the default). PayPal says
+     * 403 for a valid token that may not do something (Payouts not
+     * enabled), which is a refusal of the request, not of the key.
+     */
+    forbiddenIsAuth?: boolean;
   },
 ): Promise<unknown> {
   const response = await fetcher(input.url, {
@@ -91,7 +97,10 @@ export async function callJson(
   });
   const body = await bodyOf(response);
   if (response.ok) return body;
-  if (response.status === 401 || response.status === 403) {
+  if (
+    response.status === 401 ||
+    (response.status === 403 && input.forbiddenIsAuth !== false)
+  ) {
     throw new ProviderAuthError(response.status, "The key was refused");
   }
   if (response.status === 429) {

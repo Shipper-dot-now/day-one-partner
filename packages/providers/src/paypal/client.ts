@@ -98,6 +98,9 @@ export function createPayPalClient(input: {
       ...(options.method ? { method: options.method } : {}),
       ...(options.body === undefined ? {} : { body: options.body }),
       headers: { authorization: `Bearer ${accessToken}`, ...options.headers },
+      // A 401 is a refused token; a 403 (AUTHORIZATION_ERROR) is the app not
+      // being allowed to, which PayPal made nothing for.
+      forbiddenIsAuth: false,
     });
   };
   return {

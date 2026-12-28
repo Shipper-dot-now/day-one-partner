@@ -42,7 +42,7 @@ export async function release(
   input: SendInput & {
     workspaceId: string;
     reason: string;
-    providerMadeNothing: boolean;
+    madeNothingFor: string[];
   },
 ) {
   await deps.db.transaction((tx) => releaseUnsent(tx, input));
@@ -59,6 +59,8 @@ export async function onSendError(
     account: PayoutAccount;
     workspaceId: string;
     now: Date;
+    /** The payouts in the send the error answered, if one was out. */
+    inFlight: string[];
   },
 ): Promise<"released"> {
   const { error, account, workspaceId, now } = input;
@@ -77,7 +79,7 @@ export async function onSendError(
     await release(deps, {
       ...scope,
       reason: `${name} stopped accepting your app's credentials. Connect ${name} again.`,
-      providerMadeNothing: false,
+      madeNothingFor: [],
     });
     return "released";
   }
@@ -86,8 +88,9 @@ export async function onSendError(
     await noteRetrying(deps, { ...scope, error, name });
     throw error;
   }
-  // The provider refused the batch outright: it made nothing.
-  await release(deps, { ...scope, reason, providerMadeNothing: true });
+  // The provider refused this send outright: it made nothing for it. Other
+  // sends of the batch may have gone, so only this one's come back.
+  await release(deps, { ...scope, reason, madeNothingFor: input.inFlight });
   return "released";
 }
 

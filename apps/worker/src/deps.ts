@@ -1,5 +1,5 @@
 import { createIpHasher } from "@dop/core";
-import { AUTOMATIC_PAYOUTS_RELEASED } from "@dop/payouts";
+import { automaticPayoutsOffered } from "@dop/payouts";
 import { providerClients } from "@dop/providers";
 import {
   billingConfig,
@@ -39,7 +39,7 @@ export function jobDeps(env: Env, host: HostDeps): JobDeps {
     // A self-hosted install never bills its workspaces.
     billing: env.SELF_HOSTED ? null : billingConfig(env),
     billingStripe: createOwnStripeClient(install.secretKey),
-    automaticPayouts: AUTOMATIC_PAYOUTS_RELEASED,
+    automaticPayouts: automaticPayoutsOffered(env.AUTOMATIC_PAYOUTS),
     providerClients: providerClients(),
     stripeFor: async (connectionId) =>
       createPatientStripeClient(await connections.credential(connectionId)),

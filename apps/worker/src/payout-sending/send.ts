@@ -8,6 +8,8 @@ import {
   findPayoutAccount,
   markSubmitted,
   type PayoutProvider,
+  pastResendWindow,
+  REFUSED,
   SUBMITTED,
 } from "@dop/payouts";
 import { PAYPAL_BATCH_MAX, type SentPayments } from "@dop/providers";
@@ -45,7 +47,7 @@ async function recordSent(
         sentAt: input.now,
         providerBatchId: input.sent.providerBatchId,
         providerItemId: item.providerItemId,
-        providerStatus: item.error ? "REFUSED" : "PENDING",
+        providerStatus: item.error ? REFUSED : "PENDING",
         providerError: item.error,
       })
       .where(and(eq(payouts.id, item.key), isNull(payouts.sentAt)));
@@ -67,7 +69,7 @@ export async function handBackBatch(
     ...input,
     workspaceId: first.workspaceId,
     reason: `Sending through ${PROVIDER_NAMES[input.provider]} is off for now, so pay these by hand.`,
-    providerMadeNothing: false,
+    madeNothingFor: [],
   });
   return "released";
 }
@@ -102,17 +104,23 @@ export async function sendPayoutBatch(
       ...input,
       workspaceId,
       reason: `${name} was disconnected before the payouts were sent. Any that were already on their way finish once you connect ${name} again.`,
-      providerMadeNothing: false,
+      madeNothingFor: [],
     });
     return "released";
   }
-  const sendable = await holdIfReconnected(deps, { pending, account, name });
+  const sendable = await holdPastRetries(deps, {
+    pending: await holdIfReconnected(deps, { pending, account, name }),
+    name,
+    now,
+  });
   if (!sendable.length) return "nothing";
   const [company] = await deps.db
     .select({ name: organization.name })
     .from(organization)
     .where(eq(organization.id, workspaceId));
   const note = `Affiliate commissions from ${company?.name ?? "your program"}`;
+  // The payouts of the send PayPal is answering, should it refuse it.
+  let inFlight: string[] = [];
   try {
     await sender.prepare();
     for (const { key, group } of await sendsOf(deps, input, sendable)) {
@@ -122,10 +130,12 @@ export async function sendPayoutBatch(
         await markSubmitted(deps.db, {
           workspaceId,
           payoutIds: group.map((payout) => payout.id),
+          now,
         }),
       );
       const sending = group.filter((payout) => submitted.has(payout.id));
       if (!sending.length) continue;
+      inFlight = sending.map((payout) => payout.id);
       const sent = await sender.send(
         sending.map((payout) => ({
           key: payout.id,
@@ -138,10 +148,18 @@ export async function sendPayoutBatch(
         { key },
       );
       await recordSent(deps, { sent, now });
+      inFlight = [];
     }
     return "sent";
   } catch (error) {
-    return onSendError(deps, { ...input, error, account, workspaceId, now });
+    return onSendError(deps, {
+      ...input,
+      error,
+      account,
+      workspaceId,
+      now,
+      inFlight,
+    });
   }
 }
 
@@ -174,6 +192,33 @@ async function holdIfReconnected(
         ),
       );
   return pending.filter((payout) => !unsure(payout));
+}
+
+/**
+ * Payouts handed over with the answer lost for longer than the resend
+ * window aren't sent again: PayPal stops recognising the key after 30
+ * days, so a late retry could pay twice. The company checks and settles
+ * them by hand.
+ */
+async function holdPastRetries(
+  deps: PayoutSendingDeps,
+  input: { pending: Payout[]; name: string; now: Date },
+): Promise<Payout[]> {
+  const { pending, name, now } = input;
+  const held = pending.filter((payout) => pastResendWindow(payout, now));
+  if (held.length)
+    await deps.db
+      .update(payouts)
+      .set({
+        providerError: `${name} never confirmed these after several days of trying, so we stopped sending them. Check ${name}: if it paid them, record them paid; if not, record them not sent.`,
+      })
+      .where(
+        inArray(
+          payouts.id,
+          held.map((payout) => payout.id),
+        ),
+      );
+  return pending.filter((payout) => !pastResendWindow(payout, now));
 }
 
 /**
@@ -210,7 +255,10 @@ async function sendsOf(
     for (const payout of pending) {
       if (payout.sendRequestedAt?.getTime() !== at) continue;
       const chunk = chunkOf.get(payout.id) ?? 0;
-      const key = `${input.batchId}-${at}${chunk ? `-${chunk}` : ""}`;
+      // Fixed when sending was asked for; worked out only for payouts
+      // asked to be sent before keys were stored.
+      const key =
+        payout.sendKey ?? `${input.batchId}-${at}${chunk ? `-${chunk}` : ""}`;
       sends.set(key, [...(sends.get(key) ?? []), payout]);
     }
   }

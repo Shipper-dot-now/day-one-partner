@@ -101,8 +101,8 @@ const envSchema = z
 
     /**
      * Sending payouts through a company's own PayPal account
-     * (docs/payouts.md). Off until it has been proven against PayPal: the
-     * dashboard then offers only payout files, and nothing can be connected.
+     * (docs/payouts.md). Off unless set: the dashboard then offers only
+     * payout files, and nothing can be connected. Set the worker's too.
      */
     AUTOMATIC_PAYOUTS: z.enum(["on", "off"]).default("off"),
 

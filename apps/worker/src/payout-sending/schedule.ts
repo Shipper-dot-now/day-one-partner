@@ -1,6 +1,7 @@
 import { billingMonth } from "@dop/core";
 import { payoutAccounts, payoutSchedules } from "@dop/db";
 import { createPayoutBatch, requestPayoutSend } from "@dop/payouts";
+import { PAYPAL_BATCH_MAX } from "@dop/providers";
 import { and, eq, isNull, lte, ne, or } from "drizzle-orm";
 import type { PayoutSendingDeps } from "./sender.ts";
 
@@ -67,6 +68,7 @@ async function sendThroughAccounts(
         livemode: deps.livemode,
         provider,
         boss: deps.boss,
+        maxPerSend: PAYPAL_BATCH_MAX,
       }),
     );
   }

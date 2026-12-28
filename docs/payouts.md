@@ -80,17 +80,37 @@ the shared-account warning. Never join `payout_profiles` for a company.
 
 ## Automatic payouts
 
-**Not available in this version, hosted or self-hosted.** It can pay
-someone twice, or pay for a refunded sale, so `AUTOMATIC_PAYOUTS_RELEASED`
-in `packages/payouts/src/released.ts` is false and no setting turns it on.
-The dashboard offers only payout files, sending, connecting and scheduling
-answer 503, and the worker sends nothing: a batch still waiting to be sent
-goes back to be paid by hand.
+Off unless the install sets `AUTOMATIC_PAYOUTS=on`, for the API and the
+worker both (`AUTOMATIC_PAYOUTS_RELEASED` in `packages/payouts/src/released.ts`
+can switch it off everywhere). Off, the dashboard offers only payout files,
+sending, connecting and scheduling answer 503, and the worker sends nothing:
+a batch still waiting to be sent goes back to be paid by hand. In CI deploys
+the `AUTOMATIC_PAYOUTS` environment variable sets it for a stage.
 
-To bring it back: fix those bugs, make the constant true, release, and set
-`AUTOMATIC_PAYOUTS=on` on the API.
+It was switched off in 0.2.0 because it could pay someone twice, or pay for
+a refunded sale. Those are fixed, each with a test:
 
-The rest of this section is how it works once it's back: a company sends
+- **Refunds since the batch:** a send request is refused (`stale_payout`)
+  while a payout is more than its promoter is owed now, as the payout files
+  are; and just before the worker hands payouts to PayPal, one never handed
+  over before that a refund has made too much goes back to be paid by hand.
+- **Paid from a file too:** downloading a PayPal or Wise file records it
+  (`payouts.exported_at`), and a send request including such a payout is
+  refused (`in_payment_file`): mark it paid, or cancel it and send a new batch.
+- **Held by PayPal:** "not sent" is refused for any payout PayPal took
+  (other than one it refused on the spot) while the same connection is active.
+- **One send refused:** only that send's payouts come back, never ones
+  handed over under another key or held after reconnecting.
+- **Late retries:** a payout handed over with PayPal's answer lost is sent
+  again only for 3 days (PayPal remembers a key for 30); then it waits for
+  the company to check PayPal and settle it by hand.
+- **Keys:** each payout's key to PayPal is fixed when sending is asked for
+  (`payouts.send_key`), so a retry never sends it under a new one.
+- **PayPal's 403** (Payouts not enabled) is a refusal PayPal made nothing
+  for, not a refused key: the batch comes back with why and PayPal stays
+  connected.
+
+How it works: a company sends
 PayPal payouts from its own PayPal Business account, in one click or every
 month, straight from its PayPal balance to promoters' PayPal accounts.
 

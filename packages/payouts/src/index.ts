@@ -14,7 +14,10 @@ export {
 } from "./released.ts";
 export {
   markSubmitted,
+  pastResendWindow,
   queuePayoutSend,
+  REFUSED,
+  RESEND_WINDOW_MS,
   releaseUnsent,
   requestPayoutSend,
   type SendRequest,

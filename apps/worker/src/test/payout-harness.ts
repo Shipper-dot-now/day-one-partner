@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import {
   type Database,
+  ledgerEntries,
   type Payout,
   payoutAccounts,
   payoutBatches,
@@ -117,7 +118,23 @@ export async function seedSending(db: Database) {
     })
     .returning();
   if (!payout) throw new Error("no payout");
+  // What the payout pays is owed: a refund since would make it too much.
+  await owe(db, { workspaceId, affiliateId: affiliate.id, amount: 980n });
   return { ...seeded, batch, payout };
+}
+
+/** Adds to (or, negative, takes off) what a promoter is owed in USD. */
+export async function owe(
+  db: Database,
+  input: { workspaceId: string; affiliateId: string; amount: bigint },
+) {
+  await db.insert(ledgerEntries).values({
+    ...input,
+    livemode: false,
+    kind: "opening_balance",
+    currency: "USD",
+    idempotencyKey: `test-owed:${randomBytes(6).toString("hex")}`,
+  });
 }
 
 export async function payoutRow(db: Database, id: string): Promise<Payout> {
