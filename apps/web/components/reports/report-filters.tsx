@@ -9,7 +9,7 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { PRESETS, type PresetId } from "./presets";
+import { PRESETS, type PresetId, withFrom, withTo } from "./presets";
 import type { ReportFilters } from "./queries";
 
 export const DIMENSION_LABELS: Record<ReportDimension, string> = {
@@ -62,10 +62,8 @@ export function ReportFiltersBar({
                 id="report-from"
                 type="date"
                 value={filters.from}
-                max={filters.to}
                 onChange={(e) =>
-                  e.target.value &&
-                  onChange({ ...filters, from: e.target.value })
+                  e.target.value && onChange(withFrom(filters, e.target.value))
                 }
               />
             </div>
@@ -75,9 +73,8 @@ export function ReportFiltersBar({
                 id="report-to"
                 type="date"
                 value={filters.to}
-                min={filters.from}
                 onChange={(e) =>
-                  e.target.value && onChange({ ...filters, to: e.target.value })
+                  e.target.value && onChange(withTo(filters, e.target.value))
                 }
               />
             </div>

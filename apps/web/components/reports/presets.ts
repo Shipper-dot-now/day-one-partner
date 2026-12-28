@@ -1,4 +1,5 @@
 import { addDays, type Day, type ReportRange } from "@dop/core";
+import type { ReportFilters } from "./queries";
 
 export const PRESETS = [
   { id: "7", label: "Last 7 days" },
@@ -33,4 +34,14 @@ export function presetRange(
     case "12-months":
       return { from: addDays(today, -364), to: today };
   }
+}
+
+/** A new first day; the last day moves up with it if it would be earlier. */
+export function withFrom(filters: ReportFilters, from: string): ReportFilters {
+  return { ...filters, from, to: filters.to < from ? from : filters.to };
+}
+
+/** A new last day; the first day moves back with it if it would be later. */
+export function withTo(filters: ReportFilters, to: string): ReportFilters {
+  return { ...filters, to, from: filters.from > to ? to : filters.from };
 }
