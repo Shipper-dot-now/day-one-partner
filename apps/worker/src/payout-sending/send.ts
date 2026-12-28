@@ -8,6 +8,7 @@ import {
   findPayoutAccount,
   markSubmitted,
   type PayoutProvider,
+  pastResendWindow,
   REFUSED,
   SUBMITTED,
 } from "@dop/payouts";
@@ -107,7 +108,11 @@ export async function sendPayoutBatch(
     });
     return "released";
   }
-  const sendable = await holdIfReconnected(deps, { pending, account, name });
+  const sendable = await holdPastRetries(deps, {
+    pending: await holdIfReconnected(deps, { pending, account, name }),
+    name,
+    now,
+  });
   if (!sendable.length) return "nothing";
   const [company] = await deps.db
     .select({ name: organization.name })
@@ -187,6 +192,33 @@ async function holdIfReconnected(
         ),
       );
   return pending.filter((payout) => !unsure(payout));
+}
+
+/**
+ * Payouts handed over with the answer lost for longer than the resend
+ * window aren't sent again: PayPal stops recognising the key after 30
+ * days, so a late retry could pay twice. The company checks and settles
+ * them by hand.
+ */
+async function holdPastRetries(
+  deps: PayoutSendingDeps,
+  input: { pending: Payout[]; name: string; now: Date },
+): Promise<Payout[]> {
+  const { pending, name, now } = input;
+  const held = pending.filter((payout) => pastResendWindow(payout, now));
+  if (held.length)
+    await deps.db
+      .update(payouts)
+      .set({
+        providerError: `${name} never confirmed these after several days of trying, so we stopped sending them. Check ${name}: if it paid them, record them paid; if not, record them not sent.`,
+      })
+      .where(
+        inArray(
+          payouts.id,
+          held.map((payout) => payout.id),
+        ),
+      );
+  return pending.filter((payout) => !pastResendWindow(payout, now));
 }
 
 /**

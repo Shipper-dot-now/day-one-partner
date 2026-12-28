@@ -234,3 +234,20 @@ export const SUBMITTED = "SUBMITTED";
  * the rest of the batch: it made nothing for it.
  */
 export const REFUSED = "REFUSED";
+
+/**
+ * How long a payout handed to the provider with its answer lost is sent
+ * again under its key. PayPal refuses a used key for 30 days only, so
+ * well before then the retries stop and the company checks PayPal and
+ * settles it by hand.
+ */
+export const RESEND_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
+
+/** Whether a payout handed over with its answer lost is past its retries. */
+export const pastResendWindow = (
+  payout: { providerStatus: string | null; sendRequestedAt: Date | null },
+  now: Date,
+) =>
+  payout.providerStatus === SUBMITTED &&
+  payout.sendRequestedAt !== null &&
+  now.getTime() - payout.sendRequestedAt.getTime() > RESEND_WINDOW_MS;

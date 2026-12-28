@@ -2,7 +2,7 @@ import { type Database, type Executor, type Payout, payouts } from "@dop/db";
 import { and, eq } from "drizzle-orm";
 import { findPayoutAccount } from "./accounts.ts";
 import type { PayoutEmailDeps } from "./payout-email.ts";
-import { REFUSED, SUBMITTED } from "./request-send.ts";
+import { pastResendWindow, REFUSED, SUBMITTED } from "./request-send.ts";
 import { cancelPayout, markPayoutsPaid } from "./settle.ts";
 
 export type SettleByHandResult =
@@ -19,7 +19,9 @@ export type SettleByHandResult =
  * provider is disconnected or connected again, only the owner can tell,
  * after checking.
  */
-async function mayStillBeSent(tx: Executor, payout: Payout) {
+async function mayStillBeSent(tx: Executor, payout: Payout, now: Date) {
+  // Retries have stopped: nothing will settle it but the owner.
+  if (pastResendWindow(payout, now)) return false;
   const handedOver =
     payout.providerStatus === SUBMITTED ||
     (payout.sentAt !== null && payout.providerStatus !== REFUSED);
@@ -90,7 +92,7 @@ export async function settleByHand(
     payoutId: payout.id,
     now: input.now,
     providerError: "Marked as not sent, after checking the provider.",
-    mayStillBeSent,
+    mayStillBeSent: (tx, row) => mayStillBeSent(tx, row, input.now),
   });
   if (cancelled.ok) return { ok: true };
   return {

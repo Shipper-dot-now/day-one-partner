@@ -12,10 +12,13 @@ import {
   seedSending,
 } from "../test/payout-harness.ts";
 import { sendPayoutBatch } from "./send.ts";
+import { syncSentPayouts } from "./sync.ts";
 
 const url = inject("databaseUrl");
 const { db, close } = createDb(url, { maxConnections: 3 });
 const NOW = new Date();
+const hoursAgo = (hours: number) =>
+  new Date(NOW.getTime() - hours * 60 * 60 * 1000);
 
 beforeEach(() => resetDatabase(url));
 afterAll(() => close());
@@ -60,10 +63,10 @@ describe("never paying for a sale refunded after the batch was made", () => {
   it("still retries one PayPal may already have, under its old key", async () => {
     const paypal = fakePayPal();
     const { batch, payout, workspaceId, affiliate } = await seedSending(db);
-    // Handed to PayPal, answer lost; then the refund came in.
+    // Handed to PayPal an hour ago, answer lost; then the refund came in.
     await db
       .update(payouts)
-      .set({ providerStatus: SUBMITTED })
+      .set({ providerStatus: SUBMITTED, sendRequestedAt: hoursAgo(1) })
       .where(eq(payouts.id, payout.id));
     await owe(db, { workspaceId, affiliateId: affiliate.id, amount: -980n });
 
@@ -161,5 +164,40 @@ describe("a refused send hands back only its own payouts", () => {
       sentVia: "paypal",
       providerStatus: SUBMITTED,
     });
+  });
+});
+
+describe("retrying a send PayPal may have", () => {
+  async function handedOver(at: Date) {
+    const seeded = await seedSending(db);
+    await db
+      .update(payouts)
+      .set({ providerStatus: SUBMITTED, sendRequestedAt: at })
+      .where(eq(payouts.id, seeded.payout.id));
+    return seeded;
+  }
+
+  it("stops after three days, while PayPal still knows the key, and asks the company", async () => {
+    const paypal = fakePayPal();
+    const { batch, payout } = await handedOver(hoursAgo(4 * 24));
+    const deps = payoutDeps(db, paypal);
+
+    expect((await syncSentPayouts(deps, NOW)).requeued).toBe(0);
+    await sendPayoutBatch(deps, { batchId: batch.id, provider: "paypal" }, NOW);
+    expect(paypal.created).toEqual([]);
+    expect(await payoutRow(db, payout.id)).toMatchObject({
+      sentVia: "paypal",
+      providerStatus: SUBMITTED,
+      providerError: expect.stringContaining("stopped sending them"),
+    });
+  });
+
+  it("keeps retrying within the three days", async () => {
+    const paypal = fakePayPal();
+    const { batch } = await handedOver(hoursAgo(2 * 24));
+    const deps = payoutDeps(db, paypal);
+    expect((await syncSentPayouts(deps, NOW)).requeued).toBe(1);
+    await sendPayoutBatch(deps, { batchId: batch.id, provider: "paypal" }, NOW);
+    expect(paypal.created).toHaveLength(1);
   });
 });

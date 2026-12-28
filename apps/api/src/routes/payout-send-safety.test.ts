@@ -1,4 +1,4 @@
-import { payouts } from "@dop/db";
+import { payoutAccounts, payouts } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -125,6 +125,39 @@ describe("recording a payout PayPal accepted as not sent", () => {
   it("is allowed for one PayPal refused on the spot", async () => {
     const c = await payoutCompany(t);
     const notSent = await accepted(c, "REFUSED");
+    expect((await notSent()).status).toBe(204);
+  });
+});
+
+describe("a payout handed to PayPal with its answer lost", () => {
+  it("can be recorded not sent once the retries have stopped", async () => {
+    const c = await payoutCompany(t);
+    const { batch } = await connectedBatch(c);
+    expect((await send(c, batch.id)).status).toBe(200);
+    const payoutId = batch.payouts[0]?.id ?? "";
+    const notSent = () =>
+      c.request(`/payouts/${payoutId}/settle-by-hand`, "POST", {
+        outcome: "not_sent",
+      });
+    const handedOver = (daysAgo: number) =>
+      t.deps.db
+        .update(payouts)
+        .set({
+          providerStatus: "SUBMITTED",
+          sendRequestedAt: new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000),
+        })
+        .where(eq(payouts.id, payoutId));
+
+    // Connected well before, as a company sending for a while would be.
+    await t.deps.db
+      .update(payoutAccounts)
+      .set({ connectedAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000) })
+      .where(eq(payoutAccounts.workspaceId, c.workspaceId));
+    // Still being retried: PayPal's answer will settle it.
+    await handedOver(1);
+    expect((await notSent()).status).toBe(409);
+    // Retries stopped after three days: the company decides.
+    await handedOver(4);
     expect((await notSent()).status).toBe(204);
   });
 });

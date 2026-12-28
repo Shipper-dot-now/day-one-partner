@@ -5,11 +5,13 @@ import {
   markPayoutsPaid,
   type PayoutProvider,
   queuePayoutSend,
+  RESEND_WINDOW_MS,
   returnPayout,
   revokePayoutAccount,
+  SUBMITTED,
 } from "@dop/payouts";
 import { type PaymentStatus, ProviderAuthError } from "@dop/providers";
-import { and, asc, eq, gt, isNotNull, isNull, lt } from "drizzle-orm";
+import { and, asc, eq, gt, isNotNull, isNull, lt, ne, or } from "drizzle-orm";
 import { type PayoutSendingDeps, PROVIDER_NAMES, senderFor } from "./sender.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -161,7 +163,8 @@ const STUCK_SEND_MS = 60 * 60 * 1000;
  * Queues again the sends of payouts asked to be sent an hour ago or more
  * that the provider still hasn't accepted (their job ran out of tries, or
  * was lost), so nothing stays "sending" for good. Safe: each goes out
- * under the same key, which the provider answers with the original batch.
+ * under the same key, which the provider answers with the original batch,
+ * and only within the resend window, while PayPal still knows the key.
  */
 async function requeueStuckSends(deps: PayoutSendingDeps, now: Date) {
   const stuck = await deps.db
@@ -174,6 +177,15 @@ async function requeueStuckSends(deps: PayoutSendingDeps, now: Date) {
         isNotNull(payouts.sentVia),
         isNull(payouts.sentAt),
         lt(payouts.sendRequestedAt, new Date(now.getTime() - STUCK_SEND_MS)),
+        // Past its retries a handed-over one waits for the company instead.
+        or(
+          isNull(payouts.providerStatus),
+          ne(payouts.providerStatus, SUBMITTED),
+          gt(
+            payouts.sendRequestedAt,
+            new Date(now.getTime() - RESEND_WINDOW_MS),
+          ),
+        ),
       ),
     );
   for (const { batchId, provider } of stuck) {

@@ -185,6 +185,11 @@ describe("payouts that may already be with PayPal", () => {
     const paypal = fakePayPal();
     const deps = payoutDeps(db, paypal);
     const { batch, payout } = await seedSending(db);
+    // Asked for an hour ago, so it's still within its retries.
+    await db
+      .update(payouts)
+      .set({ sendRequestedAt: new Date(NOW.getTime() - 60 * 60 * 1000) })
+      .where(eq(payouts.id, payout.id));
     // PayPal may have made the batch; the answer never arrived.
     paypal.create = { status: 503, body: {} };
     await expect(
