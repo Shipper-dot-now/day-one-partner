@@ -1,8 +1,9 @@
-import { createDb, payouts } from "@dop/db";
+import { createDb, payoutAccounts, payouts } from "@dop/db";
 import { resetDatabase } from "@dop/db/testing";
 import { requestPayoutSend, SUBMITTED } from "@dop/payouts";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
+import { addBea } from "../test/fixtures.ts";
 import {
   fakePayPal,
   owe,
@@ -105,6 +106,60 @@ describe("never paying for a sale refunded after the batch was made", () => {
     expect(await payoutRow(db, payout.id)).toMatchObject({
       sentVia: null,
       sendRequestedAt: null,
+    });
+  });
+});
+
+describe("a refused send hands back only its own payouts", () => {
+  it("keeps one PayPal may have from the old app while another send is refused", async () => {
+    const paypal = fakePayPal();
+    paypal.create = { status: 422, body: { name: "INSUFFICIENT_FUNDS" } };
+    const seeded = await seedSending(db);
+    const { batch, payout: held, workspaceId } = seeded;
+    // Ada's was handed to the old app, then PayPal was connected again.
+    await db
+      .update(payouts)
+      .set({ providerStatus: SUBMITTED })
+      .where(eq(payouts.id, held.id));
+    await db
+      .update(payoutAccounts)
+      .set({ connectedAt: new Date("2026-11-15T00:00:00Z") })
+      .where(eq(payoutAccounts.workspaceId, workspaceId));
+    // Bea's is asked for afterwards, under its own key.
+    const bea = await addBea(db, seeded);
+    await owe(db, { workspaceId, affiliateId: bea.id, amount: 500n });
+    const [fresh] = await db
+      .insert(payouts)
+      .values({
+        workspaceId,
+        batchId: batch.id,
+        affiliateId: bea.id,
+        livemode: false,
+        amount: 500n,
+        currency: "USD",
+        method: "paypal",
+        recipientEmail: "bea@pay.test",
+        recipientName: "Bea",
+        sentVia: "paypal",
+        sendRequestedAt: new Date("2026-11-20T09:00:00Z"),
+      })
+      .returning();
+    if (!fresh) throw new Error("no payout");
+
+    await sendPayoutBatch(
+      payoutDeps(db, paypal),
+      { batchId: batch.id, provider: "paypal" },
+      NOW,
+    );
+    // Only Bea's went to PayPal, and only Bea's comes back to pay by hand.
+    expect(paypal.created).toHaveLength(1);
+    expect(await payoutRow(db, fresh.id)).toMatchObject({
+      sentVia: null,
+      providerError: expect.stringContaining("balance doesn't cover"),
+    });
+    expect(await payoutRow(db, held.id)).toMatchObject({
+      sentVia: "paypal",
+      providerStatus: SUBMITTED,
     });
   });
 });

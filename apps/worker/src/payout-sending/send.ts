@@ -68,7 +68,7 @@ export async function handBackBatch(
     ...input,
     workspaceId: first.workspaceId,
     reason: `Sending through ${PROVIDER_NAMES[input.provider]} is off for now, so pay these by hand.`,
-    providerMadeNothing: false,
+    madeNothingFor: [],
   });
   return "released";
 }
@@ -103,7 +103,7 @@ export async function sendPayoutBatch(
       ...input,
       workspaceId,
       reason: `${name} was disconnected before the payouts were sent. Any that were already on their way finish once you connect ${name} again.`,
-      providerMadeNothing: false,
+      madeNothingFor: [],
     });
     return "released";
   }
@@ -114,6 +114,8 @@ export async function sendPayoutBatch(
     .from(organization)
     .where(eq(organization.id, workspaceId));
   const note = `Affiliate commissions from ${company?.name ?? "your program"}`;
+  // The payouts of the send PayPal is answering, should it refuse it.
+  let inFlight: string[] = [];
   try {
     await sender.prepare();
     for (const { key, group } of await sendsOf(deps, input, sendable)) {
@@ -128,6 +130,7 @@ export async function sendPayoutBatch(
       );
       const sending = group.filter((payout) => submitted.has(payout.id));
       if (!sending.length) continue;
+      inFlight = sending.map((payout) => payout.id);
       const sent = await sender.send(
         sending.map((payout) => ({
           key: payout.id,
@@ -140,10 +143,18 @@ export async function sendPayoutBatch(
         { key },
       );
       await recordSent(deps, { sent, now });
+      inFlight = [];
     }
     return "sent";
   } catch (error) {
-    return onSendError(deps, { ...input, error, account, workspaceId, now });
+    return onSendError(deps, {
+      ...input,
+      error,
+      account,
+      workspaceId,
+      now,
+      inFlight,
+    });
   }
 }
 

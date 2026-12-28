@@ -7,7 +7,7 @@ import {
   payouts,
 } from "@dop/db";
 import { type JobQueue, jobs, transactionDb } from "@dop/queue";
-import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import type { PayoutProvider } from "./accounts.ts";
 import { overpaying, overpayingProblem } from "./stale.ts";
 
@@ -125,8 +125,7 @@ export function queuePayoutSend(
 
 /**
  * Takes payouts the provider never accepted back to the company to pay by
- * hand (its key stopped working, or it refused the whole batch), with
- * why. Nothing left the company's account, so nothing else changes.
+ * hand (its key stopped working, or it refused a send), with why. Nothing left the company's account, so nothing else changes.
  */
 export async function releaseUnsent(
   tx: Executor,
@@ -136,11 +135,12 @@ export async function releaseUnsent(
     provider: PayoutProvider;
     reason: string;
     /**
-     * True when the provider said it made nothing (it refused the batch).
-     * Otherwise payouts already submitted, which may have gone through,
-     * stay sending with the reason, to be finished under the same key.
+     * The payouts the provider said it made nothing for: the ones in the
+     * send it refused. Every other payout already submitted, from another
+     * send or an earlier try, may have gone through, so it stays sending
+     * with the reason, to be finished under the same key.
      */
-    providerMadeNothing: boolean;
+    madeNothingFor: string[];
   },
 ): Promise<number> {
   await lockWorkspaceMoney(tx, input.workspaceId);
@@ -157,7 +157,12 @@ export async function releaseUnsent(
     .where(
       and(
         unsent,
-        input.providerMadeNothing ? undefined : isNull(payouts.providerStatus),
+        input.madeNothingFor.length
+          ? or(
+              isNull(payouts.providerStatus),
+              inArray(payouts.id, input.madeNothingFor),
+            )
+          : isNull(payouts.providerStatus),
       ),
     )
     .returning({ id: payouts.id });
