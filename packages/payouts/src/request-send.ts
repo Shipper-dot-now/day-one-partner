@@ -223,3 +223,9 @@ export function markSubmitted(
  * stored: it may have gone through, so it's never paid by hand.
  */
 export const SUBMITTED = "SUBMITTED";
+
+/**
+ * The status of a payout the provider refused on the spot when it took
+ * the rest of the batch: it made nothing for it.
+ */
+export const REFUSED = "REFUSED";

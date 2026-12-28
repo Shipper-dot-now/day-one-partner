@@ -92,3 +92,39 @@ describe("sending a batch through PayPal", () => {
     });
   });
 });
+
+describe("recording a payout PayPal accepted as not sent", () => {
+  async function accepted(c: PayoutCompany, providerStatus: string) {
+    const { batch } = await connectedBatch(c);
+    expect((await send(c, batch.id)).status).toBe(200);
+    const payoutId = batch.payouts[0]?.id ?? "";
+    // PayPal took it and says why it's waiting, so the buttons show.
+    await t.deps.db
+      .update(payouts)
+      .set({
+        sentAt: new Date(),
+        providerBatchId: "PB-1",
+        providerStatus,
+        providerError: "PayPal is holding this payment for review.",
+      })
+      .where(eq(payouts.id, payoutId));
+    return () =>
+      c.request(`/payouts/${payoutId}/settle-by-hand`, "POST", {
+        outcome: "not_sent",
+      });
+  }
+
+  it("is refused while PayPal holds it, since PayPal may still pay it", async () => {
+    const c = await payoutCompany(t);
+    const notSent = await accepted(c, "ONHOLD");
+    const refused = await notSent();
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({ error: "payout_may_be_sent" });
+  });
+
+  it("is allowed for one PayPal refused on the spot", async () => {
+    const c = await payoutCompany(t);
+    const notSent = await accepted(c, "REFUSED");
+    expect((await notSent()).status).toBe(204);
+  });
+});

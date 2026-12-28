@@ -8,6 +8,7 @@ import {
   findPayoutAccount,
   markSubmitted,
   type PayoutProvider,
+  REFUSED,
   SUBMITTED,
 } from "@dop/payouts";
 import { PAYPAL_BATCH_MAX, type SentPayments } from "@dop/providers";
@@ -45,7 +46,7 @@ async function recordSent(
         sentAt: input.now,
         providerBatchId: input.sent.providerBatchId,
         providerItemId: item.providerItemId,
-        providerStatus: item.error ? "REFUSED" : "PENDING",
+        providerStatus: item.error ? REFUSED : "PENDING",
         providerError: item.error,
       })
       .where(and(eq(payouts.id, item.key), isNull(payouts.sentAt)));
