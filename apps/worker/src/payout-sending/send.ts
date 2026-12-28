@@ -255,7 +255,10 @@ async function sendsOf(
     for (const payout of pending) {
       if (payout.sendRequestedAt?.getTime() !== at) continue;
       const chunk = chunkOf.get(payout.id) ?? 0;
-      const key = `${input.batchId}-${at}${chunk ? `-${chunk}` : ""}`;
+      // Fixed when sending was asked for; worked out only for payouts
+      // asked to be sent before keys were stored.
+      const key =
+        payout.sendKey ?? `${input.batchId}-${at}${chunk ? `-${chunk}` : ""}`;
       sends.set(key, [...(sends.get(key) ?? []), payout]);
     }
   }

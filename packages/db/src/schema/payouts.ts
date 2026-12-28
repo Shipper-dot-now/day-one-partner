@@ -119,6 +119,11 @@ export const payouts = pgTable(
      * from: such a payout is never sent through a connected account too.
      */
     exportedAt: timestamp({ withTimezone: true }),
+    /**
+     * The key it goes to the provider under, fixed when sending is asked
+     * for, so every retry uses the same one and the provider pays it once.
+     */
+    sendKey: text(),
     /** When the provider accepted it, with its ids for it. */
     sentAt: timestamp({ withTimezone: true }),
     providerBatchId: text(),

@@ -99,6 +99,7 @@ describe("never paying for a sale refunded after the batch was made", () => {
         provider: "paypal",
         boss: deps.boss,
         now: NOW,
+        maxPerSend: 15_000,
       }),
     );
     expect(result).toEqual({
@@ -221,5 +222,62 @@ describe("PayPal not allowing Payouts", () => {
       .from(payoutAccounts)
       .where(eq(payoutAccounts.workspaceId, workspaceId));
     expect(account?.status).toBe("active");
+  });
+});
+
+describe("each payout's key to PayPal", () => {
+  it("is fixed when sending is asked for, so one coming back moves no other", async () => {
+    const paypal = fakePayPal();
+    const seeded = await seedSending(db);
+    const { batch, payout: ada, workspaceId } = seeded;
+    const bea = await addBea(db, seeded);
+    await owe(db, { workspaceId, affiliateId: bea.id, amount: 500n });
+    await db.insert(payouts).values({
+      workspaceId,
+      batchId: batch.id,
+      affiliateId: bea.id,
+      livemode: false,
+      amount: 500n,
+      currency: "USD",
+      method: "paypal",
+      recipientEmail: "bea@pay.test",
+      recipientName: "Bea",
+    });
+    await db
+      .update(payouts)
+      .set({ sentVia: null, sendRequestedAt: null })
+      .where(eq(payouts.id, ada.id));
+    const deps = payoutDeps(db, paypal);
+    // One payout per send to PayPal, as if each were 15,000.
+    await db.transaction((tx) =>
+      requestPayoutSend(tx, {
+        workspaceId,
+        livemode: false,
+        batchId: batch.id,
+        provider: "paypal",
+        boss: deps.boss,
+        now: NOW,
+        maxPerSend: 1,
+      }),
+    );
+    const rows = await db
+      .select()
+      .from(payouts)
+      .where(eq(payouts.batchId, batch.id));
+    const keys = rows.map((row) => row.sendKey).sort();
+    const base = `${batch.id}-${NOW.getTime()}`;
+    expect(keys).toEqual([base, `${base}-1`]);
+    const beaKey = rows.find((row) => row.affiliateId === bea.id)?.sendKey;
+
+    // The first comes back to pay by hand; the other keeps its key.
+    const first = rows.find((row) => row.sendKey === base);
+    await db
+      .update(payouts)
+      .set({ sentVia: null, sendRequestedAt: null, sendKey: null })
+      .where(eq(payouts.id, first?.id ?? ""));
+    await sendPayoutBatch(deps, { batchId: batch.id, provider: "paypal" }, NOW);
+    expect(paypal.created).toMatchObject([
+      { sender_batch_header: { sender_batch_id: beaKey } },
+    ]);
   });
 });

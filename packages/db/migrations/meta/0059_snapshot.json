@@ -1,5 +1,5 @@
 {
-  "id": "4790ce61-1a52-400e-8da9-59c61153df62",
+  "id": "3e0aae6f-cfc9-4657-94b0-55dead4ce914",
   "prevId": "16a72a83-c5ba-4652-9dc7-a4518558d71a",
   "version": "7",
   "dialect": "postgresql",
@@ -9004,6 +9004,12 @@
         "exported_at": {
           "name": "exported_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "send_key": {
+          "name": "send_key",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },

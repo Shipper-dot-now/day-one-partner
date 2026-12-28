@@ -38,6 +38,8 @@ export async function requestPayoutSend(
     provider: PayoutProvider;
     boss: JobQueue;
     now: Date;
+    /** The most payouts one send to the provider may hold. */
+    maxPerSend: number;
   },
 ): Promise<SendRequest> {
   await lockWorkspaceMoney(tx, input.workspaceId);
@@ -82,22 +84,33 @@ export async function requestPayoutSend(
       reason: "stale_payout",
       problems: stale.map((p) => overpayingProblem(p.recipientEmail)),
     };
-  const queued = await tx
-    .update(payouts)
-    .set({
-      sentVia: input.provider,
-      sendRequestedAt: input.now,
-      providerError: null,
-    })
-    .where(toSend)
-    .returning({ id: payouts.id });
-  if (!queued.length) return { ok: false, reason: "nothing_to_send" };
+  if (!candidates.length) return { ok: false, reason: "nothing_to_send" };
+  // Each payout's key is fixed now, by its place in this request, so a
+  // retry after some sends went (or some came back) reuses it exactly.
+  const ids = candidates.map((p) => p.id).sort();
+  for (let start = 0; start < ids.length; start += input.maxPerSend) {
+    const chunk = start / input.maxPerSend;
+    await tx
+      .update(payouts)
+      .set({
+        sentVia: input.provider,
+        sendRequestedAt: input.now,
+        sendKey: `${input.batchId}-${input.now.getTime()}${chunk ? `-${chunk}` : ""}`,
+        providerError: null,
+      })
+      .where(
+        and(
+          toSend,
+          inArray(payouts.id, ids.slice(start, start + input.maxPerSend)),
+        ),
+      );
+  }
   await queuePayoutSend(input.boss, {
     batchId: input.batchId,
     provider: input.provider,
     db: tx,
   });
-  return { ok: true, queued: queued.length };
+  return { ok: true, queued: ids.length };
 }
 
 /** What the company is told about a payout already in a payment file. */
@@ -153,7 +166,12 @@ export async function releaseUnsent(
   );
   const released = await tx
     .update(payouts)
-    .set({ sentVia: null, sendRequestedAt: null, providerError: input.reason })
+    .set({
+      sentVia: null,
+      sendRequestedAt: null,
+      sendKey: null,
+      providerError: input.reason,
+    })
     .where(
       and(
         unsent,
@@ -208,6 +226,7 @@ export function markSubmitted(
         .set({
           sentVia: null,
           sendRequestedAt: null,
+          sendKey: null,
           providerError: overpayingProblem(payout.recipientEmail),
         })
         .where(eq(payouts.id, payout.id));

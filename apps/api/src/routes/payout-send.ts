@@ -1,4 +1,5 @@
 import { requestPayoutSend, settleByHand } from "@dop/payouts";
+import { PAYPAL_BATCH_MAX } from "@dop/providers";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { browserOnly } from "../auth/bearer.ts";
 import { requireWorkspace } from "../auth/middleware.ts";
@@ -127,6 +128,7 @@ export function payoutSendRoutes(deps: AppDeps) {
           provider: c.req.valid("json").provider,
           boss: deps.boss,
           now: new Date(),
+          maxPerSend: PAYPAL_BATCH_MAX,
         }),
       );
       if (!result.ok)
