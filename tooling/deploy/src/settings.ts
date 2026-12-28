@@ -109,5 +109,5 @@ export const API_SETTINGS = {
 export const WORKER_SETTINGS = {
   secrets: ["TOKEN_ENCRYPTION_KEY", "STRIPE_SECRET_KEY", "ENCHARGE_API_KEY"],
   text: ["EMAIL_FROM_ADDRESS"],
-  optionalText: ["EMAIL_FROM_NAME", ...BILLING],
+  optionalText: ["EMAIL_FROM_NAME", "AUTOMATIC_PAYOUTS", ...BILLING],
 };

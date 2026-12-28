@@ -57,6 +57,12 @@ const envSchema = z
      * whatever the billing variables say.
      */
     SELF_HOSTED: flag,
+    /**
+     * Sending payouts through a company's own PayPal account, as the API's
+     * setting of the same name: off, the worker sends nothing and runs no
+     * schedule, and payouts asked to be sent go back to be paid by hand.
+     */
+    AUTOMATIC_PAYOUTS: z.enum(["on", "off"]).default("off"),
   })
   .superRefine(checkStripeInstall(["STRIPE_SECRET_KEY"]))
   .superRefine((env, ctx) => {

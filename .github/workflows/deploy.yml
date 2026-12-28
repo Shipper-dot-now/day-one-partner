@@ -76,10 +76,15 @@ jobs:
             sed -i '/^BILLING_USAGE_BASIS=/d' "tooling/deploy/.env.$STAGE"
             printf 'BILLING_USAGE_BASIS=%s\n' "$BILLING_USAGE_BASIS" >> "tooling/deploy/.env.$STAGE"
           fi
+          if [ -n "$AUTOMATIC_PAYOUTS" ]; then
+            sed -i '/^AUTOMATIC_PAYOUTS=/d' "tooling/deploy/.env.$STAGE"
+            printf 'AUTOMATIC_PAYOUTS=%s\n' "$AUTOMATIC_PAYOUTS" >> "tooling/deploy/.env.$STAGE"
+          fi
         env:
           DEPLOY_ENV: ${{ secrets.DEPLOY_ENV }}
           STRIPE_APP_REVIEW_WORKSPACES: ${{ secrets.NEXT_PUBLIC_STRIPE_APP_REVIEW_WORKSPACES }}
           BILLING_USAGE_BASIS: ${{ vars.BILLING_USAGE_BASIS }}
+          AUTOMATIC_PAYOUTS: ${{ vars.AUTOMATIC_PAYOUTS }}
 
       # Alchemy's state-store login, where Alchemy looks for it, so CI never
       # fetches it through a preview Worker, which a scoped token can't
