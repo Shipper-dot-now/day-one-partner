@@ -9,9 +9,11 @@ import {
 import { type JobQueue, jobs, transactionDb } from "@dop/queue";
 import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { PayoutProvider } from "./accounts.ts";
+import { overpaying, overpayingProblem } from "./stale.ts";
 
 export type SendRequest =
   | { ok: true; queued: number }
+  | { ok: false; reason: "stale_payout"; problems: string[] }
   | {
       ok: false;
       reason: "not_connected" | "nothing_to_send" | "migration_payout_hold";
@@ -49,6 +51,26 @@ export async function requestPayoutSend(
       ),
     );
   if (!account) return { ok: false, reason: "not_connected" };
+  const toSend = and(
+    eq(payouts.workspaceId, input.workspaceId),
+    eq(payouts.livemode, input.livemode),
+    eq(payouts.batchId, input.batchId),
+    eq(payouts.method, input.provider),
+    eq(payouts.status, "pending"),
+    isNull(payouts.sendRequestedAt),
+  );
+  // A refund after the batch was made: send none until it's redone, as
+  // the payout files refuse to.
+  const stale = await overpaying(tx, {
+    ...input,
+    payouts: await tx.select().from(payouts).where(toSend),
+  });
+  if (stale.length)
+    return {
+      ok: false,
+      reason: "stale_payout",
+      problems: stale.map((p) => overpayingProblem(p.recipientEmail)),
+    };
   const queued = await tx
     .update(payouts)
     .set({
@@ -56,16 +78,7 @@ export async function requestPayoutSend(
       sendRequestedAt: input.now,
       providerError: null,
     })
-    .where(
-      and(
-        eq(payouts.workspaceId, input.workspaceId),
-        eq(payouts.livemode, input.livemode),
-        eq(payouts.batchId, input.batchId),
-        eq(payouts.method, input.provider),
-        eq(payouts.status, "pending"),
-        isNull(payouts.sendRequestedAt),
-      ),
-    )
+    .where(toSend)
     .returning({ id: payouts.id });
   if (!queued.length) return { ok: false, reason: "nothing_to_send" };
   await queuePayoutSend(input.boss, {
@@ -141,26 +154,50 @@ export async function releaseUnsent(
  * Marks payouts as submitted to the provider, just before they are, and
  * returns the ids to send. Under the money lock it takes only those still
  * pending and being sent, so one settled or cancelled by hand since the
- * batch was read is never handed to the provider.
+ * batch was read is never handed to the provider. One never handed over
+ * before that now pays more than is owed (a refund came in since) goes
+ * back to the company instead, with why.
  */
 export function markSubmitted(
   db: Database,
-  input: { workspaceId: string; payoutIds: string[] },
+  input: { workspaceId: string; payoutIds: string[]; now: Date },
 ): Promise<string[]> {
   return db.transaction(async (tx) => {
     await lockWorkspaceMoney(tx, input.workspaceId);
+    const sendable = and(
+      inArray(payouts.id, input.payoutIds),
+      eq(payouts.workspaceId, input.workspaceId),
+      eq(payouts.status, "pending"),
+      isNotNull(payouts.sentVia),
+      isNull(payouts.sentAt),
+    );
+    const rows = await tx.select().from(payouts).where(sendable);
+    const first = rows[0];
+    if (!first) return [];
+    // Only ones the provider can't have yet: a retry of a submitted one
+    // goes under its old key and gets the provider's original answer.
+    const stale = await overpaying(tx, {
+      workspaceId: input.workspaceId,
+      livemode: first.livemode,
+      payouts: rows.filter((row) => row.providerStatus === null),
+      now: input.now,
+    });
+    for (const payout of stale)
+      await tx
+        .update(payouts)
+        .set({
+          sentVia: null,
+          sendRequestedAt: null,
+          providerError: overpayingProblem(payout.recipientEmail),
+        })
+        .where(eq(payouts.id, payout.id));
+    const staleIds = new Set(stale.map((payout) => payout.id));
+    const ids = rows.map((row) => row.id).filter((id) => !staleIds.has(id));
+    if (!ids.length) return [];
     const marked = await tx
       .update(payouts)
       .set({ providerStatus: SUBMITTED })
-      .where(
-        and(
-          inArray(payouts.id, input.payoutIds),
-          eq(payouts.workspaceId, input.workspaceId),
-          eq(payouts.status, "pending"),
-          isNotNull(payouts.sentVia),
-          isNull(payouts.sentAt),
-        ),
-      )
+      .where(and(sendable, inArray(payouts.id, ids)))
       .returning({ id: payouts.id });
     return marked.map((row) => row.id);
   });

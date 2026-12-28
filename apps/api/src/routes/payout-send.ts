@@ -47,7 +47,7 @@ function contracts(db: AppDeps["db"]) {
       ...workspaceErrors,
       403: dashboardOnly,
       409: errorResponse(
-        "PayPal isn't connected, nothing in the batch is left to send that way, or payouts are on hold while an import finishes",
+        "PayPal isn't connected, nothing in the batch is left to send that way, payouts are on hold while an import finishes, or a payout is more than its promoter is owed now (stale_payout, with problems)",
       ),
       503: errorResponse("Automatic payouts aren't offered on this install"),
     },
@@ -129,7 +129,14 @@ export function payoutSendRoutes(deps: AppDeps) {
           now: new Date(),
         }),
       );
-      if (!result.ok) return c.json({ error: result.reason }, 409);
+      if (!result.ok)
+        return c.json(
+          {
+            error: result.reason,
+            ...("problems" in result ? { problems: result.problems } : {}),
+          },
+          409,
+        );
       return c.json({ queued: result.queued }, 200);
     });
 }

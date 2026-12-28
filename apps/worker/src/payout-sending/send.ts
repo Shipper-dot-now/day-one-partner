@@ -122,6 +122,7 @@ export async function sendPayoutBatch(
         await markSubmitted(deps.db, {
           workspaceId,
           payoutIds: group.map((payout) => payout.id),
+          now,
         }),
       );
       const sending = group.filter((payout) => submitted.has(payout.id));
