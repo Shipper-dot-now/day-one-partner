@@ -35,6 +35,17 @@ const withYear = new Intl.DateTimeFormat(undefined, {
 const formatDay = (day: string) =>
   withYear.format(new Date(`${day}T00:00:00Z`));
 
+/** What to tell the viewer when the report didn't load. */
+function rangeProblem(message: string): string {
+  if (message.includes("range_too_long")) {
+    return "A report covers at most 366 days. Pick a shorter range.";
+  }
+  if (message.includes("range_reversed")) {
+    return "The first day is after the last day. Pick the dates again.";
+  }
+  return "The report couldn't load. Try again in a moment.";
+}
+
 const today = () => localDay(new Date(), viewerTimeZone());
 
 /** The company's reports: any range, split by what it picks. */
@@ -77,9 +88,7 @@ export function ProgramReport({ workspaceId }: { workspaceId: string }) {
       </div>
       {isError && (
         <p className="text-destructive text-sm">
-          {error.message.includes("range_too_long")
-            ? "A report covers at most 366 days. Pick a shorter range."
-            : "The report couldn't load. Try again in a moment."}
+          {rangeProblem(error.message)}
         </p>
       )}
       {isPending && <Skeleton className="h-96 w-full" />}

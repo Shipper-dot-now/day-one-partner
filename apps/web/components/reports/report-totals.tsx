@@ -10,10 +10,15 @@ const signed = new Intl.NumberFormat(undefined, {
   signDisplay: "exceptZero",
 });
 
+/** "the 30 days before", or "the day before" for a one-day range. */
+function periodBefore(days: number): string {
+  return days === 1 ? "the day before" : `the ${days} days before`;
+}
+
 /** "+12% vs the 30 days before", or what it was when it can't be compared. */
 function versus(input: { current: number; previous: number; days: number }) {
   const change = periodChange(input.current, input.previous);
-  const earlier = `the ${input.days} days before`;
+  const earlier = periodBefore(input.days);
   if (change === null) {
     return input.current > 0 ? `None in ${earlier}` : `Also none in ${earlier}`;
   }
@@ -27,8 +32,8 @@ export function amounts(list: Schemas["Money"][]): string {
 /** What it was in the days before, in words when there was nothing. */
 function before(value: string, days: number): string {
   return value === "—"
-    ? `Nothing in the ${days} days before`
-    : `${value} in the ${days} days before`;
+    ? `Nothing in ${periodBefore(days)}`
+    : `${value} in ${periodBefore(days)}`;
 }
 
 /** The range's totals, each next to the same number of days before. */
