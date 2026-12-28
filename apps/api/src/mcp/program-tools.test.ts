@@ -71,6 +71,7 @@ describe("MCP program tools", () => {
     for (const name of [
       "get_program",
       "get_stats",
+      "get_report",
       "list_affiliates",
       "list_commissions",
       "get_commission",
@@ -153,6 +154,26 @@ describe("MCP program tools", () => {
     expect(stats).toMatchObject({
       totals: { clicks: 0, referredCustomers: 0 },
     });
+
+    const report = await callJson(client, "get_report", {
+      by: "referrer",
+      from: "2026-11-01",
+      to: "2026-11-30",
+      programId: created.id,
+    });
+    expect(report).toMatchObject({
+      by: "referrer",
+      range: { from: "2026-11-01", to: "2026-11-30", days: 30 },
+      previousRange: { from: "2026-10-02", to: "2026-10-31" },
+      totals: { clicks: 0, payingCustomers: 0 },
+      rows: [],
+    });
+    const tooLong = await client.callTool({
+      name: "get_report",
+      arguments: { from: "2025-01-01", to: "2026-11-30" },
+    });
+    expect(tooLong.isError).toBe(true);
+    expect(textOf(tooLong)).toMatch(/range_too_long/);
   });
 
   it("reviews affiliates and sets their custom rate", async () => {

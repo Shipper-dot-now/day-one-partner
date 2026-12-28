@@ -4,6 +4,7 @@ import {
   BanknoteIcon,
   BotIcon,
   ChartColumnIcon,
+  ChartNoAxesCombinedIcon,
   CodeIcon,
   CreditCardIcon,
   DownloadIcon,
@@ -44,6 +45,7 @@ type NavItem = { title: string; path: string; icon: LucideIcon };
 const program: NavItem[] = [
   { title: "Overview", path: "", icon: HouseIcon },
   { title: "Stats", path: "/stats", icon: ChartColumnIcon },
+  { title: "Reports", path: "/reports", icon: ChartNoAxesCombinedIcon },
   { title: "Affiliates", path: "/affiliates", icon: UsersRoundIcon },
   { title: "Commissions", path: "/commissions", icon: HandCoinsIcon },
   { title: "Payouts", path: "/payouts", icon: BanknoteIcon },

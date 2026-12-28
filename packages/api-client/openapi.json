@@ -1567,6 +1567,143 @@
           "conversionRate"
         ]
       },
+      "Report": {
+        "type": "object",
+        "properties": {
+          "range": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "tz": {
+                "type": "string"
+              },
+              "days": {
+                "type": "integer"
+              }
+            },
+            "required": ["from", "to", "tz", "days"]
+          },
+          "previousRange": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": ["from", "to"],
+            "description": "The same number of days just before"
+          },
+          "by": {
+            "type": "string",
+            "enum": [
+              "affiliate",
+              "program",
+              "link",
+              "source",
+              "referrer",
+              "landing_page"
+            ]
+          },
+          "totals": {
+            "$ref": "#/components/schemas/ReportMetrics"
+          },
+          "previousTotals": {
+            "$ref": "#/components/schemas/ReportMetrics"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportRow"
+            }
+          },
+          "rowCount": {
+            "type": "integer",
+            "description": "Rows in all, before the limit"
+          }
+        },
+        "required": [
+          "range",
+          "previousRange",
+          "by",
+          "totals",
+          "previousTotals",
+          "rows",
+          "rowCount"
+        ]
+      },
+      "ReportMetrics": {
+        "type": "object",
+        "properties": {
+          "clicks": {
+            "type": ["integer", "null"],
+            "description": "Visits through a referral link; null when grouped by source"
+          },
+          "referredCustomers": {
+            "type": "integer",
+            "description": "Customers credited to affiliates in the range"
+          },
+          "payingCustomers": {
+            "type": "integer",
+            "description": "Referred customers who made a commissioned payment in the range"
+          },
+          "conversionRate": {
+            "type": ["number", "null"],
+            "minimum": 0,
+            "description": "Referred customers per click; null without clicks"
+          },
+          "sales": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Money"
+            },
+            "description": "What those customers paid, excluding tax, before refunds"
+          },
+          "commissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Money"
+            },
+            "description": "What affiliates earned on those payments, refunds taken off"
+          }
+        },
+        "required": [
+          "clicks",
+          "referredCustomers",
+          "payingCustomers",
+          "conversionRate",
+          "sales",
+          "commissions"
+        ]
+      },
+      "ReportRow": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ReportMetrics"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": ["string", "null"],
+                "description": "The affiliate, program or referral code id, the source, host or page; null when missing (e.g. direct visits)"
+              },
+              "label": {
+                "type": "string",
+                "description": "What to call the row"
+              }
+            },
+            "required": ["key", "label"]
+          }
+        ]
+      },
       "SetupReport": {
         "type": "object",
         "properties": {
@@ -9587,6 +9724,309 @@
           },
           "404": {
             "description": "No such membership",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/reports": {
+      "get": {
+        "summary": "A report: the program's numbers, split into rows",
+        "description": "The program's numbers over any range of up to 366 days, split into rows by affiliate, program, referral link, how customers were credited (source), the host clicks came from (referrer) or the page they landed on, with the whole range's totals and the same number of days just before for comparison. Money is per currency, in exact minor units, in the current Stripe mode; sales and commissions cover commissioned payments made in the range that weren't rejected.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "First day (YYYY-MM-DD, in tz). Default 29 days before to. At most 366 days in all.",
+              "example": "2026-12-01"
+            },
+            "required": false,
+            "description": "First day (YYYY-MM-DD, in tz). Default 29 days before to. At most 366 days in all.",
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Last day, included (YYYY-MM-DD, in tz). Default today.",
+              "example": "2026-12-31"
+            },
+            "required": false,
+            "description": "Last day, included (YYYY-MM-DD, in tz). Default today.",
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "default": "UTC",
+              "description": "IANA time zone the days are counted in, e.g. \"Europe/Berlin\""
+            },
+            "required": false,
+            "description": "IANA time zone the days are counted in, e.g. \"Europe/Berlin\"",
+            "name": "tz",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Only this program; default every program"
+            },
+            "required": false,
+            "description": "Only this program; default every program",
+            "name": "programId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "affiliate",
+                "program",
+                "link",
+                "source",
+                "referrer",
+                "landing_page"
+              ],
+              "default": "affiliate",
+              "description": "What each row is: affiliate, program, link (referral link or code), source (how the customer was credited), referrer (the host the click came from) or landing_page (host and path the click landed on)"
+            },
+            "required": false,
+            "description": "What each row is: affiliate, program, link (referral link or code), source (how the customer was credited), referrer (the host the click came from) or landing_page (host and path the click landed on)",
+            "name": "by",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 50,
+              "description": "At most this many rows, best first"
+            },
+            "required": false,
+            "description": "At most this many rows, best first",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema (invalid_request), from is after to (range_reversed) or the range is over 366 days (range_too_long)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace, or no such program in it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/reports.csv": {
+      "get": {
+        "summary": "Download a report's rows as CSV",
+        "description": "Every row of the same report (up to 10000), best first. Columns: the grouping's name, key, clicks, referred_customers, paying_customers, conversion_rate, then per currency sales_XXX, sales_XXX_minor, commissions_XXX and commissions_XXX_minor (decimal major units, then exact minor units).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "First day (YYYY-MM-DD, in tz). Default 29 days before to. At most 366 days in all.",
+              "example": "2026-12-01"
+            },
+            "required": false,
+            "description": "First day (YYYY-MM-DD, in tz). Default 29 days before to. At most 366 days in all.",
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Last day, included (YYYY-MM-DD, in tz). Default today.",
+              "example": "2026-12-31"
+            },
+            "required": false,
+            "description": "Last day, included (YYYY-MM-DD, in tz). Default today.",
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "default": "UTC",
+              "description": "IANA time zone the days are counted in, e.g. \"Europe/Berlin\""
+            },
+            "required": false,
+            "description": "IANA time zone the days are counted in, e.g. \"Europe/Berlin\"",
+            "name": "tz",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Only this program; default every program"
+            },
+            "required": false,
+            "description": "Only this program; default every program",
+            "name": "programId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "affiliate",
+                "program",
+                "link",
+                "source",
+                "referrer",
+                "landing_page"
+              ],
+              "default": "affiliate",
+              "description": "What each row is: affiliate, program, link (referral link or code), source (how the customer was credited), referrer (the host the click came from) or landing_page (host and path the click landed on)"
+            },
+            "required": false,
+            "description": "What each row is: affiliate, program, link (referral link or code), source (how the customer was credited), referrer (the host the click came from) or landing_page (host and path the click landed on)",
+            "name": "by",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A CSV file (RFC 4180, UTF-8, CRLF) with a header row",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema (invalid_request), from is after to (range_reversed) or the range is over 366 days (range_too_long)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace, or no such program in it",
             "content": {
               "application/json": {
                 "schema": {

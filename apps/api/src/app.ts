@@ -58,6 +58,7 @@ import { programRoutes } from "./routes/programs.ts";
 import { promotionCodeRoutes } from "./routes/promotion-codes.ts";
 import { providerWebhookRoutes } from "./routes/provider-webhooks.ts";
 import { reconciliationRoutes } from "./routes/reconciliation.ts";
+import { reportRoutes } from "./routes/reports.ts";
 import { setupCheckRoutes } from "./routes/setup-check.ts";
 import { sitePortalRoutes } from "./routes/site-portal.ts";
 import { siteSignInRoutes } from "./routes/site-sign-in.ts";
@@ -184,6 +185,7 @@ function registerRoutes(app: OpenAPIHono<AppEnv>, deps: AppDeps) {
   app.route("/", postRoutes(deps));
   app.route("/", fileRoutes(deps));
   app.route("/", statsRoutes(deps));
+  app.route("/", reportRoutes(deps));
   app.route("/", setupCheckRoutes(deps));
   app.route("/", commissionRoutes(deps));
   app.route("/", commissionDetailRoutes(deps));

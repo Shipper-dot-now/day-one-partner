@@ -4287,6 +4287,214 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/workspaces/{workspaceId}/reports": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * A report: the program's numbers, split into rows
+     * @description The program's numbers over any range of up to 366 days, split into rows by affiliate, program, referral link, how customers were credited (source), the host clicks came from (referrer) or the page they landed on, with the whole range's totals and the same number of days just before for comparison. Money is per currency, in exact minor units, in the current Stripe mode; sales and commissions cover commissioned payments made in the range that weren't rejected.
+     */
+    get: {
+      parameters: {
+        query?: {
+          /** @description First day (YYYY-MM-DD, in tz). Default 29 days before to. At most 366 days in all. */
+          from?: string;
+          /** @description Last day, included (YYYY-MM-DD, in tz). Default today. */
+          to?: string;
+          /** @description IANA time zone the days are counted in, e.g. "Europe/Berlin" */
+          tz?: string;
+          /** @description Only this program; default every program */
+          programId?: string;
+          /** @description What each row is: affiliate, program, link (referral link or code), source (how the customer was credited), referrer (the host the click came from) or landing_page (host and path the click landed on) */
+          by?:
+            | "affiliate"
+            | "program"
+            | "link"
+            | "source"
+            | "referrer"
+            | "landing_page";
+          /** @description At most this many rows, best first */
+          limit?: number;
+        };
+        header?: never;
+        path: {
+          workspaceId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description The report */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Report"];
+          };
+        };
+        /** @description The request doesn't match the schema (invalid_request), from is after to (range_reversed) or the range is over 366 days (range_too_long) */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such workspace, or no such program in it */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/workspaces/{workspaceId}/reports.csv": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Download a report's rows as CSV
+     * @description Every row of the same report (up to 10000), best first. Columns: the grouping's name, key, clicks, referred_customers, paying_customers, conversion_rate, then per currency sales_XXX, sales_XXX_minor, commissions_XXX and commissions_XXX_minor (decimal major units, then exact minor units).
+     */
+    get: {
+      parameters: {
+        query?: {
+          /** @description First day (YYYY-MM-DD, in tz). Default 29 days before to. At most 366 days in all. */
+          from?: string;
+          /** @description Last day, included (YYYY-MM-DD, in tz). Default today. */
+          to?: string;
+          /** @description IANA time zone the days are counted in, e.g. "Europe/Berlin" */
+          tz?: string;
+          /** @description Only this program; default every program */
+          programId?: string;
+          /** @description What each row is: affiliate, program, link (referral link or code), source (how the customer was credited), referrer (the host the click came from) or landing_page (host and path the click landed on) */
+          by?:
+            | "affiliate"
+            | "program"
+            | "link"
+            | "source"
+            | "referrer"
+            | "landing_page";
+        };
+        header?: never;
+        path: {
+          workspaceId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description A CSV file (RFC 4180, UTF-8, CRLF) with a header row */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "text/csv": string;
+          };
+        };
+        /** @description The request doesn't match the schema (invalid_request), from is after to (range_reversed) or the range is over 366 days (range_too_long) */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such workspace, or no such program in it */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/workspaces/{workspaceId}/setup-check": {
     parameters: {
       query?: never;
@@ -13772,6 +13980,52 @@ export interface components {
       referredCustomers: number;
       /** @description Referred customers per click; null before the first click. Can exceed 1 when sales come through a bare code, which records no click. */
       conversionRate: number | null;
+    };
+    Report: {
+      range: {
+        from: string;
+        to: string;
+        tz: string;
+        days: number;
+      };
+      /** @description The same number of days just before */
+      previousRange: {
+        from: string;
+        to: string;
+      };
+      /** @enum {string} */
+      by:
+        | "affiliate"
+        | "program"
+        | "link"
+        | "source"
+        | "referrer"
+        | "landing_page";
+      totals: components["schemas"]["ReportMetrics"];
+      previousTotals: components["schemas"]["ReportMetrics"];
+      rows: components["schemas"]["ReportRow"][];
+      /** @description Rows in all, before the limit */
+      rowCount: number;
+    };
+    ReportMetrics: {
+      /** @description Visits through a referral link; null when grouped by source */
+      clicks: number | null;
+      /** @description Customers credited to affiliates in the range */
+      referredCustomers: number;
+      /** @description Referred customers who made a commissioned payment in the range */
+      payingCustomers: number;
+      /** @description Referred customers per click; null without clicks */
+      conversionRate: number | null;
+      /** @description What those customers paid, excluding tax, before refunds */
+      sales: components["schemas"]["Money"][];
+      /** @description What affiliates earned on those payments, refunds taken off */
+      commissions: components["schemas"]["Money"][];
+    };
+    ReportRow: components["schemas"]["ReportMetrics"] & {
+      /** @description The affiliate, program or referral code id, the source, host or page; null when missing (e.g. direct visits) */
+      key: string | null;
+      /** @description What to call the row */
+      label: string;
     };
     SetupReport: {
       checks: components["schemas"]["SetupCheck"][];

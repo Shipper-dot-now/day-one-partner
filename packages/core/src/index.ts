@@ -140,6 +140,20 @@ export {
   TRACKING_PARAMETERS,
 } from "./referral-code.ts";
 export {
+  dimensionHasClicks,
+  MAX_REPORT_DAYS,
+  periodChange,
+  REPORT_DIMENSIONS,
+  type ReportDimension,
+  type ReportRange,
+  type ReportRanges,
+  rangeBounds,
+  rangeDays,
+  rankReportRows,
+  reportLabel,
+  reportRanges,
+} from "./report.ts";
+export {
   CHECK_STATUSES,
   type CheckStatus,
   runSetupChecks,

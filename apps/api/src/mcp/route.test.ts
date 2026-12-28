@@ -87,6 +87,7 @@ describe("MCP server", () => {
       "get_payout_file",
       "get_program",
       "get_reconciliation",
+      "get_report",
       "get_setup_guide",
       "get_setup_status",
       "get_stats",
