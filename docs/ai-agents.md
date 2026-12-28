@@ -165,6 +165,7 @@ roles, money units and asking the owner first. Reads are annotated
 | `list_programs` (in `setup-tools.ts`), `get_program` | Programs and their terms (`get_program` reads one, `GET …/programs/{programId}`) |
 | `create_program`, `update_program` | Start a program, or change any setting: commission rule, tiers, approval, attribution, cookie and hold days, coupon, commission emails |
 | `get_stats` | Clicks, referred customers, money and top affiliates over 7, 30 or 90 days |
+| `get_report` | Any range up to 366 days, split by affiliate, program, link, source, referrer or landing page, next to the period before |
 
 **Affiliates** (`affiliate-tools.ts`)
 

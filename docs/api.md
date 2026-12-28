@@ -1,8 +1,8 @@
 # The public API
 
 Everything the dashboard does with a program, a company can do from its
-own code: programs, affiliates, commissions, payouts, imports, webhooks
-and CSV exports. The reference is at **`/docs/api`** on the dashboard
+own code: programs, affiliates, commissions, payouts, imports, webhooks,
+reports and CSV exports. The reference is at **`/docs/api`** on the dashboard
 (Scalar, rendering the API's own OpenAPI document), and the document
 itself is at **`/openapi.json`**.
 
@@ -94,6 +94,36 @@ some:
 `@dop/api-client`'s `dataOrThrow` turns these into an `ApiError` with
 `status`, `message` (the code) and `problems`; the MCP tools pass the
 same reasons on to the agent.
+
+## Reports
+
+`GET /v1/workspaces/{workspaceId}/reports`, for anyone in the workspace.
+It covers any range of local days (`from` and `to`, YYYY-MM-DD in `tz`,
+default the last 30 days, at most 366) and splits the program's numbers
+into rows with `by`:
+
+- `affiliate`, `program`, or `link` (the referral link or code),
+- `source`: how each customer was credited (tracked link, promotion code,
+  metadata, sign-up, import, by hand). Clicks come before a source, so
+  `clicks` is null here,
+- `referrer`: the host the click came from, without `www.`; a missing
+  referrer, or a customer with no click, is the `null` row,
+- `landing_page`: the host and path the click landed on, without the
+  query string.
+
+Customers and payments follow the click that brought them, so a sale
+shows under the newsletter or page that started it. Each row and the
+totals have `clicks`, `referredCustomers`, `payingCustomers` (made a
+commissioned payment in the range), `conversionRate`, and `sales` and
+`commissions` per currency, counted the same way as the Stats page's money
+tiles. `previousTotals` is the same number of days just before, for
+comparison. Rows come best first (paying customers, then referred, then
+clicks), at most `limit` (default 50); `rowCount` says how many there are.
+
+`GET /v1/workspaces/{workspaceId}/reports.csv` takes the same filters and
+downloads every row (up to 10,000), with a decimal and a minor-unit column
+per currency for sales and for commissions. The dashboard's **Reports**
+page shows both; agents have `get_report`.
 
 ## CSV exports
 

@@ -1,4 +1,5 @@
 import { dataOrThrow } from "@dop/api-client";
+import { REPORT_DIMENSIONS } from "@dop/core";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { NewProgramJson, ProgramChangesJson } from "../programs/json.ts";
@@ -57,6 +58,50 @@ function registerProgramReads(
       apiResult(() =>
         dataOrThrow(
           api.GET("/v1/workspaces/{workspaceId}/stats", {
+            params: { ...params, query: defined(query) },
+          }),
+        ),
+      ),
+  );
+  server.registerTool(
+    "get_report",
+    {
+      description:
+        "A deeper report over any range of up to 366 days: rows split by affiliate, program, link (referral code), source (how customers were credited), referrer (host the click came from) or landing_page, each with clicks, referred and paying customers, conversion rate, sales and commissions per currency, best first; plus the range's totals and the same number of days before it, to compare. Amounts are integer minor units as strings with their currency.",
+      inputSchema: {
+        by: z
+          .enum(REPORT_DIMENSIONS)
+          .optional()
+          .describe("What each row is. Default affiliate"),
+        from: z.iso
+          .date()
+          .optional()
+          .describe("First day, YYYY-MM-DD. Default 29 days before to"),
+        to: z.iso
+          .date()
+          .optional()
+          .describe("Last day, included, YYYY-MM-DD. Default today"),
+        tz: z
+          .string()
+          .optional()
+          .describe(
+            'IANA time zone the days are counted in, e.g. "Europe/Berlin". Default UTC.',
+          ),
+        programId: z.uuid().optional().describe("Default: every program"),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(500)
+          .optional()
+          .describe("At most this many rows. Default 50"),
+      },
+      annotations: readOnly,
+    },
+    (query) =>
+      apiResult(() =>
+        dataOrThrow(
+          api.GET("/v1/workspaces/{workspaceId}/reports", {
             params: { ...params, query: defined(query) },
           }),
         ),
