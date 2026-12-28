@@ -24,9 +24,15 @@ function queryOf(filters: ReportFilters) {
   return { ...rest, tz: viewerTimeZone(), ...(programId ? { programId } : {}) };
 }
 
-export function useReport(workspaceId: string, filters: ReportFilters) {
+/** The report for the filters; nothing is asked for while `enabled` is false. */
+export function useReport(
+  workspaceId: string,
+  filters: ReportFilters,
+  enabled: boolean,
+) {
   const query = queryOf(filters);
   return useQuery({
+    enabled,
     queryKey: ["report", workspaceId, query],
     queryFn: ({ signal }) =>
       dataOrThrow(

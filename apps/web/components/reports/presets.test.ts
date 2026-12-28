@@ -1,32 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { withFrom, withTo } from "./presets";
-
-const filters = {
-  from: "2026-11-01",
-  to: "2026-11-30",
-  by: "affiliate" as const,
-};
+import { dateProblem } from "./presets";
 
 describe("report dates", () => {
-  it("moves the last day up when the first day passes it", () => {
-    expect(withFrom(filters, "2026-12-28")).toMatchObject({
-      from: "2026-12-28",
-      to: "2026-12-28",
-    });
-    expect(withFrom(filters, "2026-11-10")).toMatchObject({
-      from: "2026-11-10",
-      to: "2026-11-30",
-    });
+  it("is fine with days in order, one day included", () => {
+    expect(dateProblem({ from: "2026-11-01", to: "2026-11-30" })).toBeNull();
+    expect(dateProblem({ from: "2026-12-28", to: "2026-12-28" })).toBeNull();
   });
 
-  it("moves the first day back when the last day goes before it", () => {
-    expect(withTo(filters, "2026-10-15")).toMatchObject({
-      from: "2026-10-15",
-      to: "2026-10-15",
-    });
-    expect(withTo(filters, "2026-11-20")).toMatchObject({
-      from: "2026-11-01",
-      to: "2026-11-20",
-    });
+  it("says when the first day is after the last", () => {
+    expect(dateProblem({ from: "2026-12-28", to: "2026-11-30" })).toBe(
+      "reversed",
+    );
+  });
+
+  it("waits while a year is still being typed", () => {
+    expect(dateProblem({ from: "2026-11-01", to: "0002-11-30" })).toBe(
+      "typing",
+    );
+    expect(dateProblem({ from: "0202-11-01", to: "2026-11-30" })).toBe(
+      "typing",
+    );
+    expect(dateProblem({ from: "2026-11-01", to: "302026-12-11" })).toBe(
+      "typing",
+    );
   });
 });

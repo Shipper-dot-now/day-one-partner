@@ -36,12 +36,16 @@ export function presetRange(
   }
 }
 
-/** A new first day; the last day moves up with it if it would be earlier. */
-export function withFrom(filters: ReportFilters, from: string): ReportFilters {
-  return { ...filters, from, to: filters.to < from ? from : filters.to };
-}
+/** A plain day from 1900 to 9999; typing passes through 0002-11-30 and such. */
+const settled = (day: string) => /^(19|[2-9]\d)\d\d-\d\d-\d\d$/.test(day);
 
-/** A new last day; the first day moves back with it if it would be later. */
-export function withTo(filters: ReportFilters, to: string): ReportFilters {
-  return { ...filters, to, from: filters.from > to ? to : filters.from };
+/**
+ * Why the picked days can't be reported on yet: a date still being typed,
+ * or the days in the wrong order.
+ */
+export function dateProblem(
+  filters: Pick<ReportFilters, "from" | "to">,
+): "typing" | "reversed" | null {
+  if (!settled(filters.from) || !settled(filters.to)) return "typing";
+  return filters.from > filters.to ? "reversed" : null;
 }

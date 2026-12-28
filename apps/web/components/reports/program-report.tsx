@@ -13,7 +13,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { type PresetId, presetRange } from "./presets";
+import { dateProblem, type PresetId, presetRange } from "./presets";
 import {
   type ReportFilters,
   useReport,
@@ -56,7 +56,12 @@ export function ProgramReport({ workspaceId }: { workspaceId: string }) {
     by: "affiliate",
   }));
   const programs = usePrograms(workspaceId).data ?? [];
-  const { data, isPending, isError, error } = useReport(workspaceId, filters);
+  const problem = dateProblem(filters);
+  const { data, isPending, isError, error } = useReport(
+    workspaceId,
+    filters,
+    problem === null,
+  );
   const download = useReportCsv();
 
   const pickPreset = (next: PresetId) => {
@@ -79,20 +84,25 @@ export function ProgramReport({ workspaceId }: { workspaceId: string }) {
         <Button
           size="sm"
           variant="outline"
-          disabled={download.isPending}
+          disabled={download.isPending || problem !== null}
           onClick={() => download.mutate({ workspaceId, filters })}
         >
           <DownloadIcon />
           {download.isPending ? "Downloading…" : "Download CSV"}
         </Button>
       </div>
-      {isError && (
+      {problem === "reversed" && (
+        <p className="text-destructive text-sm">
+          The first day is after the last day. Pick the dates again.
+        </p>
+      )}
+      {problem === null && isError && (
         <p className="text-destructive text-sm">
           {rangeProblem(error.message)}
         </p>
       )}
-      {isPending && <Skeleton className="h-96 w-full" />}
-      {data && (
+      {isPending && problem === null && <Skeleton className="h-96 w-full" />}
+      {data && problem !== "reversed" && (
         <>
           <p className="text-muted-foreground text-sm">
             {formatDay(data.range.from)} – {formatDay(data.range.to)}, compared
