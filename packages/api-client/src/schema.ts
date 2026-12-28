@@ -7017,7 +7017,7 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
-        /** @description PayPal isn't connected, nothing in the batch is left to send that way, or payouts are on hold while an import finishes */
+        /** @description PayPal isn't connected, nothing in the batch is left to send that way, payouts are on hold while an import finishes, or a payout is more than its promoter is owed now (stale_payout, with problems) */
         409: {
           headers: {
             [name: string]: unknown;

@@ -209,7 +209,7 @@ function SendWithPayPal({
       label={`Send ${unsent.length} with PayPal`}
       variant="default"
       title={`Send ${total} with PayPal?`}
-      description="It goes out now from your PayPal balance, which must cover it and PayPal's fee. Each payout is marked paid, or comes back here, as PayPal reports. Don't send if you've already paid these from a downloaded PayPal file: they'd be paid twice."
+      description="It goes out now from your PayPal balance, which must cover it and PayPal's fee. Each payout is marked paid, or comes back here, as PayPal reports. Payouts already in a PayPal or Wise file you downloaded aren't sent, so no one is paid twice."
       confirmLabel="Send now"
       pending={send.isPending}
       onConfirm={(close) => send.mutate(batch.id, { onSuccess: close })}

@@ -114,6 +114,11 @@ export const payouts = pgTable(
      */
     sentVia: text({ enum: PAYOUT_METHODS }),
     sendRequestedAt: timestamp({ withTimezone: true }),
+    /**
+     * Last put in a PayPal or Wise file, which the company may have paid
+     * from: such a payout is never sent through a connected account too.
+     */
+    exportedAt: timestamp({ withTimezone: true }),
     /** When the provider accepted it, with its ids for it. */
     sentAt: timestamp({ withTimezone: true }),
     providerBatchId: text(),

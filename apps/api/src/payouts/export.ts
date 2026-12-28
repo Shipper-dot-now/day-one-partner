@@ -13,7 +13,7 @@ import {
   payoutBatches,
   payouts,
 } from "@dop/db";
-import { and, eq, isNull, ne } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 
 export type ExportResult =
   | { ok: true; file: PayoutFile }
@@ -113,6 +113,18 @@ async function buildFile(
         amount: money(row.amount, row.currency),
       })),
     });
+    // The company may pay from this file, so these are never also sent
+    // through a connected account (see requestPayoutSend).
+    if (input.format !== "csv" && rows.length)
+      await db
+        .update(payouts)
+        .set({ exportedAt: new Date() })
+        .where(
+          inArray(
+            payouts.id,
+            rows.map((row) => row.id),
+          ),
+        );
     return { ok: true, file };
   } catch (error) {
     if (error instanceof RangeError) return { ok: false, reason: "too_many" };

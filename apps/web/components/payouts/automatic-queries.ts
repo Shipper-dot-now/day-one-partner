@@ -100,7 +100,14 @@ export function useSendBatch(workspaceId: string) {
       );
       await refresh();
     },
-    onError: () => toast.error("Couldn't send with PayPal. Try again."),
+    // A payout in a downloaded file, or more than is owed now: say which,
+    // since trying again would be refused the same way.
+    onError: (error) =>
+      toast.error(
+        error instanceof ApiError && error.problems.length > 0
+          ? error.problems.join(" ")
+          : "Couldn't send with PayPal. Try again.",
+      ),
   });
 }
 

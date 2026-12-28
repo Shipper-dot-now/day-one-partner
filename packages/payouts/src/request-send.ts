@@ -13,7 +13,11 @@ import { overpaying, overpayingProblem } from "./stale.ts";
 
 export type SendRequest =
   | { ok: true; queued: number }
-  | { ok: false; reason: "stale_payout"; problems: string[] }
+  | {
+      ok: false;
+      reason: "stale_payout" | "in_payment_file";
+      problems: string[];
+    }
   | {
       ok: false;
       reason: "not_connected" | "nothing_to_send" | "migration_payout_hold";
@@ -59,12 +63,19 @@ export async function requestPayoutSend(
     eq(payouts.status, "pending"),
     isNull(payouts.sendRequestedAt),
   );
+  const candidates = await tx.select().from(payouts).where(toSend);
+  // In a PayPal or Wise file already: the company may have paid it from
+  // there, so sending it too could pay twice.
+  const inFile = candidates.filter((p) => p.exportedAt !== null);
+  if (inFile.length)
+    return {
+      ok: false,
+      reason: "in_payment_file",
+      problems: inFile.map((p) => inFileProblem(p.recipientEmail)),
+    };
   // A refund after the batch was made: send none until it's redone, as
   // the payout files refuse to.
-  const stale = await overpaying(tx, {
-    ...input,
-    payouts: await tx.select().from(payouts).where(toSend),
-  });
+  const stale = await overpaying(tx, { ...input, payouts: candidates });
   if (stale.length)
     return {
       ok: false,
@@ -88,6 +99,10 @@ export async function requestPayoutSend(
   });
   return { ok: true, queued: queued.length };
 }
+
+/** What the company is told about a payout already in a payment file. */
+const inFileProblem = (recipientEmail: string) =>
+  `The payout for ${recipientEmail} was in a PayPal or Wise file you downloaded, so it may be paid already. If you paid it from that file, mark it paid. If not, cancel it and create a new batch to send it.`;
 
 /**
  * Queues sending a batch's payouts: at most one waiting per batch and
