@@ -63,6 +63,15 @@ const envSchema = z
      * schedule, and payouts asked to be sent go back to be paid by hand.
      */
     AUTOMATIC_PAYOUTS: z.enum(["on", "off"]).default("off"),
+
+    /**
+     * Managed payouts, the hosted service that pays promoters for the
+     * company (docs/payouts.md). Off unless set, and only offered where the
+     * build carries the service's package; its secret key is the
+     * service's own. Set the worker's too.
+     */
+    MANAGED_PAYOUTS: z.enum(["on", "off"]).default("off"),
+    MANAGED_PAYOUTS_SECRET_KEY: optionalValue,
   })
   .superRefine(checkStripeInstall(["STRIPE_SECRET_KEY"]))
   .superRefine((env, ctx) => {

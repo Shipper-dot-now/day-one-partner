@@ -27,6 +27,8 @@ export function createPayoutBatch(
     /** Null for a batch the payout schedule created. */
     userId: string | null;
     now: Date;
+    /** The currencies managed payouts pay; none where it isn't offered. */
+    managedCurrencies?: readonly string[];
   },
 ): Promise<CreateResult> {
   return db.transaction(async (tx) => {
@@ -36,7 +38,9 @@ export function createPayoutBatch(
     const ready = (await payables(tx, input))
       .filter(isReady)
       .flatMap((payable) => {
-        const method = payable.profile?.method ?? "";
+        const method = payable.managed
+          ? "managed"
+          : (payable.profile?.method ?? "");
         const { amount } = payableAmount(
           method,
           money(payable.balance.due, payable.balance.currency),
@@ -57,8 +61,19 @@ export function createPayoutBatch(
     if (!batch) throw new Error("payout batch not created");
     for (const group of payoutGroups(ready)) {
       await tx.insert(payouts).values(
-        group.map(({ balance, profile, amount }) => {
-          if (!profile) throw new Error("ready payables have a profile");
+        group.map(({ balance, profile, amount, managed, affiliate }) => {
+          const recipient = managed
+            ? {
+                method: "managed" as const,
+                recipientEmail: affiliate.email,
+                recipientName: profile?.accountName ?? affiliate.name,
+              }
+            : profile && {
+                method: profile.method,
+                recipientEmail: profile.email,
+                recipientName: profile.accountName,
+              };
+          if (!recipient) throw new Error("ready payables have a recipient");
           return {
             workspaceId: input.workspaceId,
             batchId: batch.id,
@@ -66,9 +81,7 @@ export function createPayoutBatch(
             livemode: input.livemode,
             amount,
             currency: balance.currency,
-            method: profile.method,
-            recipientEmail: profile.email,
-            recipientName: profile.accountName,
+            ...recipient,
             createdAt: input.now,
           };
         }),

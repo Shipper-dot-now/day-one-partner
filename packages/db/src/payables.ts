@@ -5,6 +5,7 @@ import {
   payoutDetailsFor,
 } from "./company-payout-details.ts";
 import { type Balance, ledgerBalances } from "./ledger-balances.ts";
+import { managedPayees } from "./managed-payees.ts";
 import { payoutGroups } from "./payout-groups.ts";
 import { affiliates, programs } from "./schema/affiliates.ts";
 import { user } from "./schema/auth.ts";
@@ -30,6 +31,23 @@ export type Payable = {
   sharesAccountWith: string | null;
   /** Where this company may pay them; null when it doesn't know yet. */
   profile: PayoutDetails | null;
+  /**
+   * Paid through managed payouts rather than their PayPal or Wise: the
+   * company turned them on, the person is set up there, and the service
+   * pays this currency.
+   */
+  managed: boolean;
+};
+
+type PayablesInput = {
+  workspaceId: string;
+  livemode: boolean;
+  now: Date;
+  /**
+   * The currencies managed payouts pay on this install; none (the
+   * default) where the install doesn't offer them.
+   */
+  managedCurrencies?: readonly string[];
 };
 
 const key = (affiliateId: string, currency: string) =>
@@ -42,7 +60,7 @@ const key = (affiliateId: string, currency: string) =>
  */
 export async function payables(
   db: Executor,
-  input: { workspaceId: string; livemode: boolean; now: Date },
+  input: PayablesInput,
 ): Promise<Payable[]> {
   const owed = (await ledgerBalances(db, input)).filter((b) => b.due > 0n);
   const result: Payable[] = [];
@@ -53,11 +71,12 @@ export async function payables(
 
 async function payableGroup(
   db: Executor,
-  input: { workspaceId: string; livemode: boolean },
+  input: PayablesInput,
   owed: Balance[],
 ): Promise<Payable[]> {
   const ids = [...new Set(owed.map((b) => b.affiliateId))];
-  const [people, open, { profiles, shared }] = await Promise.all([
+  const currencies = new Set(input.managedCurrencies ?? []);
+  const [people, open, { profiles, shared, managed }] = await Promise.all([
     db
       .select({
         id: affiliates.id,
@@ -93,6 +112,9 @@ async function payableGroup(
       return {
         profiles: await payoutDetailsFor(db, scope),
         shared: await sharedPayoutAccounts(db, scope),
+        managed: currencies.size
+          ? await managedPayees(db, { ...input, userIds })
+          : new Set<string>(),
       };
     }),
   ]);
@@ -124,6 +146,8 @@ async function payableGroup(
         belowMinimum: below ? minimumAmount : null,
         sharesAccountWith: shared.get(affiliate.userId) ?? null,
         profile: profiles.get(affiliate.userId) ?? null,
+        managed:
+          managed.has(affiliate.userId) && currencies.has(balance.currency),
       },
     ];
   });
@@ -139,10 +163,11 @@ async function owedUsers(db: Executor, affiliateIds: string[]) {
 }
 
 /**
- * Ready to go into a new payout: has details, nothing already open, and is
- * owed at least the program's minimum payout.
+ * Ready to go into a new payout: has details (or is paid through managed
+ * payouts), nothing already open, and is owed at least the program's
+ * minimum payout.
  */
 export const isReady = (payable: Payable): boolean =>
-  payable.profile !== null &&
+  (payable.profile !== null || payable.managed) &&
   payable.inPayout === null &&
   payable.belowMinimum === null;

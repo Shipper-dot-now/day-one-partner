@@ -107,6 +107,15 @@ const envSchema = z
     AUTOMATIC_PAYOUTS: z.enum(["on", "off"]).default("off"),
 
     /**
+     * Managed payouts, the hosted service that pays promoters for the
+     * company (docs/payouts.md). Off unless set, and only offered where the
+     * build carries the service's package; its secret key is the
+     * service's own. Set the worker's too.
+     */
+    MANAGED_PAYOUTS: z.enum(["on", "off"]).default("off"),
+    MANAGED_PAYOUTS_SECRET_KEY: optionalValue,
+
+    /**
      * Cloudflare Turnstile, against bots on sign-up, sign-in and password
      * reset. Set both or neither; without them the forms show no check.
      */

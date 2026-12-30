@@ -1,6 +1,6 @@
 import type { Database, RateLimiter } from "@dop/db";
 import type { Logger } from "@dop/logger";
-import type { ProviderClients } from "@dop/providers";
+import type { ManagedPayouts, ProviderClients } from "@dop/providers";
 import type { JobQueue } from "@dop/queue";
 import type {
   BillingConfig,
@@ -52,6 +52,11 @@ export type AppDeps = {
   };
   /** Whether companies may connect PayPal to send payouts automatically. */
   automaticPayouts: boolean;
+  /**
+   * Managed payouts, where the build carries the service and the install
+   * turns it on (MANAGED_PAYOUTS); null everywhere else.
+   */
+  managedPayouts: ManagedPayouts | null;
   /**
    * Companies' own domains for their sign-up pages, as custom hostnames in
    * our Cloudflare zone; null where no zone is set up for them.

@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useCanManage } from "@/components/workspace/queries";
 import { useAutomaticPayouts } from "./automatic-queries";
 import { BatchCard } from "./batch-card";
+import { useManagedPayouts } from "./managed-queries";
 import { usePayoutBatches } from "./queries";
 
 /** Every payout run, newest first. */
@@ -15,6 +16,10 @@ export function PayoutBatches({ workspaceId }: { workspaceId: string }) {
   const paypalConnected =
     automatic.data?.available === true &&
     automatic.data.paypal.account?.status === "active";
+  const managed = useManagedPayouts(workspaceId);
+  const managedOn =
+    managed.data?.available === true &&
+    managed.data.account?.status === "active";
   if (batches.isError && !batches.data) {
     return (
       <QueryReadError
@@ -42,6 +47,7 @@ export function PayoutBatches({ workspaceId }: { workspaceId: string }) {
           batch={batch}
           canManage={canManage}
           paypalConnected={paypalConnected}
+          managedOn={managedOn}
         />
       ))}
     </div>

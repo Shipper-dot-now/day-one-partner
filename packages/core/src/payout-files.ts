@@ -8,7 +8,8 @@ export type PayoutFileFormat = (typeof PAYOUT_FILE_FORMATS)[number];
 export type PayoutLine = {
   /** Our payout id, so the company can match its records to ours. */
   id: string;
-  method: "paypal" | "wise";
+  /** managed: paid by managed payouts, listed in the CSV only. */
+  method: "paypal" | "wise" | "managed";
   recipientName: string;
   recipientEmail: string;
   amount: Money;
@@ -63,6 +64,12 @@ function paypalAmount(amount: Money): string {
     : decimal;
 }
 
+const METHOD_LABELS = {
+  paypal: "PayPal",
+  wise: "Wise",
+  managed: "Managed payouts",
+} as const;
+
 /** Any spreadsheet or bank: everyone in the batch, with a header row. */
 function plainCsv(lines: PayoutLine[]): string {
   return csv([
@@ -70,7 +77,7 @@ function plainCsv(lines: PayoutLine[]): string {
     ...lines.map((line) => [
       text(line.recipientName),
       text(line.recipientEmail),
-      line.method === "paypal" ? "PayPal" : "Wise",
+      METHOD_LABELS[line.method],
       toDecimalString(line.amount),
       line.amount.currency,
       line.id,

@@ -194,7 +194,10 @@ export const jobs = {
    */
   payoutSend: job(
     "payout-send",
-    z.object({ batchId: z.uuid(), provider: z.enum(["paypal", "wise"]) }),
+    z.object({
+      batchId: z.uuid(),
+      provider: z.enum(["paypal", "wise", "managed"]),
+    }),
     {
       policy: "stately",
       retryLimit: 30,

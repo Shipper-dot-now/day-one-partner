@@ -74,6 +74,7 @@ const app = createApp({
     webhookBaseUrl: "http://localhost:3000",
   },
   automaticPayouts: false,
+  managedPayouts: null,
   customDomains: null,
   billing: null,
   staffEmails: new Set(),

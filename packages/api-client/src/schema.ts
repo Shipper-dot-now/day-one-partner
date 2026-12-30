@@ -6912,7 +6912,7 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
-        /** @description The payout isn't being sent through PayPal, or PayPal may already have it (payout_may_be_sent) */
+        /** @description The payout isn't being sent through PayPal, PayPal may already have it (payout_may_be_sent), or it's a managed payout, which only the service settles (payout_managed) */
         409: {
           headers: {
             [name: string]: unknown;
@@ -6939,8 +6939,8 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Send a batch's PayPal payouts through the connected account
-     * @description Sends every pending PayPal payout in the batch from the company's own PayPal balance. Each is then paid, cancelled or returned as PayPal reports, within about 15 minutes of PayPal deciding. Payouts by other methods stay to pay by hand. Dashboard only: API keys and agent tokens get 403.
+     * Send a batch's PayPal or managed payouts
+     * @description `paypal` sends every pending PayPal payout in the batch from the company's own PayPal balance. `managed` sends every pending managed payout: the company's saved payment method is charged for them plus the service's fee, then each promoter is paid. Each is then paid, cancelled or returned as the provider reports, within about 15 minutes of it deciding. Payouts by other methods stay to pay by hand. Dashboard only: API keys and agent tokens get 403.
      */
     post: {
       parameters: {
@@ -6956,7 +6956,7 @@ export interface paths {
         content: {
           "application/json": {
             /** @enum {string} */
-            provider: "paypal";
+            provider: "paypal" | "managed";
           };
         };
       };
@@ -7026,7 +7026,655 @@ export interface paths {
             "application/json": components["schemas"]["Error"];
           };
         };
-        /** @description Automatic payouts aren't offered on this install */
+        /** @description Automatic or managed payouts aren't offered on this install */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/workspaces/{workspaceId}/managed-payouts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Managed payouts: offered, terms, and whether they're on */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          workspaceId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Managed payouts */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["ManagedPayouts"];
+          };
+        };
+        /** @description The request doesn't match the schema; `problems` says where (invalid_request) */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such workspace */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    /**
+     * Turn managed payouts off
+     * @description Refused while managed payouts are being sent: they finish first. Dashboard only.
+     */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          workspaceId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Off */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description The request doesn't match the schema; `problems` says where (invalid_request) */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed, or called with an API key or agent token (api_key_not_allowed) */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such workspace */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Payouts are being sent (managed_payouts_sending) */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/workspaces/{workspaceId}/managed-payouts/setup": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Start turning managed payouts on: save a payment method
+     * @description Returns the payment page where the owner saves the card or bank account payouts are charged to. Dashboard only.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          workspaceId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description The page to send the owner to */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              /** Format: uri */
+              url: string;
+            };
+          };
+        };
+        /** @description The request doesn't match the schema; `problems` says where (invalid_request) */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed, or called with an API key or agent token (api_key_not_allowed) */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such workspace */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Managed payouts aren't offered on this install */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/workspaces/{workspaceId}/managed-payouts/finish": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Finish turning managed payouts on, after the payment page */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          workspaceId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            sessionId: string;
+          };
+        };
+      };
+      responses: {
+        /** @description On */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["ManagedPayouts"];
+          };
+        };
+        /** @description The request doesn't match the schema; `problems` says where (invalid_request) */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed, or called with an API key or agent token (api_key_not_allowed) */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such workspace */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The payment method wasn't saved (setup_failed) */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Managed payouts aren't offered on this install */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/workspaces/{workspaceId}/payout-batches/{batchId}/managed-quote": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** What sending a batch's managed payouts would cost */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          workspaceId: string;
+          batchId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Per currency */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["ManagedQuote"];
+          };
+        };
+        /** @description The request doesn't match the schema; `problems` says where (invalid_request) */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The workspace is locked until the owner adds a card or pays; its billing routes stay open */
+        402: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Role not allowed */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description No such workspace */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Managed payouts aren't offered on this install */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/me/managed-payouts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Where the signed-in promoter stands with managed payouts */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Their setup */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["ManagedRecipient"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/me/managed-payouts/onboarding": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * The payout service's page to set up how they're paid
+     * @description Creates their account with the payout service on first use, in the country given, and returns its setup page (identity and bank details). The country can't change afterwards.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            country: string;
+          };
+        };
+      };
+      responses: {
+        /** @description The page to send them to */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              /** Format: uri */
+              url: string;
+            };
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Not a country the service pays (country_not_supported), or their account is in another one (country_fixed) */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Managed payouts aren't offered on this install */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/me/managed-payouts/tax-form": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Sign a W-9, W-8BEN or W-8BEN-E
+     * @description Keeps the signed form, replacing the one on file. Managed payouts reach a promoter only while a form is on file.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["TaxFormInput"];
+        };
+      };
+      responses: {
+        /** @description Kept */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["ManagedRecipient"];
+          };
+        };
+        /** @description Not signed in */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description The form isn't complete or valid (invalid_tax_form) */
+        422: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Error"];
+          };
+        };
+        /** @description Managed payouts aren't offered on this install */
         503: {
           headers: {
             [name: string]: unknown;
@@ -14191,6 +14839,7 @@ export interface components {
       profile: components["schemas"]["PayoutProfile"] | null;
       belowMinimum: components["schemas"]["Money"] | null;
       sharesAccountWith: string | null;
+      managed: boolean;
     };
     PayoutProfile: {
       /** @enum {string} */
@@ -14221,7 +14870,7 @@ export interface components {
       };
       amount: components["schemas"]["Money"];
       /** @enum {string} */
-      method: "paypal" | "wise";
+      method: "paypal" | "wise" | "managed";
       recipientEmail: string;
       recipientName: string;
       /** @enum {string} */
@@ -14233,7 +14882,7 @@ export interface components {
       /** Format: date-time */
       returnedAt: string | null;
       /** @enum {string|null} */
-      sentVia: "paypal" | "wise" | null;
+      sentVia: "paypal" | "wise" | "managed" | null;
       /** Format: date-time */
       sentAt: string | null;
       providerStatus: string | null;
@@ -14245,7 +14894,7 @@ export interface components {
       companyName: string;
       amount: components["schemas"]["Money"];
       /** @enum {string} */
-      method: "paypal" | "wise";
+      method: "paypal" | "wise" | "managed";
       /** Format: date-time */
       paidAt: string;
     };
@@ -14280,6 +14929,82 @@ export interface components {
       revocationReason: "disconnected" | "credentials_rejected" | null;
       /** Format: date-time */
       connectedAt: string;
+    };
+    ManagedPayouts: {
+      available: boolean;
+      terms: components["schemas"]["ManagedPayoutTerms"] | null;
+      account: {
+        /** @enum {string} */
+        status: "active" | "revoked";
+        accountName: string | null;
+        /** Format: date-time */
+        connectedAt: string;
+      } | null;
+    };
+    ManagedPayoutTerms: {
+      feeBasisPoints: number;
+      minimumFees: components["schemas"]["Money"][];
+      currencies: string[];
+      countries: string[];
+    };
+    ManagedQuote: {
+      quote: {
+        amount: components["schemas"]["Money"];
+        fee: components["schemas"]["Money"];
+        total: components["schemas"]["Money"];
+      }[];
+    };
+    ManagedRecipient: {
+      available: boolean;
+      countries: string[];
+      /** @enum {string} */
+      status: "none" | "onboarding" | "active" | "restricted";
+      country: string | null;
+      requirements: string | null;
+      taxForm: components["schemas"]["TaxFormSummary"] | null;
+      ready: boolean;
+    };
+    TaxFormSummary: {
+      /** @enum {string} */
+      formType: "W-9" | "W-8BEN" | "W-8BEN-E";
+      legalName: string;
+      country: string;
+      taxIdLast4: string | null;
+      /** Format: date-time */
+      signedAt: string;
+      /** Format: date-time */
+      expiresAt: string | null;
+    };
+    TaxFormInput: {
+      /** @enum {string} */
+      formType: "W-9" | "W-8BEN" | "W-8BEN-E";
+      legalName: string;
+      /** @default null */
+      businessName: string | null;
+      /** @default null */
+      entityType: string | null;
+      country: string;
+      address: {
+        line1: string;
+        /** @default null */
+        line2: string | null;
+        city: string;
+        /** @default null */
+        region: string | null;
+        /** @default null */
+        postalCode: string | null;
+        country: string;
+      };
+      /** @default null */
+      taxId: string | null;
+      /**
+       * Format: date
+       * @default null
+       */
+      dateOfBirth: string | null;
+      signatureName: string;
+      /** @enum {boolean} */
+      certified: true;
     };
     Billing: {
       enabled: boolean;

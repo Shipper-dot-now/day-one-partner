@@ -5,7 +5,11 @@ import {
   releaseUnsent,
   revokePayoutAccount,
 } from "@dop/payouts";
-import { ProviderAuthError, ProviderRequestError } from "@dop/providers";
+import {
+  ProviderAuthError,
+  ProviderRefusedError,
+  ProviderRequestError,
+} from "@dop/providers";
 import { and, eq, isNull } from "drizzle-orm";
 import { type PayoutSendingDeps, PROVIDER_NAMES } from "./sender.ts";
 
@@ -32,6 +36,7 @@ const REFUSALS: Record<string, string> = {
 };
 
 function refusal(error: unknown): string | null {
+  if (error instanceof ProviderRefusedError) return error.message;
   if (!(error instanceof ProviderRequestError) || !error.code) return null;
   return REFUSALS[error.code] ?? null;
 }

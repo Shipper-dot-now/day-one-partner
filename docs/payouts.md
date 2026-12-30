@@ -198,7 +198,57 @@ Singapore, Malaysia), and paying by email address isn't confirmed to work
 through it. Each payout provider implements the same small interface
 (`PayoutSender` in `packages/providers`: send under our keys, report each
 payment's outcome), so Wise or Stripe can be added without changing the
-rest. AI agents can't send payouts; it's a dashboard action.
+rest; managed payouts are one (below). AI agents can't send payouts; it's a dashboard action.
+
+## Managed payouts
+
+The hosted version can pay promoters for the company: in their own
+country, by bank transfer, with their W-9 or W-8 tax form collected first,
+for a fee per payout. The service itself is a private package; this
+repository holds only its contract, its tables and the screens around it,
+so a self-hosted install shows managed payouts as unavailable.
+
+- **The contract** is `ManagedPayouts` in `packages/providers`
+  (`managed-payouts.ts`): the service's terms (fee, currencies, countries),
+  a quote for a batch, a `PayoutSender` for the workspace's `managed` payout
+  account, setting up how the company pays (a payment method saved on a
+  payment page), and promoters' accounts and tax forms.
+- **The package** `@dop/managed-payouts` (`packages/managed-payouts`)
+  exports `createManagedPayouts`. The one here returns null. The hosted
+  deploy replaces the directory with the private implementation
+  (`.github/workflows/deploy.yml`, "Check out managed payouts"), which must
+  keep the package's name, exports and dependency list so the lockfile
+  still holds. Set `MANAGED_PAYOUTS=on` and `MANAGED_PAYOUTS_SECRET_KEY` for
+  the API and worker; without the private package they change nothing.
+- **Companies** turn it on on the Payouts page by saving the card or bank
+  account they're charged to (a `payout_accounts` row with provider
+  `managed`). It's a dashboard action (`browserOnly`), as is turning it off,
+  which is refused while managed payouts are being sent.
+- **Promoters** set it up once in their portal, for every company: an
+  account with the payout service (its own setup page: identity and bank
+  details) and a signed W-9, W-8BEN or W-8BEN-E. Forms are kept encrypted
+  (`managed_payout_tax_forms`); only the form type, name, country, the tax
+  id's last four characters and the dates are in clear.
+- **Who is paid this way:** a promoter whose service account is active,
+  who has an unexpired tax form on file and has shared their details with
+  the company, for a balance in a currency the service pays, at a company
+  that turned it on (`managedPayees` in `@dop/db`). Their payouts get the
+  method `managed`; everyone else stays on PayPal or Wise.
+- **Sending** is the same pipeline as PayPal's (`POST
+  …/payout-batches/:id/send` with provider `managed`, or the monthly
+  schedule): fixed send keys, the money lock, `stale_payout` and
+  `in_payment_file` checks, `SUBMITTED` before handing over, and outcomes
+  read every 15 minutes. At most 100 payouts go in one send, since each
+  send is one charge to the company. A whole send the service refuses (a
+  declined card) comes back to pay by hand, with why
+  (`ProviderRefusedError`).
+- **Only the service settles them:** "settle by hand" is refused for a
+  managed payout (409 `payout_managed`), since the company can't see the
+  service's side.
+- **What the company paid the service** is recorded apart from promoters'
+  ledger: one funding per send and currency (`managed_payout_fundings`),
+  and append-only fee and refund entries per payout
+  (`managed_payout_entries`, refused UPDATE and DELETE by a trigger).
 
 ## Money rules
 

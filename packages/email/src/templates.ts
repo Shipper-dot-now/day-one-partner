@@ -158,7 +158,7 @@ export function emailCopy(template: Email["template"]): EmailCopy {
       return {
         subject: `${oneLine(template.companyName)} sent you ${template.amount}`,
         title: `You've been paid ${template.amount}`,
-        introduction: `Hi ${template.name}, ${template.companyName} has sent ${template.amount} to your ${template.method} account. It can take a few days to arrive.`,
+        introduction: `Hi ${template.name}, ${template.companyName} has sent ${template.amount} to your ${template.method === "bank" ? "bank" : template.method} account. It can take a few days to arrive.`,
         action: "View your payments",
         note: `If it hasn't arrived within a week, contact ${template.companyName}.`,
       };

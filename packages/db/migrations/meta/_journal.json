@@ -421,6 +421,13 @@
       "when": 1798459730693,
       "tag": "0059_payout_send_safety",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798616207013,
+      "tag": "0060_managed_payouts",
+      "breakpoints": true
     }
   ]
 }

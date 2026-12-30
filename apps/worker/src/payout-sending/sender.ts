@@ -2,6 +2,7 @@ import type { Database, PayoutAccount } from "@dop/db";
 import type { Logger } from "@dop/logger";
 import { accountCredentials } from "@dop/payouts";
 import {
+  type ManagedPayouts,
   type PayoutSender,
   type PayPalCredentials,
   type ProviderClients,
@@ -19,6 +20,10 @@ export type PayoutSendingDeps = {
   /** For the "you've been paid" emails' links. */
   webUrl: string;
   livemode: boolean;
+  /** Whether payouts may be sent through PayPal (see @dop/payouts). */
+  automaticPayouts: boolean;
+  /** Managed payouts, where the build and install offer them. */
+  managedPayouts: ManagedPayouts | null;
 };
 
 /**
@@ -26,9 +31,16 @@ export type PayoutSendingDeps = {
  * send automatically yet (Wise: see docs/payouts.md).
  */
 export function senderFor(
-  deps: Pick<PayoutSendingDeps, "cipher" | "providerClients">,
+  deps: Pick<
+    PayoutSendingDeps,
+    "cipher" | "providerClients" | "managedPayouts"
+  >,
   account: PayoutAccount,
 ): PayoutSender | null {
+  if (account.provider === "managed")
+    return account.status === "active"
+      ? (deps.managedPayouts?.sender(account) ?? null)
+      : null;
   if (account.provider !== "paypal") return null;
   const credentials = accountCredentials<PayPalCredentials>(
     deps.cipher,
@@ -40,4 +52,15 @@ export function senderFor(
   );
 }
 
-export const PROVIDER_NAMES = { paypal: "PayPal", wise: "Wise" } as const;
+export const PROVIDER_NAMES = {
+  paypal: "PayPal",
+  wise: "Wise",
+  managed: "Day 1 Partner payouts",
+} as const;
+
+/** Whether this worker may send through `provider` at all. */
+export const canSend = (
+  deps: Pick<PayoutSendingDeps, "managedPayouts" | "automaticPayouts">,
+  provider: keyof typeof PROVIDER_NAMES,
+): boolean =>
+  provider === "managed" ? deps.managedPayouts !== null : deps.automaticPayouts;

@@ -14,7 +14,14 @@ import {
 import { affiliates } from "./affiliates.ts";
 import { organization, user } from "./auth.ts";
 
-export const PAYOUT_METHODS = ["paypal", "wise"] as const;
+/** Where a promoter can ask to be paid: their own PayPal or Wise account. */
+export const PROFILE_METHODS = ["paypal", "wise"] as const;
+
+/**
+ * How a payout is paid: to the promoter's PayPal or Wise account, or by
+ * managed payouts (the hosted service pays them; see managed-payouts.ts).
+ */
+export const PAYOUT_METHODS = [...PROFILE_METHODS, "managed"] as const;
 
 /**
  * Where a promoter wants to be paid, as they entered it. One per person; a
@@ -27,7 +34,7 @@ export const payoutProfiles = pgTable(
     userId: text()
       .primaryKey()
       .references(() => user.id, { onDelete: "cascade" }),
-    method: text({ enum: PAYOUT_METHODS }).notNull(),
+    method: text({ enum: PROFILE_METHODS }).notNull(),
     /** The PayPal or Wise account's email address. */
     email: text().notNull(),
     /** The name on that account, for the company's records and Wise. */

@@ -21,9 +21,17 @@ import { useCreateBatch, usePayable } from "./queries";
 type Payable = Schemas["Payable"];
 
 const isReady = (row: Payable) =>
-  row.profile !== null && row.inPayout === null && row.belowMinimum === null;
+  (row.profile !== null || row.managed) &&
+  row.inPayout === null &&
+  row.belowMinimum === null;
 
 function Destination({ row }: { row: Payable }) {
+  if (row.managed)
+    return (
+      <p className="text-muted-foreground">
+        {methodLabels.managed} · {row.affiliate.email}
+      </p>
+    );
   if (!row.profile) {
     return (
       <p className="text-destructive">Hasn&apos;t shared payout details yet</p>

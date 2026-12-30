@@ -13,6 +13,7 @@ export {
   automaticPayoutsOffered,
 } from "./released.ts";
 export {
+  MANAGED_SEND_MAX,
   markSubmitted,
   pastResendWindow,
   queuePayoutSend,

@@ -12,8 +12,20 @@ export {
   type Fetch,
   ProviderAuthError,
   ProviderRateLimitError,
+  ProviderRefusedError,
   ProviderRequestError,
 } from "./http.ts";
+export type {
+  ManagedPayouts,
+  ManagedPayoutsDeps,
+  ManagedPayoutsFactory,
+  ManagedPayoutTerms,
+  ManagedQuote,
+  RecipientView,
+  TaxFormInput,
+  TaxFormSummary,
+  TaxFormType,
+} from "./managed-payouts.ts";
 export {
   createPaddleClient,
   PADDLE_API_VERSION,

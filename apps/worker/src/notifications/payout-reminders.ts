@@ -50,7 +50,12 @@ function remind(
   now: Date,
 ): Promise<boolean> {
   return deps.db.transaction(async (tx) => {
-    const scope = { workspaceId, livemode: deps.livemode, now };
+    const scope = {
+      workspaceId,
+      livemode: deps.livemode,
+      now,
+      managedCurrencies: deps.managedPayouts?.terms.currencies ?? [],
+    };
     const ready = (await payables(tx, scope)).filter(isReady);
     if (ready.length === 0) return false;
 

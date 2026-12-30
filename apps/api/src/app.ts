@@ -35,6 +35,8 @@ import { exportRoutes } from "./routes/exports.ts";
 import { fileRoutes } from "./routes/files.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { joinRoutes } from "./routes/join.ts";
+import { managedPayoutRoutes } from "./routes/managed-payouts.ts";
+import { managedPayoutMeRoutes } from "./routes/managed-payouts-me.ts";
 import { migrationAiProviderRoutes } from "./routes/migration-ai-providers.ts";
 import { migrationBalanceReleaseRoutes } from "./routes/migration-balance-release.ts";
 import { migrationColumnRoutes } from "./routes/migration-columns.ts";
@@ -197,6 +199,8 @@ function registerRoutes(app: OpenAPIHono<AppEnv>, deps: AppDeps) {
   app.route("/", payoutCompanyRoutes(deps));
   app.route("/", payoutAccountRoutes(deps));
   app.route("/", payoutSendRoutes(deps));
+  app.route("/", managedPayoutRoutes(deps));
+  app.route("/", managedPayoutMeRoutes(deps));
   app.route("/", billingRoutes(deps));
   app.route("/", billingCheckoutRoutes(deps));
   app.route("/", staffRoutes(deps));

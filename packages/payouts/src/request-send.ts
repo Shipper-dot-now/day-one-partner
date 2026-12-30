@@ -243,6 +243,12 @@ export function markSubmitted(
 }
 
 /**
+ * The most payouts one managed send holds: each send is one charge to the
+ * company, so a failed charge sends a smaller set back.
+ */
+export const MANAGED_SEND_MAX = 100;
+
+/**
  * The status of a payout handed to the provider whose answer we haven't
  * stored: it may have gone through, so it's never paid by hand.
  */

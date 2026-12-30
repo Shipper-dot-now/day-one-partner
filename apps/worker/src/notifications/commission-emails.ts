@@ -19,6 +19,8 @@ export type NotificationDeps = {
   livemode: boolean;
   /** Where a failure for one promoter or workspace is reported. */
   logger?: Logger;
+  /** Managed payouts, so promoters paid through them count as ready. */
+  managedPayouts?: { terms: { currencies: readonly string[] } } | null;
 };
 
 /**
