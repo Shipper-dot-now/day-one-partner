@@ -8,7 +8,7 @@ import {
   timestamp,
 } from "drizzle-orm/pg-core";
 import { organization, user } from "./auth.ts";
-import { PAYOUT_METHODS } from "./payouts.ts";
+import { PROFILE_METHODS } from "./payouts.ts";
 
 /**
  * What one company may use to pay one person. Read it only through
@@ -26,7 +26,7 @@ export const companyPayoutDetails = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     /** Where the company's old affiliate platform paid them; all or none. */
-    importedMethod: text({ enum: PAYOUT_METHODS }),
+    importedMethod: text({ enum: PROFILE_METHODS }),
     importedEmail: text(),
     importedAccountName: text(),
     /**

@@ -68,12 +68,14 @@ export function payoutRoutes(deps: AppDeps) {
     workspaceId,
     livemode: stripe.livemode,
   });
+  const managedCurrencies = deps.managedPayouts?.terms.currencies ?? [];
 
   return new OpenAPIHono<AppEnv>()
     .openapi(payable, async (c) => {
       const rows = await payables(db, {
         ...scope(c.get("workspace").id),
         now: new Date(),
+        managedCurrencies,
       });
       return c.json({ payable: rows.map(payableToJson) }, 200);
     })
@@ -83,6 +85,7 @@ export function payoutRoutes(deps: AppDeps) {
         ...workspace,
         userId: c.get("session").user.id,
         now: new Date(),
+        managedCurrencies,
       });
       if (!result.ok) return c.json({ error: result.reason }, 409);
       const [batch] = await listPayoutBatches(db, {

@@ -11,6 +11,7 @@ export function payableToJson(payable: Payable): z.infer<typeof PayableJson> {
     profile,
     belowMinimum,
     sharesAccountWith,
+    managed,
   } = payable;
   return {
     affiliate: {
@@ -36,5 +37,6 @@ export function payableToJson(payable: Payable): z.infer<typeof PayableJson> {
         ? null
         : { amount: belowMinimum.toString(), currency: balance.currency },
     sharesAccountWith,
+    managed,
   };
 }

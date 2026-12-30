@@ -66,7 +66,11 @@ function paypalFetch(state: FakePayPal) {
   };
 }
 
-export function payoutDeps(db: Database, state: FakePayPal): PayoutSendingDeps {
+export function payoutDeps(
+  db: Database,
+  state: FakePayPal,
+  managedPayouts: PayoutSendingDeps["managedPayouts"] = null,
+): PayoutSendingDeps {
   return {
     db,
     boss: createJobQueue(db),
@@ -75,6 +79,8 @@ export function payoutDeps(db: Database, state: FakePayPal): PayoutSendingDeps {
     providerClients: providerClients(paypalFetch(state)),
     webUrl: "http://localhost:3000",
     livemode: false,
+    automaticPayouts: true,
+    managedPayouts,
   };
 }
 

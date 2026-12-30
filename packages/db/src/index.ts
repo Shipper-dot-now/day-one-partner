@@ -48,6 +48,7 @@ export { keepsEarlierTerms } from "./earlier-workspaces.ts";
 export { isUniqueViolation } from "./errors.ts";
 export { freeWorkspaceIds, isFreeWorkspace } from "./free-workspaces.ts";
 export { type Balance, ledgerBalances } from "./ledger-balances.ts";
+export { managedPayees } from "./managed-payees.ts";
 export { migrationPayoutHold } from "./migration-payout-hold.ts";
 export type {
   MigrationBalanceData,
@@ -161,6 +162,17 @@ export {
   queueScheduleRuns,
 } from "./schema/jobs.ts";
 export {
+  type ManagedPayoutEntry,
+  type ManagedPayoutFunding,
+  type ManagedPayoutRecipient,
+  type ManagedPayoutTaxForm,
+  managedPayoutEntries,
+  managedPayoutFundings,
+  managedPayoutRecipients,
+  managedPayoutTaxForms,
+  TAX_FORM_TYPES,
+} from "./schema/managed-payouts.ts";
+export {
   type ConnectorTask,
   type MigrationConnector,
   type MigrationConnectorRecord,
@@ -189,6 +201,7 @@ export {
   type PayoutBatch,
   type PayoutProfile,
   type PayoutSchedule,
+  PROFILE_METHODS,
   payoutAccounts,
   payoutBatches,
   payoutProfiles,

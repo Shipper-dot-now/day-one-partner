@@ -71,6 +71,13 @@ describe("payoutFile", () => {
     );
   });
 
+  it("lists managed payouts in the CSV only, never in a file to pay from", () => {
+    const managed = line({ id: "po_3", method: "managed" });
+    expect(file("csv", [managed]).body).toContain("Managed payouts");
+    expect(file("paypal", [line(), managed]).rows).toBe(1);
+    expect(file("wise", [managed]).rows).toBe(0);
+  });
+
   it("uses a quoted decimal comma for PayPal's euro and real amounts", () => {
     const result = file(
       "paypal",

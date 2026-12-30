@@ -1,0 +1,26 @@
+{
+  "name": "@dop/managed-payouts",
+  "private": true,
+  "license": "FSL-1.1-ALv2",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@dop/core": "workspace:*",
+    "@dop/db": "workspace:*",
+    "@dop/logger": "workspace:*",
+    "@dop/payouts": "workspace:*",
+    "@dop/providers": "workspace:*",
+    "@dop/stripe": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "vitest": "^5.0.4"
+  }
+}

@@ -2165,6 +2165,9 @@
           },
           "sharesAccountWith": {
             "type": ["string", "null"]
+          },
+          "managed": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -2174,7 +2177,8 @@
           "inPayout",
           "profile",
           "belowMinimum",
-          "sharesAccountWith"
+          "sharesAccountWith",
+          "managed"
         ]
       },
       "PayoutProfile": {
@@ -2265,7 +2269,7 @@
           },
           "method": {
             "type": "string",
-            "enum": ["paypal", "wise"]
+            "enum": ["paypal", "wise", "managed"]
           },
           "recipientEmail": {
             "type": "string"
@@ -2291,7 +2295,7 @@
           },
           "sentVia": {
             "type": ["string", "null"],
-            "enum": ["paypal", "wise", null]
+            "enum": ["paypal", "wise", "managed", null]
           },
           "sentAt": {
             "type": ["string", "null"],
@@ -2336,7 +2340,7 @@
           },
           "method": {
             "type": "string",
-            "enum": ["paypal", "wise"]
+            "enum": ["paypal", "wise", "managed"]
           },
           "paidAt": {
             "type": "string",
@@ -2448,6 +2452,274 @@
           "status",
           "revocationReason",
           "connectedAt"
+        ]
+      },
+      "ManagedPayouts": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "terms": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ManagedPayoutTerms"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": ["active", "revoked"]
+                  },
+                  "accountName": {
+                    "type": ["string", "null"]
+                  },
+                  "connectedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": ["status", "accountName", "connectedAt"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["available", "terms", "account"]
+      },
+      "ManagedPayoutTerms": {
+        "type": "object",
+        "properties": {
+          "feeBasisPoints": {
+            "type": "integer"
+          },
+          "minimumFees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Money"
+            }
+          },
+          "currencies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "countries": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}$"
+            }
+          }
+        },
+        "required": ["feeBasisPoints", "minimumFees", "currencies", "countries"]
+      },
+      "ManagedQuote": {
+        "type": "object",
+        "properties": {
+          "quote": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "amount": {
+                  "$ref": "#/components/schemas/Money"
+                },
+                "fee": {
+                  "$ref": "#/components/schemas/Money"
+                },
+                "total": {
+                  "$ref": "#/components/schemas/Money"
+                }
+              },
+              "required": ["amount", "fee", "total"]
+            }
+          }
+        },
+        "required": ["quote"]
+      },
+      "ManagedRecipient": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "countries": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}$"
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": ["none", "onboarding", "active", "restricted"]
+          },
+          "country": {
+            "type": ["string", "null"],
+            "pattern": "^[A-Z]{2}$"
+          },
+          "requirements": {
+            "type": ["string", "null"]
+          },
+          "taxForm": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaxFormSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ready": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "available",
+          "countries",
+          "status",
+          "country",
+          "requirements",
+          "taxForm",
+          "ready"
+        ]
+      },
+      "TaxFormSummary": {
+        "type": "object",
+        "properties": {
+          "formType": {
+            "type": "string",
+            "enum": ["W-9", "W-8BEN", "W-8BEN-E"]
+          },
+          "legalName": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$"
+          },
+          "taxIdLast4": {
+            "type": ["string", "null"]
+          },
+          "signedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "formType",
+          "legalName",
+          "country",
+          "taxIdLast4",
+          "signedAt",
+          "expiresAt"
+        ]
+      },
+      "TaxFormInput": {
+        "type": "object",
+        "properties": {
+          "formType": {
+            "type": "string",
+            "enum": ["W-9", "W-8BEN", "W-8BEN-E"]
+          },
+          "legalName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "businessName": {
+            "type": ["string", "null"],
+            "maxLength": 200,
+            "default": null
+          },
+          "entityType": {
+            "type": ["string", "null"],
+            "maxLength": 60,
+            "default": null
+          },
+          "country": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$"
+          },
+          "address": {
+            "type": "object",
+            "properties": {
+              "line1": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "line2": {
+                "type": ["string", "null"],
+                "maxLength": 200,
+                "default": null
+              },
+              "city": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "region": {
+                "type": ["string", "null"],
+                "maxLength": 100,
+                "default": null
+              },
+              "postalCode": {
+                "type": ["string", "null"],
+                "maxLength": 20,
+                "default": null
+              },
+              "country": {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              }
+            },
+            "required": ["line1", "city", "country"]
+          },
+          "taxId": {
+            "type": ["string", "null"],
+            "maxLength": 40,
+            "default": null
+          },
+          "dateOfBirth": {
+            "type": ["string", "null"],
+            "format": "date",
+            "default": null
+          },
+          "signatureName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "certified": {
+            "type": "boolean",
+            "enum": [true]
+          }
+        },
+        "required": [
+          "formType",
+          "legalName",
+          "country",
+          "address",
+          "signatureName",
+          "certified"
         ]
       },
       "Billing": {
@@ -12725,7 +12997,7 @@
             }
           },
           "409": {
-            "description": "The payout isn't being sent through PayPal, or PayPal may already have it (payout_may_be_sent)",
+            "description": "The payout isn't being sent through PayPal, PayPal may already have it (payout_may_be_sent), or it's a managed payout, which only the service settles (payout_managed)",
             "content": {
               "application/json": {
                 "schema": {
@@ -12739,8 +13011,8 @@
     },
     "/v1/workspaces/{workspaceId}/payout-batches/{batchId}/send": {
       "post": {
-        "summary": "Send a batch's PayPal payouts through the connected account",
-        "description": "Sends every pending PayPal payout in the batch from the company's own PayPal balance. Each is then paid, cancelled or returned as PayPal reports, within about 15 minutes of PayPal deciding. Payouts by other methods stay to pay by hand. Dashboard only: API keys and agent tokens get 403.",
+        "summary": "Send a batch's PayPal or managed payouts",
+        "description": "`paypal` sends every pending PayPal payout in the batch from the company's own PayPal balance. `managed` sends every pending managed payout: the company's saved payment method is charged for them plus the service's fee, then each promoter is paid. Each is then paid, cancelled or returned as the provider reports, within about 15 minutes of it deciding. Payouts by other methods stay to pay by hand. Dashboard only: API keys and agent tokens get 403.",
         "parameters": [
           {
             "schema": {
@@ -12770,7 +13042,7 @@
                 "properties": {
                   "provider": {
                     "type": "string",
-                    "enum": ["paypal"]
+                    "enum": ["paypal", "managed"]
                   }
                 },
                 "required": ["provider"]
@@ -12856,7 +13128,631 @@
             }
           },
           "503": {
-            "description": "Automatic payouts aren't offered on this install",
+            "description": "Automatic or managed payouts aren't offered on this install",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/managed-payouts": {
+      "get": {
+        "summary": "Managed payouts: offered, terms, and whether they're on",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Managed payouts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedPayouts"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Turn managed payouts off",
+        "description": "Refused while managed payouts are being sent: they finish first. Dashboard only.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Off"
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed, or called with an API key or agent token (api_key_not_allowed)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Payouts are being sent (managed_payouts_sending)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/managed-payouts/setup": {
+      "post": {
+        "summary": "Start turning managed payouts on: save a payment method",
+        "description": "Returns the payment page where the owner saves the card or bank account payouts are charged to. Dashboard only.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page to send the owner to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  },
+                  "required": ["url"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed, or called with an API key or agent token (api_key_not_allowed)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Managed payouts aren't offered on this install",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/managed-payouts/finish": {
+      "post": {
+        "summary": "Finish turning managed payouts on, after the payment page",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sessionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  }
+                },
+                "required": ["sessionId"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "On",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedPayouts"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed, or called with an API key or agent token (api_key_not_allowed)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The payment method wasn't saved (setup_failed)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Managed payouts aren't offered on this install",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{workspaceId}/payout-batches/{batchId}/managed-quote": {
+      "get": {
+        "summary": "What sending a batch's managed payouts would cost",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "batchId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Per currency",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedQuote"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request doesn't match the schema; `problems` says where (invalid_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The workspace is locked until the owner adds a card or pays; its billing routes stay open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Managed payouts aren't offered on this install",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/managed-payouts": {
+      "get": {
+        "summary": "Where the signed-in promoter stands with managed payouts",
+        "responses": {
+          "200": {
+            "description": "Their setup",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedRecipient"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/managed-payouts/onboarding": {
+      "post": {
+        "summary": "The payout service's page to set up how they're paid",
+        "description": "Creates their account with the payout service on first use, in the country given, and returns its setup page (identity and bank details). The country can't change afterwards.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "country": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{2}$"
+                  }
+                },
+                "required": ["country"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The page to send them to",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  },
+                  "required": ["url"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not a country the service pays (country_not_supported), or their account is in another one (country_fixed)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Managed payouts aren't offered on this install",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/managed-payouts/tax-form": {
+      "post": {
+        "summary": "Sign a W-9, W-8BEN or W-8BEN-E",
+        "description": "Keeps the signed form, replacing the one on file. Managed payouts reach a promoter only while a form is on file.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxFormInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kept",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedRecipient"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The form isn't complete or valid (invalid_tax_form)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Managed payouts aren't offered on this install",
             "content": {
               "application/json": {
                 "schema": {

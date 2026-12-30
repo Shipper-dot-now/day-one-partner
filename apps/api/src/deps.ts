@@ -1,5 +1,6 @@
 import { createIpHasher } from "@dop/core";
 import { databaseRateLimiter } from "@dop/db";
+import { createManagedPayouts } from "@dop/managed-payouts";
 import { automaticPayoutsOffered } from "@dop/payouts";
 import { providerClients } from "@dop/providers";
 import {
@@ -77,6 +78,16 @@ export function appDeps(env: Env, host: HostDeps): AppDeps {
       webhookBaseUrl: env.WEBHOOK_BASE_URL ?? env.WEB_URL,
     },
     automaticPayouts: automaticPayoutsOffered(env.AUTOMATIC_PAYOUTS),
+    managedPayouts:
+      env.MANAGED_PAYOUTS === "on"
+        ? createManagedPayouts({
+            db: host.db,
+            cipher,
+            logger: host.logger,
+            livemode: install.livemode,
+            env: { MANAGED_PAYOUTS_SECRET_KEY: env.MANAGED_PAYOUTS_SECRET_KEY },
+          })
+        : null,
     customDomains: customDomainsOf(env),
     // A self-hosted install bills nobody and has no staff of ours.
     billing: env.SELF_HOSTED ? null : billingOf(env),

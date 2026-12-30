@@ -8,6 +8,18 @@ export class ProviderAuthError extends Error {
   }
 }
 
+/**
+ * The provider refused a whole send and made nothing for it, with why in
+ * words for the company (a declined charge, say). The payouts go back to
+ * be paid by hand, as for PayPal's refusals.
+ */
+export class ProviderRefusedError extends Error {
+  constructor(reason: string) {
+    super(reason);
+    this.name = "ProviderRefusedError";
+  }
+}
+
 /** The provider asked us to slow down. */
 export class ProviderRateLimitError extends Error {
   readonly retryAfterSeconds: number | null;

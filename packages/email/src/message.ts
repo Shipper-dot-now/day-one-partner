@@ -127,7 +127,8 @@ export const emailSchema = z.object({
       name: z.string(),
       companyName: z.string(),
       amount: z.string(),
-      method: z.enum(["PayPal", "Wise"]),
+      /** bank: managed payouts, paid to their bank account. */
+      method: z.enum(["PayPal", "Wise", "bank"]),
       actionUrl,
     }),
     z.object({

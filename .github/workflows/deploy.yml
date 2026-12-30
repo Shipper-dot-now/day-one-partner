@@ -59,6 +59,32 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
 
+      # Managed payouts are a private package (docs/payouts.md, "Managed
+      # payouts"). With its repository and a read-only deploy key set, the
+      # hosted build swaps it in for the stub in packages/managed-payouts.
+      # Skipped while the variable is unset, so forks deploy the stub.
+      - name: Check out managed payouts
+        if: vars.MANAGED_PAYOUTS_REPOSITORY != ''
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ vars.MANAGED_PAYOUTS_REPOSITORY }}
+          ref: ${{ vars.MANAGED_PAYOUTS_REF || 'main' }}
+          ssh-key: ${{ secrets.MANAGED_PAYOUTS_DEPLOY_KEY }}
+          path: .managed-payouts
+          persist-credentials: false
+
+      # It must keep the stub's name and dependencies, so the lockfile holds.
+      - name: Use managed payouts
+        if: vars.MANAGED_PAYOUTS_REPOSITORY != ''
+        run: |
+          set -euo pipefail
+          shape='{name, exports, dependencies, devDependencies}'
+          diff <(jq -S "$shape" packages/managed-payouts/package.json) \
+            <(jq -S "$shape" .managed-payouts/package.json)
+          rm -rf packages/managed-payouts .managed-payouts/.git
+          mv .managed-payouts packages/managed-payouts
+          grep -q 'MANAGED_PAYOUTS_BUILT = true' packages/managed-payouts/src/index.ts
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 

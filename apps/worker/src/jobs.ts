@@ -6,6 +6,7 @@ import {
 } from "@dop/db";
 import type { EmailTransport } from "@dop/email";
 import type { Logger } from "@dop/logger";
+import type { ManagedPayouts } from "@dop/providers";
 import { announcementStep, type JobRegistry, jobs, schedule } from "@dop/queue";
 import { registerSignupMatch } from "./attribution/late-signup.ts";
 import { registerBillingJobs } from "./billing/jobs.ts";
@@ -21,6 +22,7 @@ import {
 import { sendPayoutReminders } from "./notifications/payout-reminders.ts";
 import { runPayoutSchedules } from "./payout-sending/schedule.ts";
 import { handBackBatch, sendPayoutBatch } from "./payout-sending/send.ts";
+import { canSend } from "./payout-sending/sender.ts";
 import { syncSentPayouts } from "./payout-sending/sync.ts";
 import { createProviderPayments } from "./provider-events/payment-history.ts";
 import {
@@ -60,6 +62,8 @@ export type JobDeps = SyncDeps &
     hashIp: (ip: string) => string;
     /** Whether payouts may be sent through PayPal (see @dop/payouts). */
     automaticPayouts: boolean;
+    /** Managed payouts, where the build and install offer them. */
+    managedPayouts: ManagedPayouts | null;
     /**
      * Told when no restricted-key connection needs fetching before a time,
      * so a host that pays to wake the database each minute can skip the
@@ -268,7 +272,7 @@ function registerPayoutSendingJobs(runner: JobRegistry, deps: JobDeps) {
   runner.work(jobs.payoutSend.name, {}, async (batch) => {
     for (const job of batch) {
       const input = jobs.payoutSend.payload.parse(job.data);
-      const outcome = deps.automaticPayouts
+      const outcome = canSend(deps, input.provider)
         ? await sendPayoutBatch(deps, input)
         : await handBackBatch(deps, input);
       deps.logger.info({ ...input, outcome }, "payout send");
@@ -278,7 +282,7 @@ function registerPayoutSendingJobs(runner: JobRegistry, deps: JobDeps) {
     deps.logger.info(await syncSentPayouts(deps), "payout status check");
   });
   runner.work(jobs.payoutScheduleDue.name, {}, async () => {
-    if (!deps.automaticPayouts) return;
+    if (!deps.automaticPayouts && !deps.managedPayouts) return;
     deps.logger.info(await runPayoutSchedules(deps), "payout schedules");
   });
   runner.schedule(schedule(jobs.payoutSync.name, PAYOUT_SYNC_CRON));

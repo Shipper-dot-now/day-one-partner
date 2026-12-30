@@ -19,6 +19,7 @@ import {
   importedCustomers,
 } from "./imported-customers.ts";
 import * as jobs from "./jobs.ts";
+import * as managedPayouts from "./managed-payouts.ts";
 import * as connectors from "./migration-connectors.ts";
 import {
   migrationImportKeys,
@@ -69,6 +70,10 @@ export const schema = {
   importedCustomers,
   customerMigrationPayments,
   ...migrations,
+  managedPayoutRecipients: managedPayouts.managedPayoutRecipients,
+  managedPayoutTaxForms: managedPayouts.managedPayoutTaxForms,
+  managedPayoutFundings: managedPayouts.managedPayoutFundings,
+  managedPayoutEntries: managedPayouts.managedPayoutEntries,
   moneyLocks,
   migrationConnectors: connectors.migrationConnectors,
   migrationConnectorRecords: connectors.migrationConnectorRecords,

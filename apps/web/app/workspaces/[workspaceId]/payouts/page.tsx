@@ -1,9 +1,11 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
 import { AutomaticPayoutsCard } from "@/components/payouts/automatic-payouts-card";
 import { PayoutBatches } from "@/components/payouts/batch-list";
+import { ManagedPayoutsCard } from "@/components/payouts/managed-payouts-card";
 import { PayableCard } from "@/components/payouts/payable-card";
 
 export default function PayoutsPage() {
@@ -17,6 +19,10 @@ export default function PayoutsPage() {
       <PayableCard workspaceId={workspaceId} />
       <PayoutBatches workspaceId={workspaceId} />
       <AutomaticPayoutsCard workspaceId={workspaceId} />
+      {/* It reads the payment page's return parameter. */}
+      <Suspense>
+        <ManagedPayoutsCard workspaceId={workspaceId} />
+      </Suspense>
     </>
   );
 }

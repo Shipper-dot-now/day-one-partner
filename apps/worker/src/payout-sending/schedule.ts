@@ -1,9 +1,13 @@
 import { billingMonth } from "@dop/core";
 import { payoutAccounts, payoutSchedules } from "@dop/db";
-import { createPayoutBatch, requestPayoutSend } from "@dop/payouts";
+import {
+  createPayoutBatch,
+  MANAGED_SEND_MAX,
+  requestPayoutSend,
+} from "@dop/payouts";
 import { PAYPAL_BATCH_MAX } from "@dop/providers";
 import { and, eq, isNull, lte, ne, or } from "drizzle-orm";
-import type { PayoutSendingDeps } from "./sender.ts";
+import { canSend, type PayoutSendingDeps } from "./sender.ts";
 
 const notRunIn = (month: string) =>
   or(
@@ -61,14 +65,15 @@ async function sendThroughAccounts(
     );
   for (const { provider } of accounts) {
     // Only providers that can send automatically (see senderFor).
-    if (provider !== "paypal") continue;
+    if (provider === "wise" || !canSend(deps, provider)) continue;
     await deps.db.transaction((tx) =>
       requestPayoutSend(tx, {
         ...input,
         livemode: deps.livemode,
         provider,
         boss: deps.boss,
-        maxPerSend: PAYPAL_BATCH_MAX,
+        maxPerSend:
+          provider === "managed" ? MANAGED_SEND_MAX : PAYPAL_BATCH_MAX,
       }),
     );
   }
@@ -105,6 +110,7 @@ export async function runPayoutSchedules(
         livemode: deps.livemode,
         userId: null,
         now,
+        managedCurrencies: deps.managedPayouts?.terms.currencies ?? [],
       });
       if (batch.ok)
         await sendThroughAccounts(deps, {

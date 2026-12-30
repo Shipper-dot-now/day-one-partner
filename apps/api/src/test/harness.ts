@@ -45,41 +45,54 @@ export type TokenEndpoint = (body: URLSearchParams) => {
 const noClientMetadata: ClientMetadataResourceFetch = () =>
   Promise.reject(new Error("no client metadata in this test"));
 
+export type TestAppOptions = {
+  tokenEndpoint?: TokenEndpoint;
+  google?: GoogleClient;
+  queueEmails?: boolean;
+  /** Answers calls made with companies' restricted keys. */
+  stripeClient?: (apiKey: string) => Stripe;
+  /** Our own Stripe account (billing); a real client is never reached. */
+  ourStripe?: Stripe;
+  billing?: AppDeps["billing"];
+  /** Our Stripe App is on in tests unless this is false. */
+  stripeApp?: boolean;
+  /** Automatic payouts are on in tests unless this is false. */
+  automaticPayouts?: boolean;
+  /** Managed payouts: off (null) unless a test brings a fake. */
+  managedPayouts?: (
+    deps: Pick<AppDeps, "db" | "cipher">,
+  ) => AppDeps["managedPayouts"];
+  /** Turns on companies' own domains, with a fake Cloudflare. */
+  customDomains?: AppDeps["customDomains"];
+  staffEmails?: string[];
+  proxySecret?: string;
+  /** Answers repeat tracker reports without the database. */
+  sightingGate?: SightingGate;
+  /** Answers calls to Paddle's and Polar's APIs. */
+  providerFetch?: Fetch;
+  /** Turns on Cloudflare Turnstile with these keys. */
+  turnstile?: { siteKey: string; secretKey: string };
+  /** Who may create a workspace; anyone unless set. */
+  workspaceCreation?: AppDeps["workspaceCreation"];
+  /** Serves MCP clients' metadata documents (CIMD) to the auth server. */
+  fetchClientMetadata?: ClientMetadataResourceFetch;
+};
+
+/** Automatic payouts on, managed payouts off, unless a test says. */
+const payoutOptions = (
+  options: TestAppOptions,
+  deps: Pick<AppDeps, "db" | "cipher">,
+) => ({
+  automaticPayouts: options.automaticPayouts ?? true,
+  managedPayouts: options.managedPayouts?.(deps) ?? null,
+});
+
 /**
  * The real app over the package's test database: real Better Auth, the job queue,
  * token encryption and signature checks. Only Stripe's network endpoints and
  * email delivery are replaced.
  */
-export async function createTestApp(
-  options: {
-    tokenEndpoint?: TokenEndpoint;
-    google?: GoogleClient;
-    queueEmails?: boolean;
-    /** Answers calls made with companies' restricted keys. */
-    stripeClient?: (apiKey: string) => Stripe;
-    /** Our own Stripe account (billing); a real client is never reached. */
-    ourStripe?: Stripe;
-    billing?: AppDeps["billing"];
-    /** Our Stripe App is on in tests unless this is false. */
-    stripeApp?: boolean;
-    /** Automatic payouts are on in tests unless this is false. */
-    automaticPayouts?: boolean;
-    /** Turns on companies' own domains, with a fake Cloudflare. */
-    customDomains?: AppDeps["customDomains"];
-    staffEmails?: string[];
-    proxySecret?: string;
-    /** Answers repeat tracker reports without the database. */
-    sightingGate?: SightingGate;
-    /** Answers calls to Paddle's and Polar's APIs. */
-    providerFetch?: Fetch;
-    /** Turns on Cloudflare Turnstile with these keys. */
-    turnstile?: { siteKey: string; secretKey: string };
-    /** Who may create a workspace; anyone unless set. */
-    workspaceCreation?: AppDeps["workspaceCreation"];
-    /** Serves MCP clients' metadata documents (CIMD) to the auth server. */
-    fetchClientMetadata?: ClientMetadataResourceFetch;
-  } = {},
-) {
+export async function createTestApp(options: TestAppOptions = {}) {
   const url = inject("databaseUrl");
   const database = createDb(url, { maxConnections: 5 });
   // Fail here, clearly, if the test database isn't reachable.
@@ -148,7 +161,7 @@ export async function createTestApp(
       ),
       webhookBaseUrl: WEB_URL,
     },
-    automaticPayouts: options.automaticPayouts ?? true,
+    ...payoutOptions(options, { db, cipher }),
     customDomains: options.customDomains ?? null,
     billing: options.billing ?? null,
     staffEmails: new Set(options.staffEmails ?? []),

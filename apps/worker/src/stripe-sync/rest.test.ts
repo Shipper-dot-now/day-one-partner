@@ -46,6 +46,7 @@ const deps: JobDeps = {
   livemode: false,
   billing: null,
   automaticPayouts: false,
+  managedPayouts: null,
   billingStripe: createStripeClient("sk_test_unused"),
   providerClients: providerClients(() =>
     Promise.reject(new Error("not used in this test")),

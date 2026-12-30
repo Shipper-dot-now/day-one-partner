@@ -12,8 +12,9 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { formatMoney } from "@/lib/money";
-import { useSendBatch, useSettleByHand } from "./automatic-queries";
+import { useSettleByHand } from "./automatic-queries";
 import { BatchDownloads } from "./batch-downloads";
+import { SendManaged, SendWithPayPal } from "./batch-send";
 import { methodLabels, payoutStatusLabels } from "./labels";
 import { MarkPaidDialog } from "./mark-paid-dialog";
 import { useCancelPayout, useReturnPayout } from "./queries";
@@ -87,6 +88,7 @@ function PayoutRow({
       {canManage &&
         payout.status === "pending" &&
         payout.sentVia &&
+        payout.sentVia !== "managed" &&
         payout.providerError && (
           <SettleByHand workspaceId={workspaceId} payout={payout} />
         )}
@@ -175,59 +177,20 @@ function Sending({ payout }: { payout: Payout }) {
   return <p className="text-destructive">{payout.providerError}</p>;
 }
 
-/** "$12.00 + €5.00": the payouts' amounts, added up per currency. */
-function totalOf(payouts: Payout[]) {
-  const sums = new Map<string, bigint>();
-  for (const { amount } of payouts)
-    sums.set(
-      amount.currency,
-      (sums.get(amount.currency) ?? 0n) + BigInt(amount.amount),
-    );
-  return [...sums]
-    .map(([currency, amount]) =>
-      formatMoney({ amount: amount.toString(), currency }),
-    )
-    .join(" + ");
-}
-
-/** Sends the batch's PayPal payouts through the connected account. */
-function SendWithPayPal({
-  workspaceId,
-  batch,
-}: {
-  workspaceId: string;
-  batch: Batch;
-}) {
-  const send = useSendBatch(workspaceId);
-  const unsent = batch.payouts.filter(
-    (p) => p.status === "pending" && p.method === "paypal" && !p.sentVia,
-  );
-  if (!unsent.length) return null;
-  const total = totalOf(unsent);
-  return (
-    <ConfirmAction
-      label={`Send ${unsent.length} with PayPal`}
-      variant="default"
-      title={`Send ${total} with PayPal?`}
-      description="It goes out now from your PayPal balance, which must cover it and PayPal's fee. Each payout is marked paid, or comes back here, as PayPal reports. Payouts already in a PayPal or Wise file you downloaded aren't sent, so no one is paid twice."
-      confirmLabel="Send now"
-      pending={send.isPending}
-      onConfirm={(close) => send.mutate(batch.id, { onSuccess: close })}
-    />
-  );
-}
-
 /** One payout run: its files to pay with, and each affiliate's payment. */
 export function BatchCard({
   workspaceId,
   batch,
   canManage,
   paypalConnected,
+  managedOn,
 }: {
   workspaceId: string;
   batch: Batch;
   canManage: boolean;
   paypalConnected: boolean;
+  /** Managed payouts are offered and the company turned them on. */
+  managedOn: boolean;
 }) {
   const pending = batch.payouts.filter(
     (p) => p.status === "pending" && !p.sentVia,
@@ -252,8 +215,15 @@ export function BatchCard({
         </CardAction>
       </CardHeader>
       <CardContent className="space-y-4">
-        {canManage && paypalConnected && (
-          <SendWithPayPal workspaceId={workspaceId} batch={batch} />
+        {canManage && (paypalConnected || managedOn) && (
+          <div className="flex flex-wrap gap-2">
+            {paypalConnected && (
+              <SendWithPayPal workspaceId={workspaceId} batch={batch} />
+            )}
+            {managedOn && (
+              <SendManaged workspaceId={workspaceId} batch={batch} />
+            )}
+          </div>
         )}
         {canManage && batch.currencies.length > 0 && (
           <BatchDownloads workspaceId={workspaceId} batch={batch} />

@@ -1,11 +1,11 @@
-import { PAYOUT_METHODS } from "@dop/db";
+import { PAYOUT_METHODS, PROFILE_METHODS } from "@dop/db";
 import { z } from "@hono/zod-openapi";
 import { MoneyJson } from "../lib/money-json.ts";
 
 /** Where a promoter wants to be paid. */
 export const PayoutProfileJson = z
   .object({
-    method: z.enum(PAYOUT_METHODS),
+    method: z.enum(PROFILE_METHODS),
     /** The PayPal or Wise account's email address. */
     email: z.email().max(254),
     /** The name on that account. */
@@ -55,6 +55,11 @@ export const PayableJson = z
      * usually one person with two accounts. Null when there's none.
      */
     sharesAccountWith: z.string().nullable(),
+    /**
+     * Paid through managed payouts instead of their PayPal or Wise: the
+     * company turned them on and the promoter is set up there.
+     */
+    managed: z.boolean(),
   })
   .openapi("Payable");
 

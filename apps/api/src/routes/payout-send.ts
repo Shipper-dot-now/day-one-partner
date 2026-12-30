@@ -1,4 +1,8 @@
-import { requestPayoutSend, settleByHand } from "@dop/payouts";
+import {
+  MANAGED_SEND_MAX,
+  requestPayoutSend,
+  settleByHand,
+} from "@dop/payouts";
 import { PAYPAL_BATCH_MAX } from "@dop/providers";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { browserOnly } from "../auth/bearer.ts";
@@ -13,14 +17,17 @@ const dashboardOnly = errorResponse(
 const MAY_BE_SENT =
   "PayPal may already have this payout, and the PayPal connection it was sent through is still active, so PayPal's own answer settles it within about an hour. Record it as not sent only if PayPal has been disconnected or connected again since.";
 
+const MANAGED_BY_SERVICE =
+  "This payout is being sent by Day 1 Partner payouts, which settles it itself. Contact support if it stays stuck.";
+
 function contracts(db: AppDeps["db"]) {
   const managers = requireWorkspace(db, ["owner", "admin"]);
   const send = createRoute({
     method: "post",
     path: "/v1/workspaces/{workspaceId}/payout-batches/{batchId}/send",
-    summary: "Send a batch's PayPal payouts through the connected account",
+    summary: "Send a batch's PayPal or managed payouts",
     description:
-      "Sends every pending PayPal payout in the batch from the company's own PayPal balance. Each is then paid, cancelled or returned as PayPal reports, within about 15 minutes of PayPal deciding. Payouts by other methods stay to pay by hand. Dashboard only: API keys and agent tokens get 403.",
+      "`paypal` sends every pending PayPal payout in the batch from the company's own PayPal balance. `managed` sends every pending managed payout: the company's saved payment method is charged for them plus the service's fee, then each promoter is paid. Each is then paid, cancelled or returned as the provider reports, within about 15 minutes of it deciding. Payouts by other methods stay to pay by hand. Dashboard only: API keys and agent tokens get 403.",
     middleware: [browserOnly, managers] as const,
     request: {
       params: z.object({
@@ -31,7 +38,7 @@ function contracts(db: AppDeps["db"]) {
         required: true,
         content: {
           "application/json": {
-            schema: z.object({ provider: z.enum(["paypal"]) }),
+            schema: z.object({ provider: z.enum(["paypal", "managed"]) }),
           },
         },
       },
@@ -50,7 +57,9 @@ function contracts(db: AppDeps["db"]) {
       409: errorResponse(
         "PayPal isn't connected, nothing in the batch is left to send that way, payouts are on hold while an import finishes, or a payout is more than its promoter is owed now (stale_payout, with problems)",
       ),
-      503: errorResponse("Automatic payouts aren't offered on this install"),
+      503: errorResponse(
+        "Automatic or managed payouts aren't offered on this install",
+      ),
     },
   });
   const settle = createRoute({
@@ -79,7 +88,7 @@ function contracts(db: AppDeps["db"]) {
       ...workspaceErrors,
       403: dashboardOnly,
       409: errorResponse(
-        "The payout isn't being sent through PayPal, or PayPal may already have it (payout_may_be_sent)",
+        "The payout isn't being sent through PayPal, PayPal may already have it (payout_may_be_sent), or it's a managed payout, which only the service settles (payout_managed)",
       ),
     },
   });
@@ -110,6 +119,11 @@ export function payoutSendRoutes(deps: AppDeps) {
       if (result.ok) return c.body(null, 204);
       if (result.reason === "not_found")
         return c.json({ error: "payout_not_found" }, 404);
+      if (result.reason === "managed")
+        return c.json(
+          { error: "payout_managed", problems: [MANAGED_BY_SERVICE] },
+          409,
+        );
       if (result.reason === "may_be_sent")
         return c.json(
           { error: "payout_may_be_sent", problems: [MAY_BE_SENT] },
@@ -118,17 +132,23 @@ export function payoutSendRoutes(deps: AppDeps) {
       return c.json({ error: "payout_not_sending" }, 409);
     })
     .openapi(send, async (c) => {
+      const { provider } = c.req.valid("json");
       // The install-wide switch stops sending too, not only connecting.
-      if (!deps.automaticPayouts) return c.json({ error: "unavailable" }, 503);
+      const offered =
+        provider === "managed"
+          ? deps.managedPayouts !== null
+          : deps.automaticPayouts;
+      if (!offered) return c.json({ error: "unavailable" }, 503);
       const result = await deps.db.transaction((tx) =>
         requestPayoutSend(tx, {
           workspaceId: c.get("workspace").id,
           livemode: deps.stripe.livemode,
           batchId: c.req.valid("param").batchId,
-          provider: c.req.valid("json").provider,
+          provider,
           boss: deps.boss,
           now: new Date(),
-          maxPerSend: PAYPAL_BATCH_MAX,
+          maxPerSend:
+            provider === "managed" ? MANAGED_SEND_MAX : PAYPAL_BATCH_MAX,
         }),
       );
       if (!result.ok)

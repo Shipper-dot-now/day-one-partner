@@ -164,6 +164,18 @@ describe("notifications", () => {
     ],
     [
       {
+        kind: "payout-sent",
+        name: "Ada",
+        companyName: "Acme Analytics",
+        amount: "$120.00",
+        method: "bank",
+        actionUrl: portal,
+      },
+      "Acme Analytics sent you $120.00",
+      "has sent $120.00 to your bank account",
+    ],
+    [
+      {
         kind: "payouts-due",
         workspaceName: "Acme Analytics",
         promoters: 1,

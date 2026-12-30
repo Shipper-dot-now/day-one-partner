@@ -13,7 +13,11 @@ import { eq, inArray } from "drizzle-orm";
 export type PayoutEmailDeps = { boss: JobQueue; webUrl: string };
 
 const NOTIFICATION_TTL_MS = 3 * 24 * 3600_000;
-const methodNames = { paypal: "PayPal", wise: "Wise" } as const;
+const methodNames = {
+  paypal: "PayPal",
+  wise: "Wise",
+  managed: "bank",
+} as const;
 
 /**
  * Tells each promoter their payout was sent, to their account's email (not

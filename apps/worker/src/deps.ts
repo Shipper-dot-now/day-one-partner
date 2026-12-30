@@ -1,4 +1,5 @@
 import { createIpHasher } from "@dop/core";
+import { createManagedPayouts } from "@dop/managed-payouts";
 import { automaticPayoutsOffered } from "@dop/payouts";
 import { providerClients } from "@dop/providers";
 import {
@@ -40,6 +41,16 @@ export function jobDeps(env: Env, host: HostDeps): JobDeps {
     billing: env.SELF_HOSTED ? null : billingConfig(env),
     billingStripe: createOwnStripeClient(install.secretKey),
     automaticPayouts: automaticPayoutsOffered(env.AUTOMATIC_PAYOUTS),
+    managedPayouts:
+      env.MANAGED_PAYOUTS === "on"
+        ? createManagedPayouts({
+            db: host.db,
+            cipher,
+            logger: host.logger,
+            livemode: install.livemode,
+            env: { MANAGED_PAYOUTS_SECRET_KEY: env.MANAGED_PAYOUTS_SECRET_KEY },
+          })
+        : null,
     providerClients: providerClients(),
     stripeFor: async (connectionId) =>
       createPatientStripeClient(await connections.credential(connectionId)),

@@ -7,7 +7,10 @@ import { cancelPayout, markPayoutsPaid } from "./settle.ts";
 
 export type SettleByHandResult =
   | { ok: true }
-  | { ok: false; reason: "not_found" | "not_sending" | "may_be_sent" };
+  | {
+      ok: false;
+      reason: "not_found" | "not_sending" | "may_be_sent" | "managed";
+    };
 
 /**
  * Whether the provider may have a payout and will still settle it itself:
@@ -72,6 +75,10 @@ export async function settleByHand(
   if (!payout) return { ok: false, reason: "not_found" };
   if (payout.status !== "pending" || !payout.sentVia)
     return { ok: false, reason: "not_sending" };
+  // The company can't see the service's side: only the service settles a
+  // managed payout, so the company's charge and the promoter's payment
+  // always agree.
+  if (payout.sentVia === "managed") return { ok: false, reason: "managed" };
   if (input.outcome === "paid") {
     const paid = await markPayoutsPaid(db, deps, {
       workspaceId: input.workspaceId,
