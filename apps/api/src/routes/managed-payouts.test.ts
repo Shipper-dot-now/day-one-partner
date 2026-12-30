@@ -116,6 +116,13 @@ describe("managed payouts, the company's side", () => {
         },
       ],
     });
+    // Paid only by sending it through the service, never by hand.
+    const byHand = await c.request(
+      `/payout-batches/${batch.id}/paid`,
+      "POST",
+      {},
+    );
+    expect(await byHand.json()).toEqual({ paid: 0 });
     const sent = await c.request(`/payout-batches/${batch.id}/send`, "POST", {
       provider: "managed",
     });

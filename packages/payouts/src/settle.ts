@@ -9,7 +9,7 @@ import {
   payouts,
 } from "@dop/db";
 import { emitPayoutEvent, type JobQueue } from "@dop/queue";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 import { type PayoutEmailDeps, queuePayoutSentEmails } from "./payout-email.ts";
 
 export type MarkPaidResult =
@@ -21,7 +21,9 @@ export type MarkPaidResult =
  * payout provider it was sent through): each pending payout becomes
  * paid, and a ledger entry takes its amount off the promoter's balance.
  * Payouts already paid or cancelled are left alone, so marking twice is
- * harmless. Each promoter paid is emailed.
+ * harmless, as are managed payouts: only the payout service pays and
+ * settles those, so a person can't record one paid. Each promoter paid is
+ * emailed.
  */
 export function markPayoutsPaid(
   db: Database,
@@ -70,6 +72,7 @@ export function markPayoutsPaid(
           input.userId === null || input.includeSending
             ? undefined
             : isNull(payouts.sendRequestedAt),
+          input.userId === null ? undefined : ne(payouts.method, "managed"),
         ),
       )
       .returning();

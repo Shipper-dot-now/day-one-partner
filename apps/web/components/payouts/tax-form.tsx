@@ -7,7 +7,7 @@ import { FormError } from "@/components/form/form-parts";
 import { submitWith } from "@/components/form/submit";
 import { useAppForm } from "@/components/form/use-app-form";
 import { Button } from "@/components/ui/button";
-import { useSubmitTaxForm } from "./managed-queries";
+import { problemsOr, useSubmitTaxForm } from "./managed-queries";
 
 const formTypes = [
   {
@@ -181,10 +181,13 @@ export function TaxForm({
   onDone: () => void;
 }) {
   const { form, submit } = useTaxForm(country, onDone);
+  // What the service found wrong, in words, next to the button it answers.
+  const error =
+    submit.error &&
+    problemsOr(submit.error, "Couldn't save the form. Try again.");
   return (
     <form.AppForm>
       <form.Form className="flex flex-col gap-4">
-        <FormError error={submit.error} />
         <form.AppField name="formType">
           {(field) => <field.SelectField label="Form" options={formTypes} />}
         </form.AppField>
@@ -255,6 +258,7 @@ export function TaxForm({
         <form.AppField name="signatureName">
           {(field) => <field.TextField label="Signature (your full name)" />}
         </form.AppField>
+        <FormError error={error} />
         <div className="flex flex-wrap gap-2">
           <form.SubmitButton pendingLabel="Signing…">
             Sign and save

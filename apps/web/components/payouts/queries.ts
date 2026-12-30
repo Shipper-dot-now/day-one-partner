@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { commissionKeys } from "@/components/commissions/queries";
 import { api } from "@/lib/api";
 import { fileNameOf, saveFile } from "@/lib/download-file";
+import { createdMessage } from "./managed-labels";
 
 export type PayoutFileFormat = "csv" | "paypal" | "wise";
 
@@ -68,7 +69,7 @@ export function useCreateBatch(workspaceId: string) {
           params: { path: { workspaceId } },
         }),
       ),
-    onSuccess: () => toast.success("Payout created. Download a file to pay."),
+    onSuccess: ({ batch }) => toast.success(createdMessage(batch.payouts)),
     onError: () => toast.error("Couldn't create the payout. Try again."),
     onSettled: refresh,
   });

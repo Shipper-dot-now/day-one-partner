@@ -38,6 +38,8 @@ function contracts(managers: ReturnType<typeof requireWorkspace>) {
     method: "post",
     path: "/v1/workspaces/{workspaceId}/payout-batches/{batchId}/paid",
     summary: "Record that a batch's payouts were sent",
+    description:
+      "Marks pending payouts paid. Managed payouts are left out: only the payout service pays and settles them.",
     middleware: [managers] as const,
     request: {
       params: BatchParams,
