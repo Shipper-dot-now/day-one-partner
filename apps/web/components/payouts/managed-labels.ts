@@ -36,6 +36,14 @@ export function sendingNote(payout: Payout): string | null {
     : `Sending with ${via}…`;
 }
 
+/**
+ * Whether the provider's note on a payout is a problem. A managed payout
+ * still on its way only says what it waits for (the company's bank debit
+ * to clear), which needs nothing done.
+ */
+export const providerErrorIsProblem = (payout: Payout) =>
+  !(payout.status === "pending" && payout.sentVia === "managed");
+
 /** What to do with a batch just created. */
 export function createdMessage(payouts: Payout[]): string {
   return payouts.every((payout) => !markableByHand(payout))
