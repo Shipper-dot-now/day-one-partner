@@ -67,8 +67,10 @@ async function apply(
     .update(payouts)
     .set({
       providerStatus: status.providerStatus,
-      // Why it's still waiting, when the provider says (cleared once not).
-      ...(status.outcome === "pending" ? { providerError: status.reason } : {}),
+      // Why it's still waiting, when the provider says, cleared once it's
+      // paid. A failed or returned one gets its reason below.
+      ...(status.outcome === "pending" && { providerError: status.reason }),
+      ...(status.outcome === "paid" && { providerError: null }),
       ...(status.providerItemId
         ? { providerItemId: status.providerItemId }
         : {}),

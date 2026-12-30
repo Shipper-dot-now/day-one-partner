@@ -5,6 +5,7 @@ import {
   formatLastDay,
   markableByHand,
   openBatchNote,
+  providerErrorIsProblem,
   sendingNote,
 } from "./managed-labels";
 
@@ -52,6 +53,20 @@ describe("managed payouts in a batch", () => {
       "Sending with PayPal…",
     );
     expect(sendingNote(payout("managed"))).toBeNull();
+  });
+
+  it("waiting on the company's bank debit isn't shown as a problem", () => {
+    expect(
+      providerErrorIsProblem(
+        payout("managed", { sentVia: "managed", sentAt: "2026-12-30" }),
+      ),
+    ).toBe(false);
+    expect(
+      providerErrorIsProblem(payout("managed", { status: "cancelled" })),
+    ).toBe(true);
+    expect(
+      providerErrorIsProblem(payout("paypal", { sentVia: "paypal" })),
+    ).toBe(true);
   });
 
   it("aren't paid with a file", () => {

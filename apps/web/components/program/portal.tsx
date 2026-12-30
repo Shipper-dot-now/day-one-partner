@@ -38,7 +38,7 @@ export function Portal() {
   const { data: memberships, isError, refetch } = useMemberships();
   return (
     <div className="mx-auto flex min-h-svh w-full max-w-3xl flex-col gap-8 p-6 md:p-10">
-      <header className="flex items-center justify-between gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-4">
         <Brand />
         <AccountLinks />
       </header>

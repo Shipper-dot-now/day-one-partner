@@ -16,7 +16,12 @@ import { useSettleByHand } from "./automatic-queries";
 import { BatchDownloads } from "./batch-downloads";
 import { SendManaged, SendWithPayPal } from "./batch-send";
 import { methodLabels, payoutStatusLabels } from "./labels";
-import { markableByHand, openBatchNote, sendingNote } from "./managed-labels";
+import {
+  markableByHand,
+  openBatchNote,
+  providerErrorIsProblem,
+  sendingNote,
+} from "./managed-labels";
 import { MarkPaidDialog } from "./mark-paid-dialog";
 import { useCancelPayout, useReturnPayout } from "./queries";
 
@@ -163,17 +168,25 @@ function SettleByHand({
 /** Where a payout sent through PayPal stands, and why one didn't go. */
 function Sending({ payout }: { payout: Payout }) {
   const note = sendingNote(payout);
+  const error = payout.providerError && (
+    <p
+      className={
+        providerErrorIsProblem(payout)
+          ? "text-destructive"
+          : "text-muted-foreground"
+      }
+    >
+      {payout.providerError}
+    </p>
+  );
   if (note)
     return (
       <>
         <p className="text-muted-foreground">{note}</p>
-        {payout.providerError && (
-          <p className="text-destructive">{payout.providerError}</p>
-        )}
+        {error}
       </>
     );
-  if (!payout.providerError) return null;
-  return <p className="text-destructive">{payout.providerError}</p>;
+  return error || null;
 }
 
 /** One payout run: its files to pay with, and each affiliate's payment. */

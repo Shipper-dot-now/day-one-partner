@@ -41,6 +41,7 @@ function fakeService() {
     sent: [] as { payments: OutgoingPayment[]; key: string }[],
     refuse: null as string | null,
     outcome: "paid" as PaymentStatus["outcome"],
+    reason: null as string | null,
   };
   const unused = () => Promise.reject(new Error("not used here"));
   const managed: ManagedPayouts = {
@@ -73,7 +74,7 @@ function fakeService() {
             providerStatus:
               state.outcome === "paid" ? "TRANSFERRED" : "FUNDING",
             providerItemId: state.outcome === "paid" ? "tr_1" : null,
-            reason: null,
+            reason: state.reason,
           })),
         ),
     }),
@@ -114,18 +115,23 @@ describe("sending managed payouts", () => {
       providerBatchId: "funding-1",
       providerStatus: "PENDING",
     });
-    // Still waiting for the company's charge: nothing changes.
+    // Still waiting for the company's charge: it says why, nothing else.
     state.outcome = "pending";
+    state.reason = "Waiting for your bank payment to clear.";
     await syncSentPayouts(deps, NOW);
     expect(await payoutRow(db, payout.id)).toMatchObject({
       status: "pending",
       providerStatus: "FUNDING",
+      providerError: "Waiting for your bank payment to clear.",
     });
+    // Paid, the reason it was waiting is gone.
     state.outcome = "paid";
+    state.reason = null;
     await syncSentPayouts(deps, NOW);
     expect(await payoutRow(db, payout.id)).toMatchObject({
       status: "paid",
       providerItemId: "tr_1",
+      providerError: null,
     });
     const entries = await db
       .select()
