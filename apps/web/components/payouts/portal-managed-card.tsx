@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { formatLastDay } from "./managed-labels";
 import { useManagedRecipient, useStartOnboarding } from "./managed-queries";
 import { TaxForm } from "./tax-form";
 
@@ -41,9 +42,10 @@ function BankAccount({ recipient }: { recipient: Recipient }) {
   const [country, setCountry] = useState(recipient.country ?? "");
   const start = useStartOnboarding();
   const error =
-    start.error instanceof ApiError
-      ? (onboardingProblems[start.error.message] ?? start.error)
-      : start.error;
+    start.error &&
+    ((start.error instanceof ApiError &&
+      onboardingProblems[start.error.message]) ||
+      "Couldn't open the setup page. Try again.");
   if (recipient.status === "active")
     return <p className="text-sm">Your bank account is set up.</p>;
   return (
@@ -97,9 +99,7 @@ function TaxFormPart({ recipient }: { recipient: Recipient }) {
         <p>
           {form.formType} signed by {form.legalName} on{" "}
           {date.format(new Date(form.signedAt))}
-          {form.expiresAt &&
-            `, valid until ${date.format(new Date(form.expiresAt))}`}
-          .
+          {form.expiresAt && `, valid until ${formatLastDay(form.expiresAt)}`}.
         </p>
       ) : (
         <p className="text-muted-foreground">

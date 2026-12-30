@@ -11905,6 +11905,7 @@
     "/v1/workspaces/{workspaceId}/payout-batches/{batchId}/paid": {
       "post": {
         "summary": "Record that a batch's payouts were sent",
+        "description": "Marks pending payouts paid. Managed payouts are left out: only the payout service pays and settles them.",
         "parameters": [
           {
             "schema": {

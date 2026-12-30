@@ -11,7 +11,7 @@ const managedKey = (workspaceId: string) =>
 const recipientKey = ["me", "managed-payouts"] as const;
 
 /** Why a request was refused, in words, else a fallback. */
-const problemsOr = (error: Error, fallback: string) =>
+export const problemsOr = (error: Error, fallback: string) =>
   error instanceof ApiError && error.problems.length > 0
     ? error.problems.join(" ")
     : fallback;

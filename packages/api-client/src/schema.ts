@@ -5862,7 +5862,10 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** Record that a batch's payouts were sent */
+    /**
+     * Record that a batch's payouts were sent
+     * @description Marks pending payouts paid. Managed payouts are left out: only the payout service pays and settles them.
+     */
     post: {
       parameters: {
         query?: never;

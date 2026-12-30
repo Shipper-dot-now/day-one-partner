@@ -16,6 +16,7 @@ import { useSettleByHand } from "./automatic-queries";
 import { BatchDownloads } from "./batch-downloads";
 import { SendManaged, SendWithPayPal } from "./batch-send";
 import { methodLabels, payoutStatusLabels } from "./labels";
+import { markableByHand, openBatchNote, sendingNote } from "./managed-labels";
 import { MarkPaidDialog } from "./mark-paid-dialog";
 import { useCancelPayout, useReturnPayout } from "./queries";
 
@@ -66,12 +67,14 @@ function PayoutRow({
       </Badge>
       {canManage && pending && (
         <div className="flex gap-2">
-          <MarkPaidDialog
-            workspaceId={workspaceId}
-            batchId={batchId}
-            payouts={[payout]}
-            label="Mark paid"
-          />
+          {markableByHand(payout) && (
+            <MarkPaidDialog
+              workspaceId={workspaceId}
+              batchId={batchId}
+              payouts={[payout]}
+              label="Mark paid"
+            />
+          )}
           <ConfirmAction
             label="Cancel"
             variant="ghost"
@@ -159,15 +162,11 @@ function SettleByHand({
 
 /** Where a payout sent through PayPal stands, and why one didn't go. */
 function Sending({ payout }: { payout: Payout }) {
-  const via = payout.sentVia ? methodLabels[payout.sentVia] : null;
-  if (via && payout.status === "pending")
+  const note = sendingNote(payout);
+  if (note)
     return (
       <>
-        <p className="text-muted-foreground">
-          {payout.sentAt
-            ? `Sent with ${via}, waiting for ${via} to confirm`
-            : `Sending with ${via}…`}
-        </p>
+        <p className="text-muted-foreground">{note}</p>
         {payout.providerError && (
           <p className="text-destructive">{payout.providerError}</p>
         )}
@@ -192,9 +191,10 @@ export function BatchCard({
   /** Managed payouts are offered and the company turned them on. */
   managedOn: boolean;
 }) {
-  const pending = batch.payouts.filter(
+  const unsent = batch.payouts.filter(
     (p) => p.status === "pending" && !p.sentVia,
   );
+  const pending = unsent.filter(markableByHand);
   const open = batch.status === "open";
   return (
     <Card>
@@ -205,7 +205,7 @@ export function BatchCard({
         <CardDescription>
           {batch.createdBy ? `Created by ${batch.createdBy}. ` : ""}
           {open
-            ? "Send it with PayPal, or download a file, send the money and mark it paid."
+            ? openBatchNote(batch.payouts)
             : "Every payout here is settled."}
         </CardDescription>
         <CardAction>
